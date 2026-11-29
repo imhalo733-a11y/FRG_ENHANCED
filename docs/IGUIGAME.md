@@ -147,6 +147,8 @@ Le altre firme di `IGuiGame` non diventano messaggi. Sono di quattro tipi:
 | R7 | **Testi in inglese.** Prompt ed etichette arrivano già scritti, nella lingua di Forge (`FPref.UI_LANGUAGE`). Esiste l'italiano (`forge-gui/res/languages/it-IT.properties`, circa 4.200 righe contro le 4.480 dell'inglese) | prova del 29/11/2026 | Avviare Forge in `it-IT`; per fasi e zone il client usa i valori codificati (`Phase: "MAIN1"`) e li traduce lui |
 | R8 | **Identificativi.** Gli id delle carte ripartono da 1 a ogni partita; lo stato di una carta ha id `idCarta × 16 + stato` | `DeltaPacket.makeDeltaKey` | Il client azzera tutto a ogni `setGameView` |
 
+**Stato dopo la Fase 2** (`docs/PONTE.md`): R1 risolto per la modalità spettatore (filtro nel ponte, verificato dal test); R4 risolto (`HeadlessGuiBase`); R5 risolto installando Forge con `flatten:flatten`, senza bisogno di un pom aggregatore; R6 gestito (thread dell'interfaccia del ponte); R8 rispettato dal client di prova. R2, R3 e R7 restano per le fasi 4 e 5.
+
 Nessuna logica di gioco essenziale è nascosta nelle interfacce oltre a R1 e R2: attacco, blocco, pagamento del mana e bersagli sono gestiti dagli `Input` comuni in `forge-gui/.../gamemodes/match/input/`.
 
 ## 7. Prova eseguita

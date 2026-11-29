@@ -46,9 +46,10 @@ Con CI rossa, assente o non leggibile **non si esegue mai il merge**. Un nuovo a
 - `forge/` punta a un commit preciso di `Card-Forge/forge` (`shallow = true`). Inizializzazione: `git submodule update --init --depth 1`.
 - Compilazione dei moduli usati dal ponte, da dentro `forge/`:
   ```bash
-  mvn -B -pl forge-gui -am install -DskipTests
+  mvn -B -pl forge-gui -am flatten:flatten install -DskipTests
   ```
-  Costruisce `forge-core`, `forge-game`, `forge-ai`, `forge-gui` nel repository Maven locale (circa 2 minuti nel cloud). La build completa di Forge, installer compreso, non serve al progetto.
+  Costruisce `forge-core`, `forge-game`, `forge-ai`, `forge-gui` nel repository Maven locale (circa 2 minuti nel cloud). `flatten:flatten` scrive pom con la versione già risolta: senza, il ponte non trova le dipendenze (rischio R5). La build completa di Forge, installer compreso, non serve al progetto.
+- Ponte: `cd bridge && mvn -B verify` (compila e gioca la partita di prova, circa 70 secondi).
 - **Aggiornamento**: PR `manutenzione: aggiorna Forge a <sha breve>` che sposta soltanto il commit del submodule (`git -C forge fetch --depth 1 origin master && git -C forge checkout FETCH_HEAD`), con CI verde. Se il ponte non compila più, si adatta il ponte nella stessa PR o in una successiva; mai Forge.
 
 ## CI `Verifica`
@@ -58,6 +59,7 @@ Workflow `.github/workflows/verifica.yml`, su Linux (i minuti Linux costano la m
 1. checkout con submodule;
 2. JDK 17 Temurin con cache delle dipendenze Maven;
 3. compilazione dei moduli di Forge usati dal ponte;
-4. dalla Fase 2: compilazione del ponte e partita IA contro IA automatica.
+4. compilazione del ponte e partita IA contro IA automatica (`PonteTest`);
+5. di nuovo il controllo che `forge/` non abbia modifiche.
 
 Le esecuzioni superate da un nuovo push sulla stessa branch vengono annullate, per non sprecare minuti.
