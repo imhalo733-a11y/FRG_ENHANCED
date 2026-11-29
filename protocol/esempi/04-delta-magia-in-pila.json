@@ -1,0 +1,275 @@
+{
+  "_nota": "L'IA lancia Savannah Lions: oggetto pila nuovo, carta in Stack, terra TAPPATA, mana, ed eventi di gioco nello stesso pacchetto (prima si applicano le proprietà, poi gli eventi).",
+  "messaggi": [
+    {
+      "n": 70,
+      "metodo": "applyDelta",
+      "attendeRisposta": false,
+      "argomenti": [
+        {
+          "seq": 21,
+          "nuovi": [
+            {
+              "tipo": "pila",
+              "id": 52,
+              "proprieta": {
+                "Description": "Savannah Lions - Creature 2 / 1",
+                "Key": "Savannah Lions (72): Savannah Lions - Creature 2 / 1",
+                "SourceTrigger": -1,
+                "SourceCard": 72,
+                "ActivatingPlayer": 1,
+                "TargetCards": [],
+                "TargetPlayers": []
+              }
+            },
+            {
+              "tipo": "carta",
+              "id": 72,
+              "proprieta": {
+                "Owner": 1,
+                "Controller": 1,
+                "Zone": "Stack",
+                "GamePieceType": "CARD",
+                "FacedownImageKey": "t:hidden",
+                "MergedCardsCollection": [],
+                "Sickness": true,
+                "LethalDamage": 1,
+                "DraftAction": [],
+                "ClassLevel": 1,
+                "CurrentState": 0,
+                "Name": "Savannah Lions",
+                "OracleName": "Savannah Lions",
+                "ChangedColorWords": {},
+                "ChangedTypes": {}
+              }
+            },
+            {
+              "tipo": "statoCarta",
+              "id": 1152,
+              "proprieta": {
+                "Name": "Savannah Lions",
+                "OracleName": "Savannah Lions",
+                "ImageKey": "c:Savannah Lions|SLZ|1",
+                "Colors": "W",
+                "OriginalColors": "W",
+                "Type": {
+                  "classe": "CardType",
+                  "testo": "Creature - Cat"
+                },
+                "ManaCost": [
+                  "WHITE"
+                ],
+                "OriginalManaCost": [
+                  "WHITE"
+                ],
+                "SetCode": "SLZ",
+                "Rarity": "Common",
+                "Power": 2,
+                "Toughness": 1,
+                "AttractionLights": []
+              }
+            }
+          ],
+          "modificati": [
+            {
+              "tipo": "partita",
+              "id": 1,
+              "proprieta": {
+                "Stack": [
+                  52
+                ],
+                "StormCount": 1
+              }
+            },
+            {
+              "tipo": "giocatore",
+              "id": 1,
+              "proprieta": {
+                "Hand": [
+                  66,
+                  48,
+                  42,
+                  76,
+                  52,
+                  67
+                ],
+                "Mana": {
+                  "16": 0,
+                  "32": 0,
+                  "1": 0,
+                  "2": 0,
+                  "4": 0,
+                  "8": 0
+                }
+              }
+            },
+            {
+              "tipo": "carta",
+              "id": 57,
+              "proprieta": {
+                "Tapped": true
+              }
+            }
+          ],
+          "eventi": [
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Hand",
+              "player": {
+                "rif": "giocatore",
+                "id": 1
+              },
+              "mode": "Removed",
+              "card": {
+                "rif": "carta",
+                "id": 72
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Stack",
+              "player": null,
+              "mode": "Added",
+              "card": {
+                "rif": "carta",
+                "id": 72
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventCardChangeZone",
+              "card": {
+                "rif": "carta",
+                "id": 72
+              },
+              "from": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 1
+                },
+                "zoneType": "Hand"
+              },
+              "to": {
+                "tipo": "ZoneView",
+                "player": null,
+                "zoneType": "Stack"
+              }
+            },
+            {
+              "tipo": "GameEventCardTapped",
+              "card": {
+                "rif": "carta",
+                "id": 57
+              },
+              "tapped": true
+            },
+            {
+              "tipo": "GameEventManaPool",
+              "player": {
+                "rif": "giocatore",
+                "id": 1
+              },
+              "mode": "Added",
+              "colors": [
+                "WHITE"
+              ]
+            },
+            {
+              "tipo": "GameEventAddLog",
+              "type": "MANA",
+              "message": "Plains (57) - {T}: Add {W}.",
+              "sourceCard": null
+            },
+            {
+              "tipo": "GameEventManaPool",
+              "player": {
+                "rif": "giocatore",
+                "id": 1
+              },
+              "mode": "Removed",
+              "colors": [
+                "WHITE"
+              ]
+            },
+            {
+              "tipo": "GameEventSpellAbilityCast",
+              "sa": {
+                "rif": "SpellAbilityView",
+                "id": 135
+              },
+              "si": {
+                "rif": "pila",
+                "id": 52
+              },
+              "stackIndex": 0,
+              "targetDescription": null
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Stack",
+              "player": {
+                "rif": "giocatore",
+                "id": 1
+              },
+              "mode": "Added",
+              "card": {
+                "rif": "carta",
+                "id": 72
+              },
+              "sa": {
+                "rif": "SpellAbilityView",
+                "id": 135
+              }
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Battlefield",
+              "player": null,
+              "mode": "ComplexUpdate",
+              "card": null,
+              "sa": null
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Graveyard",
+              "player": null,
+              "mode": "ComplexUpdate",
+              "card": null,
+              "sa": null
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Battlefield",
+              "player": null,
+              "mode": "ComplexUpdate",
+              "card": null,
+              "sa": null
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Graveyard",
+              "player": null,
+              "mode": "ComplexUpdate",
+              "card": null,
+              "sa": null
+            },
+            {
+              "tipo": "GameEventPlayerPriority",
+              "turn": {
+                "rif": "giocatore",
+                "id": 1
+              },
+              "phase": "MAIN1",
+              "priority": {
+                "rif": "giocatore",
+                "id": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

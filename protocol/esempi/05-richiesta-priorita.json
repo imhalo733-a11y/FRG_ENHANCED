@@ -1,0 +1,186 @@
+{
+  "_nota": "Il motore aspetta un'azione: testo del prompt, pulsanti, carte su cui si può agire (setSelection.actionable). Il client risponde con un comando (selectCard, selectButtonOk, ...), non con una risposta al messaggio.",
+  "messaggi": [
+    {
+      "n": 16,
+      "metodo": "awaitNextInput",
+      "attendeRisposta": false,
+      "argomenti": []
+    },
+    {
+      "n": 17,
+      "metodo": "applyDelta",
+      "attendeRisposta": false,
+      "argomenti": [
+        {
+          "seq": 4,
+          "nuovi": [],
+          "modificati": [
+            {
+              "tipo": "giocatore",
+              "id": 0,
+              "proprieta": {
+                "MindSlaveMaster": null,
+                "HasPriority": true
+              }
+            },
+            {
+              "tipo": "partita",
+              "id": 1,
+              "proprieta": {
+                "Phase": "MAIN1"
+              }
+            },
+            {
+              "tipo": "giocatore",
+              "id": 1,
+              "proprieta": {
+                "HasPriority": null
+              }
+            }
+          ],
+          "eventi": [
+            {
+              "tipo": "GameEventPlayerPriority",
+              "turn": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "phase": "UPKEEP",
+              "priority": {
+                "rif": "giocatore",
+                "id": 1
+              }
+            },
+            {
+              "tipo": "GameEventTurnPhase",
+              "playerTurn": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "phase": "DRAW",
+              "phaseDesc": ""
+            },
+            {
+              "tipo": "GameEventTurnPhase",
+              "playerTurn": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "phase": "MAIN1",
+              "phaseDesc": ""
+            },
+            {
+              "tipo": "GameEventPlayerPriority",
+              "turn": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "phase": "MAIN1",
+              "priority": {
+                "rif": "giocatore",
+                "id": 0
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 18,
+      "metodo": "applyDelta",
+      "attendeRisposta": false,
+      "argomenti": [
+        {
+          "seq": 5,
+          "nuovi": [],
+          "modificati": [
+            {
+              "tipo": "giocatore",
+              "id": 0,
+              "proprieta": {
+                "MindSlaveMaster": null,
+                "HasAvailableActions": true
+              }
+            }
+          ],
+          "eventi": []
+        }
+      ]
+    },
+    {
+      "n": 19,
+      "metodo": "setSelection",
+      "attendeRisposta": false,
+      "argomenti": [
+        {
+          "tipo": "Selection",
+          "cards": [],
+          "min": 0,
+          "max": 0,
+          "targets": [],
+          "chosen": [],
+          "actionable": [
+            {
+              "rif": "carta",
+              "id": 1
+            },
+            {
+              "rif": "carta",
+              "id": 17
+            },
+            {
+              "rif": "carta",
+              "id": 2
+            },
+            {
+              "rif": "carta",
+              "id": 6
+            },
+            {
+              "rif": "carta",
+              "id": 7
+            },
+            {
+              "rif": "carta",
+              "id": 14
+            },
+            {
+              "rif": "carta",
+              "id": 15
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 20,
+      "metodo": "showPromptMessage",
+      "attendeRisposta": false,
+      "argomenti": [
+        {
+          "rif": "giocatore",
+          "id": 0
+        },
+        "Priority: Umano\nTurn: 1 (Umano)\nPhase: Main phase, precombat\nStack: Empty",
+        null
+      ]
+    },
+    {
+      "n": 21,
+      "metodo": "updateButtons",
+      "attendeRisposta": false,
+      "argomenti": [
+        {
+          "rif": "giocatore",
+          "id": 0
+        },
+        "OK",
+        "End Turn",
+        true,
+        true,
+        true
+      ]
+    }
+  ]
+}

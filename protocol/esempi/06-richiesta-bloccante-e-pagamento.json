@@ -1,0 +1,88 @@
+{
+  "_nota": "getAbilityToPlay è una richiesta bloccante: il motore resta fermo finché arriva la risposta (qui l'unica abilità, giocare la terra). Poi, lanciando Raging Goblin, il prompt di pagamento del mana con la carta interessata e i pulsanti Auto/Cancel; il client risponde con selectButtonOk (= Auto) o useMana.",
+  "messaggi": [
+    {
+      "n": 23,
+      "metodo": "getAbilityToPlay",
+      "attendeRisposta": true,
+      "argomenti": [
+        {
+          "rif": "carta",
+          "id": 6
+        },
+        [
+          {
+            "rif": "SpellAbilityView",
+            "id": 121
+          }
+        ],
+        null
+      ],
+      "risposta": {
+        "rif": "SpellAbilityView",
+        "id": 121
+      }
+    },
+    {
+      "n": 270,
+      "metodo": "setSelection",
+      "attendeRisposta": false,
+      "argomenti": [
+        {
+          "tipo": "Selection",
+          "cards": [],
+          "min": 0,
+          "max": 0,
+          "targets": [],
+          "chosen": [],
+          "actionable": [
+            {
+              "rif": "carta",
+              "id": 1
+            },
+            {
+              "rif": "carta",
+              "id": 6
+            },
+            {
+              "rif": "carta",
+              "id": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 271,
+      "metodo": "showPromptMessage",
+      "attendeRisposta": false,
+      "argomenti": [
+        {
+          "rif": "giocatore",
+          "id": 0
+        },
+        "Raging Goblin - Creature 1 / 1\n\nPay Mana Cost: {R}",
+        {
+          "rif": "carta",
+          "id": 33
+        }
+      ]
+    },
+    {
+      "n": 276,
+      "metodo": "updateButtons",
+      "attendeRisposta": false,
+      "argomenti": [
+        {
+          "rif": "giocatore",
+          "id": 0
+        },
+        "OK",
+        "Undo",
+        true,
+        true,
+        true
+      ]
+    }
+  ]
+}

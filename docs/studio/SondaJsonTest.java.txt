@@ -1,0 +1,305 @@
+package forge.net.embedded;
+
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
+import forge.deck.Deck;
+import forge.game.GameType;
+import forge.game.GameView;
+import forge.game.card.CardView;
+import forge.game.phase.PhaseType;
+import forge.game.player.PlayerView;
+import forge.game.player.RegisteredPlayer;
+import forge.game.spellability.SpellAbilityView;
+import forge.gamemodes.match.HostedMatch;
+import forge.gamemodes.net.DeltaPacket;
+import forge.gamemodes.net.IRemote;
+import forge.gamemodes.net.ProtocolGuiGame;
+import forge.gamemodes.net.event.GuiGameEvent;
+import forge.gamemodes.net.event.IdentifiableNetEvent;
+import forge.gamemodes.net.event.NetEvent;
+import forge.gui.FThreads;
+import forge.interfaces.IGameController;
+import forge.localinstance.properties.ForgePreferences.FPref;
+import forge.model.FModel;
+import forge.net.TestUtils;
+import forge.player.GamePlayerUtil;
+import forge.player.LobbyPlayerHuman;
+import forge.trackable.TrackableCollection;
+import forge.trackable.TrackableObject;
+import forge.trackable.TrackableProperty;
+import forge.util.MyRandom;
+import org.testng.annotations.Test;
+
+import java.io.PrintWriter;
+import java.lang.reflect.RecordComponent;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+/** Sonda: registra in JSON tutto ciò che ProtocolGuiGame invia durante una partita reale. */
+public class SondaJsonTest {
+
+    static String tipo(final Object o) {
+        if (o instanceof TrackableObject t) {
+            return switch (DeltaPacket.typeTagFor(t)) {
+                case 0 -> "carta"; case 1 -> "giocatore"; case 2 -> "pila"; case 3 -> "partita"; case 4 -> "statoCarta";
+                default -> o.getClass().getSimpleName();
+            };
+        }
+        return o.getClass().getSimpleName();
+    }
+
+    static JsonElement conv(final Object o, final Deque<TrackableObject> daVisitare, final int depth) {
+        if (o == null) return JsonNull.INSTANCE;
+        if (depth > 6) return new JsonPrimitive("…");
+        if (o instanceof TrackableObject t) {
+            if (daVisitare != null) daVisitare.add(t);
+            final JsonObject r = new JsonObject();
+            r.addProperty("rif", tipo(t));
+            r.addProperty("id", t.getId());
+            return r;
+        }
+        if (o instanceof Number n) return new JsonPrimitive(n);
+        if (o instanceof Boolean b) return new JsonPrimitive(b);
+        if (o instanceof CharSequence s) return new JsonPrimitive(s.toString());
+        if (o instanceof Enum<?> e) return new JsonPrimitive(e.name());
+        if (o instanceof DeltaPacket d) return delta(d);
+        if (o instanceof Map<?, ?> m) {
+            final JsonObject r = new JsonObject();
+            for (final Map.Entry<?, ?> e : m.entrySet()) {
+                final Object k = e.getKey();
+                final String ks = k instanceof TrackableObject tk ? tipo(tk) + ":" + tk.getId() : String.valueOf(k);
+                r.add(ks, conv(e.getValue(), daVisitare, depth + 1));
+            }
+            return r;
+        }
+        if (o instanceof Iterable<?> it) {
+            final JsonArray a = new JsonArray();
+            for (final Object x : it) a.add(conv(x, daVisitare, depth + 1));
+            return a;
+        }
+        if (o instanceof int[] ia) {
+            final JsonArray a = new JsonArray();
+            for (final int x : ia) a.add(x);
+            return a;
+        }
+        if (o instanceof Object[] oa) {
+            final JsonArray a = new JsonArray();
+            for (final Object x : oa) a.add(conv(x, daVisitare, depth + 1));
+            return a;
+        }
+        if (o.getClass().isRecord()) {
+            final JsonObject r = new JsonObject();
+            r.addProperty("tipo", o.getClass().getSimpleName());
+            for (final RecordComponent rc : o.getClass().getRecordComponents()) {
+                try {
+                    r.add(rc.getName(), conv(rc.getAccessor().invoke(o), daVisitare, depth + 1));
+                } catch (final Exception ex) {
+                    r.addProperty(rc.getName(), "?");
+                }
+            }
+            return r;
+        }
+        final JsonObject r = new JsonObject();
+        r.addProperty("classe", o.getClass().getSimpleName());
+        r.addProperty("testo", String.valueOf(o));
+        return r;
+    }
+
+    static JsonObject proprieta(final Map<TrackableProperty, Object> props, final Deque<TrackableObject> daVisitare) {
+        final JsonObject p = new JsonObject();
+        for (final Map.Entry<TrackableProperty, Object> e : props.entrySet()) {
+            p.add(e.getKey().name(), conv(e.getValue(), daVisitare, 1));
+        }
+        return p;
+    }
+
+    static JsonObject delta(final DeltaPacket d) {
+        final JsonObject r = new JsonObject();
+        r.addProperty("seq", d.getSequenceNumber());
+        final JsonArray nuovi = new JsonArray();
+        for (final Map.Entry<Integer, Map<TrackableProperty, Object>> e : d.getNewObjects().entrySet()) {
+            nuovi.add(oggettoDelta(e.getKey(), e.getValue()));
+        }
+        final JsonArray mod = new JsonArray();
+        for (final Map.Entry<Integer, Map<TrackableProperty, Object>> e : d.getObjectDeltas().entrySet()) {
+            mod.add(oggettoDelta(e.getKey(), e.getValue()));
+        }
+        r.add("nuovi", nuovi);
+        r.add("modificati", mod);
+        final JsonArray ev = new JsonArray();
+        if (d.hasEvents()) for (final Object o : d.getEvents()) ev.add(conv(o, null, 0));
+        r.add("eventi", ev);
+        return r;
+    }
+
+    static JsonObject oggettoDelta(final int key, final Map<TrackableProperty, Object> props) {
+        final JsonObject o = new JsonObject();
+        o.addProperty("tipo", switch (DeltaPacket.getTypeFromDeltaKey(key)) {
+            case 0 -> "carta"; case 1 -> "giocatore"; case 2 -> "pila"; case 3 -> "partita"; case 4 -> "statoCarta";
+            default -> "?";
+        });
+        o.addProperty("id", DeltaPacket.getIdFromDeltaKey(key));
+        o.add("proprieta", proprieta(props, null));
+        return o;
+    }
+
+    static JsonObject statoCompleto(final GameView gv) {
+        final JsonArray oggetti = new JsonArray();
+        final Deque<TrackableObject> coda = new ArrayDeque<>();
+        final Set<String> visti = new HashSet<>();
+        coda.add(gv);
+        while (!coda.isEmpty()) {
+            final TrackableObject t = coda.poll();
+            if (!visti.add(tipo(t) + ":" + t.getId() + ":" + System.identityHashCode(t))) continue;
+            final JsonObject o = new JsonObject();
+            o.addProperty("tipo", tipo(t));
+            o.addProperty("id", t.getId());
+            o.add("proprieta", proprieta(t.getProps(), coda));
+            oggetti.add(o);
+        }
+        final JsonObject r = new JsonObject();
+        r.add("oggetti", oggetti);
+        return r;
+    }
+
+    static final class Registratore implements IRemote {
+        final PrintWriter out;
+        final BlockingQueue<GuiGameEvent> pulsanti = new LinkedBlockingQueue<>();
+        volatile TrackableCollection<PlayerView> miei;
+        int n = 0;
+
+        Registratore(final PrintWriter out) { this.out = out; }
+
+        synchronized void scrivi(final GuiGameEvent ev, final boolean attende, final Object risposta) {
+            final JsonObject r = new JsonObject();
+            r.addProperty("n", ++n);
+            r.addProperty("metodo", ev.getMethod().name());
+            r.addProperty("attendeRisposta", attende);
+            final Object[] a = ev.getObjects();
+            if (ev.getMethod().name().equals("setGameView")) {
+                r.add("stato", statoCompleto((GameView) a[0]));
+            } else {
+                r.add("argomenti", conv(a, null, 0));
+            }
+            if (attende) r.add("risposta", conv(risposta, null, 0));
+            out.println(new GsonBuilder().serializeNulls().create().toJson(r));
+            out.flush();
+        }
+
+        @Override
+        public void send(final NetEvent event) {
+            final GuiGameEvent ev = (GuiGameEvent) event;
+            scrivi(ev, false, null);
+            switch (ev.getMethod()) {
+                case openView -> miei = (TrackableCollection<PlayerView>) ev.getObjects()[0];
+                case updateButtons -> pulsanti.offer(ev);
+                default -> { }
+            }
+        }
+
+        @Override
+        public Object sendAndWait(final IdentifiableNetEvent event) {
+            final GuiGameEvent ev = (GuiGameEvent) event;
+            final Object[] a = ev.getObjects();
+            final Object risposta = switch (ev.getMethod()) {
+                case getAbilityToPlay -> ((List<SpellAbilityView>) a[1]).get(0);
+                case getChoices -> {
+                    final List<?> c = (List<?>) a[3];
+                    final int min = (Integer) a[1];
+                    final int max = (Integer) a[2];
+                    yield new ArrayList<>(c.subList(0, Math.min(c.size(), Math.max(min, Math.min(1, max)))));
+                }
+                case confirm -> a[2];
+                case showConfirmDialog -> a[4];
+                case showOptionDialog -> a[4];
+                case showInputDialog -> a[3];
+                default -> null;
+            };
+            scrivi(ev, true, risposta);
+            return risposta;
+        }
+    }
+
+    private static Deck mazzo(final String nome, final String terra, final String creatura) {
+        final Deck d = new Deck(nome);
+        d.getMain().add(terra, 20);
+        d.getMain().add(creatura, 20);
+        return d;
+    }
+
+    @Test(timeOut = 300_000)
+    public void registraPartita() throws Exception {
+        TestUtils.ensureFModelInitialized();
+        FModel.getPreferences().setPref(FPref.UI_SHOW_ACTIONABLE_HIGHLIGHTS, true);
+        FModel.getPreferences().setPref(FPref.UI_RECORD_REPLAYS, false);
+        MyRandom.setRandom(new Random(7));
+
+        try (PrintWriter out = new PrintWriter(System.getProperty("sonda.out", "/tmp/sonda.jsonl"), "UTF-8")) {
+            final Registratore remote = new Registratore(out);
+            final ProtocolGuiGame gui = new ProtocolGuiGame(remote);
+            final RegisteredPlayer umano = new RegisteredPlayer(mazzo("Umano", "Mountain", "Raging Goblin"))
+                    .setPlayer(new LobbyPlayerHuman("Umano"));
+            final RegisteredPlayer ia = new RegisteredPlayer(mazzo("IA", "Plains", "Savannah Lions"))
+                    .setPlayer(GamePlayerUtil.createAiPlayer("IA"));
+            final HostedMatch match = new HostedMatch();
+            match.startMatch(GameType.Constructed, null, List.of(umano, ia), umano, gui);
+
+            int ultimoTurnoTerra = -1;
+            boolean inPagamento = false;
+            final long fine = System.currentTimeMillis() + 200_000;
+            while (System.currentTimeMillis() < fine) {
+                final GuiGameEvent ub = remote.pulsanti.poll(5, TimeUnit.SECONDS);
+                if (ub == null) continue;
+                final PlayerView owner = (PlayerView) ub.getObjects()[0];
+                if (remote.miei == null || owner == null || !remote.miei.contains(owner)) continue;
+                final IGameController ctrl = gui.getGameController(owner);
+                final GameView gv = gui.getGameView();
+                if (gv.isGameOver()) break;
+                final boolean mioTurno = gv.getPlayerTurn() != null && gv.getPlayerTurn().equals(owner);
+                CardView daGiocare = null;
+                if (mioTurno && gv.getPhase() == PhaseType.MAIN1 && !inPagamento && owner.getHand() != null) {
+                    for (final CardView c : owner.getHand()) {
+                        final String nome = c.getName();
+                        if (nome.equals("Mountain") && ultimoTurnoTerra != gv.getTurn()) { daGiocare = c; ultimoTurnoTerra = gv.getTurn(); break; }
+                    }
+                    if (daGiocare == null && ultimoTurnoTerra == gv.getTurn()) {
+                        for (final CardView c : owner.getHand()) {
+                            if (c.getName().equals("Raging Goblin")) { daGiocare = c; break; }
+                        }
+                    }
+                }
+                if (gv.getTurn() >= 9) {
+                    FThreads.invokeInEdtLater(ctrl::concede);
+                    break;
+                } else if (daGiocare != null) {
+                    final CardView c = daGiocare;
+                    inPagamento = c.getName().equals("Raging Goblin");
+                    FThreads.invokeInEdtLater(() -> ctrl.selectCard(c, null, null));
+                } else if (mioTurno && gv.getPhase() == PhaseType.COMBAT_DECLARE_ATTACKERS && !inPagamento) {
+                    FThreads.invokeInEdtLater(() -> { ctrl.alphaStrike(); ctrl.selectButtonOk(); });
+                } else {
+                    inPagamento = false;
+                    FThreads.invokeInEdtLater(ctrl::selectButtonOk);
+                }
+            }
+            final long f2 = System.currentTimeMillis() + 30_000;
+            while (match.getGameView() != null && !match.getGameView().isGameOver() && System.currentTimeMillis() < f2) {
+                Thread.sleep(100);
+            }
+        }
+    }
+}
