@@ -55,10 +55,12 @@ static func fronte(stato: Dictionary, tappata: bool, misura: Vector2 = GRANDE) -
 	p.size = misura
 	p.add_theme_stylebox_override("panel", _stile(colore_di(stato), BORDO, 7))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.clip_contents = true
 	radice.add_child(p)
 
 	var nome := _etichetta(_testo_di(stato.get("Name"), "?"), 10, true)
 	nome.position = Vector2(6, 4)
+	nome.custom_minimum_size = Vector2(misura.x - 12, 0)
 	nome.size = Vector2(misura.x - 12, 30)
 	nome.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	p.add_child(nome)
@@ -72,6 +74,7 @@ static func fronte(stato: Dictionary, tappata: bool, misura: Vector2 = GRANDE) -
 	if not e_terra(stato):
 		var tipo := _etichetta(_testo_di(stato.get("Type")), 8, false)
 		tipo.position = Vector2(6, 50)
+		tipo.custom_minimum_size = Vector2(misura.x - 12, 0)
 		tipo.size = Vector2(misura.x - 12, 36)
 		tipo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		p.add_child(tipo)

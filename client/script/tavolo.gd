@@ -40,6 +40,8 @@ var _tempo_prova := 0.0
 ## Con --foto=cartella salva due immagini del tavolo (a metà e a fine partita), per la revisione grafica
 var _cartella_foto := ""
 var _foto_meta_fatta := false
+## Per ogni carta mostrata come mucchio, quante carte uguali rappresenta
+var _quante: Dictionary = {}
 
 
 func _ready() -> void:
@@ -118,6 +120,7 @@ func _su_messaggio(m: Dictionary) -> void:
 func _ridisegna() -> void:
 	for figlio in _livello.get_children():
 		figlio.queue_free()
+	_quante.clear()
 	var giocatori := stato.giocatori()
 	if giocatori.size() < 2:
 		_scrivi("In attesa della partita…", Vector2(560, 430), 22, TESTO)
@@ -125,21 +128,21 @@ func _ridisegna() -> void:
 	var io: int = int(stato.miei[0]) if not stato.miei.is_empty() else giocatori[0]
 	var avversario: int = giocatori[1] if giocatori[0] == io else giocatori[0]
 
-	# Avversario, in alto
-	_mano(avversario, 300 + 0.0, -30.0, false)
-	_ritratto(avversario, Vector2(640, 84), false)
-	_mucchi(avversario, Vector2(1100, 70))
-	_campo(avversario, 222.0, 350.0)
+	# Avversario, in alto. Righe dall'alto: mano coperta, ritratto, terre, creature
+	_mano(avversario, 0.0, -40.0, false)
+	_ritratto(avversario, Vector2(680, 46), false)
+	_mucchi(avversario, Vector2(1100, 60))
+	_campo(avversario, 176.0, 304.0)
 
 	# Centro: fase in corso e pila
 	_fase()
 	_pila()
 
-	# Io, in basso
-	_campo(io, 630.0, 500.0)
+	# Io, in basso. Righe dall'alto: creature, terre, mano
+	_campo(io, 612.0, 484.0)
 	_mucchi(io, Vector2(60, 630))
 	_ritratto(io, Vector2(1180, 640), true)
-	_mano(io, 0.0, 772.0, true)
+	_mano(io, 0.0, 762.0, true)
 
 	if stato.e_finita():
 		_annuncia_fine()
@@ -204,20 +207,55 @@ func _campo(id: int, y_terre: float, y_altro: float) -> void:
 			terre.append(c)
 		else:
 			altro.append(c)
-	_fila(terre, y_terre, 380.0, 700.0)
+	_fila(_raggruppa(terre), y_terre, 380.0, 700.0)
 	_fila(altro, y_altro, 330.0, 780.0)
 
 
-## Una fila di carte centrata; se non ci stanno, si sovrappongono.
+## Terre uguali (stesso nome, stessa posizione tappata o no) in un solo mucchio con il numero.
+## Restituisce gli id delle carte da mostrare; il numero per ciascuna è in _quante.
+func _raggruppa(terre: Array) -> Array:
+	var gruppi: Dictionary = {}
+	var ordine: Array = []
+	for c in terre:
+		var chiave := "%s|%s" % [_parola(stato.stato_carta(c).get("Name")), str(_tappata(c))]
+		if not gruppi.has(chiave):
+			gruppi[chiave] = []
+			ordine.append(chiave)
+		gruppi[chiave].append(c)
+	var r: Array = []
+	for chiave in ordine:
+		var primo: int = gruppi[chiave][0]
+		_quante[primo] = gruppi[chiave].size()
+		r.append(primo)
+	return r
+
+
+## Una fila di carte centrata. Una carta tappata è girata e occupa la sua altezza in larghezza.
+## Se le carte non ci stanno, la fila si comprime in proporzione e le carte si sovrappongono.
 func _fila(carte: Array, y: float, x_min: float, larghezza_max: float) -> void:
 	if carte.is_empty():
 		return
-	var passo: float = min(94.0, (larghezza_max - CartaVista.GRANDE.x) / max(1, carte.size() - 1))
-	var totale: float = passo * (carte.size() - 1) + CartaVista.GRANDE.x
-	var x: float = max(x_min, (LARGHEZZA - totale) / 2.0)
+	var spazi: Array = []
+	var totale := 0.0
 	for c in carte:
-		_metti_carta(c, Vector2(x, y), CartaVista.GRANDE)
-		x += passo
+		var w := CartaVista.GRANDE.y if _tappata(c) else CartaVista.GRANDE.x
+		spazi.append(w + 10.0)
+		totale += w + 10.0
+	totale -= 10.0
+	var scala: float = min(1.0, larghezza_max / totale)
+	var x: float = max(x_min, (LARGHEZZA - totale * scala) / 2.0)
+	for i in carte.size():
+		var c: int = carte[i]
+		var dove := Vector2(x, y)
+		if _tappata(c):
+			# La rotazione avviene attorno al centro: si sposta per farla stare nel suo spazio
+			dove += Vector2((CartaVista.GRANDE.y - CartaVista.GRANDE.x) / 2.0, 0)
+		_metti_carta(c, dove, CartaVista.GRANDE)
+		x += spazi[i] * scala
+
+
+func _tappata(id: int) -> bool:
+	return stato.carta(id).get("Tapped") == true
 
 
 func _mano(id: int, _x: float, y: float, sono_io: bool) -> void:
@@ -230,7 +268,8 @@ func _mano(id: int, _x: float, y: float, sono_io: bool) -> void:
 		_metti_carta(c, Vector2(x, y), misura)
 		x += passo
 	if not sono_io:
-		_scrivi("Mano: %d carte" % carte.size(), Vector2(LARGHEZZA / 2 - 40, 56), 12, TESTO_SPENTO)
+		var quante := "1 carta" if carte.size() == 1 else "%d carte" % carte.size()
+		_scrivi("Mano: " + quante, Vector2(LARGHEZZA / 2 + 300, 12), 12, TESTO_SPENTO)
 
 
 func _metti_carta(id: int, dove: Vector2, misura: Vector2) -> void:
@@ -239,11 +278,31 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2) -> void:
 	if s.is_empty():
 		vista = CartaVista.dorso(misura)
 	else:
-		vista = CartaVista.fronte(s, stato.carta(id).get("Tapped") == true, misura)
+		vista = CartaVista.fronte(s, _tappata(id), misura)
 		vista.mouse_filter = Control.MOUSE_FILTER_STOP
 		vista.mouse_entered.connect(_mostra_dettaglio.bind(id))
 		vista.mouse_exited.connect(_nascondi_dettaglio)
 	vista.position = dove
+	var quante: int = _quante.get(id, 1)
+	if quante > 1:
+		# Due dorsi sfalsati dietro la carta danno l'idea del mucchio
+		for k in [2, 1]:
+			var dietro := CartaVista.fronte(s, _tappata(id), misura)
+			dietro.position = dove + Vector2(4 * k, -4 * k)
+			dietro.modulate = Color(0.8, 0.8, 0.8)
+			_livello.add_child(dietro)
+		var etichetta := _testo("×%d" % quante, 14, Color.WHITE)
+		var fondo := Panel.new()
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color("#1b1b1f")
+		st.set_corner_radius_all(10)
+		fondo.add_theme_stylebox_override("panel", st)
+		fondo.size = Vector2(40, 22)
+		fondo.position = Vector2(misura.x / 2 - 20, misura.y / 2 - 11)
+		fondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		etichetta.position = Vector2(6, 1)
+		fondo.add_child(etichetta)
+		vista.add_child(fondo)
 	_livello.add_child(vista)
 
 
@@ -252,14 +311,14 @@ func _fase() -> void:
 	var fase := String(p.get("Phase", "")) if p.get("Phase") != null else ""
 	var di_turno := stato.giocatore(_numero(p.get("PlayerTurn"), -1))
 	var turno := "TURNO %d · %s" % [_numero(p.get("Turn")), _parola(di_turno.get("Name")).to_upper()]
-	_scrivi(turno, Vector2(470, 474), 13, TESTO_SPENTO)
+	_scrivi(turno, Vector2(470, 446), 13, TESTO_SPENTO)
 	if fase != "":
 		var pillola := Panel.new()
 		var s := StyleBoxFlat.new()
 		s.bg_color = ACCENTO
 		s.set_corner_radius_all(14)
 		pillola.add_theme_stylebox_override("panel", s)
-		pillola.position = Vector2(700, 466)
+		pillola.position = Vector2(700, 438)
 		pillola.size = Vector2(270, 30)
 		pillola.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_livello.add_child(pillola)
@@ -292,6 +351,17 @@ func _annuncia_fine() -> void:
 	_livello.add_child(velo)
 	var vincitore: Variant = stato.fine.get("vincitore")
 	var testo := "Partita finita" if vincitore == null else "Vince %s" % String(vincitore)
+	var riquadro := Panel.new()
+	var sr := StyleBoxFlat.new()
+	sr.bg_color = Color("#0f1a14")
+	sr.border_color = ACCENTO
+	sr.set_border_width_all(2)
+	sr.set_corner_radius_all(16)
+	riquadro.add_theme_stylebox_override("panel", sr)
+	riquadro.position = Vector2(420, 380)
+	riquadro.size = Vector2(600, 100)
+	riquadro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_livello.add_child(riquadro)
 	var t := _scrivi(testo, Vector2(0, 400), 48, ACCENTO)
 	t.size = Vector2(LARGHEZZA, 60)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
