@@ -1,0 +1,220 @@
+{
+  "_nota": "Primo applyDelta dopo l'inizio (messaggio 3): nascono partita, giocatori e le carte con il loro stato. Ridotto a partita, giocatori, una carta (id 33) e il suo stato (id 528 = 33 × 16 + 0, faccia normale). Il nome della carta è visibile anche se è nel grimorio: lo stream NON nasconde le informazioni (rischio R1). Qui nascono tutte le 80 carte dei due mazzi; le 14 carte pescate all'inizio vengono poi reinviate come oggetti nuovi (esempio 03, messaggio 8): il client deve trattare un oggetto «nuovo» già noto come una sostituzione completa.",
+  "messaggi": [
+    {
+      "n": 3,
+      "metodo": "applyDelta",
+      "attendeRisposta": false,
+      "argomenti": [
+        {
+          "seq": 1,
+          "nuovi": [
+            {
+              "tipo": "partita",
+              "id": 1,
+              "proprieta": {
+                "Players": [
+                  0,
+                  1
+                ],
+                "GameType": "Constructed",
+                "Title": "Umano vs IA (0-0)",
+                "WinningTeam": -1,
+                "NumGamesInMatch": 3,
+                "PoisonCountersToLose": 10
+              }
+            },
+            {
+              "tipo": "giocatore",
+              "id": 0,
+              "proprieta": {
+                "Name": "Umano",
+                "LobbyPlayerName": "Umano",
+                "SleeveArtOffset": 500,
+                "Opponents": [
+                  1
+                ],
+                "SharedTeam": [
+                  0
+                ],
+                "Life": 20,
+                "MaxHandSize": 7,
+                "MaxLandPlay": 1,
+                "DraftNotes": {},
+                "Flashback": [],
+                "Library": [
+                  6,
+                  7,
+                  1,
+                  14,
+                  15,
+                  17,
+                  2,
+                  20,
+                  33,
+                  29,
+                  30,
+                  16,
+                  38,
+                  9,
+                  10,
+                  25,
+                  27,
+                  37,
+                  23,
+                  31,
+                  40,
+                  18,
+                  24,
+                  32,
+                  28,
+                  21,
+                  36,
+                  12,
+                  39,
+                  13,
+                  26,
+                  19,
+                  35,
+                  22,
+                  34,
+                  11,
+                  8,
+                  3,
+                  4,
+                  5
+                ],
+                "Mana": {}
+              }
+            },
+            {
+              "tipo": "giocatore",
+              "id": 1,
+              "proprieta": {
+                "Name": "IA",
+                "IsAI": true,
+                "LobbyPlayerName": "IA",
+                "SleeveArtOffset": 500,
+                "Opponents": [
+                  0
+                ],
+                "SharedTeam": [
+                  1
+                ],
+                "Life": 20,
+                "MaxHandSize": 7,
+                "MaxLandPlay": 1,
+                "DraftNotes": {},
+                "Flashback": [],
+                "Library": [
+                  72,
+                  57,
+                  66,
+                  48,
+                  42,
+                  76,
+                  52,
+                  67,
+                  47,
+                  45,
+                  77,
+                  80,
+                  75,
+                  69,
+                  78,
+                  50,
+                  51,
+                  61,
+                  70,
+                  63,
+                  64,
+                  65,
+                  55,
+                  41,
+                  68,
+                  71,
+                  49,
+                  74,
+                  62,
+                  73,
+                  59,
+                  60,
+                  53,
+                  43,
+                  56,
+                  54,
+                  44,
+                  58,
+                  79,
+                  46
+                ],
+                "Mana": {}
+              }
+            },
+            {
+              "tipo": "carta",
+              "id": 33,
+              "proprieta": {
+                "Owner": 0,
+                "Controller": 0,
+                "Zone": "Library",
+                "GamePieceType": "CARD",
+                "FacedownImageKey": "t:hidden",
+                "MergedCardsCollection": [],
+                "Sickness": true,
+                "LethalDamage": 1,
+                "DraftAction": [],
+                "ClassLevel": 1,
+                "CurrentState": 0,
+                "Name": "Raging Goblin",
+                "OracleName": "Raging Goblin",
+                "ChangedColorWords": {},
+                "ChangedTypes": {}
+              }
+            },
+            {
+              "tipo": "statoCarta",
+              "id": 528,
+              "proprieta": {
+                "Name": "Raging Goblin",
+                "OracleName": "Raging Goblin",
+                "ImageKey": "c:Raging Goblin|ANB|1",
+                "Colors": "R",
+                "OriginalColors": "R",
+                "Type": {
+                  "classe": "CardType",
+                  "testo": "Creature - Goblin Berserker"
+                },
+                "ManaCost": [
+                  "RED"
+                ],
+                "OriginalManaCost": [
+                  "RED"
+                ],
+                "SetCode": "ANB",
+                "Rarity": "Common",
+                "OracleText": "Haste (This creature can attack and {T} as soon as it comes under your control.)",
+                "Power": 1,
+                "Toughness": 1,
+                "AttractionLights": [],
+                "Keywords": [
+                  {
+                    "tipo": "DefaultKeywordView",
+                    "original": "Haste",
+                    "keyword": "HASTE",
+                    "title": "Haste",
+                    "reminderText": "This creature can attack and {T} as soon as it comes under your control."
+                  }
+                ],
+                "AbilityText": "Haste"
+              }
+            }
+          ],
+          "modificati": [],
+          "eventi": [],
+          "_omessi": "158 altri oggetti nuovi (carte e stati carta) dello stesso tipo"
+        }
+      ]
+    }
+  ]
+}

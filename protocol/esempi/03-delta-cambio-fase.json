@@ -1,0 +1,1579 @@
+{
+  "_nota": "Messaggio 8: mani distribuite, come elenchi di id di carte; si vede anche la mano dell'IA (giocatore 1): lo stream NON nasconde le informazioni (rischio R1). Messaggi 12 e 17: turno, giocatore di turno, fase e priorità, con i relativi eventi.",
+  "messaggi": [
+    {
+      "n": 8,
+      "metodo": "applyDelta",
+      "attendeRisposta": false,
+      "argomenti": [
+        {
+          "seq": 2,
+          "nuovi": [
+            {
+              "tipo": "carta",
+              "id": 72,
+              "proprieta": {
+                "Owner": 1,
+                "Controller": 1,
+                "Zone": "Hand",
+                "GamePieceType": "CARD",
+                "FacedownImageKey": "t:hidden",
+                "MergedCardsCollection": [],
+                "Sickness": true,
+                "LethalDamage": 1,
+                "DraftAction": [],
+                "ClassLevel": 1,
+                "CurrentState": 0,
+                "Name": "Savannah Lions",
+                "OracleName": "Savannah Lions",
+                "ChangedColorWords": {},
+                "ChangedTypes": {}
+              }
+            },
+            {
+              "tipo": "statoCarta",
+              "id": 1152,
+              "proprieta": {
+                "Name": "Savannah Lions",
+                "OracleName": "Savannah Lions",
+                "ImageKey": "c:Savannah Lions|SLZ|1",
+                "Colors": "W",
+                "OriginalColors": "W",
+                "Type": {
+                  "classe": "CardType",
+                  "testo": "Creature - Cat"
+                },
+                "ManaCost": [
+                  "WHITE"
+                ],
+                "OriginalManaCost": [
+                  "WHITE"
+                ],
+                "SetCode": "SLZ",
+                "Rarity": "Common",
+                "Power": 2,
+                "Toughness": 1,
+                "AttractionLights": []
+              }
+            },
+            {
+              "tipo": "carta",
+              "id": 57,
+              "proprieta": {
+                "Owner": 1,
+                "Controller": 1,
+                "Zone": "Hand",
+                "GamePieceType": "CARD",
+                "FacedownImageKey": "t:hidden",
+                "MergedCardsCollection": [],
+                "Sickness": true,
+                "DraftAction": [],
+                "ClassLevel": 1,
+                "CurrentState": 0,
+                "Name": "Plains",
+                "OracleName": "Plains",
+                "ChangedColorWords": {},
+                "ChangedTypes": {}
+              }
+            },
+            {
+              "tipo": "statoCarta",
+              "id": 912,
+              "proprieta": {
+                "Name": "Plains",
+                "OracleName": "Plains",
+                "ImageKey": "c:Plains|MDD|1",
+                "Type": {
+                  "classe": "CardType",
+                  "testo": "Basic Land - Plains"
+                },
+                "SetCode": "MDD",
+                "Rarity": "BasicLand",
+                "OracleText": "({T}: Add {W}.)",
+                "AttractionLights": [],
+                "OrigProduceMana": "W"
+              }
+            },
+            {
+              "tipo": "carta",
+              "id": 66,
+              "proprieta": {
+                "Owner": 1,
+                "Controller": 1,
+                "Zone": "Hand",
+                "GamePieceType": "CARD",
+                "FacedownImageKey": "t:hidden",
+                "MergedCardsCollection": [],
+                "Sickness": true,
+                "LethalDamage": 1,
+                "DraftAction": [],
+                "ClassLevel": 1,
+                "CurrentState": 0,
+                "Name": "Savannah Lions",
+                "OracleName": "Savannah Lions",
+                "ChangedColorWords": {},
+                "ChangedTypes": {}
+              }
+            },
+            {
+              "tipo": "statoCarta",
+              "id": 1056,
+              "proprieta": {
+                "Name": "Savannah Lions",
+                "OracleName": "Savannah Lions",
+                "ImageKey": "c:Savannah Lions|SLZ|1",
+                "Colors": "W",
+                "OriginalColors": "W",
+                "Type": {
+                  "classe": "CardType",
+                  "testo": "Creature - Cat"
+                },
+                "ManaCost": [
+                  "WHITE"
+                ],
+                "OriginalManaCost": [
+                  "WHITE"
+                ],
+                "SetCode": "SLZ",
+                "Rarity": "Common",
+                "Power": 2,
+                "Toughness": 1,
+                "AttractionLights": []
+              }
+            },
+            {
+              "tipo": "carta",
+              "id": 48,
+              "proprieta": {
+                "Owner": 1,
+                "Controller": 1,
+                "Zone": "Hand",
+                "GamePieceType": "CARD",
+                "FacedownImageKey": "t:hidden",
+                "MergedCardsCollection": [],
+                "Sickness": true,
+                "DraftAction": [],
+                "ClassLevel": 1,
+                "CurrentState": 0,
+                "Name": "Plains",
+                "OracleName": "Plains",
+                "ChangedColorWords": {},
+                "ChangedTypes": {}
+              }
+            },
+            {
+              "tipo": "statoCarta",
+              "id": 768,
+              "proprieta": {
+                "Name": "Plains",
+                "OracleName": "Plains",
+                "ImageKey": "c:Plains|MDD|1",
+                "Type": {
+                  "classe": "CardType",
+                  "testo": "Basic Land - Plains"
+                },
+                "SetCode": "MDD",
+                "Rarity": "BasicLand",
+                "OracleText": "({T}: Add {W}.)",
+                "AttractionLights": [],
+                "OrigProduceMana": "W"
+              }
+            },
+            {
+              "tipo": "carta",
+              "id": 42,
+              "proprieta": {
+                "Owner": 1,
+                "Controller": 1,
+                "Zone": "Hand",
+                "GamePieceType": "CARD",
+                "FacedownImageKey": "t:hidden",
+                "MergedCardsCollection": [],
+                "Sickness": true,
+                "DraftAction": [],
+                "ClassLevel": 1,
+                "CurrentState": 0,
+                "Name": "Plains",
+                "OracleName": "Plains",
+                "ChangedColorWords": {},
+                "ChangedTypes": {}
+              }
+            },
+            {
+              "tipo": "statoCarta",
+              "id": 672,
+              "proprieta": {
+                "Name": "Plains",
+                "OracleName": "Plains",
+                "ImageKey": "c:Plains|MDD|1",
+                "Type": {
+                  "classe": "CardType",
+                  "testo": "Basic Land - Plains"
+                },
+                "SetCode": "MDD",
+                "Rarity": "BasicLand",
+                "OracleText": "({T}: Add {W}.)",
+                "AttractionLights": [],
+                "OrigProduceMana": "W"
+              }
+            },
+            {
+              "tipo": "carta",
+              "id": 76,
+              "proprieta": {
+                "Owner": 1,
+                "Controller": 1,
+                "Zone": "Hand",
+                "GamePieceType": "CARD",
+                "FacedownImageKey": "t:hidden",
+                "MergedCardsCollection": [],
+                "Sickness": true,
+                "LethalDamage": 1,
+                "DraftAction": [],
+                "ClassLevel": 1,
+                "CurrentState": 0,
+                "Name": "Savannah Lions",
+                "OracleName": "Savannah Lions",
+                "ChangedColorWords": {},
+                "ChangedTypes": {}
+              }
+            },
+            {
+              "tipo": "statoCarta",
+              "id": 1216,
+              "proprieta": {
+                "Name": "Savannah Lions",
+                "OracleName": "Savannah Lions",
+                "ImageKey": "c:Savannah Lions|SLZ|1",
+                "Colors": "W",
+                "OriginalColors": "W",
+                "Type": {
+                  "classe": "CardType",
+                  "testo": "Creature - Cat"
+                },
+                "ManaCost": [
+                  "WHITE"
+                ],
+                "OriginalManaCost": [
+                  "WHITE"
+                ],
+                "SetCode": "SLZ",
+                "Rarity": "Common",
+                "Power": 2,
+                "Toughness": 1,
+                "AttractionLights": []
+              }
+            },
+            {
+              "tipo": "carta",
+              "id": 52,
+              "proprieta": {
+                "Owner": 1,
+                "Controller": 1,
+                "Zone": "Hand",
+                "GamePieceType": "CARD",
+                "FacedownImageKey": "t:hidden",
+                "MergedCardsCollection": [],
+                "Sickness": true,
+                "DraftAction": [],
+                "ClassLevel": 1,
+                "CurrentState": 0,
+                "Name": "Plains",
+                "OracleName": "Plains",
+                "ChangedColorWords": {},
+                "ChangedTypes": {}
+              }
+            },
+            {
+              "tipo": "statoCarta",
+              "id": 832,
+              "proprieta": {
+                "Name": "Plains",
+                "OracleName": "Plains",
+                "ImageKey": "c:Plains|MDD|1",
+                "Type": {
+                  "classe": "CardType",
+                  "testo": "Basic Land - Plains"
+                },
+                "SetCode": "MDD",
+                "Rarity": "BasicLand",
+                "OracleText": "({T}: Add {W}.)",
+                "AttractionLights": [],
+                "OrigProduceMana": "W"
+              }
+            },
+            {
+              "tipo": "carta",
+              "id": 6,
+              "proprieta": {
+                "Owner": 0,
+                "Controller": 0,
+                "Zone": "Hand",
+                "GamePieceType": "CARD",
+                "FacedownImageKey": "t:hidden",
+                "MergedCardsCollection": [],
+                "Sickness": true,
+                "DraftAction": [],
+                "ClassLevel": 1,
+                "CurrentState": 0,
+                "Name": "Mountain",
+                "OracleName": "Mountain",
+                "ChangedColorWords": {},
+                "ChangedTypes": {}
+              }
+            },
+            {
+              "tipo": "statoCarta",
+              "id": 96,
+              "proprieta": {
+                "Name": "Mountain",
+                "OracleName": "Mountain",
+                "ImageKey": "c:Mountain|MDD|1",
+                "Type": {
+                  "classe": "CardType",
+                  "testo": "Basic Land - Mountain"
+                },
+                "SetCode": "MDD",
+                "Rarity": "BasicLand",
+                "OracleText": "({T}: Add {R}.)",
+                "AttractionLights": [],
+                "OrigProduceMana": "R"
+              }
+            },
+            {
+              "tipo": "carta",
+              "id": 7,
+              "proprieta": {
+                "Owner": 0,
+                "Controller": 0,
+                "Zone": "Hand",
+                "GamePieceType": "CARD",
+                "FacedownImageKey": "t:hidden",
+                "MergedCardsCollection": [],
+                "Sickness": true,
+                "DraftAction": [],
+                "ClassLevel": 1,
+                "CurrentState": 0,
+                "Name": "Mountain",
+                "OracleName": "Mountain",
+                "ChangedColorWords": {},
+                "ChangedTypes": {}
+              }
+            },
+            {
+              "tipo": "statoCarta",
+              "id": 112,
+              "proprieta": {
+                "Name": "Mountain",
+                "OracleName": "Mountain",
+                "ImageKey": "c:Mountain|MDD|1",
+                "Type": {
+                  "classe": "CardType",
+                  "testo": "Basic Land - Mountain"
+                },
+                "SetCode": "MDD",
+                "Rarity": "BasicLand",
+                "OracleText": "({T}: Add {R}.)",
+                "AttractionLights": [],
+                "OrigProduceMana": "R"
+              }
+            },
+            {
+              "tipo": "carta",
+              "id": 1,
+              "proprieta": {
+                "Owner": 0,
+                "Controller": 0,
+                "Zone": "Hand",
+                "GamePieceType": "CARD",
+                "FacedownImageKey": "t:hidden",
+                "MergedCardsCollection": [],
+                "Sickness": true,
+                "DraftAction": [],
+                "ClassLevel": 1,
+                "CurrentState": 0,
+                "Name": "Mountain",
+                "OracleName": "Mountain",
+                "ChangedColorWords": {},
+                "ChangedTypes": {}
+              }
+            },
+            {
+              "tipo": "statoCarta",
+              "id": 16,
+              "proprieta": {
+                "Name": "Mountain",
+                "OracleName": "Mountain",
+                "ImageKey": "c:Mountain|MDD|1",
+                "Type": {
+                  "classe": "CardType",
+                  "testo": "Basic Land - Mountain"
+                },
+                "SetCode": "MDD",
+                "Rarity": "BasicLand",
+                "OracleText": "({T}: Add {R}.)",
+                "AttractionLights": [],
+                "OrigProduceMana": "R"
+              }
+            },
+            {
+              "tipo": "carta",
+              "id": 14,
+              "proprieta": {
+                "Owner": 0,
+                "Controller": 0,
+                "Zone": "Hand",
+                "GamePieceType": "CARD",
+                "FacedownImageKey": "t:hidden",
+                "MergedCardsCollection": [],
+                "Sickness": true,
+                "DraftAction": [],
+                "ClassLevel": 1,
+                "CurrentState": 0,
+                "Name": "Mountain",
+                "OracleName": "Mountain",
+                "ChangedColorWords": {},
+                "ChangedTypes": {}
+              }
+            },
+            {
+              "tipo": "statoCarta",
+              "id": 224,
+              "proprieta": {
+                "Name": "Mountain",
+                "OracleName": "Mountain",
+                "ImageKey": "c:Mountain|MDD|1",
+                "Type": {
+                  "classe": "CardType",
+                  "testo": "Basic Land - Mountain"
+                },
+                "SetCode": "MDD",
+                "Rarity": "BasicLand",
+                "OracleText": "({T}: Add {R}.)",
+                "AttractionLights": [],
+                "OrigProduceMana": "R"
+              }
+            },
+            {
+              "tipo": "carta",
+              "id": 15,
+              "proprieta": {
+                "Owner": 0,
+                "Controller": 0,
+                "Zone": "Hand",
+                "GamePieceType": "CARD",
+                "FacedownImageKey": "t:hidden",
+                "MergedCardsCollection": [],
+                "Sickness": true,
+                "DraftAction": [],
+                "ClassLevel": 1,
+                "CurrentState": 0,
+                "Name": "Mountain",
+                "OracleName": "Mountain",
+                "ChangedColorWords": {},
+                "ChangedTypes": {}
+              }
+            },
+            {
+              "tipo": "statoCarta",
+              "id": 240,
+              "proprieta": {
+                "Name": "Mountain",
+                "OracleName": "Mountain",
+                "ImageKey": "c:Mountain|MDD|1",
+                "Type": {
+                  "classe": "CardType",
+                  "testo": "Basic Land - Mountain"
+                },
+                "SetCode": "MDD",
+                "Rarity": "BasicLand",
+                "OracleText": "({T}: Add {R}.)",
+                "AttractionLights": [],
+                "OrigProduceMana": "R"
+              }
+            },
+            {
+              "tipo": "carta",
+              "id": 17,
+              "proprieta": {
+                "Owner": 0,
+                "Controller": 0,
+                "Zone": "Hand",
+                "GamePieceType": "CARD",
+                "FacedownImageKey": "t:hidden",
+                "MergedCardsCollection": [],
+                "Sickness": true,
+                "DraftAction": [],
+                "ClassLevel": 1,
+                "CurrentState": 0,
+                "Name": "Mountain",
+                "OracleName": "Mountain",
+                "ChangedColorWords": {},
+                "ChangedTypes": {}
+              }
+            },
+            {
+              "tipo": "statoCarta",
+              "id": 272,
+              "proprieta": {
+                "Name": "Mountain",
+                "OracleName": "Mountain",
+                "ImageKey": "c:Mountain|MDD|1",
+                "Type": {
+                  "classe": "CardType",
+                  "testo": "Basic Land - Mountain"
+                },
+                "SetCode": "MDD",
+                "Rarity": "BasicLand",
+                "OracleText": "({T}: Add {R}.)",
+                "AttractionLights": [],
+                "OrigProduceMana": "R"
+              }
+            },
+            {
+              "tipo": "carta",
+              "id": 2,
+              "proprieta": {
+                "Owner": 0,
+                "Controller": 0,
+                "Zone": "Hand",
+                "GamePieceType": "CARD",
+                "FacedownImageKey": "t:hidden",
+                "MergedCardsCollection": [],
+                "Sickness": true,
+                "DraftAction": [],
+                "ClassLevel": 1,
+                "CurrentState": 0,
+                "Name": "Mountain",
+                "OracleName": "Mountain",
+                "ChangedColorWords": {},
+                "ChangedTypes": {}
+              }
+            },
+            {
+              "tipo": "statoCarta",
+              "id": 32,
+              "proprieta": {
+                "Name": "Mountain",
+                "OracleName": "Mountain",
+                "ImageKey": "c:Mountain|MDD|1",
+                "Type": {
+                  "classe": "CardType",
+                  "testo": "Basic Land - Mountain"
+                },
+                "SetCode": "MDD",
+                "Rarity": "BasicLand",
+                "OracleText": "({T}: Add {R}.)",
+                "AttractionLights": [],
+                "OrigProduceMana": "R"
+              }
+            }
+          ],
+          "modificati": [
+            {
+              "tipo": "giocatore",
+              "id": 0,
+              "proprieta": {
+                "Hand": [
+                  6,
+                  7,
+                  1,
+                  14,
+                  15,
+                  17,
+                  2
+                ],
+                "Library": [
+                  20,
+                  33,
+                  29,
+                  30,
+                  16,
+                  38,
+                  9,
+                  10,
+                  25,
+                  27,
+                  37,
+                  23,
+                  31,
+                  40,
+                  18,
+                  24,
+                  32,
+                  28,
+                  21,
+                  36,
+                  12,
+                  39,
+                  13,
+                  26,
+                  19,
+                  35,
+                  22,
+                  34,
+                  11,
+                  8,
+                  3,
+                  4,
+                  5
+                ]
+              }
+            },
+            {
+              "tipo": "giocatore",
+              "id": 1,
+              "proprieta": {
+                "Hand": [
+                  72,
+                  57,
+                  66,
+                  48,
+                  42,
+                  76,
+                  52
+                ],
+                "Library": [
+                  67,
+                  47,
+                  45,
+                  77,
+                  80,
+                  75,
+                  69,
+                  78,
+                  50,
+                  51,
+                  61,
+                  70,
+                  63,
+                  64,
+                  65,
+                  55,
+                  41,
+                  68,
+                  71,
+                  49,
+                  74,
+                  62,
+                  73,
+                  59,
+                  60,
+                  53,
+                  43,
+                  56,
+                  54,
+                  44,
+                  58,
+                  79,
+                  46
+                ]
+              }
+            }
+          ],
+          "eventi": [
+            {
+              "tipo": "GameEventGameStarted",
+              "gameType": "Constructed",
+              "firstTurn": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "players": [
+                {
+                  "rif": "giocatore",
+                  "id": 0
+                },
+                {
+                  "rif": "giocatore",
+                  "id": 1
+                }
+              ]
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Library",
+              "player": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "mode": "Removed",
+              "card": {
+                "rif": "carta",
+                "id": 6
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Hand",
+              "player": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "mode": "Added",
+              "card": {
+                "rif": "carta",
+                "id": 6
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventCardChangeZone",
+              "card": {
+                "rif": "carta",
+                "id": 6
+              },
+              "from": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 0
+                },
+                "zoneType": "Library"
+              },
+              "to": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 0
+                },
+                "zoneType": "Hand"
+              }
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Library",
+              "player": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "mode": "Removed",
+              "card": {
+                "rif": "carta",
+                "id": 7
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Hand",
+              "player": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "mode": "Added",
+              "card": {
+                "rif": "carta",
+                "id": 7
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventCardChangeZone",
+              "card": {
+                "rif": "carta",
+                "id": 7
+              },
+              "from": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 0
+                },
+                "zoneType": "Library"
+              },
+              "to": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 0
+                },
+                "zoneType": "Hand"
+              }
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Library",
+              "player": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "mode": "Removed",
+              "card": {
+                "rif": "carta",
+                "id": 1
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Hand",
+              "player": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "mode": "Added",
+              "card": {
+                "rif": "carta",
+                "id": 1
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventCardChangeZone",
+              "card": {
+                "rif": "carta",
+                "id": 1
+              },
+              "from": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 0
+                },
+                "zoneType": "Library"
+              },
+              "to": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 0
+                },
+                "zoneType": "Hand"
+              }
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Library",
+              "player": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "mode": "Removed",
+              "card": {
+                "rif": "carta",
+                "id": 14
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Hand",
+              "player": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "mode": "Added",
+              "card": {
+                "rif": "carta",
+                "id": 14
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventCardChangeZone",
+              "card": {
+                "rif": "carta",
+                "id": 14
+              },
+              "from": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 0
+                },
+                "zoneType": "Library"
+              },
+              "to": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 0
+                },
+                "zoneType": "Hand"
+              }
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Library",
+              "player": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "mode": "Removed",
+              "card": {
+                "rif": "carta",
+                "id": 15
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Hand",
+              "player": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "mode": "Added",
+              "card": {
+                "rif": "carta",
+                "id": 15
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventCardChangeZone",
+              "card": {
+                "rif": "carta",
+                "id": 15
+              },
+              "from": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 0
+                },
+                "zoneType": "Library"
+              },
+              "to": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 0
+                },
+                "zoneType": "Hand"
+              }
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Library",
+              "player": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "mode": "Removed",
+              "card": {
+                "rif": "carta",
+                "id": 17
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Hand",
+              "player": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "mode": "Added",
+              "card": {
+                "rif": "carta",
+                "id": 17
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventCardChangeZone",
+              "card": {
+                "rif": "carta",
+                "id": 17
+              },
+              "from": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 0
+                },
+                "zoneType": "Library"
+              },
+              "to": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 0
+                },
+                "zoneType": "Hand"
+              }
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Library",
+              "player": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "mode": "Removed",
+              "card": {
+                "rif": "carta",
+                "id": 2
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Hand",
+              "player": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "mode": "Added",
+              "card": {
+                "rif": "carta",
+                "id": 2
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventCardChangeZone",
+              "card": {
+                "rif": "carta",
+                "id": 2
+              },
+              "from": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 0
+                },
+                "zoneType": "Library"
+              },
+              "to": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 0
+                },
+                "zoneType": "Hand"
+              }
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Library",
+              "player": {
+                "rif": "giocatore",
+                "id": 1
+              },
+              "mode": "Removed",
+              "card": {
+                "rif": "carta",
+                "id": 72
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Hand",
+              "player": {
+                "rif": "giocatore",
+                "id": 1
+              },
+              "mode": "Added",
+              "card": {
+                "rif": "carta",
+                "id": 72
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventCardChangeZone",
+              "card": {
+                "rif": "carta",
+                "id": 72
+              },
+              "from": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 1
+                },
+                "zoneType": "Library"
+              },
+              "to": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 1
+                },
+                "zoneType": "Hand"
+              }
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Library",
+              "player": {
+                "rif": "giocatore",
+                "id": 1
+              },
+              "mode": "Removed",
+              "card": {
+                "rif": "carta",
+                "id": 57
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Hand",
+              "player": {
+                "rif": "giocatore",
+                "id": 1
+              },
+              "mode": "Added",
+              "card": {
+                "rif": "carta",
+                "id": 57
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventCardChangeZone",
+              "card": {
+                "rif": "carta",
+                "id": 57
+              },
+              "from": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 1
+                },
+                "zoneType": "Library"
+              },
+              "to": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 1
+                },
+                "zoneType": "Hand"
+              }
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Library",
+              "player": {
+                "rif": "giocatore",
+                "id": 1
+              },
+              "mode": "Removed",
+              "card": {
+                "rif": "carta",
+                "id": 66
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Hand",
+              "player": {
+                "rif": "giocatore",
+                "id": 1
+              },
+              "mode": "Added",
+              "card": {
+                "rif": "carta",
+                "id": 66
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventCardChangeZone",
+              "card": {
+                "rif": "carta",
+                "id": 66
+              },
+              "from": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 1
+                },
+                "zoneType": "Library"
+              },
+              "to": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 1
+                },
+                "zoneType": "Hand"
+              }
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Library",
+              "player": {
+                "rif": "giocatore",
+                "id": 1
+              },
+              "mode": "Removed",
+              "card": {
+                "rif": "carta",
+                "id": 48
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Hand",
+              "player": {
+                "rif": "giocatore",
+                "id": 1
+              },
+              "mode": "Added",
+              "card": {
+                "rif": "carta",
+                "id": 48
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventCardChangeZone",
+              "card": {
+                "rif": "carta",
+                "id": 48
+              },
+              "from": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 1
+                },
+                "zoneType": "Library"
+              },
+              "to": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 1
+                },
+                "zoneType": "Hand"
+              }
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Library",
+              "player": {
+                "rif": "giocatore",
+                "id": 1
+              },
+              "mode": "Removed",
+              "card": {
+                "rif": "carta",
+                "id": 42
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Hand",
+              "player": {
+                "rif": "giocatore",
+                "id": 1
+              },
+              "mode": "Added",
+              "card": {
+                "rif": "carta",
+                "id": 42
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventCardChangeZone",
+              "card": {
+                "rif": "carta",
+                "id": 42
+              },
+              "from": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 1
+                },
+                "zoneType": "Library"
+              },
+              "to": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 1
+                },
+                "zoneType": "Hand"
+              }
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Library",
+              "player": {
+                "rif": "giocatore",
+                "id": 1
+              },
+              "mode": "Removed",
+              "card": {
+                "rif": "carta",
+                "id": 76
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Hand",
+              "player": {
+                "rif": "giocatore",
+                "id": 1
+              },
+              "mode": "Added",
+              "card": {
+                "rif": "carta",
+                "id": 76
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventCardChangeZone",
+              "card": {
+                "rif": "carta",
+                "id": 76
+              },
+              "from": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 1
+                },
+                "zoneType": "Library"
+              },
+              "to": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 1
+                },
+                "zoneType": "Hand"
+              }
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Library",
+              "player": {
+                "rif": "giocatore",
+                "id": 1
+              },
+              "mode": "Removed",
+              "card": {
+                "rif": "carta",
+                "id": 52
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventZone",
+              "zoneType": "Hand",
+              "player": {
+                "rif": "giocatore",
+                "id": 1
+              },
+              "mode": "Added",
+              "card": {
+                "rif": "carta",
+                "id": 52
+              },
+              "sa": null
+            },
+            {
+              "tipo": "GameEventCardChangeZone",
+              "card": {
+                "rif": "carta",
+                "id": 52
+              },
+              "from": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 1
+                },
+                "zoneType": "Library"
+              },
+              "to": {
+                "tipo": "ZoneView",
+                "player": {
+                  "rif": "giocatore",
+                  "id": 1
+                },
+                "zoneType": "Hand"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 12,
+      "metodo": "applyDelta",
+      "attendeRisposta": false,
+      "argomenti": [
+        {
+          "seq": 3,
+          "nuovi": [],
+          "modificati": [
+            {
+              "tipo": "giocatore",
+              "id": 0,
+              "proprieta": {
+                "HasPriority": true
+              }
+            },
+            {
+              "tipo": "partita",
+              "id": 1,
+              "proprieta": {
+                "Turn": 1,
+                "PlayerTurn": 0,
+                "Phase": "UPKEEP"
+              }
+            },
+            {
+              "tipo": "giocatore",
+              "id": 1,
+              "proprieta": {
+                "HasPriority": null
+              }
+            }
+          ],
+          "eventi": [
+            {
+              "tipo": "GameEventAddLog",
+              "type": "MULLIGAN",
+              "message": "Umano has kept a hand of 7 cards",
+              "sourceCard": null
+            },
+            {
+              "tipo": "GameEventAddLog",
+              "type": "MULLIGAN",
+              "message": "IA has kept a hand of 7 cards",
+              "sourceCard": null
+            },
+            {
+              "tipo": "GameEventTurnBegan",
+              "turnOwner": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "turnNumber": 1
+            },
+            {
+              "tipo": "GameEventTurnPhase",
+              "playerTurn": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "phase": "UNTAP",
+              "phaseDesc": ""
+            },
+            {
+              "tipo": "GameEventTurnPhase",
+              "playerTurn": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "phase": "UPKEEP",
+              "phaseDesc": ""
+            },
+            {
+              "tipo": "GameEventPlayerPriority",
+              "turn": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "phase": "UPKEEP",
+              "priority": {
+                "rif": "giocatore",
+                "id": 0
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 17,
+      "metodo": "applyDelta",
+      "attendeRisposta": false,
+      "argomenti": [
+        {
+          "seq": 4,
+          "nuovi": [],
+          "modificati": [
+            {
+              "tipo": "giocatore",
+              "id": 0,
+              "proprieta": {
+                "MindSlaveMaster": null,
+                "HasPriority": true
+              }
+            },
+            {
+              "tipo": "partita",
+              "id": 1,
+              "proprieta": {
+                "Phase": "MAIN1"
+              }
+            },
+            {
+              "tipo": "giocatore",
+              "id": 1,
+              "proprieta": {
+                "HasPriority": null
+              }
+            }
+          ],
+          "eventi": [
+            {
+              "tipo": "GameEventPlayerPriority",
+              "turn": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "phase": "UPKEEP",
+              "priority": {
+                "rif": "giocatore",
+                "id": 1
+              }
+            },
+            {
+              "tipo": "GameEventTurnPhase",
+              "playerTurn": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "phase": "DRAW",
+              "phaseDesc": ""
+            },
+            {
+              "tipo": "GameEventTurnPhase",
+              "playerTurn": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "phase": "MAIN1",
+              "phaseDesc": ""
+            },
+            {
+              "tipo": "GameEventPlayerPriority",
+              "turn": {
+                "rif": "giocatore",
+                "id": 0
+              },
+              "phase": "MAIN1",
+              "priority": {
+                "rif": "giocatore",
+                "id": 0
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

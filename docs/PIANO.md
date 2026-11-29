@@ -44,7 +44,7 @@ Ogni riga è chiusa. Si riapre solo con un motivo nuovo, scritto qui.
 | Decisione | Scelta | Motivo | Alternativa scartata |
 | --- | --- | --- | --- |
 | Motore grafico | Godot 4, linguaggio GDScript | Nato per giochi 2D/3D animati, open source, sintassi vicina a Python, importa modelli da Blender | Python (pygame, Panda3D): troppo debole per la grafica voluta |
-| Collegamento al motore | Ponte Java che implementa `IGuiGame` e parla JSON via WebSocket | `IGuiGame` è il punto di contatto già usato dalle due interfacce di Forge | Modificare la UI Swing; client in un altro linguaggio senza ponte |
+| Collegamento al motore | Ponte Java che usa `ProtocolGuiGame` di Forge con un proprio `IRemote` e parla JSON via WebSocket (deciso con la Fase 1, `docs/IGUIGAME.md`) | Forge trasforma già ogni chiamata di `IGuiGame` in messaggi e aggiornamenti incrementali; il ponte deve solo trasportarli | Implementare a mano i 93 metodi di `IGuiGame`; modificare la UI Swing |
 | Codice di Forge | Mai modificato; collegato come submodule Git in `forge/` | Gli aggiornamenti (carte, espansioni, regole) entrano senza conflitti | Copia staccata e modificata: resta indietro in pochi mesi |
 | Repository | `imhalo733-a11y/FRG_ENHANCED`, nuovo e indipendente, privato | Progetto separato; un'eventuale collaborazione con Forge si valuta dopo | Fork del repo Card-Forge |
 | Formato di riferimento | Commander a 4 giocatori per il design del layout | È il formato giocato dal responsabile; un layout a 4 si riduce a 2, il contrario si rompe | Partire dal layout 1 contro 1 |
@@ -66,16 +66,16 @@ Tre pezzi in due processi: Forge e il ponte girano insieme in Java, il client Go
 └──────────────────────────────────────────────┘                 └───────────────────────┘
 ```
 
-Flusso di una richiesta:
+Flusso di una richiesta (dettagli e prove in `docs/IGUIGAME.md`):
 
-1. Forge gioca la partita e, quando serve l'interfaccia, chiama un metodo di `IGuiGame` (aggiornare lo stato, chiedere un bersaglio, far scegliere i bloccanti).
-2. Il ponte implementa `IGuiGame`: traduce la chiamata in un messaggio JSON e lo invia al client.
-3. Se il motore aspetta una risposta, il ponte lo tiene in attesa finché il client non risponde. Come lo fanno le interfacce esistenti si verifica nella Fase 1.
-4. Il client mostra la richiesta sul tavolo, raccoglie la scelta e la rimanda in JSON; il ponte la converte nella risposta Java attesa da Forge.
+1. Forge gioca la partita e, quando serve l'interfaccia, chiama un metodo di `IGuiGame`.
+2. `ProtocolGuiGame` di Forge trasforma la chiamata in un messaggio (stato come oggetti con proprietà, aggiornamenti incrementali, eventi di gioco, prompt, richieste) e lo consegna al nostro `IRemote`.
+3. Il ponte filtra le informazioni nascoste, converte in JSON (`protocol/`) e invia al client.
+4. Per i prompt il giocatore agisce sul tavolo e il client manda un comando (`IGameController`: `selectCard`, `selectButtonOk`...). Per le richieste bloccanti il motore resta fermo finché il client risponde a quel messaggio.
 
 **Principio chiave:** il client non conosce le regole di Magic. Mostra solo lo stato e le opzioni valide che il motore gli manda, e non decide mai cosa è legale.
 
-Riferimenti nel codice di Forge: `forge-gui/src/main/java/forge/gui/interfaces/IGuiGame.java` (circa 76 metodi), `forge-gui/src/main/java/forge/gamemodes/match/AbstractGuiGame.java`, le viste in `forge-game` (`GameView`, `PlayerView`, `CardView`, `StackItemView`, `CombatView`). Il ponte dipende dai moduli `forge-core`, `forge-game`, `forge-ai`, `forge-gui`.
+Riferimenti nel codice di Forge: `forge-gui/src/main/java/forge/gui/interfaces/IGuiGame.java` (93 metodi, di cui 41 viaggiano come messaggi), `forge-gui/src/main/java/forge/gamemodes/net/ProtocolGuiGame.java`, `IRemote.java`, `ProtocolMethod.java`, le viste in `forge-game` (`GameView`, `PlayerView`, `CardView`, `StackItemView`, `CombatView`). Il ponte dipende dai moduli `forge-core`, `forge-game`, `forge-ai`, `forge-gui`.
 
 ## 5. Struttura del repository
 
@@ -100,7 +100,8 @@ Ogni fase ha un criterio di riuscita verificabile. Non si passa alla successiva 
 0. **Ambiente e compilazione.** Forge compilato da sorgente sul PC del responsabile (fatto il 29/11/2026, BUILD SUCCESS) e nell'ambiente cloud; repository impostato con submodule e CI.
 1. **Studio del punto di contatto.** Leggere `IGuiGame`, `AbstractGuiGame` e le due implementazioni esistenti (Swing e libGDX). Produrre in `docs/` l'elenco dei metodi, divisi in: aggiornamenti di stato, richieste al giocatore, notifiche; per ciascuno cosa chiede il motore e cosa deve rispondere l'interfaccia. Prima bozza del protocollo in `protocol/`.
    - *Riuscita:* per ogni metodo è documentato il comportamento atteso, con riferimento al codice.
-2. **Ponte in sola lettura.** Il ponte avvia una partita IA contro IA e invia lo stato in JSON su WebSocket. Un client di prova a riga di comando lo stampa.
+   - *Chiusa il 29/11/2026:* `docs/IGUIGAME.md`, `protocol/README.md`, esempi reali in `protocol/esempi/`.
+2. **Ponte in sola lettura.** Il ponte avvia una partita IA contro IA e invia lo stato in JSON su WebSocket. Un client di prova a riga di comando lo stampa. Include fin da subito il filtro delle informazioni nascoste e risolve i rischi R4 e R5 di `docs/IGUIGAME.md`.
    - *Riuscita:* una partita completa scorre dall'inizio al vincitore, senza errori, in automatico nella CI. **Se questa fase fallisce, il progetto si ferma e si ripensa.**
 3. **Client Godot spettatore.** Godot si collega al ponte e disegna il tavolo 1 contro 1 della partita IA contro IA: carte in mano, sul campo, vita, fase del turno.
    - *Riuscita:* si segue una partita intera guardando solo il client Godot sul PC del responsabile.

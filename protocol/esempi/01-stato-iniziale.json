@@ -1,0 +1,77 @@
+{
+  "_nota": "setGameView (stato completo, a partita non ancora iniziata: solo partita e giocatori) e openView (i giocatori controllati da questo client). Registrati dalla sonda il 29/11/2026 su Forge 34fa21c.",
+  "messaggi": [
+    {
+      "n": 1,
+      "metodo": "setGameView",
+      "attendeRisposta": false,
+      "stato": {
+        "oggetti": [
+          {
+            "tipo": "partita",
+            "id": 1,
+            "proprieta": {
+              "Players": [
+                {
+                  "rif": "giocatore",
+                  "id": 0
+                },
+                {
+                  "rif": "giocatore",
+                  "id": 1
+                }
+              ],
+              "GameType": "Constructed",
+              "Title": "Umano vs IA (0-0)",
+              "WinningTeam": -1,
+              "NumGamesInMatch": 3,
+              "PoisonCountersToLose": 10
+            }
+          },
+          {
+            "tipo": "giocatore",
+            "id": 0,
+            "proprieta": {
+              "Name": "Umano",
+              "LobbyPlayerName": "Umano",
+              "SleeveArtOffset": 500,
+              "Life": 20,
+              "MaxHandSize": 7,
+              "MaxLandPlay": 1,
+              "DraftNotes": {},
+              "Mana": {}
+            }
+          },
+          {
+            "tipo": "giocatore",
+            "id": 1,
+            "proprieta": {
+              "Name": "IA",
+              "IsAI": true,
+              "LobbyPlayerName": "IA",
+              "SleeveArtOffset": 500,
+              "Life": 20,
+              "MaxHandSize": 7,
+              "MaxLandPlay": 1,
+              "DraftNotes": {},
+              "Mana": {}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "n": 2,
+      "metodo": "openView",
+      "attendeRisposta": false,
+      "argomenti": [
+        [
+          {
+            "rif": "giocatore",
+            "id": 0
+          }
+        ]
+      ]
+    }
+  ]
+}
