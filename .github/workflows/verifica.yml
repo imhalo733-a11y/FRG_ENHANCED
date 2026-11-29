@@ -1,0 +1,41 @@
+name: Verifica
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: verifica-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verifica:
+    name: Verifica
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout con submodule di Forge
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: JDK 17 con cache Maven
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: forge/**/pom.xml
+
+      - name: Controllo che forge/ non contenga modifiche locali
+        run: |
+          test -z "$(git -C forge status --porcelain)"
+
+      - name: Compilazione dei moduli di Forge usati dal ponte
+        working-directory: forge
+        run: mvn -B -pl forge-gui -am install -DskipTests

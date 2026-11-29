@@ -1,0 +1,146 @@
+# Piano di progetto — FRG_ENHANCED
+
+> Fonte di verità su obiettivo, ambito, architettura e fasi. Approvato dal responsabile il 29/11/2026.
+> Ogni assistente IA lo legge prima di proporre o scrivere codice. Quando una decisione cambia, si aggiorna prima questo documento e poi il codice.
+
+## 1. Visione e obiettivo
+
+Un client desktop nuovo per Forge, fatto in Godot, che renda **immediato** giocare a Magic contro l'IA, a partire dal formato Commander. Il motore di regole resta quello di Forge, intatto.
+
+**Criterio guida per ogni scelta:** un giocatore che conosce le regole base, magari alle prime armi con un mazzo Commander, apre il programma e capisce da solo cosa sta succedendo e cosa può fare. Se una schermata richiede di leggere un manuale o di decifrare sigle, è sbagliata.
+
+**Riferimento di qualità:** la chiarezza e la fluidità dei migliori client di carte digitali (tavolo pulito, carte trascinabili, animazioni brevi e leggibili). È un livello da puntare, non un prodotto da copiare.
+
+**Problemi concreti del client Swing di Forge che il progetto deve risolvere** (osservati il 29/11/2026 su Forge 2.0.16):
+
+- fasi del turno mostrate come sigle incomprensibili (`UP DR M1 BC DA DB FS CD EC M2 ET CL`)
+- spazio sprecato: pannelli vuoti, registro enorme con due righe, aree nere sul campo
+- pulsanti OK e Fine turno lontani dalla mano e dal campo
+- contatori delle zone come icone senza nome
+- vita dell'avversario poco visibile, pur essendo l'informazione più importante
+- barra di icone senza etichette
+- impostazioni in un'unica lista infinita, senza gruppi né ricerca
+- musica a volume alto al primo avvio
+- installazione macchinosa: Java da installare a parte, nessuna icona creata
+
+## 2. Ambito
+
+Il progetto riguarda solo l'interfaccia. Tutto ciò che è regole di gioco resta a Forge.
+
+| Dentro | Fuori (per ora) | Fuori (sempre) |
+| --- | --- | --- |
+| Partita contro l'IA, offline | Gioco online tra amici (ultima fase) | Modifiche al motore di regole |
+| Layout pensato per 4 giocatori (Commander) | Deck editor completo | Scrittura degli script delle carte |
+| Primo prototipo 1 contro 1 | Modalità Adventure, Quest, Draft | Vendita, pubblicità, donazioni |
+| Ponte Java tra Forge e il client | Installer con Java incluso | Grafica, suoni o layout copiati da prodotti commerciali |
+| Client Godot per Windows | Altri sistemi operativi | |
+
+Una funzione non elencata nella colonna «Dentro» non si implementa senza aggiornare prima questa tabella.
+
+## 3. Decisioni già prese
+
+Ogni riga è chiusa. Si riapre solo con un motivo nuovo, scritto qui.
+
+| Decisione | Scelta | Motivo | Alternativa scartata |
+| --- | --- | --- | --- |
+| Motore grafico | Godot 4, linguaggio GDScript | Nato per giochi 2D/3D animati, open source, sintassi vicina a Python, importa modelli da Blender | Python (pygame, Panda3D): troppo debole per la grafica voluta |
+| Collegamento al motore | Ponte Java che implementa `IGuiGame` e parla JSON via WebSocket | `IGuiGame` è il punto di contatto già usato dalle due interfacce di Forge | Modificare la UI Swing; client in un altro linguaggio senza ponte |
+| Codice di Forge | Mai modificato; collegato come submodule Git in `forge/` | Gli aggiornamenti (carte, espansioni, regole) entrano senza conflitti | Copia staccata e modificata: resta indietro in pochi mesi |
+| Repository | `imhalo733-a11y/FRG_ENHANCED`, nuovo e indipendente, privato | Progetto separato; un'eventuale collaborazione con Forge si valuta dopo | Fork del repo Card-Forge |
+| Formato di riferimento | Commander a 4 giocatori per il design del layout | È il formato giocato dal responsabile; un layout a 4 si riduce a 2, il contrario si rompe | Partire dal layout 1 contro 1 |
+| Primo prototipo | 1 contro 1 contro l'IA | Bug trovati in minuti invece che in ore di partita | Prototipo subito a 4 giocatori |
+| Ordine di lavoro | Prima il ponte (parte invisibile), poi il client | Senza ponte il client non gioca; il ponte ha un criterio di riuscita oggettivo | Grafica su dati finti per prima |
+| Sviluppo | Codice delegato a Claude con pipeline autonoma (`docs/PIPELINE_SVILUPPO.md`) | Il responsabile dà direzione e verifica i risultati | Sviluppo manuale |
+| Online | Ultima fase | Già abbastanza ambizioso così | Online dall'inizio |
+| Licenza | GPL-3.0 per tutto il repository, come Forge | Volontà del responsabile di restare in linea con i creatori; il ponte vive dentro Forge e deve esserlo | Licenza proprietaria come Cardalyst |
+
+## 4. Architettura
+
+Tre pezzi in due processi: Forge e il ponte girano insieme in Java, il client Godot è un programma a parte che parla solo via WebSocket su localhost.
+
+```
+┌──────────── Stesso processo Java ────────────┐                 ┌── Processo separato ──┐
+│  Forge (submodule)  ──chiama──▶  Ponte Java  │ ──JSON/WS──▶    │     Client Godot      │
+│  regole, carte, IA  ◀─risposte─  IGuiGame    │ ◀──scelte───    │ disegna, raccoglie    │
+│  mai modificato                  JSON, WS    │                 │ le scelte             │
+└──────────────────────────────────────────────┘                 └───────────────────────┘
+```
+
+Flusso di una richiesta:
+
+1. Forge gioca la partita e, quando serve l'interfaccia, chiama un metodo di `IGuiGame` (aggiornare lo stato, chiedere un bersaglio, far scegliere i bloccanti).
+2. Il ponte implementa `IGuiGame`: traduce la chiamata in un messaggio JSON e lo invia al client.
+3. Se il motore aspetta una risposta, il ponte lo tiene in attesa finché il client non risponde. Come lo fanno le interfacce esistenti si verifica nella Fase 1.
+4. Il client mostra la richiesta sul tavolo, raccoglie la scelta e la rimanda in JSON; il ponte la converte nella risposta Java attesa da Forge.
+
+**Principio chiave:** il client non conosce le regole di Magic. Mostra solo lo stato e le opzioni valide che il motore gli manda, e non decide mai cosa è legale.
+
+Riferimenti nel codice di Forge: `forge-gui/src/main/java/forge/gui/interfaces/IGuiGame.java` (circa 76 metodi), `forge-gui/src/main/java/forge/gamemodes/match/AbstractGuiGame.java`, le viste in `forge-game` (`GameView`, `PlayerView`, `CardView`, `StackItemView`, `CombatView`). Il ponte dipende dai moduli `forge-core`, `forge-game`, `forge-ai`, `forge-gui`.
+
+## 5. Struttura del repository
+
+```
+FRG_ENHANCED/
+├── forge/            ← submodule di Card-Forge/forge (SOLA LETTURA)
+├── bridge/           ← ponte Java (Maven), dipende dai moduli di forge/   [Fase 2]
+├── client/           ← progetto Godot                                     [Fase 3]
+├── protocol/         ← descrizione dei messaggi JSON, condivisa           [Fase 1-2]
+├── docs/             ← piano, stato, pipeline, decisioni, mockup
+├── .github/          ← modelli di Issue e PR, workflow CI
+├── EMERGENCY.md, AGENTS.md, CLAUDE.md
+├── VERSION, CHANGELOG.md
+├── LICENSE           ← GPL-3.0
+└── README.md
+```
+
+## 6. Fasi di lavoro
+
+Ogni fase ha un criterio di riuscita verificabile. Non si passa alla successiva finché il criterio non è dimostrato con una prova reale.
+
+0. **Ambiente e compilazione.** Forge compilato da sorgente sul PC del responsabile (fatto il 29/11/2026, BUILD SUCCESS) e nell'ambiente cloud; repository impostato con submodule e CI.
+1. **Studio del punto di contatto.** Leggere `IGuiGame`, `AbstractGuiGame` e le due implementazioni esistenti (Swing e libGDX). Produrre in `docs/` l'elenco dei metodi, divisi in: aggiornamenti di stato, richieste al giocatore, notifiche; per ciascuno cosa chiede il motore e cosa deve rispondere l'interfaccia. Prima bozza del protocollo in `protocol/`.
+   - *Riuscita:* per ogni metodo è documentato il comportamento atteso, con riferimento al codice.
+2. **Ponte in sola lettura.** Il ponte avvia una partita IA contro IA e invia lo stato in JSON su WebSocket. Un client di prova a riga di comando lo stampa.
+   - *Riuscita:* una partita completa scorre dall'inizio al vincitore, senza errori, in automatico nella CI. **Se questa fase fallisce, il progetto si ferma e si ripensa.**
+3. **Client Godot spettatore.** Godot si collega al ponte e disegna il tavolo 1 contro 1 della partita IA contro IA: carte in mano, sul campo, vita, fase del turno.
+   - *Riuscita:* si segue una partita intera guardando solo il client Godot sul PC del responsabile.
+4. **Interazioni base.** Umano contro IA, 1 contro 1: giocare una terra, lanciare una magia, pagare il mana, attaccare, bloccare, passare il turno.
+   - *Riuscita:* una partita con due mazzi semplici si gioca dall'inizio alla fine solo dal client Godot.
+5. **Interazioni complete.** Bersagli, scelte modali, pila, trigger multipli, scelte di carte, mulligan.
+   - *Riuscita:* un mazzo Commander precostruito si gioca senza mai dover tornare al client Swing.
+6. **Commander a 4.** Il layout passa a quattro giocatori, come previsto dal design.
+   - *Riuscita:* partita Commander a 4 contro tre IA, leggibile senza aiuti.
+7. **Rifinitura.** Animazioni, effetti, suoni, schermate fuori dalla partita, installer.
+8. **Online.** Gioco in rete tra amici.
+
+## 7. Principi di design dell'interfaccia
+
+- **Gerarchia:** vita, turno attivo e fase corrente si vedono sempre, grandi. Il resto può essere più piccolo o a richiesta.
+- **Parole, non sigle:** le fasi hanno nomi («Combattimento», non «DA»). Le icone hanno sempre un'etichetta o un suggerimento al passaggio del mouse.
+- **I comandi stanno dove guarda il giocatore:** il pulsante per passare o confermare vicino alla mano e al campo.
+- **Il tavolo spiega cosa si può fare:** carte giocabili evidenziate; bersagli validi illuminati durante la scelta.
+- **Il motore chiede, l'interfaccia mostra:** ogni richiesta del motore diventa un'interazione sul tavolo, non una finestra con un elenco, quando possibile.
+- **Spazio per 4:** il layout nasce per Commander a quattro; in 1 contro 1 gli spazi si riducono, non si riorganizzano.
+- **Animazioni brevi e utili:** servono a far capire cosa è successo, mai solo a decorare. Disattivabili.
+- **Audio con giudizio:** volume moderato al primo avvio, regolabile subito.
+- **Impostazioni:** poche, divise per gruppi, con ricerca.
+
+Prima di ogni schermata nuova: un mockup in `docs/`, approvato dal responsabile, poi il codice.
+
+## 8. Rischi e vincoli legali
+
+| Rischio | Effetto | Contromisura |
+| --- | --- | --- |
+| Logica di gioco nascosta nella UI Swing invece che nello strato condiviso | Il ponte non basta | Individuarla nella Fase 1; riscriverla nel ponte, mai modificare Forge |
+| `IGuiGame` cambia in un aggiornamento di Forge | Il ponte non compila | Errore esplicito, si adatta il ponte; aggiornare Forge spesso, a piccoli passi |
+| Interazioni rare di Magic (pila, modali, trigger) | Client incompleto per mesi | Fasi 4 e 5 separate |
+| Ambizione grafica alta per un progetto personale | Abbandono a metà | Criteri di riuscita per fase; rifinitura per ultima |
+| Attenzione di Wizards of the Coast | Richiesta di chiusura | Vincoli qui sotto, sempre rispettati |
+
+**Vincoli legali** (quadro generale, non consulenza legale):
+
+- Forge e questo progetto sono GPL-3.0: mantenere licenza e note di copyright, indicare le modifiche, fornire il sorgente a chiunque riceva una versione compilata (anche gli amici del responsabile).
+- Magic, nomi, testi e illustrazioni delle carte appartengono a Wizards of the Coast. Il progetto è gratuito e non commerciale: niente vendita, pubblicità o donazioni.
+- Niente «Magic», «MTG» o nomi di prodotti Wizards nel nome o nel logo. Nessun asset, suono o layout copiato da prodotti commerciali.
+- Dichiararsi progetto non ufficiale, non affiliato né a Wizards of the Coast né al team di Forge.
+- Le immagini delle carte si scaricano come fa già Forge; non si includono nel repository.
