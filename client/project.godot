@@ -8,7 +8,7 @@ config_version=5
 config/name="FRG_ENHANCED"
 config/description="Client grafico non ufficiale per Forge"
 run/main_scene="res://scene/tavolo.tscn"
-config/features=PackedStringArray("4.4", "GL Compatibility")
+config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [display]
 

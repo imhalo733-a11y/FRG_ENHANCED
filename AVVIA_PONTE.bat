@@ -31,15 +31,17 @@ if not defined JAVA_HOME (
 :java_trovato
 echo Java: %JAVA_HOME%
 
-rem --- 2. Maven: quello incluso in IntelliJ IDEA, oppure uno installato -------
+rem --- 2. Maven: quello incluso in IntelliJ IDEA, uno installato, oppure ------
+rem        il Maven Wrapper del repository (mvnw.cmd), che lo scarica da solo.
 set "MVN="
-for /d %%d in ("%ProgramFiles%\JetBrains\IntelliJ IDEA*") do (
+for /d %%d in ("%ProgramFiles%\JetBrains\*" "%LOCALAPPDATA%\Programs\*IntelliJ*" "%LOCALAPPDATA%\JetBrains\Toolbox\apps\*") do (
   if not defined MVN if exist "%%d\plugins\maven\lib\maven3\bin\mvn.cmd" set "MVN=%%d\plugins\maven\lib\maven3\bin\mvn.cmd"
 )
 if not defined MVN for /f "delims=" %%m in ('where mvn.cmd 2^>nul') do if not defined MVN set "MVN=%%m"
 if not defined MVN (
-  echo [ERRORE] Non trovo Maven. Serve IntelliJ IDEA installato oppure Maven nel PATH.
-  goto :fine_errore
+  set "MVN=%~dp0mvnw.cmd"
+  echo Maven non trovato sul PC: uso il Maven Wrapper del progetto.
+  echo La prima volta scarica Maven, circa 10 MB.
 )
 echo Maven: %MVN%
 

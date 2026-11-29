@@ -4,7 +4,7 @@ Client grafico desktop **non ufficiale** per [Forge](https://github.com/Card-For
 
 Forge gioca la partita e resta intatto; un ponte Java traduce le sue richieste in messaggi JSON; un client [Godot](https://godotengine.org) le disegna. L'obiettivo è un'interfaccia chiara, che chi conosce le regole base capisca senza manuale, a partire dal formato Commander.
 
-- Versione: **0.2.0-alpha.1** — fase corrente in [`docs/STATO_PROGETTO.md`](docs/STATO_PROGETTO.md).
+- Versione: **0.2.0-alpha.2** — fase corrente in [`docs/STATO_PROGETTO.md`](docs/STATO_PROGETTO.md).
 - Piano, architettura e fasi: [`docs/PIANO.md`](docs/PIANO.md).
 - Come si lavora sul repository: [`docs/PIPELINE_SVILUPPO.md`](docs/PIPELINE_SVILUPPO.md), [`AGENTS.md`](AGENTS.md).
 
