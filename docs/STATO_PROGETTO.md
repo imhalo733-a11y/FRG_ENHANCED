@@ -1,21 +1,22 @@
 # Stato del progetto FRG_ENHANCED
 
-Fotografia aggiornata al 29/11/2026. Descrive lo stato corrente; le attività future sono nelle GitHub Issues.
+Fotografia aggiornata al 30/11/2026. Descrive lo stato corrente; le attività future sono nelle GitHub Issues.
 
 ## Riferimenti correnti
 
 - Versione: **0.2.0-alpha.2** (ponte in sola lettura e client Godot spettatore).
-- **Fase corrente: 3 — Client Godot spettatore** (vedi `docs/PIANO.md`, sezione 6; Issue #4). Mockup del tavolo approvato il 29/11/2026: `docs/MOCKUP_TAVOLO.md`. Client pronto e provato nella CI (`docs/CLIENT.md`); la fase si chiude quando il responsabile segue una partita intera sul suo PC.
+- **Fase corrente: 4 — Interazioni base** (vedi `docs/PIANO.md`, sezione 6). Issue da aprire.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
 - Responsabile e titolare: Daniele Diciolla. Licenza GPL-3.0.
 
 ## Fatto
 
-- 29/11/2026 — Fase 3, client pronto (Issue #4, ancora aperta), versione 0.2.0-alpha.1:
+- 30/11/2026 — Fase 3 chiusa (Issue #4): il responsabile ha seguito sul suo PC Windows una partita intera IA contro IA, dall'inizio al vincitore (IA Bianca), guardando solo il client Godot 4.7.1. Avvio con `AVVIA_PONTE.bat` e Maven Wrapper (0.2.0-alpha.2).
+- 29/11/2026 — Fase 3, client pronto, versione 0.2.0-alpha.1:
   - client Godot 4.7 in `client/` (`docs/CLIENT.md`) con il layout del mockup approvato;
   - CI: il client segue senza finestre una partita di 68 turni fino al vincitore, senza errori di script, con zone coerenti e nessuna carta coperta con dati; due foto del tavolo scritte nel registro;
-  - `AVVIA_PONTE.bat` per Windows, non ancora provato su un PC Windows.
+  - `AVVIA_PONTE.bat` per Windows.
 
 - 29/11/2026 — Fase 2 chiusa (Issue #3), versione 0.1.0-alpha.1:
   - ponte in `bridge/` (`docs/PONTE.md`): Forge senza finestre, `ProtocolGuiGame` con un `IRemote` JSON, WebSocket su localhost, filtro delle informazioni nascoste;
