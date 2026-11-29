@@ -75,15 +75,16 @@ jobs:
           (cd bridge && mvn -B -q exec:java -Dexec.args="--porta 8765 --veloce --attesa-client 300" > ../ponte-foto.log 2>&1 &)
           timeout 600 xvfb-run -a -s "-screen 0 1440x900x24" "$GODOT" --path client --rendering-driver opengl3 -- --prova --foto="$GITHUB_WORKSPACE/foto" 2>&1 | tail -n 20
 
-      - name: Client - pubblicazione delle foto
-        if: always()
+      - name: Client - foto nel registro della CI (base64, per la revisione)
+        # Lo spazio per gli artifact dell'account è esaurito: le foto escono come testo nel registro
         continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: foto-tavolo
-          path: foto/
-          if-no-files-found: ignore
-          retention-days: 14
+        run: |
+          for f in foto/*.png; do
+            [ -f "$f" ] || continue
+            echo "FOTO-INIZIO $(basename "$f")"
+            base64 -w 60000 "$f" | sed 's/^/FOTO-RIGA /'
+            echo "FOTO-FINE $(basename "$f")"
+          done
 
       - name: Registri in caso di errore
         if: failure()
