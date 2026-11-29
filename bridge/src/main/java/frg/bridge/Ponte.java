@@ -21,7 +21,7 @@ import java.util.Random;
 /**
  * Avvio del ponte (Fase 2): una partita IA contro IA trasmessa in sola lettura.
  *
- * Uso: Ponte [--porta 8765] [--seme 7] [--veloce] [--attesa-client 120] [--durata-max 900]
+ * Uso: Ponte [--porta 8765] [--seme 7] [--veloce] [--attesa-client 600] [--durata-max 3600]
  *
  * Passi: prepara Forge senza finestre, apre il WebSocket su localhost, aspetta un client,
  * avvia la partita e trasmette tutto fino alla fine; poi manda il messaggio «fine» ed esce.
@@ -37,9 +37,12 @@ public final class Ponte {
         int porta = 8765;
         long seme = 7;
         boolean veloce = false;
-        long attesaClient = 120;
-        long durataMax = 900;
+        long attesaClient = 600;
+        long durataMax = 3600;
         for (int i = 0; i < args.length; i++) {
+            if (args[i].isBlank()) {
+                continue; // AVVIA_PONTE.bat senza opzioni passa un argomento vuoto
+            }
             switch (args[i]) {
                 case "--porta" -> porta = Integer.parseInt(args[++i]);
                 case "--seme" -> seme = Long.parseLong(args[++i]);

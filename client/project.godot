@@ -1,0 +1,23 @@
+; Progetto Godot del client FRG_ENHANCED (Fase 3: spettatore).
+; Licenza GPL-3.0, come il resto del repository.
+
+config_version=5
+
+[application]
+
+config/name="FRG_ENHANCED"
+config/description="Client grafico non ufficiale per Forge"
+run/main_scene="res://scene/tavolo.tscn"
+config/features=PackedStringArray("4.4", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=1440
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

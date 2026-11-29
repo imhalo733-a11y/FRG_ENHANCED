@@ -1,6 +1,6 @@
 # Il ponte — come funziona
 
-> Fase 2 (Issue #3), versione 0.1.0-alpha.1. Codice in `bridge/`. Spiegazione per chi non scrive Java.
+> Fase 2 (Issue #3), versione 0.2.0-alpha.1. Codice in `bridge/`. Spiegazione per chi non scrive Java.
 
 ## In una frase
 
@@ -63,7 +63,7 @@ mvn -B exec:java                                   # finestra 1: il ponte, veloc
 mvn -B exec:java -Dexec.mainClass=frg.bridge.ClientProva   # finestra 2: il client di prova
 ```
 
-Opzioni del ponte, con `-Dexec.args="..."`: `--porta 8765`, `--seme 7`, `--veloce`, `--attesa-client 120`, `--durata-max 900`.
+Opzioni del ponte, con `-Dexec.args="..."`: `--porta 8765`, `--seme 7`, `--veloce`, `--attesa-client 600` (secondi di attesa del client), `--durata-max 3600`.
 Con `-Dfrg.registro=partita.jsonl` sul client di prova, ogni messaggio ricevuto finisce in un file, una riga per messaggio.
 
 ## Limiti noti (da affrontare nelle fasi successive)
