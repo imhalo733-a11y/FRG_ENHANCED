@@ -1,6 +1,6 @@
 # Il client Godot — come funziona e come avviarlo
 
-> Fase 3 (Issue #4), versione 0.2.0-alpha.1. Codice in `client/`. Mockup approvato: `docs/MOCKUP_TAVOLO.md`.
+> Fase 3 (Issue #4), versione 0.2.0-alpha.2. Codice in `client/`. Mockup approvato: `docs/MOCKUP_TAVOLO.md`.
 
 ## In una frase
 
@@ -57,7 +57,7 @@ Ogni volta che vuoi guardare una partita:
 2. In Godot premi **F5** (Esegui progetto). Il client si collega e la partita parte.
 3. Per una partita più veloce: chiudi il ponte e avvia `AVVIA_PONTE.bat --veloce` da un Prompt dei comandi aperto in quella cartella.
 
-`AVVIA_PONTE.bat` cerca da solo Java (le JDK scaricate da IntelliJ in `%USERPROFILE%\.jdks`, oppure Temurin, BellSoft, Oracle) e il Maven incluso in IntelliJ IDEA. Se non li trova, lo dice e si ferma.
+`AVVIA_PONTE.bat` cerca da solo Java (le JDK scaricate da IntelliJ in `%USERPROFILE%\.jdks`, oppure Temurin, BellSoft, Oracle) e Maven: quello incluso in IntelliJ IDEA, oppure uno installato; se non ne trova, usa il Maven Wrapper del progetto (`mvnw.cmd`), che la prima volta scarica Maven (circa 10 MB). Se non trova Java, lo dice e si ferma.
 
 Per aggiornare il progetto: nella cartella, `git pull` e poi `git submodule update --depth 1`.
 

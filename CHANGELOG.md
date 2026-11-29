@@ -2,6 +2,11 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.2.0-alpha.2 — 29/11/2026
+
+- `AVVIA_PONTE.bat` trova Maven anche quando IntelliJ IDEA è installato in un'altra cartella; se non lo trova affatto, usa il Maven Wrapper del progetto (`mvnw.cmd`), che scarica Maven da solo la prima volta.
+- Il progetto Godot dichiara la versione 4.7 invece della 4.4: Godot 4.7 non chiede più di convertirlo all'apertura.
+
 ## 0.2.0-alpha.1 — 29/11/2026
 
 - Primo client grafico, in Godot: si collega al ponte e disegna il tavolo 1 contro 1 come nel mockup approvato. Avversario in alto, tu in basso, vita ben visibile, grimorio e cimitero ai lati, solo la fase in corso al centro, pila a destra.

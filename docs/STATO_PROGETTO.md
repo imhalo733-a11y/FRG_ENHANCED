@@ -4,7 +4,7 @@ Fotografia aggiornata al 29/11/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.2.0-alpha.1** (ponte in sola lettura e client Godot spettatore).
+- Versione: **0.2.0-alpha.2** (ponte in sola lettura e client Godot spettatore).
 - **Fase corrente: 3 — Client Godot spettatore** (vedi `docs/PIANO.md`, sezione 6; Issue #4). Mockup del tavolo approvato il 29/11/2026: `docs/MOCKUP_TAVOLO.md`. Client pronto e provato nella CI (`docs/CLIENT.md`); la fase si chiude quando il responsabile segue una partita intera sul suo PC.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
