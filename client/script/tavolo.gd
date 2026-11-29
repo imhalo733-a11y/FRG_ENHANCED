@@ -37,6 +37,9 @@ var _da_ridisegnare := true
 var _attesa_ridisegno := 0.0
 var _prova := false
 var _tempo_prova := 0.0
+## Con --foto=cartella salva due immagini del tavolo (a metà e a fine partita), per la revisione grafica
+var _cartella_foto := ""
+var _foto_meta_fatta := false
 
 
 func _ready() -> void:
@@ -46,6 +49,8 @@ func _ready() -> void:
 			_prova = true
 		elif a.begins_with("--indirizzo="):
 			indirizzo = a.trim_prefix("--indirizzo=")
+		elif a.begins_with("--foto="):
+			_cartella_foto = a.trim_prefix("--foto=")
 
 	var sfondo := ColorRect.new()
 	sfondo.color = SFONDO
@@ -102,6 +107,8 @@ func _su_messaggio(m: Dictionary) -> void:
 	if String(m.get("tipo", "")) == "fine":
 		_connessione.chiudi()
 		_ridisegna()
+		if _cartella_foto != "":
+			await _scatta("tavolo-fine-partita.png")
 		if _prova:
 			_concludi_prova()
 
@@ -136,6 +143,10 @@ func _ridisegna() -> void:
 
 	if stato.e_finita():
 		_annuncia_fine()
+	elif _cartella_foto != "" and not _foto_meta_fatta and _numero(stato.partita().get("Turn")) >= 6 \
+			and not stato.zona(avversario, "Battlefield").is_empty():
+		_foto_meta_fatta = true
+		_scatta("tavolo-meta-partita.png")
 
 
 func _ritratto(id: int, dove: Vector2, sono_io: bool) -> void:
@@ -335,6 +346,19 @@ func _scrivi(t: String, dove: Vector2, taglia: int, colore: Color) -> Label:
 
 
 # ---------------------------------------------------------------- modalità di prova
+
+func _scatta(nome: String) -> void:
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var immagine := get_viewport().get_texture().get_image()
+	if immagine == null:
+		print("Foto non disponibile (nessun disegno, per esempio con --headless)")
+		return
+	DirAccess.make_dir_recursive_absolute(_cartella_foto)
+	var percorso := _cartella_foto.path_join(nome)
+	immagine.save_png(percorso)
+	print("Foto salvata: " + percorso)
+
 
 ## Controlli di fine partita per la CI: stato coerente, nessuna carta nascosta con il nome, disegno riuscito.
 func _concludi_prova() -> void:
