@@ -2,6 +2,14 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.2.0-alpha.1 — 29/11/2026
+
+- Primo client grafico, in Godot: si collega al ponte e disegna il tavolo 1 contro 1 come nel mockup approvato. Avversario in alto, tu in basso, vita ben visibile, grimorio e cimitero ai lati, solo la fase in corso al centro, pila a destra.
+- Terre uguali raggruppate in un mucchio con il numero; carte tappate ruotate con il loro spazio; carta ingrandita al passaggio del mouse; riquadro con il vincitore a fine partita.
+- `AVVIA_PONTE.bat`: avvio del ponte su Windows con doppio clic, trova da solo Java e il Maven di IntelliJ.
+- Il ponte aspetta il client fino a 10 minuti e la partita può durare fino a un'ora.
+- La CI segue una partita intera con il client senza finestre e ne scatta due foto.
+
 ## 0.1.0-alpha.1 — 29/11/2026
 
 - Primo eseguibile: il ponte. Avvia Forge senza finestre, gli fa giocare una partita IA contro IA e la trasmette in JSON su WebSocket, solo su questo PC.

@@ -302,7 +302,11 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2) -> void:
 		fondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		etichetta.position = Vector2(6, 1)
 		fondo.add_child(etichetta)
-		vista.add_child(fondo)
+		_livello.add_child(vista)
+		# Il numero sta sopra la carta e resta dritto anche se la carta è tappata
+		fondo.position += dove
+		_livello.add_child(fondo)
+		return
 	_livello.add_child(vista)
 
 

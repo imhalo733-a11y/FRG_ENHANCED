@@ -1,6 +1,6 @@
 # Il ponte — come funziona
 
-> Fase 2 (Issue #3), versione 0.1.0-alpha.1. Codice in `bridge/`. Spiegazione per chi non scrive Java.
+> Fase 2 (Issue #3), versione 0.2.0-alpha.1. Codice in `bridge/`. Spiegazione per chi non scrive Java.
 
 ## In una frase
 
