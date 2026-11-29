@@ -4,14 +4,18 @@ Fotografia aggiornata al 29/11/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.0.0** (nessun eseguibile ancora).
-- **Fase corrente: 2 — Ponte in sola lettura** (vedi `docs/PIANO.md`, sezione 6; Issue #3).
+- Versione: **0.1.0-alpha.1** (ponte in sola lettura).
+- **Fase corrente: 3 — Client Godot spettatore** (vedi `docs/PIANO.md`, sezione 6; Issue #4). Prima del codice serve il mockup del tavolo, da approvare.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
 - Responsabile e titolare: Daniele Diciolla. Licenza GPL-3.0.
 
 ## Fatto
 
+- 29/11/2026 — Fase 2 chiusa (Issue #3), versione 0.1.0-alpha.1:
+  - ponte in `bridge/` (`docs/PONTE.md`): Forge senza finestre, `ProtocolGuiGame` con un `IRemote` JSON, WebSocket su localhost, filtro delle informazioni nascoste;
+  - client di prova a riga di comando e test automatico nella CI: partita IA contro IA di 68 turni fino al vincitore, 850 messaggi, nessuna fuga di informazioni, zone coerenti;
+  - rischi R1, R4, R5, R6 di `docs/IGUIGAME.md` risolti.
 - 29/11/2026 — Fase 1 chiusa (Issue #2):
   - `docs/IGUIGAME.md`: tutti i metodi di `IGuiGame` classificati con riferimento al codice; scoperta di `ProtocolGuiGame`/`IRemote`, che riduce il ponte a un trasporto; 8 rischi (R1-R8), tra cui le informazioni nascoste non filtrate.
   - `protocol/README.md`: bozza v0 del protocollo di stato; `protocol/esempi/`: messaggi reali da una partita di 9 turni registrata con una sonda (576 messaggi, nessun errore).

@@ -30,7 +30,9 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: maven
-          cache-dependency-path: forge/**/pom.xml
+          cache-dependency-path: |
+            forge/**/pom.xml
+            bridge/pom.xml
 
       - name: Controllo che forge/ non contenga modifiche locali
         run: |
@@ -38,4 +40,13 @@ jobs:
 
       - name: Compilazione dei moduli di Forge usati dal ponte
         working-directory: forge
-        run: mvn -B -pl forge-gui -am install -DskipTests
+        # flatten:flatten installa pom con la versione già risolta, usabili dal ponte (rischio R5)
+        run: mvn -B -pl forge-gui -am flatten:flatten install -DskipTests
+
+      - name: Ponte - compilazione e partita IA contro IA
+        working-directory: bridge
+        run: mvn -B verify
+
+      - name: Controllo finale che forge/ non contenga modifiche
+        run: |
+          test -z "$(git -C forge status --porcelain)"

@@ -12,7 +12,7 @@ Valgono per qualunque assistente IA (Claude, Codex o altri) e per le persone.
 ## Forge
 - **Mai modificare file dentro `forge/`.** Se una soluzione lo richiede, fermarsi e proporre alternative nel ponte o nel client. Una modifica davvero necessaria a Forge si propone al progetto originale, previa decisione del responsabile.
 - Prima di scrivere codice che usa Forge, leggere il sorgente in `forge/` e citare file e classi usati. Mai inventare nomi di classi o metodi.
-- Compilare i moduli di Forge necessari al ponte da `forge/`: `mvn -B -pl forge-gui -am install -DskipTests` (Forge richiede JDK 17 o superiore e Maven 3.8.1+).
+- Compilare i moduli di Forge necessari al ponte da `forge/`: `mvn -B -pl forge-gui -am flatten:flatten install -DskipTests` (Forge richiede JDK 17 o superiore e Maven 3.8.1+). Senza `flatten:flatten` il ponte non risolve le dipendenze di Forge.
 - Aggiornare Forge = spostare il commit del submodule in una PR dedicata (`manutenzione: aggiorna Forge a <sha breve>`), con CI verde. Se il ponte non compila più, si adatta il ponte, mai Forge.
 
 ## Fasi
@@ -22,7 +22,8 @@ Valgono per qualunque assistente IA (Claude, Codex o altri) e per le persone.
 ## Ponte (`bridge/`)
 - Implementa `IGuiGame` e traduce in JSON; non contiene regole di gioco.
 - Il protocollo JSON si cambia in un solo posto (`protocol/`), poi si adeguano ponte e client nello stesso commit.
-- Le prove automatiche usano partite IA contro IA con mazzi e semi fissati, così sono ripetibili.
+- Le prove automatiche usano partite IA contro IA con mazzi e semi fissati, così sono ripetibili. Ponte e test: `cd bridge && mvn -B verify`. Spiegazione del codice: `docs/PONTE.md`.
+- Il filtro delle informazioni nascoste (`FiltroVisibilita`) non si indebolisce mai: il test che verifica l'assenza di fughe è un requisito, non un controllo facoltativo.
 
 ## Client (`client/`)
 - Non conosce le regole: mostra solo lo stato e le opzioni valide ricevute dal ponte.

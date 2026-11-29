@@ -1,6 +1,6 @@
 # Protocollo ponte ↔ client — bozza v0
 
-> Stato: **bozza** della Fase 1 (Issue #2). Copre solo ciò che serve alla Fase 2: lo stato della partita in sola lettura. Le richieste e i comandi sono elencati in `docs/IGUIGAME.md` e verranno definiti nelle fasi 4 e 5.
+> Stato: **v0, implementata dal ponte** (Fase 2, Issue #3, versione 0.1.0-alpha.1). Copre lo stato della partita in sola lettura. Le richieste e i comandi sono elencati in `docs/IGUIGAME.md` e verranno definiti nelle fasi 4 e 5.
 > Questo file è l'unico posto in cui si decide il formato: ponte e client si adeguano nello stesso commit.
 
 ## Trasporto
@@ -30,7 +30,8 @@ Ogni messaggio ha la stessa busta:
 | `statoCompleto` | `setGameView` | `oggetti`: elenco di tutti gli oggetti visibili |
 | `vista` | `openView` | `giocatori`: id dei giocatori controllati da questo client (vuoto se spettatore) |
 | `delta` | `applyDelta` | `nuovi`, `modificati`, `eventi` |
-| `fine` | `finishGame` | nessuno; la partita è finita, lo stato finale è già arrivato |
+| `fine` | `finishGame`, o chiusura del ponte | `finita` (sì/no), `turno`, `squadraVincitrice`, `vincitore` (nome); arriva una volta sola |
+| `richiestaNonGestita` | richiesta bloccante senza un client capace di rispondere | `metodo`; in Fase 2 non deve mai comparire |
 
 I messaggi di prompt (`showPromptMessage`, `updateButtons`, `setSelection`...) nella Fase 2 vengono inoltrati così come sono, con `tipo` uguale al nome del metodo di Forge e `dati.argomenti` come elenco: servono solo a far vedere che la partita avanza.
 
@@ -53,7 +54,9 @@ Ogni oggetto ha tipo, id e proprietà:
 Regole:
 
 - **I nomi delle proprietà sono quelli di Forge** (`TrackableProperty`, 212 in tutto). Il ponte non li traduce: quando Forge aggiunge una proprietà per una meccanica nuova, arriva da sola. Il client usa solo quelle che gli servono e ignora le altre.
-- **I riferimenti ad altri oggetti sono id numerici**: il tipo dipende dalla proprietà (`Hand` contiene id di carte, `PlayerTurn` l'id di un giocatore, `SourceCard` l'id di una carta).
+- **I riferimenti ad altri oggetti sono id numerici**: il tipo dipende dalla proprietà (`Hand` contiene id di carte, `PlayerTurn` l'id di un giocatore, `SourceCard` l'id di una carta). Quando una proprietà può puntare sia a una carta sia a un giocatore (per esempio chi viene attaccato), il riferimento ha il tipo esplicito: `{"rif": "giocatore", "id": 1}`.
+- **Il combattimento** (`CombatView` della partita) è un elenco di gruppi: `{"attaccanti": [id], "difensore": {"rif", "id"}, "bloccanti": [id] o null, "bloccantiPrevisti": [id] o null}`.
+- **Un oggetto in `nuovi` che il client conosce già lo sostituisce per intero**: il ponte lo usa quando una carta diventa visibile o torna coperta.
 - **Lo stato visibile di una carta** è l'oggetto `statoCarta` con id `idCarta × 16 + CurrentState` (`CurrentState` 0 = faccia normale). Esempio: carta 33, stato 0 → `statoCarta` 528.
 - Valori enumerati come testo (`"Phase": "MAIN1"`, `"Zone": "Battlefield"`), il client li traduce in italiano.
 - Gli id ripartono da capo a ogni partita: a ogni `statoCompleto` il client butta tutto.
@@ -66,6 +69,8 @@ Regole:
 
 Il client applica nell'ordine: prima `nuovi`, poi `modificati`, poi gli `eventi`. Gli eventi non cambiano lo stato: dicono **cosa è successo**, per le animazioni e il registro.
 
+Le zone si possono ricostruire in due modi equivalenti: dalla proprietà `Zone` di ogni carta o dagli elenchi del giocatore (`Hand`, `Library`, `Battlefield`, `Graveyard`, `Exile`, `Command`). Il test della Fase 2 verifica che a fine partita coincidano.
+
 ## Eventi
 
 ```json
@@ -76,7 +81,15 @@ Il client applica nell'ordine: prima `nuovi`, poi `modificati`, poi gli `eventi`
 
 ## Informazioni nascoste (obbligatorio dalla Fase 2)
 
-Forge invia tutto e lascia all'interfaccia la scelta di cosa mostrare (rischio R1 di `docs/IGUIGAME.md`). Il ponte invece **toglie** le proprietà di `carta` e `statoCarta` per le carte che il giocatore non può vedere (`CardView.canBeShownTo`): una carta coperta arriva con id, zona e proprietario, senza nome né stato. Gli esempi qui sotto sono registrati **prima** del filtro e mostrano proprio il problema.
+Forge invia tutto e lascia all'interfaccia la scelta di cosa mostrare (rischio R1 di `docs/IGUIGAME.md`). Il ponte invece **toglie** i dati delle carte che il giocatore non può vedere. Una carta coperta arriva così:
+
+```json
+{ "tipo": "carta", "id": 55, "proprieta": { "Owner": 1, "Controller": 1, "Zone": "Hand", "GamePieceType": "CARD", "FacedownImageKey": "t:hidden", "Sickness": true, "Nascosta": true } }
+```
+
+Proprietà pubbliche di una carta coperta: `Owner`, `Controller`, `Zone`, `Tapped`, `Sickness`, `GamePieceType`, `FacedownImageKey`, più `Nascosta: true`. Lo stato (`statoCarta`: nome, costo, testo, forza) di una carta coperta non viene mai inviato. Regola di visibilità e limiti in `docs/PONTE.md`.
+
+Gli esempi qui sotto sono registrati con la sonda della Fase 1, **prima** del filtro, e mostrano proprio il problema che il filtro risolve.
 
 ## Esempi reali
 
@@ -91,7 +104,10 @@ Registrati il 29/11/2026 con la sonda descritta in `docs/IGUIGAME.md` (sezione 7
 | `esempi/05-richiesta-priorita.json` | prompt di priorità: testo, pulsanti, carte su cui agire |
 | `esempi/06-richiesta-bloccante-e-pagamento.json` | `getAbilityToPlay` con risposta, prompt di pagamento del mana |
 
+## Misure (Fase 2)
+
+Partita IA contro IA di 68 turni con due mazzi da 40 carte: 850 messaggi, circa 0,95 MB in tutto; messaggio mediano circa 760 byte, il più grande circa 23 KB (la nascita di tutte le carte). Lo stato iniziale arriva quasi vuoto: le carte nascono nel primo `delta`.
+
 ## Domande aperte
 
-- Il client deve ricostruire le zone degli avversari dalle proprietà del giocatore (`Hand`, `Battlefield`...) o dalle proprietà delle carte (`Zone`)? Le due fonti devono coincidere: da verificare in Fase 2 su una partita intera.
-- Dimensione dei messaggi: lo stato iniziale con tutte le carte di quattro mazzi Commander va misurato in Fase 2.
+- Misurare un tavolo Commander a 4 giocatori (4 mazzi da 100 carte) quando ci arriveremo (Fase 6).

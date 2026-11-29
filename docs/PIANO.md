@@ -103,6 +103,7 @@ Ogni fase ha un criterio di riuscita verificabile. Non si passa alla successiva 
    - *Chiusa il 29/11/2026:* `docs/IGUIGAME.md`, `protocol/README.md`, esempi reali in `protocol/esempi/`.
 2. **Ponte in sola lettura.** Il ponte avvia una partita IA contro IA e invia lo stato in JSON su WebSocket. Un client di prova a riga di comando lo stampa. Include fin da subito il filtro delle informazioni nascoste e risolve i rischi R4 e R5 di `docs/IGUIGAME.md`.
    - *Riuscita:* una partita completa scorre dall'inizio al vincitore, senza errori, in automatico nella CI. **Se questa fase fallisce, il progetto si ferma e si ripensa.**
+   - *Chiusa il 29/11/2026:* ponte in `bridge/`, spiegato in `docs/PONTE.md`; partita di 68 turni nella CI, nessuna informazione nascosta inviata.
 3. **Client Godot spettatore.** Godot si collega al ponte e disegna il tavolo 1 contro 1 della partita IA contro IA: carte in mano, sul campo, vita, fase del turno.
    - *Riuscita:* si segue una partita intera guardando solo il client Godot sul PC del responsabile.
 4. **Interazioni base.** Umano contro IA, 1 contro 1: giocare una terra, lanciare una magia, pagare il mana, attaccare, bloccare, passare il turno.
