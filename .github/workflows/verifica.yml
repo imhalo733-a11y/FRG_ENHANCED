@@ -47,6 +47,33 @@ jobs:
         working-directory: bridge
         run: mvn -B verify
 
+      - name: Godot (versione fissata)
+        env:
+          GODOT_VERSIONE: "4.7.1-stable"
+        run: |
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSIONE}/Godot_v${GODOT_VERSIONE}_linux.x86_64.zip"
+          unzip -q godot.zip -d "$RUNNER_TEMP/godot"
+          echo "GODOT=$(ls $RUNNER_TEMP/godot/Godot_v*_linux.x86_64)" >> "$GITHUB_ENV"
+          rm godot.zip
+
+      - name: Client - controllo degli script e importazione
+        run: |
+          "$GODOT" --headless --path client --import 2>&1 | tee godot-import.log
+          ! grep -E "SCRIPT ERROR|Parse Error|ERROR:" godot-import.log
+
+      - name: Client - partita seguita dal client contro il ponte
+        run: |
+          (cd bridge && mvn -B -q exec:java -Dexec.args="--porta 8765 --veloce --attesa-client 300" > ../ponte.log 2>&1 &)
+          timeout 900 "$GODOT" --headless --path client -- --prova 2>&1 | tee godot-prova.log
+          grep -q "PROVA CLIENT OK" godot-prova.log
+          ! grep -E "SCRIPT ERROR|Parse Error" godot-prova.log
+
+      - name: Registri in caso di errore
+        if: failure()
+        run: |
+          tail -n 60 ponte.log || true
+          tail -n 60 godot-prova.log || true
+
       - name: Controllo finale che forge/ non contenga modifiche
         run: |
           test -z "$(git -C forge status --porcelain)"
