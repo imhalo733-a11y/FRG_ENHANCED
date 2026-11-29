@@ -140,11 +140,11 @@ func _ridisegna() -> void:
 
 func _ritratto(id: int, dove: Vector2, sono_io: bool) -> void:
 	var g := stato.giocatore(id)
-	var nome := String(g.get("Name", "Giocatore %d" % id))
+	var nome := _parola(g.get("Name"), "Giocatore %d" % id)
 	var tondo := Panel.new()
 	var s := StyleBoxFlat.new()
 	s.bg_color = Color("#7a3b3b") if sono_io else Color("#3b4a7a")
-	s.border_color = ACCENTO if g.get("HasPriority", false) else Color("#c9cfdd")
+	s.border_color = ACCENTO if g.get("HasPriority") == true else Color("#c9cfdd")
 	s.set_border_width_all(3)
 	s.set_corner_radius_all(40)
 	tondo.add_theme_stylebox_override("panel", s)
@@ -167,7 +167,7 @@ func _ritratto(id: int, dove: Vector2, sono_io: bool) -> void:
 	vita.position = dove + Vector2(2, 62)
 	vita.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_livello.add_child(vita)
-	var numero := _testo(str(int(g.get("Life", 0))), 26, TESTO)
+	var numero := _testo(str(_numero(g.get("Life"))), 26, TESTO)
 	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	numero.size = Vector2(76, 42)
 	numero.position = Vector2(0, 2)
@@ -228,7 +228,7 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2) -> void:
 	if s.is_empty():
 		vista = CartaVista.dorso(misura)
 	else:
-		vista = CartaVista.fronte(s, stato.carta(id).get("Tapped", false), misura)
+		vista = CartaVista.fronte(s, stato.carta(id).get("Tapped") == true, misura)
 		vista.mouse_filter = Control.MOUSE_FILTER_STOP
 		vista.mouse_entered.connect(_mostra_dettaglio.bind(id))
 		vista.mouse_exited.connect(_nascondi_dettaglio)
@@ -239,8 +239,8 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2) -> void:
 func _fase() -> void:
 	var p := stato.partita()
 	var fase := String(p.get("Phase", "")) if p.get("Phase") != null else ""
-	var di_turno := stato.giocatore(int(p.get("PlayerTurn", -1)))
-	var turno := "TURNO %d · %s" % [int(p.get("Turn", 0)), String(di_turno.get("Name", "")).to_upper()]
+	var di_turno := stato.giocatore(_numero(p.get("PlayerTurn"), -1))
+	var turno := "TURNO %d · %s" % [_numero(p.get("Turn")), _parola(di_turno.get("Name")).to_upper()]
 	_scrivi(turno, Vector2(470, 474), 13, TESTO_SPENTO)
 	if fase != "":
 		var pillola := Panel.new()
@@ -267,7 +267,7 @@ func _pila() -> void:
 		return
 	var y := 420.0
 	for o in oggetti:
-		var riga := _scrivi(String(o.get("Description", "?")), Vector2(1180, y), 12, TESTO)
+		var riga := _scrivi(_parola(o.get("Description"), "?"), Vector2(1180, y), 12, TESTO)
 		riga.size = Vector2(230, 40)
 		riga.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		y += 44.0
@@ -295,7 +295,7 @@ func _mostra_dettaglio(id: int) -> void:
 		return
 	var grande := CartaVista.fronte(s, false, Vector2(230, 322))
 	_dettaglio.add_child(grande)
-	var testo := _testo(String(s.get("OracleText", "")), 12, Color("#1b1b1f"))
+	var testo := _testo(_parola(s.get("OracleText")), 12, Color("#1b1b1f"))
 	testo.position = Vector2(10, 150)
 	testo.size = Vector2(210, 140)
 	testo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -308,6 +308,15 @@ func _nascondi_dettaglio() -> void:
 
 
 # ---------------------------------------------------------------- aiuti
+
+## I valori del JSON possono essere null: queste due funzioni danno sempre un numero o un testo.
+static func _numero(v: Variant, predefinito: int = 0) -> int:
+	return predefinito if v == null else int(v)
+
+
+static func _parola(v: Variant, predefinita: String = "") -> String:
+	return predefinita if v == null else str(v)
+
 
 func _testo(t: String, taglia: int, colore: Color) -> Label:
 	var l := Label.new()
@@ -353,7 +362,7 @@ func _concludi_prova() -> void:
 	if _livello.get_child_count() == 0:
 		errori.append("il tavolo non ha disegnato nulla")
 	var riepilogo := "messaggi %d, turno %d, vincitore %s, carte scoperte %d, elementi disegnati %d" % [
-		stato.messaggi_ricevuti, int(stato.partita().get("Turn", 0)), str(stato.fine.get("vincitore")),
+		stato.messaggi_ricevuti, _numero(stato.partita().get("Turn")), str(stato.fine.get("vincitore")),
 		carte_viste, _livello.get_child_count()]
 	if errori.is_empty():
 		print("PROVA CLIENT OK: " + riepilogo)

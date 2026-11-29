@@ -22,13 +22,13 @@ const BORDO_DORSO := Color("#9aa6c7")
 
 
 static func e_terra(stato: Dictionary) -> bool:
-	return String(stato.get("Type", "")).contains("Land")
+	return _testo_di(stato.get("Type")).contains("Land")
 
 
 static func colore_di(stato: Dictionary) -> Color:
 	if e_terra(stato):
 		return INCOLORE
-	var c := String(stato.get("Colors", ""))
+	var c := _testo_di(stato.get("Colors"))
 	if c.length() == 1 and COLORI.has(c):
 		return COLORI[c]
 	if c.length() > 1:
@@ -57,26 +57,26 @@ static func fronte(stato: Dictionary, tappata: bool, misura: Vector2 = GRANDE) -
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	radice.add_child(p)
 
-	var nome := _etichetta(String(stato.get("Name", "?")), 10, true)
+	var nome := _etichetta(_testo_di(stato.get("Name"), "?"), 10, true)
 	nome.position = Vector2(6, 4)
 	nome.size = Vector2(misura.x - 12, 30)
 	nome.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	p.add_child(nome)
 
-	var costo := String(stato.get("ManaCost", ""))
+	var costo := _testo_di(stato.get("ManaCost"))
 	if costo != "" and costo != "no cost":
 		var c := _etichetta(costo, 9, false)
 		c.position = Vector2(6, 34)
 		p.add_child(c)
 
 	if not e_terra(stato):
-		var tipo := _etichetta(String(stato.get("Type", "")), 8, false)
+		var tipo := _etichetta(_testo_di(stato.get("Type")), 8, false)
 		tipo.position = Vector2(6, 50)
 		tipo.size = Vector2(misura.x - 12, 36)
 		tipo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		p.add_child(tipo)
 
-	if stato.has("Power") and stato.has("Toughness") and not e_terra(stato):
+	if stato.get("Power") != null and stato.get("Toughness") != null and not e_terra(stato):
 		var fc := _etichetta("%d/%d" % [int(stato["Power"]), int(stato["Toughness"])], 11, true)
 		fc.add_theme_color_override("font_color", Color.WHITE)
 		var sfondo := Panel.new()
@@ -92,6 +92,10 @@ static func fronte(stato: Dictionary, tappata: bool, misura: Vector2 = GRANDE) -
 		radice.pivot_offset = misura / 2
 		radice.rotation_degrees = 90
 	return radice
+
+
+static func _testo_di(v: Variant, predefinito: String = "") -> String:
+	return predefinito if v == null else str(v)
 
 
 static func _etichetta(testo: String, taglia: int, grassetto: bool) -> Label:
