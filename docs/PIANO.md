@@ -106,7 +106,7 @@ Ogni fase ha un criterio di riuscita verificabile. Non si passa alla successiva 
    - *Chiusa il 29/11/2026:* ponte in `bridge/`, spiegato in `docs/PONTE.md`; partita di 68 turni nella CI, nessuna informazione nascosta inviata.
 3. **Client Godot spettatore.** Godot si collega al ponte e disegna il tavolo 1 contro 1 della partita IA contro IA: carte in mano, sul campo, vita, fase del turno.
    - *Riuscita:* si segue una partita intera guardando solo il client Godot sul PC del responsabile.
-   - *Stato al 29/11/2026:* client in `client/` (`docs/CLIENT.md`), provato nella CI; manca la prova sul PC del responsabile.
+   - *Chiusa il 30/11/2026:* client in `client/` (`docs/CLIENT.md`); partita intera seguita dal responsabile sul suo PC Windows.
 4. **Interazioni base.** Umano contro IA, 1 contro 1: giocare una terra, lanciare una magia, pagare il mana, attaccare, bloccare, passare il turno.
    - *Riuscita:* una partita con due mazzi semplici si gioca dall'inizio alla fine solo dal client Godot.
 5. **Interazioni complete.** Bersagli, scelte modali, pila, trigger multipli, scelte di carte, mulligan.
