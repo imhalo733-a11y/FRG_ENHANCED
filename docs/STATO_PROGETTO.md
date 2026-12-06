@@ -4,14 +4,15 @@ Fotografia aggiornata al 07/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.3.0-alpha.1** (si gioca: Umano contro IA dal client Godot).
-- **Lavoro corrente: leggibilità del tavolo** (frecce di combattimento e animazioni di gioco), Issue #13, prima della Fase 5 — Interazioni complete (vedi `docs/PIANO.md`, sezione 6). Si parte da un mockup da approvare. Poi illustrazioni e suoni base, sempre prima della Fase 5.
+- Versione: **0.3.0-alpha.2** (si gioca: Umano contro IA dal client Godot, con frecce di combattimento e animazioni).
+- **Lavoro corrente: leggibilità del tavolo** (frecce di combattimento e animazioni di gioco), Issue #13, prima della Fase 5 — Interazioni complete (vedi `docs/PIANO.md`, sezione 6). Mockup approvato e codice pronto; manca la prova del responsabile sul suo PC. Poi illustrazioni e suoni base, sempre prima della Fase 5.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
 - Responsabile e titolare: Daniele Diciolla. Licenza GPL-3.0.
 
 ## Fatto
 
+- 07/12/2026 — Leggibilità del tavolo, versione 0.3.0-alpha.2 (Issue #13): frecce di combattimento, movimenti di gioco (giocare, carta dell'IA mostrata al centro, tappare, pescare, morire, danno), impostazione Animazioni normali/veloci/spente. Manca la prova del responsabile sul suo PC.
 - 07/12/2026 — Fase 4 chiusa (Issue #11): il responsabile ha giocato sul suo PC Windows una partita intera contro l'IA, dall'inizio alla fine (sconfitta), solo dal client Godot.
 - 06/12/2026 — Fase 4, versione 0.3.0-alpha.1 (Issue #11):
   - protocollo v1 (`protocol/README.md`): prompt, pulsanti, selezione, richieste bloccanti con risposta controllata, comandi del client;

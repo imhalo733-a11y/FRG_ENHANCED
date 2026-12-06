@@ -2,6 +2,14 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.3.0-alpha.2 — 07/12/2026
+
+- **Il tavolo racconta cosa succede** (Issue #13, mockup approvato il 07/12/2026). Frecce di combattimento: rossa dall'attaccante a chi subisce il danno, tratteggiata se l'attacco è bloccato, azzurra dal bloccante all'attaccante; nel turno dell'IA compaiono una alla volta. Gli attaccanti avanzano verso il centro, i bloccanti si mettono davanti all'attaccante che bloccano, sulla vita compare il danno in arrivo.
+- Movimenti brevi: la carta giocata vola dalla mano al suo posto con un alone dorato; quella dell'IA esce coperta, si gira al centro in grande per 0,6 s (un clic salta) e resta con un alone rosso finché non agisci; tappare e stappare ruotano la carta; la carta pescata vola dal grimorio alla mano; la creatura che muore scivola nel cimitero; il danno vola sulla vita, che trema.
+- Pulsante **Animazioni** in alto a sinistra: normali, veloci o spente. La scelta resta salvata.
+- Le strisce ATTACCA e BLOCCA lasciano il posto alle frecce.
+- CI: la partita da spettatore gira con le animazioni spente, quella del pilota con le animazioni normali e controlla che ogni tipo di movimento sia partito; due foto nuove, a metà di una carta dell'IA e con le frecce.
+
 ## 0.3.0-alpha.1 — 06/12/2026
 
 - **Si gioca.** Il ponte apre una partita tu contro l'IA (mazzi semplici rosso e bianco) e riceve i tuoi clic: giocare terre, lanciare creature, pagare il mana, attaccare, bloccare, passare. La partita IA contro IA resta disponibile con `--spettatore`.

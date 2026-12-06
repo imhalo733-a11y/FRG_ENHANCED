@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Animazioni di gioco</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.m{position:absolute;width:48px;height:68px;border-radius:5px;box-sizing:border-box;padding:4px;font-size:7.5px;line-height:1.15;font-weight:700;color:#1b1b1f;background:#f1d3c6;border:2px solid #2a2a33}
+.mw{background:#f3efe2}.ml{background:#d9d5c9}
+.md{background:#2f3a5c;border-color:#9aa6c7}
+.riga{display:flex;gap:20px;align-items:flex-start}
+.testo{width:290px;flex:0 0 290px;display:flex;flex-direction:column;gap:6px}
+.titolo{font-family:'Space Grotesk';font-size:18px;font-weight:700;color:#eef0f6}
+.tempo{font-size:12px;font-weight:700;color:#f2b84b}
+.nota{font-size:12px;line-height:1.45;color:#c9cfdd}
+.demo{position:relative;width:300px;height:160px;flex:0 0 300px;border-radius:10px;overflow:hidden;background:radial-gradient(ellipse at center,#2a4a37 0%,#1a2d22 80%);border:1px solid #3c5a49}
+.etichetta{position:absolute;left:8px;top:6px;font-size:10px;font-weight:700;letter-spacing:.06em;color:#8a93ad}
+.f{position:relative;width:200px;height:160px;flex:0 0 200px;border-radius:10px;overflow:hidden;background:#1d3127;border:1px solid #2f4a3b}
+.cap{position:absolute;left:8px;right:8px;bottom:7px;font-size:10.5px;line-height:1.3;color:#c9cfdd}
+.n{position:absolute;left:8px;top:6px;width:18px;height:18px;border-radius:9px;background:#f2b84b;color:#1b1b1f;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.vita{position:absolute;font-family:'Space Grotesk';font-weight:700;font-size:18px;background:#0f1a14;border:2px solid #eef0f6;border-radius:14px;padding:0 10px;color:#eef0f6}
+/* Animazioni dal vivo: lo stato di base e' quello finale, cosi' con «spente» si vede subito il risultato */
+.gioca{animation:gioca calc(2.6s * var(--k)) ease-out infinite}
+@keyframes gioca{0%,14%{transform:translate(0,86px) rotate(-7deg) scale(.92)}20%{transform:translate(0,70px) rotate(0) scale(1.08)}30%{transform:translate(0,0) scale(1.05)}34%{transform:translate(0,0) scale(.97)}38%,100%{transform:none}}
+.alone{animation:alone calc(2.6s * var(--k)) ease-out infinite}
+@keyframes alone{0%,30%{box-shadow:0 0 0 0 rgba(242,184,75,0)}34%{box-shadow:0 0 0 4px rgba(242,184,75,.95),0 0 18px rgba(242,184,75,.8)}70%,100%{box-shadow:0 0 0 0 rgba(242,184,75,0)}}
+.ia{animation:ia calc(3.2s * var(--k)) ease-in-out infinite}
+@keyframes ia{0%,8%{transform:translate(64px,-96px) scale(.6)}16%{transform:translate(64px,6px) scale(.04,1.5)}22%{transform:translate(64px,6px) scale(1.5)}52%{transform:translate(64px,6px) scale(1.5)}62%,100%{transform:none}}
+.iadorso{animation:iadorso calc(3.2s * var(--k)) linear infinite;opacity:0}
+@keyframes iadorso{0%,15.9%{opacity:1}16%,100%{opacity:0}}
+.iaalone{animation:iaalone calc(3.2s * var(--k)) ease-out infinite}
+@keyframes iaalone{0%,60%{box-shadow:0 0 0 0 rgba(224,83,61,0)}64%{box-shadow:0 0 0 4px rgba(224,83,61,.95),0 0 18px rgba(224,83,61,.7)}100%{box-shadow:0 0 0 0 rgba(224,83,61,0)}}
+.tap{transform:rotate(90deg);filter:brightness(.82);animation:tap calc(2.4s * var(--k)) ease-out infinite}
+@keyframes tap{0%,30%{transform:none;filter:none}36%,70%{transform:rotate(90deg);filter:brightness(.82)}76%,100%{transform:none;filter:none}}
+.att{transform:translateY(-26px) rotate(90deg);animation:att calc(3s * var(--k)) ease-out infinite}
+@keyframes att{0%,12%{transform:none}22%,100%{transform:translateY(-26px) rotate(90deg)}}
+.freccia{stroke-dasharray:120;stroke-dashoffset:0;animation:freccia calc(3s * var(--k)) linear infinite}
+@keyframes freccia{0%,22%{stroke-dashoffset:120;opacity:1}32%,58%{stroke-dashoffset:0;opacity:1}64%,100%{stroke-dashoffset:0;opacity:0}}
+.danno{opacity:0;animation:danno calc(3s * var(--k)) ease-in infinite}
+@keyframes danno{0%,56%{opacity:0;transform:translate(0,0) scale(.8)}60%{opacity:1;transform:translate(0,0) scale(1.2)}74%{opacity:1;transform:translate(118px,-60px) scale(1)}78%,100%{opacity:0;transform:translate(118px,-60px)}}
+.trema{animation:trema calc(3s * var(--k)) linear infinite}
+@keyframes trema{0%,74%{transform:none;border-color:#eef0f6}76%{transform:translate(-3px,0);border-color:#e0533d}78%{transform:translate(3px,0)}80%{transform:translate(-2px,0)}82%,92%{transform:none;border-color:#e0533d}100%{border-color:#eef0f6}}
+.prima{opacity:0;animation:prima calc(3s * var(--k)) steps(1) infinite}
+@keyframes prima{0%{opacity:1}76%,100%{opacity:0}}
+.dopo{opacity:1;animation:dopo calc(3s * var(--k)) steps(1) infinite}
+@keyframes dopo{0%{opacity:0}76%,100%{opacity:1}}
+.spente *{animation:none !important}
+</style>
+</helmet>
+<div style="width:1440px;height:1000px;box-sizing:border-box;padding:28px 40px;font-family:Inter,sans-serif;color:#eef0f6;background:#16261d;display:flex;flex-direction:column;gap:22px">
+
+<!-- INTESTAZIONE E VELOCITA' -->
+<div style="display:flex;align-items:flex-end;justify-content:space-between">
+<div style="display:flex;flex-direction:column;gap:4px">
+<div style="font-family:'Space Grotesk';font-size:26px;font-weight:700">Animazioni di gioco</div>
+<div style="font-size:13px;color:#c9cfdd">Ogni movimento spiega un'azione del motore, già avvenuta. Nessuno blocca i comandi: un clic durante il movimento lo porta subito alla fine.</div>
+</div>
+<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+<div style="font-size:11px;font-weight:700;letter-spacing:.06em;color:#8a93ad">IMPOSTAZIONE «ANIMAZIONI» (PROVALA QUI)</div>
+<div style="display:flex;gap:6px">
+<sc-for list="{{ velocita }}" as="v" hint-placeholder-count="3">
+<div onClick="{{ v.scegli }}" style="{{ v.stile }}">{{ v.nome }}</div>
+</sc-for>
+</div>
+</div>
+</div>
+
+<div class="{{ classe }}" style="--k: {{ k }};display:flex;flex-direction:column;gap:22px">
+
+<!-- A. GIOCHI UNA CARTA -->
+<div class="riga">
+<div class="testo">
+<div class="titolo">Giochi una carta</div>
+<div class="tempo">0,3 s in tutto</div>
+<div class="nota">La carta si alza dalla mano, vola al suo posto e atterra con un piccolo rimbalzo; un alone dorato dice «questa è appena arrivata». Pescare usa lo stesso volo, dal grimorio alla mano (0,25 s).</div>
+</div>
+<div class="demo"><div class="etichetta">DAL VIVO</div>
+<div class="m ml" style="left:58px;top:118px;transform:rotate(-8deg)">Mountain</div>
+<div class="m" style="left:186px;top:118px;transform:rotate(8deg)">Gray Ogre</div>
+<div class="m gioca alone" style="left:126px;top:30px">Raging Goblin</div>
+</div>
+<div class="f"><div class="n">1</div><div class="m" style="left:76px;top:44px;transform:scale(1.08);box-shadow:0 0 0 3px #f2b84b">Raging Goblin</div><div class="cap">Clic sulla carta: si alza dalla mano</div></div>
+<div class="f"><div class="n">2</div><div class="m" style="left:76px;top:30px;opacity:.25">Raging Goblin</div><div class="m" style="left:76px;top:14px;transform:scale(1.04)">Raging Goblin</div><div style="position:absolute;left:96px;top:84px;width:8px;height:40px;border-radius:4px;background:linear-gradient(rgba(242,184,75,.6),rgba(242,184,75,0))"></div><div class="cap">Vola al suo posto (0,15 s)</div></div>
+<div class="f"><div class="n">3</div><div class="m" style="left:76px;top:30px;box-shadow:0 0 0 4px rgba(242,184,75,.9),0 0 18px rgba(242,184,75,.7)">Raging Goblin</div><div class="cap">Atterra, l'alone sfuma in 1 s</div></div>
+</div>
+
+<!-- B. L'IA GIOCA UNA CARTA -->
+<div class="riga">
+<div class="testo">
+<div class="titolo">L'IA gioca una carta</div>
+<div class="tempo">1 s, salta con un clic</div>
+<div class="nota">È il punto dove oggi ti perdi le mosse. La carta esce coperta dalla mano dell'IA, si gira al centro in grande e resta 0,6 s, poi va al suo posto con un alone rosso che resta fino alla tua prossima azione.</div>
+</div>
+<div class="demo"><div class="etichetta">DAL VIVO</div>
+<div class="m md" style="left:110px;top:-40px"></div><div class="m md" style="left:164px;top:-40px"></div>
+<div class="m mw ia iaalone" style="left:62px;top:52px">Savannah Lions<div class="m md iadorso" style="left:-2px;top:-2px"></div></div>
+</div>
+<div class="f"><div class="n">1</div><div class="m md" style="left:76px;top:16px"></div><div class="m md" style="left:120px;top:4px;opacity:.5"></div><div class="cap">Esce coperta dalla mano dell'IA</div></div>
+<div class="f"><div class="n">2</div><div class="m mw" style="left:76px;top:30px;transform:scale(1.6)">Savannah Lions</div><div class="cap">Si gira al centro, in grande (0,6 s)</div></div>
+<div class="f"><div class="n">3</div><div class="m mw" style="left:40px;top:30px;box-shadow:0 0 0 4px rgba(224,83,61,.9),0 0 16px rgba(224,83,61,.6)">Savannah Lions</div><div class="m mw" style="left:100px;top:30px">Savannah Lions</div><div class="cap">Al suo posto; l'alone rosso indica l'ultima mossa dell'IA</div></div>
+</div>
+
+<!-- C. TAPPARE E STAPPARE -->
+<div class="riga">
+<div class="testo">
+<div class="titolo">Tappare e stappare</div>
+<div class="tempo">0,15 s; stappare 0,2 s</div>
+<div class="nota">La carta ruota di 90° e si scurisce appena. All'inizio del turno tutte le tue carte tappate si raddrizzano insieme: è il segnale visivo che il turno è tuo.</div>
+</div>
+<div class="demo"><div class="etichetta">DAL VIVO</div>
+<div class="m ml tap" style="left:90px;top:46px">Mountain</div>
+<div class="m tap" style="left:162px;top:46px">Gray Ogre</div>
+</div>
+<div class="f"><div class="n">1</div><div class="m ml" style="left:76px;top:30px">Mountain</div><div class="cap">Stappata</div></div>
+<div class="f"><div class="n">2</div><div class="m ml" style="left:76px;top:30px;transform:rotate(45deg)">Mountain</div><div class="cap">A metà rotazione</div></div>
+<div class="f"><div class="n">3</div><div class="m ml" style="left:76px;top:30px;transform:rotate(90deg);filter:brightness(.82)">Mountain</div><div class="cap">Tappata, un po' più scura</div></div>
+</div>
+
+<!-- D. ATTACCO E DANNO -->
+<div class="riga">
+<div class="testo">
+<div class="titolo">Attacco e danno</div>
+<div class="tempo">0,2 s + 0,4 s</div>
+<div class="nota">L'attaccante avanza verso il centro e si tappa, poi la freccia rossa si disegna verso il bersaglio. Al danno un numero vola sulla vita, che trema e diventa rossa per un attimo. Una creatura distrutta si scurisce e scivola nel cimitero (0,35 s).</div>
+</div>
+<div class="demo"><div class="etichetta">DAL VIVO</div>
+<div class="vita trema" style="left:196px;top:22px"><span class="prima">20</span><span class="dopo" style="position:absolute;left:10px">18</span></div>
+<div class="m att" style="left:70px;top:76px">Gray Ogre</div>
+<svg width="300" height="160" viewBox="0 0 300 160" style="position:absolute;left:0;top:0"><path class="freccia" d="M104 92 Q 160 70 190 44" fill="none" stroke="#e0533d" stroke-width="5" stroke-linecap="round"/></svg>
+<div class="danno" style="position:absolute;left:84px;top:88px;font-family:'Space Grotesk';font-weight:700;font-size:20px;color:#e0533d">−2</div>
+</div>
+<div class="f"><div class="n">1</div><div class="m" style="left:76px;top:56px;opacity:.25">Gray Ogre</div><div class="m" style="left:76px;top:30px;transform:rotate(90deg)">Gray Ogre</div><div class="cap">Avanza e si tappa</div></div>
+<div class="f"><div class="n">2</div><div class="vita" style="left:118px;top:14px">20</div><div class="m" style="left:30px;top:56px;transform:rotate(90deg)">Gray Ogre</div><svg width="200" height="160" style="position:absolute;left:0;top:0"><path d="M84 80 Q 120 60 128 46" fill="none" stroke="#e0533d" stroke-width="5" stroke-linecap="round"/></svg><div style="position:absolute;left:96px;top:46px;font-family:'Space Grotesk';font-weight:700;font-size:18px;color:#e0533d">−2</div><div class="cap">La freccia si disegna, il numero vola</div></div>
+<div class="f"><div class="n">3</div><div class="vita" style="left:118px;top:14px;border-color:#e0533d;transform:translateX(-3px)">18</div><div class="m mw" style="left:40px;top:60px;filter:brightness(.45);transform:translate(18px,14px) scale(.9)">Savannah Lions</div><div class="cap">La vita trema; il bloccante morto va al cimitero</div></div>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+  const scelta = (this.state && this.state.vel) || 'normali';
+  const voci = [['normali', 'Normali'], ['veloci', 'Veloci'], ['spente', 'Spente']];
+  const base = 'cursor:pointer;border-radius:16px;padding:6px 14px;font-size:13px;font-weight:600;';
+  return {
+    velocita: voci.map(([id, nome]) => ({
+      nome,
+      scegli: () => this.setState({ vel: id }),
+      stile: base + (id === scelta ? 'background:#f2b84b;color:#1b1b1f;border:1px solid #f2b84b' : 'background:transparent;color:#eef0f6;border:1px solid #8a93ad')
+    })),
+    k: scelta === 'veloci' ? 0.5 : 1,
+    classe: scelta === 'spente' ? 'spente' : 'vive'
+  };
+}
+}
+</script>
+</body>
+</html>

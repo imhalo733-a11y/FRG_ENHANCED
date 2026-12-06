@@ -7,6 +7,7 @@
 ##   --indirizzo=ws://127.0.0.1:8765   dove si trova il ponte
 ##   --prova                           modalità di prova automatica: a fine partita controlla lo stato ed esce;
 ##                                     se il client controlla un giocatore, gioca il pilota automatico
+##   --animazioni=normali|veloci|spente  velocità delle animazioni per questa partita (non viene salvata)
 extends Control
 
 const FASI := {
@@ -50,7 +51,6 @@ var _quante: Dictionary = {}
 # --- Fase 4: interazione
 const AZZURRO := Color("#7fd3ff")
 const ROSSO := Color("#e0533d")
-const BLU := Color("#5aa0ff")
 const VERDE_SCELTA := Color("#7ee08a")
 ## Scelte in corso nel riquadro della richiesta aperta (indici), e danni per la divisione del danno
 var _richiesta_corrente := -1
@@ -68,9 +68,41 @@ var _versione_agita := -1
 # Cosa si è visto durante la partita, per i controlli di fine prova
 var _visto := {"terra_mia": false, "creatura_mia": false, "attacco_mio": false, "blocco_mio": false}
 
+# --- Leggibilità (Issue #13): frecce di combattimento e movimenti
+## Livello degli effetti: carte in volo, carte rivelate, numeri del danno. Non si cancella a ogni ridisegno.
+var _effetti: Control
+## id carta -> vista disegnata nell'ultimo ridisegno
+var _viste: Dictionary = {}
+## id carta -> {pos, rot, misura}: dove è stata disegnata l'ultima volta (resta anche se sparisce)
+var _dove: Dictionary = {}
+## id carta -> {pos, rot, scala} della vista appena prima del ridisegno, anche a metà di un movimento
+var _attuale: Dictionary = {}
+## id carta -> {zona, chi}: zona all'ultimo ridisegno (resta anche quando la carta è sulla pila)
+var _zona_prima: Dictionary = {}
+## id della carta rappresentante di un mucchio di terre -> tutte le carte del mucchio
+var _membri: Dictionary = {}
+## Carte che stanno volando sul livello degli effetti: la carta vera resta invisibile
+var _in_volo: Dictionary = {}
+## id carta -> {fino (ms, 0 = finché non agisci), colore}: alone dell'ultima carta giocata
+var _alone: Dictionary = {}
+var _vita_prima: Dictionary = {}
+var _scossa_fino: Dictionary = {}
+var _centri_giocatore: Dictionary = {}
+var _frecce_inizio: Dictionary = {}
+var _ultima_freccia_ms := 0
+var _rivelazioni: Array = []
+var _ridisegna_alle := 0
+var _pulsante_animazioni: Button
+var _foto_animazioni := {}
+## Il giocatore disegnato in basso (io, o il primo giocatore da spettatore)
+var _basso := -1
+var _dove_prima: Dictionary = {}
+var _conteggio_animazioni := {"gioca": 0, "pesca": 0, "tappa": 0, "rivela": 0, "freccia": 0, "danno": 0, "cimitero": 0}
+
 
 func _ready() -> void:
 	var indirizzo := "ws://127.0.0.1:8765"
+	Movimenti.carica()
 	for a in OS.get_cmdline_user_args():
 		if a == "--prova":
 			_prova = true
@@ -78,6 +110,8 @@ func _ready() -> void:
 			indirizzo = a.trim_prefix("--indirizzo=")
 		elif a.begins_with("--foto="):
 			_cartella_foto = a.trim_prefix("--foto=")
+		elif a.begins_with("--animazioni=") and a.trim_prefix("--animazioni=") in Movimenti.SCELTE:
+			Movimenti.scelta = a.trim_prefix("--animazioni=")
 
 	var sfondo := ColorRect.new()
 	sfondo.color = SFONDO
@@ -99,9 +133,27 @@ func _ready() -> void:
 	_livello.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_livello)
 
+	_effetti = Control.new()
+	_effetti.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_effetti.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_effetti)
+
 	_dettaglio = Control.new()
 	_dettaglio.position = Vector2(40, 110)
 	add_child(_dettaglio)
+
+	# Impostazione delle animazioni, in alto a sinistra: un clic passa alla velocità successiva
+	_pulsante_animazioni = Button.new()
+	_pulsante_animazioni.position = Vector2(16, 14)
+	_pulsante_animazioni.size = Vector2(190, 26)
+	_pulsante_animazioni.focus_mode = Control.FOCUS_NONE
+	_pulsante_animazioni.add_theme_font_size_override("font_size", 12)
+	_pulsante_animazioni.tooltip_text = "Velocità delle animazioni: normali, veloci o spente"
+	_pulsante_animazioni.pressed.connect(func() -> void:
+		Movimenti.prossima()
+		_aggiorna_pulsante_animazioni())
+	add_child(_pulsante_animazioni)
+	_aggiorna_pulsante_animazioni()
 
 	_stato_rete = _testo("", 11, TESTO_SPENTO)
 	_stato_rete.position = Vector2(16, 876)
@@ -123,6 +175,9 @@ func _process(delta: float) -> void:
 	if _prova and stato.io() >= 0 and not stato.e_finita():
 		_guida_pilota(delta)
 	var ora := Time.get_ticks_msec()
+	if _ridisegna_alle > 0 and ora >= _ridisegna_alle:
+		_ridisegna_alle = 0
+		_da_ridisegnare = true
 	if (_lampeggio_fino > 0 and ora > _lampeggio_fino) or (_avviso_fino > 0 and ora > _avviso_fino):
 		_lampeggio_fino = 0 if ora > _lampeggio_fino else _lampeggio_fino
 		_avviso_fino = 0 if ora > _avviso_fino else _avviso_fino
@@ -159,6 +214,17 @@ func _su_messaggio(m: Dictionary) -> void:
 # ---------------------------------------------------------------- disegno
 
 func _ridisegna() -> void:
+	# Dove si trova ogni carta adesso, anche a metà di un movimento: il prossimo movimento parte da lì
+	_attuale.clear()
+	for id in _viste:
+		var v: Control = _viste[id]
+		if is_instance_valid(v):
+			_attuale[id] = {"pos": v.position, "rot": v.rotation, "scala": v.scale}
+			for m in _membri.get(id, []):
+				_attuale[m] = _attuale[id]
+	_viste.clear()
+	_membri.clear()
+	_dove_prima = _dove.duplicate()
 	for figlio in _livello.get_children():
 		_livello.remove_child(figlio)
 		figlio.queue_free()
@@ -169,22 +235,32 @@ func _ridisegna() -> void:
 		return
 	var io: int = int(stato.miei[0]) if not stato.miei.is_empty() else giocatori[0]
 	var avversario: int = giocatori[1] if giocatori[0] == io else giocatori[0]
+	_basso = io
 
 	# Avversario, in alto. Righe dall'alto: mano coperta, ritratto, terre, creature
 	_mano(avversario, 0.0, -40.0, false)
 	_ritratto(avversario, Vector2(680, 46), false)
 	_mucchi(avversario, Vector2(1100, 60))
-	_campo(avversario, 176.0, 304.0)
 
 	# Centro: fase in corso e pila
 	_fase()
 	_pila()
 
-	# Io, in basso. Righe dall'alto: creature, terre, mano
-	_campo(io, 612.0, 484.0)
+	# Campi: prima si decidono i posti (gli attaccanti avanzano, i bloccanti vanno davanti
+	# all'attaccante che bloccano), poi si disegnano. Avversario in alto, io in basso.
+	var posti: Array = []
+	_campo(avversario, 176.0, 304.0, 28.0, posti)
+	_campo(io, 612.0, 484.0, -28.0, posti)
+	_bloccanti_davanti(posti)
+	for p in posti:
+		_metti_carta(p[0], p[1], p[2])
+
 	_mucchi(io, Vector2(60, 630))
 	_ritratto(io, Vector2(1180, 640), true)
 	_mano(io, 0.0, 762.0, true)
+
+	_frecce()
+	_movimenti_di_zona(giocatori)
 
 	# Fase 4: cosa chiede il motore, vicino alla mano (mockup: in basso a destra)
 	if not stato.miei.is_empty():
@@ -219,6 +295,8 @@ func _ritratto(id: int, dove: Vector2, sono_io: bool) -> void:
 	tondo.add_theme_stylebox_override("panel", s)
 	tondo.size = Vector2(80, 80)
 	tondo.position = dove
+	# Centro di ritratto e vita insieme: le frecce si fermano prima, senza coprire il numero della vita
+	_centri_giocatore[id] = dove + Vector2(40, 63)
 	if stato.miei.is_empty():
 		tondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	else:
@@ -246,6 +324,23 @@ func _ritratto(id: int, dove: Vector2, sono_io: bool) -> void:
 	numero.size = Vector2(76, 42)
 	numero.position = Vector2(0, 2)
 	vita.add_child(numero)
+	_cambio_vita(id, _numero(g.get("Life")), vita, sv)
+	var in_arrivo := _danno_in_arrivo(id)
+	if in_arrivo > 0:
+		var segno := Panel.new()
+		var ss := StyleBoxFlat.new()
+		ss.bg_color = ROSSO
+		ss.set_corner_radius_all(12)
+		segno.add_theme_stylebox_override("panel", ss)
+		segno.size = Vector2(44, 24)
+		segno.position = dove + Vector2(62, -10)
+		segno.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		segno.tooltip_text = "Danno in arrivo"
+		var t := _testo("−%d" % in_arrivo, 15, Color.WHITE)
+		t.size = segno.size
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		segno.add_child(t)
+		_livello.add_child(segno)
 
 	_scrivi(nome, dove + Vector2(-10, 108), 13, TESTO)
 
@@ -259,7 +354,8 @@ func _mucchi(id: int, dove: Vector2) -> void:
 
 
 ## Campo di un giocatore: una fila per le terre e una per il resto (creature, artefatti...).
-func _campo(id: int, y_terre: float, y_altro: float) -> void:
+## «avanti» è lo spostamento verso il centro di chi attacca o blocca; i posti finiscono in «posti».
+func _campo(id: int, y_terre: float, y_altro: float, avanti: float, posti: Array) -> void:
 	var terre: Array = []
 	var altro: Array = []
 	for c in stato.zona(id, "Battlefield"):
@@ -267,8 +363,8 @@ func _campo(id: int, y_terre: float, y_altro: float) -> void:
 			terre.append(c)
 		else:
 			altro.append(c)
-	_fila(_raggruppa(terre), y_terre, 380.0, 700.0)
-	_fila(altro, y_altro, 330.0, 780.0)
+	_fila(_raggruppa(terre), y_terre, 380.0, 700.0, avanti, posti)
+	_fila(altro, y_altro, 330.0, 780.0, avanti, posti)
 
 
 ## Terre uguali (stesso nome, stessa posizione tappata o no) in un solo mucchio con il numero.
@@ -286,13 +382,14 @@ func _raggruppa(terre: Array) -> Array:
 	for chiave in ordine:
 		var primo: int = gruppi[chiave][0]
 		_quante[primo] = gruppi[chiave].size()
+		_membri[primo] = gruppi[chiave]
 		r.append(primo)
 	return r
 
 
 ## Una fila di carte centrata. Una carta tappata è girata e occupa la sua altezza in larghezza.
 ## Se le carte non ci stanno, la fila si comprime in proporzione e le carte si sovrappongono.
-func _fila(carte: Array, y: float, x_min: float, larghezza_max: float) -> void:
+func _fila(carte: Array, y: float, x_min: float, larghezza_max: float, avanti: float, posti: Array) -> void:
 	if carte.is_empty():
 		return
 	var spazi: Array = []
@@ -310,7 +407,10 @@ func _fila(carte: Array, y: float, x_min: float, larghezza_max: float) -> void:
 		if _tappata(c):
 			# La rotazione avviene attorno al centro: si sposta per farla stare nel suo spazio
 			dove += Vector2((CartaVista.GRANDE.y - CartaVista.GRANDE.x) / 2.0, 0)
-		_metti_carta(c, dove, CartaVista.GRANDE)
+		if stato.carta(c).get("Attacking") == true or stato.carta(c).get("Blocking") == true:
+			# Una carta dritta è più alta di una tappata: avanza meno, per non coprire la fase in corso
+			dove.y += avanti if _tappata(c) else avanti / 2.0
+		posti.append([c, dove, CartaVista.GRANDE])
 		x += spazi[i] * scala
 
 
@@ -346,7 +446,15 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2) -> void:
 			vista.gui_input.connect(_su_clic.bind(_clic_carta.bind(id)))
 			vista.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		_segni(vista, id, misura)
+		if _tappata(id):
+			vista.modulate = Color(0.85, 0.85, 0.85)
 	vista.position = dove
+	vista.pivot_offset = misura / 2
+	_viste[id] = vista
+	_dove[id] = {"pos": dove, "rot": vista.rotation, "misura": misura}
+	for m in _membri.get(id, []):
+		_dove[m] = _dove[id]
+	_metti_alone(vista, id, misura)
 	var quante: int = _quante.get(id, 1)
 	if quante > 1:
 		# Due dorsi sfalsati dietro la carta danno l'idea del mucchio
@@ -370,8 +478,10 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2) -> void:
 		# Il numero sta sopra la carta e resta dritto anche se la carta è tappata
 		fondo.position += dove
 		_livello.add_child(fondo)
+		_muovi(vista, id)
 		return
 	_livello.add_child(vista)
+	_muovi(vista, id)
 
 
 func _fase() -> void:
@@ -435,28 +545,401 @@ func _annuncia_fine() -> void:
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
+# ---------------------------------------------------------------- leggibilità: frecce e movimenti (Issue #13)
+# Regole del mockup approvato: ogni movimento racconta qualcosa che il motore ha già deciso,
+# dura meno di mezzo secondo (la carta dell'IA si ferma 0,6 s, saltabile con un clic) e non blocca i comandi.
+
+func _aggiorna_pulsante_animazioni() -> void:
+	_pulsante_animazioni.text = "Animazioni: " + String(Movimenti.NOMI[Movimenti.scelta])
+
+
+func _conta(tipo: String) -> void:
+	_conteggio_animazioni[tipo] = int(_conteggio_animazioni.get(tipo, 0)) + 1
+
+
+func _ridisegna_tra(ms: int) -> void:
+	var quando: int = Time.get_ticks_msec() + maxi(0, ms)
+	if _ridisegna_alle == 0 or quando < _ridisegna_alle:
+		_ridisegna_alle = quando
+
+
+func _foto_una(nome: String) -> void:
+	if _cartella_foto != "" and not _foto_animazioni.has(nome):
+		_foto_animazioni[nome] = true
+		_scatta(nome)
+
+
+func _combattimento() -> Array:
+	var c: Variant = stato.partita().get("CombatView")
+	return c if c is Array else []
+
+
+static func _ids(v: Variant) -> Array:
+	var r: Array = []
+	if v is Array:
+		for x in v:
+			r.append(int(x))
+	return r
+
+
+func _bloccanti_di(gruppo: Dictionary) -> Array:
+	var b := _ids(gruppo.get("bloccanti"))
+	return b if not b.is_empty() else _ids(gruppo.get("bloccantiPrevisti"))
+
+
+func _centro_carta(id: int) -> Vector2:
+	return _dove[id]["pos"] + _dove[id]["misura"] / 2.0
+
+
+## Ogni bloccante si mette davanti all'attaccante che blocca; più bloccanti si aprono a ventaglio.
+## La rotazione avviene attorno al centro, quindi due carte con lo stesso «dove» hanno lo stesso centro.
+func _bloccanti_davanti(posti: Array) -> void:
+	var indice := {}
+	for i in posti.size():
+		indice[int(posti[i][0])] = i
+	for gruppo in _combattimento():
+		var attaccanti := _ids(gruppo.get("attaccanti"))
+		if attaccanti.is_empty() or not indice.has(attaccanti[0]):
+			continue
+		var a: Array = posti[indice[attaccanti[0]]]
+		var bloccanti := _bloccanti_di(gruppo)
+		for k in bloccanti.size():
+			if indice.has(bloccanti[k]):
+				var p: Array = posti[indice[bloccanti[k]]]
+				p[1] = Vector2(a[1].x + (k - (bloccanti.size() - 1) / 2.0) * 44.0, p[1].y)
+
+
+## La carta parte da dove si trovava prima del ridisegno e scivola al suo posto nuovo:
+## rotazione sola (tappare, stappare) in 0,15 s, spostamento in 0,25 s.
+func _muovi(vista: Control, id: int) -> void:
+	if _in_volo.has(id):
+		vista.modulate.a = 0.0
+		return
+	if not _attuale.has(id) or Movimenti.spente():
+		return
+	var a: Dictionary = _attuale[id]
+	var fine_pos := vista.position
+	var fine_rot := vista.rotation
+	var sposta: bool = (a["pos"] as Vector2).distance_to(fine_pos) > 1.5
+	var gira: bool = absf(float(a["rot"]) - fine_rot) > 0.01
+	var scala: bool = a["scala"] != Vector2.ONE
+	if not (sposta or gira or scala):
+		return
+	vista.position = a["pos"]
+	vista.rotation = a["rot"]
+	vista.scale = a["scala"]
+	var durata := Movimenti.durata(0.15 if gira and not sposta else 0.25)
+	var t := vista.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(vista, "position", fine_pos, durata)
+	t.tween_property(vista, "rotation", fine_rot, durata)
+	t.tween_property(vista, "scale", Vector2.ONE, durata)
+	if gira:
+		_conta("tappa")
+
+
+## Alone sulla carta appena giocata: dorato per le tue (sfuma in 1 s), rosso per l'ultima dell'IA
+## (resta finché non agisci).
+func _metti_alone(vista: Control, id: int, misura: Vector2) -> void:
+	if not _alone.has(id):
+		return
+	var al: Dictionary = _alone[id]
+	var fino := int(al["fino"])
+	var ora := Time.get_ticks_msec()
+	if fino != 0 and ora >= fino:
+		_alone.erase(id)
+		return
+	var bordo := Panel.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color.TRANSPARENT
+	st.border_color = al["colore"]
+	st.set_border_width_all(4)
+	st.set_corner_radius_all(10)
+	st.shadow_color = Color(al["colore"], 0.6)
+	st.shadow_size = 14
+	st.expand_margin_left = 4
+	st.expand_margin_right = 4
+	st.expand_margin_top = 4
+	st.expand_margin_bottom = 4
+	bordo.add_theme_stylebox_override("panel", st)
+	bordo.size = misura
+	bordo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vista.add_child(bordo)
+	if fino != 0:
+		var resta := (fino - ora) / 1000.0
+		bordo.modulate.a = clampf(resta, 0.0, 1.0)
+		bordo.create_tween().tween_property(bordo, "modulate:a", 0.0, resta)
+		_ridisegna_tra(fino - ora)
+
+
+## La vita è cambiata: il numero vola sopra il ritratto e, se è un danno, la vita trema ed è rossa per 0,4 s.
+func _cambio_vita(id: int, vita_ora: int, pannello: Panel, stile: StyleBoxFlat) -> void:
+	var ora := Time.get_ticks_msec()
+	if _vita_prima.has(id) and int(_vita_prima[id]) != vita_ora:
+		var differenza := vita_ora - int(_vita_prima[id])
+		_numero_volante(id, differenza)
+		if differenza < 0:
+			_scossa_fino[id] = ora + 400
+			_conta("danno")
+	_vita_prima[id] = vita_ora
+	var fino := int(_scossa_fino.get(id, 0))
+	if ora < fino:
+		stile.border_color = ROSSO
+		if not Movimenti.spente():
+			var x := pannello.position.x
+			var t := pannello.create_tween()
+			for dx in [-3.0, 3.0, -2.0, 0.0]:
+				t.tween_property(pannello, "position:x", x + dx, 0.04)
+		_ridisegna_tra(fino - ora)
+
+
+func _numero_volante(id: int, differenza: int) -> void:
+	if Movimenti.spente() or not _centri_giocatore.has(id):
+		return
+	var t := _testo(("%+d" % differenza).replace("-", "−"), 30, ROSSO if differenza < 0 else VERDE_SCELTA)
+	t.add_theme_constant_override("outline_size", 8)
+	t.add_theme_color_override("font_outline_color", Color("#0f1a14"))
+	var centro: Vector2 = _centri_giocatore[id]
+	t.position = centro + Vector2(46, -40)
+	_effetti.add_child(t)
+	var tw := t.create_tween()
+	tw.tween_property(t, "position", centro + Vector2(46, -78), Movimenti.durata(0.7)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(t, "modulate:a", 0.0, Movimenti.durata(0.35)).set_delay(Movimenti.durata(0.35))
+	tw.tween_callback(t.queue_free)
+
+
+## Danno che arriverà al giocatore dagli attaccanti non bloccati, mentre si dichiarano attacchi e blocchi.
+func _danno_in_arrivo(id: int) -> int:
+	var fase := _parola(stato.partita().get("Phase"))
+	if fase not in ["COMBAT_DECLARE_ATTACKERS", "COMBAT_DECLARE_BLOCKERS"]:
+		return 0
+	var totale := 0
+	for gruppo in _combattimento():
+		var d: Variant = gruppo.get("difensore")
+		if not (d is Dictionary) or String(d.get("rif", "")) != "giocatore" or int(d.get("id", -1)) != id:
+			continue
+		if not _bloccanti_di(gruppo).is_empty():
+			continue
+		for a in _ids(gruppo.get("attaccanti")):
+			totale += max(0, _numero(stato.stato_carta(a).get("Power")))
+	return totale
+
+
+## Frecce del combattimento in corso, sopra le carte. Una freccia nuova si disegna in 0,2 s,
+## dopo la precedente: nel turno dell'IA compaiono una alla volta.
+func _frecce() -> void:
+	var gruppi := _combattimento()
+	if gruppi.is_empty():
+		_frecce_inizio.clear()
+		return
+	var f := Frecce.new()
+	for gruppo in gruppi:
+		var bloccanti := _bloccanti_di(gruppo)
+		var d: Variant = gruppo.get("difensore")
+		var bersaglio := Vector2.INF
+		var verso_me := false
+		if d is Dictionary:
+			var did := int(d.get("id", -1))
+			if String(d.get("rif", "")) == "giocatore" and _centri_giocatore.has(did):
+				bersaglio = _centri_giocatore[did]
+				verso_me = did == stato.io()
+			elif String(d.get("rif", "")) == "carta" and _dove.has(did):
+				bersaglio = _centro_carta(did)
+		for a in _ids(gruppo.get("attaccanti")):
+			if not _dove.has(a):
+				continue
+			var ca := _centro_carta(a)
+			if bersaglio != Vector2.INF:
+				var potenza: int = max(0, _numero(stato.stato_carta(a).get("Power")))
+				if bloccanti.is_empty():
+					_aggiungi_freccia(f, "a%d" % a, ca, bersaglio, "attacco",
+							("attacca te · %d" if verso_me else "attacca · %d") % potenza, 60.0)
+				else:
+					_aggiungi_freccia(f, "a%d" % a, ca, bersaglio, "bloccato", "bloccato", 60.0)
+			for b in bloccanti:
+				if _dove.has(b):
+					_aggiungi_freccia(f, "b%d>%d" % [b, a], _centro_carta(b), ca, "blocco", "blocca", 50.0)
+	_livello.add_child(f)
+
+
+func _aggiungi_freccia(f: Frecce, chiave: String, da: Vector2, a: Vector2, tipo: String, testo: String, margine: float) -> void:
+	var durata := int(Movimenti.durata(0.2) * 1000)
+	var inizio: int
+	if _frecce_inizio.has(chiave):
+		inizio = int(_frecce_inizio[chiave])
+	else:
+		inizio = max(Time.get_ticks_msec(), _ultima_freccia_ms + durata)
+		_ultima_freccia_ms = inizio
+		_frecce_inizio[chiave] = inizio
+		_conta("freccia")
+		# Un ridisegno a freccia finita, per la foto della revisione grafica
+		_ridisegna_tra(inizio - Time.get_ticks_msec() + durata + 300)
+	if Time.get_ticks_msec() > inizio + durata + 200:
+		_foto_una("frecce-combattimento.png")
+	var dir := (a - da).normalized()
+	f.frecce.append({"da": da + dir * 40.0, "a": a - dir * margine, "tipo": tipo, "etichetta": testo,
+		"inizio": inizio, "durata": durata})
+
+
+## Carte che hanno cambiato zona dall'ultimo ridisegno: pescare, giocare, morire.
+## La zona precedente resta ricordata anche mentre la carta è sulla pila.
+func _movimenti_di_zona(giocatori: Array) -> void:
+	var adesso := {}
+	for g in giocatori:
+		for z in ["Hand", "Library", "Battlefield", "Graveyard", "Exile"]:
+			for c in stato.zona(g, z):
+				adesso[c] = {"zona": z, "chi": g}
+	var primo := _zona_prima.is_empty()
+	for c in adesso:
+		var prima: Variant = _zona_prima.get(c)
+		_zona_prima[c] = adesso[c]
+		if primo or prima == null or String(prima["zona"]) == String(adesso[c]["zona"]):
+			continue
+		_cambio_zona(c, String(prima["zona"]), String(adesso[c]["zona"]), int(adesso[c]["chi"]))
+
+
+func _cambio_zona(c: int, da: String, a: String, chi: int) -> void:
+	var mio := chi == _basso
+	var terra := CartaVista.e_terra(stato.stato_carta(c))
+	var partenza := _posto_prima(c, da, chi)
+	if a == "Battlefield":
+		_conta("gioca")
+		if mio:
+			_alone[c] = {"fino": Time.get_ticks_msec() + 1300, "colore": ACCENTO}
+		else:
+			# Resta finché non agisci; da spettatore sfuma dopo 4 secondi
+			_alone[c] = {"fino": 0 if stato.io() >= 0 else Time.get_ticks_msec() + 4000, "colore": ROSSO}
+		_da_ridisegnare = true
+		if _dove.has(c):
+			var arrivo: Dictionary = _dove[c]
+			_vola(c, partenza, arrivo["pos"], arrivo["rot"], arrivo["misura"], not mio and not terra, false)
+	elif a == "Hand" and da == "Library":
+		_conta("pesca")
+		if _dove.has(c):
+			var arrivo: Dictionary = _dove[c]
+			_vola(c, partenza, arrivo["pos"], 0.0, arrivo["misura"], false, false)
+	else:
+		# Verso cimitero, esilio, grimorio o mano: la carta vola al mucchio e sparisce.
+		# Una magia dell'IA risolta (dalla mano al cimitero) si mostra prima al centro.
+		if a == "Graveyard":
+			_conta("cimitero")
+		var misura: Vector2 = _dove_prima[c]["misura"] if _dove_prima.has(c) else CartaVista.GRANDE
+		_vola(c, partenza, _posto_mucchio(chi, a), 0.0, misura, da == "Hand" and not mio and not terra, true)
+
+
+## Dove si trovava la carta prima di cambiare zona: il suo ultimo posto disegnato, o il mucchio.
+func _posto_prima(c: int, zona: String, chi: int) -> Vector2:
+	if _attuale.has(c):
+		return _attuale[c]["pos"]
+	if _dove_prima.has(c):
+		return _dove_prima[c]["pos"]
+	return _posto_mucchio(chi, zona)
+
+
+func _posto_mucchio(chi: int, zona: String) -> Vector2:
+	var basso := chi == _basso
+	match zona:
+		"Library":
+			return Vector2(60, 630) if basso else Vector2(1100, 60)
+		"Graveyard":
+			return Vector2(160, 630) if basso else Vector2(1200, 60)
+		"Exile":
+			return Vector2(260, 630) if basso else Vector2(1300, 60)
+		"Hand":
+			return Vector2(LARGHEZZA / 2 - 42, 762) if basso else Vector2(LARGHEZZA / 2 - 28, -40)
+	return Vector2(LARGHEZZA / 2 - 42, 380)
+
+
+## Una copia della carta vola sul livello degli effetti; la carta vera resta invisibile finché non atterra.
+## «rivela»: la carta esce coperta, si gira al centro in grande e resta 0,6 s (un clic salta).
+## «sparisce»: all'arrivo la copia si scurisce e svanisce (cimitero, esilio).
+func _vola(c: int, da: Vector2, arrivo: Vector2, rotazione: float, misura: Vector2, rivela: bool, sparisce: bool) -> void:
+	if Movimenti.spente():
+		return
+	var s := stato.stato_carta(c)
+	var volo := Control.new()
+	volo.size = misura
+	volo.pivot_offset = misura / 2
+	volo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var faccia := CartaVista.dorso(misura) if s.is_empty() else CartaVista.fronte(s, false, misura)
+	faccia.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	volo.add_child(faccia)
+	volo.position = da
+	_effetti.add_child(volo)
+	if not sparisce:
+		_in_volo[c] = true
+		if _viste.has(c) and is_instance_valid(_viste[c]):
+			_viste[c].modulate.a = 0.0
+	var t := volo.create_tween()
+	if rivela and not s.is_empty():
+		_conta("rivela")
+		var dorso := CartaVista.dorso(misura)
+		volo.add_child(dorso)
+		volo.scale = Vector2(0.6, 0.6)
+		var centro := Vector2(LARGHEZZA / 2, 430) - misura / 2
+		t.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		t.tween_property(volo, "position", centro, Movimenti.durata(0.2))
+		t.parallel().tween_property(volo, "scale", Vector2(0.04, 1.6), Movimenti.durata(0.2))
+		t.tween_callback(dorso.queue_free)
+		t.tween_property(volo, "scale", Vector2(1.6, 1.6), Movimenti.durata(0.1))
+		t.tween_callback(_foto_una.bind("animazione-carta-ia.png"))
+		t.tween_interval(Movimenti.durata(0.6))
+		_rivelazioni.append(t)
+	elif not sparisce:
+		volo.scale = Vector2(1.08, 1.08)
+	if sparisce:
+		t.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		t.tween_property(volo, "position", arrivo, Movimenti.durata(0.35))
+		t.parallel().tween_property(volo, "scale", Vector2(0.6, 0.6), Movimenti.durata(0.35))
+		t.parallel().tween_property(volo, "modulate", Color(0.35, 0.35, 0.35, 0.0), Movimenti.durata(0.35))
+	else:
+		t.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		t.tween_property(volo, "position", arrivo, Movimenti.durata(0.25))
+		t.parallel().tween_property(volo, "scale", Vector2.ONE, Movimenti.durata(0.25))
+		t.parallel().tween_property(volo, "rotation", rotazione, Movimenti.durata(0.25))
+	t.tween_callback(_atterra.bind(c, volo, t, sparisce))
+
+
+func _atterra(c: int, volo: Control, t: Tween, sparisce: bool) -> void:
+	volo.queue_free()
+	_rivelazioni.erase(t)
+	if sparisce:
+		return
+	_in_volo.erase(c)
+	if _viste.has(c) and is_instance_valid(_viste[c]):
+		_viste[c].modulate.a = 1.0
+
+
+## Un clic mentre una carta dell'IA è mostrata al centro porta subito il movimento alla fine.
+func _input(evento: InputEvent) -> void:
+	if _rivelazioni.is_empty():
+		return
+	if evento is InputEventMouseButton and evento.pressed:
+		for t in _rivelazioni.duplicate():
+			if t.is_valid():
+				t.custom_step(10.0)
+		get_viewport().set_input_as_handled()
+
+
 # ---------------------------------------------------------------- Fase 4: interazione
 
 ## Contorni sulla carta: giocabile (oro), selezionabile o bersaglio (azzurro), già scelta (verde),
-## in attacco (rosso) o in blocco (blu). Sono figli della carta, quindi ruotano con lei se è tappata.
+## in attacco (rosso) o in blocco (azzurro). Sono figli della carta, quindi ruotano con lei se è tappata.
 func _segni(vista: Control, id: int, misura: Vector2) -> void:
 	var c := stato.carta(id)
 	var colore := Color.TRANSPARENT
-	var scritta := ""
 	if stato.in_selezione("scelte", id):
 		colore = VERDE_SCELTA
 	elif stato.in_selezione("carte", id) or stato.in_selezione("bersagli", id):
 		colore = AZZURRO
 	elif stato.in_selezione("agibili", id):
 		colore = ACCENTO
+	# Chi attacca e chi blocca lo dicono le frecce (Issue #13): qui resta solo il contorno
 	if c.get("Attacking") == true:
-		scritta = "ATTACCA"
 		if colore == Color.TRANSPARENT:
 			colore = ROSSO
 	elif c.get("Blocking") == true:
-		scritta = "BLOCCA"
 		if colore == Color.TRANSPARENT:
-			colore = BLU
+			colore = AZZURRO
 	if colore != Color.TRANSPARENT:
 		var bordo := Panel.new()
 		var st := StyleBoxFlat.new()
@@ -472,20 +955,6 @@ func _segni(vista: Control, id: int, misura: Vector2) -> void:
 		bordo.size = misura
 		bordo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vista.add_child(bordo)
-	if scritta != "":
-		var fondo := Panel.new()
-		var sf := StyleBoxFlat.new()
-		sf.bg_color = ROSSO if scritta == "ATTACCA" else BLU
-		sf.set_corner_radius_all(6)
-		fondo.add_theme_stylebox_override("panel", sf)
-		fondo.size = Vector2(misura.x - 8, 16)
-		fondo.position = Vector2(4, misura.y / 2 - 8)
-		fondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var t := _testo(scritta, 10, Color.WHITE)
-		t.size = fondo.size
-		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		fondo.add_child(t)
-		vista.add_child(fondo)
 
 
 func _su_clic(evento: InputEvent, azione: Callable) -> void:
@@ -494,6 +963,10 @@ func _su_clic(evento: InputEvent, azione: Callable) -> void:
 
 
 func _comando(dati: Dictionary) -> void:
+	# L'alone dell'ultima mossa dell'IA resta finché non agisci
+	for id in _alone.keys():
+		if int(_alone[id]["fino"]) == 0:
+			_alone.erase(id)
 	if _connessione.invia("comando", dati) and _prova:
 		print("[client] comando ", JSON.stringify(dati))
 
@@ -1012,6 +1485,11 @@ func _concludi_prova() -> void:
 			errori.append("il pilota ha bloccato ma nessuna creatura risulta in blocco")
 		if stato.fine.get("vincitore") == null:
 			errori.append("nessun vincitore")
+		# Issue #13: frecce e movimenti sono partiti davvero durante la partita
+		if not Movimenti.spente():
+			for tipo in ["gioca", "pesca", "tappa", "rivela", "freccia", "danno"]:
+				if int(_conteggio_animazioni[tipo]) == 0:
+					errori.append("animazione mai partita: %s" % tipo)
 		errori.append_array(await _verifica_finestre())
 	var riepilogo := "messaggi %d, turno %d, vincitore %s, carte scoperte %d, elementi disegnati %d" % [
 		stato.messaggi_ricevuti, _numero(stato.partita().get("Turn")), str(stato.fine.get("vincitore")),
@@ -1019,6 +1497,7 @@ func _concludi_prova() -> void:
 	if stato.io() >= 0:
 		riepilogo += ", azioni del pilota %s, visto %s, azioni non valide %d" % [
 			str(_pilota.conteggi), str(_visto), stato.azioni_non_valide]
+	riepilogo += ", animazioni (%s) %s" % [Movimenti.scelta, str(_conteggio_animazioni)]
 	if errori.is_empty():
 		print("PROVA CLIENT OK: " + riepilogo)
 		get_tree().quit(0)
