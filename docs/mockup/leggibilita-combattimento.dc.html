@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Combattimento con le frecce</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.c{width:84px;height:118px;border-radius:7px;box-sizing:border-box;padding:6px;display:flex;flex-direction:column;justify-content:space-between;font-size:10px;line-height:1.2;color:#1b1b1f;background:#e9e4d8;border:2px solid #2a2a33}
+.r{background:#f1d3c6}.w{background:#f3efe2}.l{background:#d9d5c9}
+.pt{align-self:flex-end;font-weight:700;background:#1b1b1f;color:#fff;border-radius:4px;padding:1px 5px}
+.dorso{width:56px;height:78px;border-radius:6px;background:#2f3a5c;border:2px solid #9aa6c7}
+.pila{width:84px;height:118px;border-radius:7px;border:2px dashed #8a93ad;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#c9cfdd;font-size:11px;gap:4px}
+.voce{display:flex;gap:10px;align-items:flex-start;font-size:12px;line-height:1.4;color:#eef0f6}
+.seg{flex:0 0 46px;height:14px;display:flex;align-items:center}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;position:relative;overflow:hidden;font-family:Inter,sans-serif;color:#eef0f6;background:radial-gradient(ellipse at center,#24402f 0%,#16261d 70%,#0f1a14 100%)">
+
+<!-- AVVERSARIO: mano coperta -->
+<div style="position:absolute;top:-30px;left:560px;display:flex;gap:6px">
+<div class="dorso"></div><div class="dorso"></div><div class="dorso"></div><div class="dorso"></div>
+</div>
+<div style="position:absolute;top:56px;left:618px;font-size:12px;color:#c9cfdd">Mano: 4 carte</div>
+
+<!-- AVVERSARIO: ritratto e vita -->
+<div style="position:absolute;top:84px;left:640px;width:160px;display:flex;flex-direction:column;align-items:center;gap:6px">
+<div style="width:88px;height:88px;border-radius:50%;background:#3b4a7a;border:3px solid #f2b84b;display:flex;align-items:center;justify-content:center;font-family:'Space Grotesk';font-size:30px;font-weight:700">IA</div>
+<div style="margin-top:-26px;background:#0f1a14;border:3px solid #eef0f6;border-radius:22px;padding:2px 18px;font-family:'Space Grotesk';font-size:34px;font-weight:700">17</div>
+<div style="font-size:13px;font-weight:600">IA Bianca</div>
+</div>
+
+<!-- AVVERSARIO: grimorio e cimitero -->
+<div style="position:absolute;top:70px;left:1100px;display:flex;gap:16px">
+<div class="pila"><div class="dorso" style="width:44px;height:60px"></div>Grimorio 26</div>
+<div class="pila">Cimitero 2</div>
+</div>
+
+<!-- AVVERSARIO: terre tappate per pagare -->
+<div style="position:absolute;top:222px;left:420px;display:flex;gap:10px">
+<div class="c l">Plains</div><div class="c l">Plains</div><div class="c l">Plains</div>
+</div>
+
+<!-- ATTACCANTI: avanzati verso il centro e tappati -->
+<div style="position:absolute;top:372px;left:560px;transform:rotate(90deg);box-shadow:0 0 0 3px #e0533d,0 0 18px rgba(224,83,61,.55);border-radius:7px" class="c w"><div style="font-weight:700">Savannah Lions</div><div>Creatura — Gatto</div><div class="pt" style="transform:rotate(-90deg)">2/1</div></div>
+<div style="position:absolute;top:372px;left:740px;transform:rotate(90deg);box-shadow:0 0 0 3px #e0533d,0 0 18px rgba(224,83,61,.55);border-radius:7px" class="c w"><div style="font-weight:700">Savannah Lions</div><div>Creatura — Gatto</div><div class="pt" style="transform:rotate(-90deg)">2/1</div></div>
+<div style="position:absolute;top:338px;left:520px;font-size:11px;color:#c9cfdd">posto di partenza</div>
+<div style="position:absolute;top:350px;left:520px;width:330px;height:1px;border-top:1px dashed rgba(238,240,246,.25)"></div>
+
+<!-- FASE CORRENTE -->
+<div style="position:absolute;top:300px;left:880px;display:flex;align-items:center;gap:10px;font-size:13px">
+<span style="color:#8a93ad;font-weight:600">TURNO 5 · IA</span>
+<span style="background:#e0533d;color:#fff;font-weight:700;border-radius:14px;padding:5px 14px">Combattimento · Dichiara i bloccanti</span>
+</div>
+
+<!-- BLOCCANTE: si sposta davanti all'attaccante che blocca -->
+<div style="position:absolute;top:528px;left:577px;box-shadow:0 0 0 3px #7fd3ff,0 0 16px rgba(127,211,255,.5);border-radius:7px" class="c r"><div style="font-weight:700">Raging Goblin</div><div>Creatura — Goblin · Rapidità</div><div class="pt">1/1</div></div>
+<div style="position:absolute;top:668px;left:560px;width:120px;text-align:center;font-size:11px;color:#c9cfdd">si mette davanti all'attaccante</div>
+<!-- IO: altra creatura che non blocca -->
+<div style="position:absolute;top:528px;left:420px" class="c r"><div style="font-weight:700">Gray Ogre</div><div>Creatura — Ogre</div><div class="pt">2/2</div></div>
+
+<!-- IO: terre -->
+<div style="position:absolute;top:700px;left:240px;display:flex;gap:10px">
+<div class="c l">Mountain</div><div class="c l">Mountain</div><div class="c l">Mountain</div>
+</div>
+
+<!-- IO: grimorio, cimitero -->
+<div style="position:absolute;top:630px;left:60px;display:flex;gap:16px">
+<div class="pila"><div class="dorso" style="width:44px;height:60px"></div>Grimorio 28</div>
+<div class="pila">Cimitero 1</div>
+</div>
+
+<!-- IO: ritratto, vita, danno in arrivo -->
+<div style="position:absolute;top:620px;left:1060px;display:flex;align-items:center;gap:12px">
+<div style="display:flex;flex-direction:column;align-items:center;position:relative">
+<div style="width:76px;height:76px;border-radius:50%;background:#7a3b3b;border:3px solid #e0533d;box-shadow:0 0 18px rgba(224,83,61,.6);display:flex;align-items:center;justify-content:center;font-family:'Space Grotesk';font-size:26px;font-weight:700">DA</div>
+<div style="margin-top:-22px;background:#0f1a14;border:3px solid #f2b84b;border-radius:22px;padding:2px 16px;font-family:'Space Grotesk';font-size:30px;font-weight:700">20</div>
+<div style="position:absolute;top:-14px;right:-30px;background:#e0533d;color:#fff;font-family:'Space Grotesk';font-weight:700;font-size:15px;border-radius:12px;padding:2px 9px">−2</div>
+</div>
+<div style="font-size:12px;line-height:1.5"><div style="font-weight:700;font-size:14px">Dani</div><div style="color:#c9cfdd">Danno in arrivo: 2</div></div>
+</div>
+
+<!-- FRECCE -->
+<svg width="1440" height="900" viewBox="0 0 1440 900" style="position:absolute;left:0;top:0;pointer-events:none">
+<defs>
+<marker id="pR" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e0533d"/></marker>
+<marker id="pRs" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="rgba(224,83,61,.45)"/></marker>
+<marker id="pA" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7fd3ff"/></marker>
+</defs>
+<!-- attaccante non bloccato: freccia piena verso Dani -->
+<path d="M782 476 C 860 560, 980 640, 1052 652" fill="none" stroke="#e0533d" stroke-width="7" stroke-linecap="round" marker-end="url(#pR)" style="filter:drop-shadow(0 0 6px rgba(224,83,61,.7))"/>
+<!-- attaccante bloccato: freccia verso Dani tratteggiata e spenta -->
+<path d="M640 476 C 760 640, 900 700, 1052 680" fill="none" stroke="rgba(224,83,61,.45)" stroke-width="4" stroke-dasharray="10 9" stroke-linecap="round" marker-end="url(#pRs)"/>
+<!-- bloccante: freccia azzurra dal bloccante all'attaccante -->
+<path d="M619 526 L 610 488" fill="none" stroke="#7fd3ff" stroke-width="7" stroke-linecap="round" marker-end="url(#pA)" style="filter:drop-shadow(0 0 6px rgba(127,211,255,.8))"/>
+</svg>
+<div style="position:absolute;top:572px;left:930px;font-size:12px;font-weight:700;color:#e0533d;background:rgba(15,26,20,.85);border-radius:10px;padding:3px 9px">attacca te · 2</div>
+<div style="position:absolute;top:640px;left:780px;font-size:12px;color:rgba(238,240,246,.6);background:rgba(15,26,20,.85);border-radius:10px;padding:3px 9px">bloccato</div>
+<div style="position:absolute;top:494px;left:640px;font-size:12px;font-weight:700;color:#7fd3ff;background:rgba(15,26,20,.85);border-radius:10px;padding:3px 9px">blocca</div>
+
+<!-- PILA -->
+<div style="position:absolute;top:400px;left:1180px;width:220px;display:flex;flex-direction:column;gap:6px">
+<div style="font-size:12px;color:#8a93ad;font-weight:600;letter-spacing:.06em">PILA</div>
+<div style="background:rgba(15,26,20,.8);border:1px solid #5f6b8a;border-radius:8px;padding:10px;font-size:12px">Vuota: nessuna magia in attesa</div>
+</div>
+
+<!-- RICHIESTA E PULSANTI -->
+<div style="position:absolute;top:740px;left:1110px;width:300px;display:flex;flex-direction:column;gap:8px;align-items:flex-end">
+<div style="font-size:13px;color:#eef0f6;text-align:right">Clicca una tua creatura, poi l'attaccante che vuoi bloccare.</div>
+<button style="width:220px;height:54px;border-radius:27px;border:0;background:#f2b84b;color:#1b1b1f;font-family:'Space Grotesk';font-size:20px;font-weight:700">Conferma blocchi</button>
+<button style="height:34px;border-radius:17px;border:1px solid #8a93ad;background:transparent;color:#eef0f6;font-size:13px;padding:0 16px">Nessun blocco</button>
+</div>
+
+<!-- LEGENDA: al posto del dettaglio carta, solo nel mockup -->
+<div style="position:absolute;top:96px;left:28px;width:320px;box-sizing:border-box;background:rgba(15,26,20,.92);border:1px solid #3c5a49;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px">
+<div style="font-family:'Space Grotesk';font-size:16px;font-weight:700">Come si legge il combattimento</div>
+<div class="voce"><div class="seg"><div style="width:46px;height:6px;border-radius:3px;background:#e0533d"></div></div><div><b>Rossa:</b> attacca. Va dall'attaccante a chi subisce il danno (te o l'avversario).</div></div>
+<div class="voce"><div class="seg"><div style="width:46px;border-top:4px dashed rgba(224,83,61,.5)"></div></div><div><b>Rossa tratteggiata:</b> attacco bloccato, il danno non arriva al giocatore.</div></div>
+<div class="voce"><div class="seg"><div style="width:46px;height:6px;border-radius:3px;background:#7fd3ff"></div></div><div><b>Azzurra:</b> blocca. Va dal bloccante all'attaccante, e il bloccante gli si mette davanti.</div></div>
+<div class="voce"><div class="seg"><div style="width:22px;height:14px;border-radius:4px;background:#e0533d;margin-left:12px"></div></div><div><b>Danno in arrivo</b> sulla vita di chi sta per subirlo, aggiornato a ogni blocco.</div></div>
+<div style="font-size:11.5px;line-height:1.45;color:#8a93ad;border-top:1px solid #3c5a49;padding-top:10px">Gli attaccanti avanzano verso il centro e si tappano. Nel turno dell'IA le frecce compaiono una alla volta (0,2 s l'una). Restano fino alla fine del combattimento. Quando attacchi tu, stesse frecce al contrario.</div>
+</div>
+
+<!-- IO: mano -->
+<div style="position:absolute;top:800px;left:520px;display:flex;gap:4px">
+<div class="c l" style="transform:rotate(-6deg) translateY(8px)">Mountain</div>
+<div class="c r"><div style="font-weight:700">Gray Ogre</div><div>2R</div><div class="pt">2/2</div></div>
+<div class="c r" style="transform:rotate(6deg) translateY(8px)"><div style="font-weight:700">Raging Goblin</div><div>R</div><div class="pt">1/1</div></div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

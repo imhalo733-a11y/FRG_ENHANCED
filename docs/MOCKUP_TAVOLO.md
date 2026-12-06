@@ -2,6 +2,8 @@
 
 > Approvata dal responsabile il 29/11/2026 per la Fase 3 (Issue #4). Canvas condiviso: https://claude.ai/artifact/ERUgudSWNbxzkknwziDFWu
 > Copia dei sorgenti in `docs/mockup/` (formato del canvas di design, apribili in un browser solo dal canvas).
+>
+> **Leggibilità (Issue #13), approvata il 07/12/2026:** tavole «Combattimento con le frecce» e «Animazioni di gioco» dello stesso canvas, copie in `docs/mockup/leggibilita-*.dc.html`. Spiegazione in `docs/CLIENT.md`, sezione «Frecce e movimenti».
 
 ## Decisioni
 

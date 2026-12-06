@@ -61,14 +61,14 @@ jobs:
           "$GODOT" --headless --path client --import 2>&1 | tee godot-import.log
           ! grep -E "SCRIPT ERROR|Parse Error|ERROR:" godot-import.log
 
-      - name: Client - partita IA contro IA seguita da spettatore (Fase 3)
+      - name: Client - partita IA contro IA seguita da spettatore, animazioni spente (Fase 3)
         run: |
           (cd bridge && mvn -B -q exec:java -Dexec.args="--spettatore --porta 8765 --veloce --attesa-client 300" > ../ponte.log 2>&1 &)
-          timeout 900 "$GODOT" --headless --path client -- --prova 2>&1 | tee godot-prova.log
+          timeout 900 "$GODOT" --headless --path client -- --prova --animazioni=spente 2>&1 | tee godot-prova.log
           grep -q "PROVA CLIENT OK" godot-prova.log
           ! grep -E "SCRIPT ERROR|Parse Error" godot-prova.log
 
-      - name: Client - partita Umano contro IA giocata dal pilota automatico (Fase 4)
+      - name: Client - partita Umano contro IA giocata dal pilota automatico, animazioni normali (Fase 4)
         run: |
           (cd bridge && mvn -B -q exec:java -Dexec.args="--porta 8766 --attesa-client 300 --durata-max 900" > ../ponte-umano.log 2>&1 &)
           timeout 900 "$GODOT" --headless --path client -- --prova --indirizzo=ws://127.0.0.1:8766 > godot-umano.log 2>&1 || true
