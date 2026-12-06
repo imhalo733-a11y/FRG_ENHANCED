@@ -1,6 +1,11 @@
 package frg.bridge;
 
 import forge.game.Game;
+import forge.game.phase.PhaseType;
+import forge.gamemodes.match.YieldUpdate;
+import forge.localinstance.properties.ForgePreferences;
+import forge.localinstance.properties.ForgePreferences.FPref;
+import forge.model.FModel;
 import forge.game.card.CardView;
 import forge.game.player.PlayerView;
 import forge.gamemodes.net.ProtocolGuiGame;
@@ -14,14 +19,18 @@ import java.util.function.Supplier;
 /**
  * L'interfaccia di partita che il ponte dà a Forge.
  *
- * È ProtocolGuiGame di Forge così com'è; aggiunge solo ciò che serve a guardare una partita
- * da spettatori: Forge collega l'inoltro degli eventi solo ai giocatori umani, quindi qui lo
- * colleghiamo noi quando la partita si apre in modalità spettatore.
+ * È ProtocolGuiGame di Forge così com'è, con due aggiunte:
+ * - da spettatori: Forge collega l'inoltro degli eventi solo ai giocatori umani, quindi qui lo
+ *   colleghiamo noi quando la partita si apre in modalità spettatore;
+ * - con un giocatore umano (Fase 4): ricorda chi è «io» e imposta gli stop di fase predefiniti di
+ *   Forge. Con ProtocolGuiGame Forge li legge da una copia che di solito riempie il client di rete;
+ *   senza, il giocatore dovrebbe premere OK in ogni singola fase.
  */
 public final class GuiPonte extends ProtocolGuiGame {
 
     private final Supplier<Game> partitaInCorso;
     private volatile IGameController spettatore;
+    private volatile PlayerView io;
 
     public GuiPonte(final JsonRemote remote, final Supplier<Game> partitaInCorso) {
         super(remote);
@@ -65,8 +74,17 @@ public final class GuiPonte extends ProtocolGuiGame {
         }
     }
 
+    /** Il giocatore controllato dal client, o null da spettatore. */
+    public PlayerView getIo() {
+        return io;
+    }
+
     @Override
     public void openView(final TrackableCollection<PlayerView> myPlayers) {
+        if (myPlayers != null && !myPlayers.isEmpty()) {
+            io = myPlayers.get(0);
+            impostaStopDiFase(io);
+        }
         if (myPlayers == null && getForwarder() == null) {
             final Game partita = partitaInCorso.get();
             if (partita != null) {
@@ -76,5 +94,27 @@ public final class GuiPonte extends ProtocolGuiGame {
             }
         }
         super.openView(myPlayers);
+    }
+
+    /**
+     * Stop di fase come le preferenze di Forge (FPref.PHASES_HUMAN per il proprio turno, PHASES_AI per
+     * quello dell'avversario): nelle fasi senza stop la priorità passa da sola se non succede nulla.
+     */
+    private void impostaStopDiFase(final PlayerView umano) {
+        final IGameController controllo = getGameController(umano);
+        if (controllo == null || getGameView() == null) {
+            return;
+        }
+        final ForgePreferences prefs = FModel.getPreferences();
+        final PhaseType[] fasi = PhaseType.values();
+        for (final PlayerView diTurno : getGameView().getPlayers()) {
+            final FPref[] stop = diTurno.equals(umano) ? FPref.PHASES_HUMAN : FPref.PHASES_AI;
+            // FPref.PHASES_* segue l'ordine di PhaseType da UPKEEP a CLEANUP, senza UNTAP
+            for (int i = 0; i < stop.length; i++) {
+                final PhaseType fase = fasi[PhaseType.UPKEEP.ordinal() + i];
+                controllo.sendYieldUpdate(new YieldUpdate.SkipPhase(diTurno, fase, !prefs.getPrefBoolean(stop[i])));
+            }
+            controllo.sendYieldUpdate(new YieldUpdate.SkipPhase(diTurno, PhaseType.UNTAP, true));
+        }
     }
 }

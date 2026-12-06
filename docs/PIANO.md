@@ -52,6 +52,7 @@ Ogni riga è chiusa. Si riapre solo con un motivo nuovo, scritto qui.
 | Ordine di lavoro | Prima il ponte (parte invisibile), poi il client | Senza ponte il client non gioca; il ponte ha un criterio di riuscita oggettivo | Grafica su dati finti per prima |
 | Sviluppo | Codice delegato a Claude con pipeline autonoma (`docs/PIPELINE_SVILUPPO.md`) | Il responsabile dà direzione e verifica i risultati | Sviluppo manuale |
 | Online | Ultima fase | Già abbastanza ambizioso così | Online dall'inizio |
+| Grafica (6/12/2026) | Prima le fasi difficili (4, 5, 6), poi illustrazioni e rifinitura (Fase 7) | Se l'interazione non regge, una bella grafica non serve; il rischio tecnico si scopre presto | Illustrazioni delle carte prima della Fase 4 |
 | Licenza | GPL-3.0 per tutto il repository, come Forge | Volontà del responsabile di restare in linea con i creatori; il ponte vive dentro Forge e deve esserlo | Licenza proprietaria come Cardalyst |
 
 ## 4. Architettura

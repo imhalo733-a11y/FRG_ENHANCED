@@ -7,15 +7,19 @@ import org.java_websocket.server.WebSocketServer;
 import java.net.InetSocketAddress;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 /**
  * Server WebSocket del ponte, solo su localhost. Manda a tutti i client collegati
- * i messaggi JSON del protocollo. In Fase 2 i messaggi dal client vengono solo registrati.
+ * i messaggi JSON del protocollo e consegna al ponte quelli che arrivano dal client
+ * (comandi e risposte, dalla Fase 4).
  */
 final class ServerProtocollo extends WebSocketServer {
 
     private final CountDownLatch primoClient = new CountDownLatch(1);
     private final CountDownLatch avviato = new CountDownLatch(1);
+    private volatile Consumer<String> ricevitore = m -> System.out.println("[ponte] Messaggio dal client ignorato: " + m);
+    private volatile Runnable allaChiusura = () -> { };
 
     ServerProtocollo(final int porta) {
         super(new InetSocketAddress("127.0.0.1", porta));
@@ -24,6 +28,16 @@ final class ServerProtocollo extends WebSocketServer {
 
     void invia(final String json) {
         broadcast(json);
+    }
+
+    /** Chi riceve i messaggi del client (sul thread del WebSocket). */
+    void suMessaggio(final Consumer<String> r) {
+        ricevitore = r;
+    }
+
+    /** Cosa fare quando un client si scollega. */
+    void suChiusura(final Runnable r) {
+        allaChiusura = r;
     }
 
     boolean attendiClient(final long secondi) throws InterruptedException {
@@ -43,11 +57,17 @@ final class ServerProtocollo extends WebSocketServer {
     @Override
     public void onClose(final WebSocket conn, final int code, final String reason, final boolean remote) {
         System.out.println("[ponte] Client scollegato (" + code + ")");
+        allaChiusura.run();
     }
 
     @Override
     public void onMessage(final WebSocket conn, final String message) {
-        System.out.println("[ponte] Messaggio dal client ignorato in Fase 2: " + message);
+        try {
+            ricevitore.accept(message);
+        } catch (final RuntimeException e) {
+            System.err.println("[ponte] Messaggio del client non valido (" + e.getMessage() + "): "
+                    + message.substring(0, Math.min(200, message.length())));
+        }
     }
 
     @Override

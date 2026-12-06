@@ -1,16 +1,22 @@
 # Stato del progetto FRG_ENHANCED
 
-Fotografia aggiornata al 30/11/2026. Descrive lo stato corrente; le attività future sono nelle GitHub Issues.
+Fotografia aggiornata al 06/12/2026. Descrive lo stato corrente; le attività future sono nelle GitHub Issues.
 
 ## Riferimenti correnti
 
-- Versione: **0.2.0-alpha.2** (ponte in sola lettura e client Godot spettatore).
-- **Fase corrente: 4 — Interazioni base** (vedi `docs/PIANO.md`, sezione 6). Issue da aprire.
+- Versione: **0.3.0-alpha.1** (si gioca: Umano contro IA dal client Godot).
+- **Fase corrente: 4 — Interazioni base** (vedi `docs/PIANO.md`, sezione 6), Issue #11. Prova automatica superata; manca la partita del responsabile sul suo PC.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
 - Responsabile e titolare: Daniele Diciolla. Licenza GPL-3.0.
 
 ## Fatto
+
+- 06/12/2026 — Fase 4, versione 0.3.0-alpha.1 (Issue #11):
+  - protocollo v1 (`protocol/README.md`): prompt, pulsanti, selezione, richieste bloccanti con risposta controllata, comandi del client;
+  - ponte: partita Umano contro IA, comandi sul thread dell'interfaccia (R6), richieste bloccanti e divisione del danno (R2, R3), Forge in italiano (R7), stop di fase predefiniti;
+  - client: pulsanti, clic, segni sulle carte, riquadri delle richieste; pilota automatico per la CI;
+  - CI: partita intera Umano (pilota) contro IA, 17 turni, terre, creature, attacchi e blocchi, nessuna informazione nascosta.
 
 - 30/11/2026 — Fase 3 chiusa (Issue #4): il responsabile ha seguito sul suo PC Windows una partita intera IA contro IA, dall'inizio al vincitore (IA Bianca), guardando solo il client Godot 4.7.1. Avvio con `AVVIA_PONTE.bat` e Maven Wrapper (0.2.0-alpha.2).
 - 29/11/2026 — Fase 3, client pronto, versione 0.2.0-alpha.1:
@@ -31,6 +37,8 @@ Fotografia aggiornata al 30/11/2026. Descrive lo stato corrente; le attività fu
   - Repository impostato: submodule di Forge, documentazione, modelli di Issue e PR, CI `Verifica`.
 
 ## Decisioni operative
+
+- 06/12/2026 — Il responsabile ha deciso: **prima tutte le parti difficili, poi la grafica**. Illustrazioni delle carte e rifinitura visiva restano alla Fase 7; nelle Fasi 4-6 l'aspetto delle parti nuove è funzionale, dentro il layout del mockup approvato.
 
 - Le decisioni di progetto sono in `docs/PIANO.md`, sezione 3.
 - Pipeline e regola di merge: `docs/PIPELINE_SVILUPPO.md`.
