@@ -5,7 +5,7 @@ Fotografia aggiornata al 07/12/2026. Descrive lo stato corrente; le attività fu
 ## Riferimenti correnti
 
 - Versione: **0.3.0-alpha.1** (si gioca: Umano contro IA dal client Godot).
-- **Lavoro corrente: leggibilità del tavolo** (frecce di combattimento e animazioni di gioco), Issue #13, prima della Fase 5 — Interazioni complete (vedi `docs/PIANO.md`, sezione 6). Si parte da un mockup da approvare.
+- **Lavoro corrente: leggibilità del tavolo** (frecce di combattimento e animazioni di gioco), Issue #13, prima della Fase 5 — Interazioni complete (vedi `docs/PIANO.md`, sezione 6). Si parte da un mockup da approvare. Poi illustrazioni e suoni base, sempre prima della Fase 5.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
 - Responsabile e titolare: Daniele Diciolla. Licenza GPL-3.0.
@@ -42,6 +42,8 @@ Fotografia aggiornata al 07/12/2026. Descrive lo stato corrente; le attività fu
 - 06/12/2026 — Il responsabile ha deciso: **prima tutte le parti difficili, poi la grafica**. Illustrazioni delle carte e rifinitura visiva restano alla Fase 7; nelle Fasi 4-6 l'aspetto delle parti nuove è funzionale, dentro il layout del mockup approvato.
 
 - 06/12/2026 — Dopo la prima partita il responsabile ha deciso di anticipare a prima della Fase 5 le frecce di combattimento e le animazioni di gioco (tappare, giocare una carta, carte giocate dall'IA), con un mockup da approvare (Issue #13). Illustrazioni e audio restano alla Fase 7.
+
+- 07/12/2026 — Il responsabile ha approvato il piano grafico: dopo la leggibilità (Issue #13) e prima della Fase 5 si anticipano le illustrazioni delle carte (da Scryfall, come Forge, solo per le carte visibili) e circa 6 suoni liberi dei gesti. Rifinitura, musica ed eventuali artisti restano alla Fase 7. Dettagli in `docs/PIANO.md`, sezione 3.
 
 - Le decisioni di progetto sono in `docs/PIANO.md`, sezione 3.
 - Pipeline e regola di merge: `docs/PIPELINE_SVILUPPO.md`.

@@ -54,6 +54,7 @@ Ogni riga è chiusa. Si riapre solo con un motivo nuovo, scritto qui.
 | Online | Ultima fase | Già abbastanza ambizioso così | Online dall'inizio |
 | Grafica (6/12/2026) | Prima le fasi difficili (4, 5, 6), poi illustrazioni e rifinitura (Fase 7) | Se l'interazione non regge, una bella grafica non serve; il rischio tecnico si scopre presto | Illustrazioni delle carte prima della Fase 4 |
 | Leggibilità (6/12/2026) | Frecce di combattimento e animazioni di gioco prima della Fase 5, con mockup da approvare | Con pila, trigger e 4 giocatori un tavolo che non mostra chi fa cosa diventa illeggibile | Rimandare tutto alla Fase 7 |
+| Piano grafico (7/12/2026) | Prima della Fase 5: leggibilità (Issue #13), poi illustrazioni delle carte da Scryfall e circa 6 suoni liberi dei gesti. Rifinitura, musica ed eventuali artisti alla Fase 7. Criterio: chi gioca ad Arena guarda due minuti di partita e capisce ogni azione senza leggere | Illustrazioni e movimenti servono anche alle Fasi 5 e 6; la rifinitura cambierebbe di nuovo con il tavolo a 4 | Tutta la grafica subito; obiettivo «bello come Arena» |
 | Licenza | GPL-3.0 per tutto il repository, come Forge | Volontà del responsabile di restare in linea con i creatori; il ponte vive dentro Forge e deve esserlo | Licenza proprietaria come Cardalyst |
 
 ## 4. Architettura
