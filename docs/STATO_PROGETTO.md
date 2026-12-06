@@ -1,17 +1,18 @@
 # Stato del progetto FRG_ENHANCED
 
-Fotografia aggiornata al 06/12/2026. Descrive lo stato corrente; le attività future sono nelle GitHub Issues.
+Fotografia aggiornata al 07/12/2026. Descrive lo stato corrente; le attività future sono nelle GitHub Issues.
 
 ## Riferimenti correnti
 
 - Versione: **0.3.0-alpha.1** (si gioca: Umano contro IA dal client Godot).
-- **Fase corrente: 4 — Interazioni base** (vedi `docs/PIANO.md`, sezione 6), Issue #11. Prova automatica superata; manca la partita del responsabile sul suo PC.
+- **Lavoro corrente: leggibilità del tavolo** (frecce di combattimento e animazioni di gioco), Issue #13, prima della Fase 5 — Interazioni complete (vedi `docs/PIANO.md`, sezione 6). Si parte da un mockup da approvare. Poi illustrazioni e suoni base, sempre prima della Fase 5.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
 - Responsabile e titolare: Daniele Diciolla. Licenza GPL-3.0.
 
 ## Fatto
 
+- 07/12/2026 — Fase 4 chiusa (Issue #11): il responsabile ha giocato sul suo PC Windows una partita intera contro l'IA, dall'inizio alla fine (sconfitta), solo dal client Godot.
 - 06/12/2026 — Fase 4, versione 0.3.0-alpha.1 (Issue #11):
   - protocollo v1 (`protocol/README.md`): prompt, pulsanti, selezione, richieste bloccanti con risposta controllata, comandi del client;
   - ponte: partita Umano contro IA, comandi sul thread dell'interfaccia (R6), richieste bloccanti e divisione del danno (R2, R3), Forge in italiano (R7), stop di fase predefiniti;
@@ -39,6 +40,10 @@ Fotografia aggiornata al 06/12/2026. Descrive lo stato corrente; le attività fu
 ## Decisioni operative
 
 - 06/12/2026 — Il responsabile ha deciso: **prima tutte le parti difficili, poi la grafica**. Illustrazioni delle carte e rifinitura visiva restano alla Fase 7; nelle Fasi 4-6 l'aspetto delle parti nuove è funzionale, dentro il layout del mockup approvato.
+
+- 06/12/2026 — Dopo la prima partita il responsabile ha deciso di anticipare a prima della Fase 5 le frecce di combattimento e le animazioni di gioco (tappare, giocare una carta, carte giocate dall'IA), con un mockup da approvare (Issue #13). Illustrazioni e audio restano alla Fase 7.
+
+- 07/12/2026 — Il responsabile ha approvato il piano grafico: dopo la leggibilità (Issue #13) e prima della Fase 5 si anticipano le illustrazioni delle carte (da Scryfall, come Forge, solo per le carte visibili) e circa 6 suoni liberi dei gesti. Rifinitura, musica ed eventuali artisti restano alla Fase 7. Dettagli in `docs/PIANO.md`, sezione 3.
 
 - Le decisioni di progetto sono in `docs/PIANO.md`, sezione 3.
 - Pipeline e regola di merge: `docs/PIPELINE_SVILUPPO.md`.
