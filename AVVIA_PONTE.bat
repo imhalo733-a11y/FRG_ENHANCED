@@ -3,6 +3,7 @@ rem ---------------------------------------------------------------------------
 rem FRG_ENHANCED - avvia il ponte su Windows (Fase 3).
 rem Doppio clic: cerca Java e Maven, compila Forge la prima volta, avvia il ponte.
 rem Poi apri il client in Godot (client\project.godot) e premi Esegui (F5).
+rem Piu' comodo: GIOCA.bat aggiorna il progetto e apre ponte e client insieme.
 rem Opzioni del ponte, per esempio:  AVVIA_PONTE.bat --veloce
 rem ---------------------------------------------------------------------------
 setlocal EnableDelayedExpansion
@@ -73,7 +74,8 @@ call "%MVN%" -B -q compile exec:java "-Dexec.args=%*"
 popd
 echo.
 echo Il ponte si e' chiuso.
-pause
+rem GIOCA.bat imposta FRG_SENZA_PAUSA: la finestra del ponte si chiude da sola
+if not defined FRG_SENZA_PAUSA pause
 exit /b 0
 
 :fine_errore
