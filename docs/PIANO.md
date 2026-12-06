@@ -53,6 +53,7 @@ Ogni riga è chiusa. Si riapre solo con un motivo nuovo, scritto qui.
 | Sviluppo | Codice delegato a Claude con pipeline autonoma (`docs/PIPELINE_SVILUPPO.md`) | Il responsabile dà direzione e verifica i risultati | Sviluppo manuale |
 | Online | Ultima fase | Già abbastanza ambizioso così | Online dall'inizio |
 | Grafica (6/12/2026) | Prima le fasi difficili (4, 5, 6), poi illustrazioni e rifinitura (Fase 7) | Se l'interazione non regge, una bella grafica non serve; il rischio tecnico si scopre presto | Illustrazioni delle carte prima della Fase 4 |
+| Leggibilità (6/12/2026) | Frecce di combattimento e animazioni di gioco prima della Fase 5, con mockup da approvare | Con pila, trigger e 4 giocatori un tavolo che non mostra chi fa cosa diventa illeggibile | Rimandare tutto alla Fase 7 |
 | Licenza | GPL-3.0 per tutto il repository, come Forge | Volontà del responsabile di restare in linea con i creatori; il ponte vive dentro Forge e deve esserlo | Licenza proprietaria come Cardalyst |
 
 ## 4. Architettura
@@ -110,6 +111,7 @@ Ogni fase ha un criterio di riuscita verificabile. Non si passa alla successiva 
    - *Chiusa il 30/11/2026:* client in `client/` (`docs/CLIENT.md`); partita intera seguita dal responsabile sul suo PC Windows.
 4. **Interazioni base.** Umano contro IA, 1 contro 1: giocare una terra, lanciare una magia, pagare il mana, attaccare, bloccare, passare il turno.
    - *Riuscita:* una partita con due mazzi semplici si gioca dall'inizio alla fine solo dal client Godot.
+   - *Chiusa il 07/12/2026:* protocollo v1 e partita Umano contro IA dal client; partita intera giocata dal responsabile sul suo PC Windows.
 5. **Interazioni complete.** Bersagli, scelte modali, pila, trigger multipli, scelte di carte, mulligan.
    - *Riuscita:* un mazzo Commander precostruito si gioca senza mai dover tornare al client Swing.
 6. **Commander a 4.** Il layout passa a quattro giocatori, come previsto dal design.
