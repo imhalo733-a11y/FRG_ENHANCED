@@ -1,10 +1,17 @@
 # Il ponte — come funziona
 
-> Fase 2 (Issue #3), versione 0.2.0-alpha.2. Codice in `bridge/`. Spiegazione per chi non scrive Java.
+> Fasi 2 e 4 (Issue #3 e #11), versione 0.3.0-alpha.1. Codice in `bridge/`. Spiegazione per chi non scrive Java.
 
 ## In una frase
 
-Il ponte avvia Forge senza finestre, gli fa giocare una partita, e manda tutto quello che succede al client grafico come messaggi JSON su una connessione WebSocket locale. Toglie solo i dati che il giocatore non deve vedere.
+Il ponte avvia Forge senza finestre, gli fa giocare una partita, e manda tutto quello che succede al client grafico come messaggi JSON su una connessione WebSocket locale. Toglie i dati che il giocatore non deve vedere. Dalla Fase 4 fa anche il viaggio inverso: riceve i clic e le scelte del giocatore e li consegna a Forge.
+
+## Due modalità
+
+| Avvio | Partita | Uso |
+| --- | --- | --- |
+| `AVVIA_PONTE.bat` (nessuna opzione) | **Tu contro l'IA**: «Rosso semplice» (Mountain, Raging Goblin, Gray Ogre) contro «Bianco semplice» (Plains, Savannah Lions, Pearled Unicorn) | Giocare (Fase 4) |
+| `AVVIA_PONTE.bat --spettatore --veloce` | IA contro IA, il client guarda | Prove delle Fasi 2 e 3 |
 
 ## I pezzi
 
@@ -17,8 +24,11 @@ Il ponte avvia Forge senza finestre, gli fa giocare una partita, e manda tutto q
 | `JsonValori.java` | Conversione dei singoli valori di Forge in JSON | Il dizionario del traduttore |
 | `ServerProtocollo.java` | Il server WebSocket su `127.0.0.1`: solo questo PC può collegarsi | Il cavo |
 | `Ponte.java` | Il programma: prepara Forge, apre il server, aspetta il client, avvia la partita, chiude | L'interruttore generale |
+| `RichiesteBloccanti.java` | Le domande di Forge che fermano la partita («quale abilità?», «sì o no?», «come dividi il danno?»): le trasforma in un elenco di opzioni, aspetta la risposta del client, la controlla e la riconsegna a Forge | Il cameriere che porta la domanda al tavolo e torna con l'ordinazione giusta |
+| `ComandiClient.java` | I clic del giocatore (carta, ritratto, OK, Annulla, attacca con tutti) diventano i comandi di Forge, eseguiti sul thread giusto | Il volante e i pedali |
 | `ClientProva.java` | Client a riga di comando: stampa la partita in modo leggibile e controlla che non arrivino carte nascoste | Il tester collegato al posto del cruscotto vero |
 | `PonteTest.java` | La prova automatica della Fase 2, eseguita dalla CI a ogni PR | Il collaudo di fine linea |
+| `RichiesteBloccantiTest.java` | Prove delle richieste senza partita: risposte valide e non valide, client assente, divisione del danno | Il banco prova del cameriere |
 
 ## Il percorso di un messaggio
 
@@ -29,6 +39,25 @@ Il ponte avvia Forge senza finestre, gli fa giocare una partita, e manda tutto q
    - se non può vederla, manda solo proprietario, controllore, zona e poche proprietà pubbliche, con `"Nascosta": true`;
    - lo stato di una carta coperta (nome, costo, testo) non esce mai.
 4. Il messaggio JSON parte sul WebSocket con la sua busta `{v, n, tipo, dati}`.
+
+## Il percorso di un clic (Fase 4)
+
+1. Il motore aspetta un'azione: manda il testo della richiesta, i due pulsanti con le etichette e le carte giocabili. Il client li mostra.
+2. Il giocatore clicca una carta: il client manda `{"azione": "carta", "id": 28}`.
+3. `ComandiClient` trova la carta nello stato di Forge e chiama `selectCard` sul thread dell'interfaccia del ponte, come farebbe l'interfaccia desktop di Forge.
+4. Forge decide che cosa significa quel clic (giocare la terra, lanciare la magia, scegliere un attaccante...). Se non è valido, lo segnala e il client fa lampeggiare la richiesta.
+
+Le **richieste bloccanti** sono diverse: Forge si ferma e aspetta una risposta precisa. `RichiesteBloccanti` manda un elenco di opzioni, tiene fermo il thread di gioco finché arriva la risposta, controlla che sia valida (altrimenti richiede), e la ritraduce negli oggetti di Forge. Due regole copiate dall'interfaccia desktop di Forge, perché lì stanno nell'interfaccia e non nel motore:
+
+- una carta con una sola abilità si gioca senza chiedere quale (`CMatchUI.getAbilityToPlay`);
+- il danno da combattimento si chiede solo se c'è davvero da scegliere; altrimenti va tutto al primo bloccante. Senza «ordine libero», un bloccante riceve danno solo dopo che quelli prima hanno danno letale (rischio R2).
+
+Altre scelte del ponte con un giocatore umano:
+
+- **Stop di fase come Forge.** Con l'interfaccia di rete, Forge legge gli stop da una copia che di solito riempie il client. Il ponte la riempie con le preferenze predefinite di Forge: ti fermi nelle tue fasi principali, nella dichiarazione dei bloccanti e, nel turno dell'IA, a inizio combattimento, attaccanti e fine turno.
+- **Testi in italiano** (rischio R7): Forge parte in `it-IT`. La traduzione di Forge non è completa: alcune voci restano in inglese (per esempio «Alpha Strike») e nel registro compaiono avvisi per chiavi mancanti, innocui.
+- **Carte giocabili evidenziate**: il ponte accende la preferenza di Forge che indica le carte su cui conviene agire.
+- **Client che si chiude a metà partita**: il giocatore abbandona e il ponte si chiude. Per una nuova partita si riavvia il ponte.
 
 ## Tre problemi trovati costruendolo, e come sono risolti
 
@@ -51,6 +80,10 @@ I primi due li ha scoperti il test, che controlla che zona delle carte ed elench
 
 Risultato al 29/11/2026: partita di 68 turni, vince IA Bianca (l'avversaria finisce le carte da pescare), 850 messaggi, nessuna fuga, circa 70 secondi.
 
+## La prova della Fase 4
+
+La partita con un umano la prova il client Godot, con un pilota automatico che usa gli stessi comandi dei clic (`docs/CLIENT.md`). Al 6/12/2026: partita di 17 turni in circa 25 secondi; il pilota gioca 6 terre e 9 creature, attacca 4 volte, blocca 5 volte; nessuna informazione nascosta arrivata al client, controllata messaggio per messaggio. `RichiesteBloccantiTest` prova le richieste che con questi mazzi non capitano (scelte da elenco, risposte sbagliate, divisione del danno).
+
 ## Come provarlo a mano
 
 Serve un terminale con Java 17 e Maven (sul PC di Dani: il terminale di IntelliJ, oppure Maven installato a parte). Dalla radice del repository:
@@ -59,17 +92,19 @@ Serve un terminale con Java 17 e Maven (sul PC di Dani: il terminale di IntelliJ
 git submodule update --init --depth 1
 cd forge && mvn -B -pl forge-gui -am flatten:flatten install -DskipTests && cd ..
 cd bridge
-mvn -B exec:java                                   # finestra 1: il ponte, velocità normale
-mvn -B exec:java -Dexec.mainClass=frg.bridge.ClientProva   # finestra 2: il client di prova
+mvn -B exec:java -Dexec.args="--spettatore"        # finestra 1: il ponte, IA contro IA a velocità normale
+mvn -B exec:java -Dexec.mainClass=frg.bridge.ClientProva   # finestra 2: il client di prova (solo spettatore)
 ```
 
-Opzioni del ponte, con `-Dexec.args="..."`: `--porta 8765`, `--seme 7`, `--veloce`, `--attesa-client 600` (secondi di attesa del client), `--durata-max 3600`.
+Senza `--spettatore` il ponte apre una partita Umano contro IA e serve il client Godot.
+Opzioni del ponte, con `-Dexec.args="..."`: `--spettatore`, `--porta 8765`, `--seme 7`, `--veloce` (solo spettatore), `--attesa-client 600` (secondi di attesa del client), `--durata-max` (secondi; 3600 da spettatore, 4 ore con l'umano).
 Con `-Dfrg.registro=partita.jsonl` sul client di prova, ogni messaggio ricevuto finisce in un file, una riga per messaggio.
 
 ## Limiti noti (da affrontare nelle fasi successive)
 
-- **Solo spettatore.** Le richieste bloccanti (`getAbilityToPlay`, `assignCombatDamage`...) non sono gestite: in Fase 2 non arrivano, e se arrivassero il ponte lo segnala (`richiestaNonGestita`) e lascia la scelta predefinita di Forge. Arrivano con la Fase 4.
-- **Visibilità con giocatori veri.** Da spettatore la regola è semplice (zone pubbliche, carte scoperte). Con un giocatore umano si usa la regola di Forge (`canBeShownToAny`); andrà verificata in Fase 4 su mano, rivelazioni e carte guardate.
+- **Richieste della Fase 5.** Ordinare carte (`order`, `manipulateCardList`), dividere una quantità tra bersagli (`assignGenericAmount`), scrivere un testo: il ponte le segnala (`richiestaNonGestita`) e dà a Forge la scelta predefinita.
+- **Visibilità con giocatori veri.** Con un giocatore umano si usa la regola di Forge (`canBeShownToAny`): verificata in Fase 4 su mano e grimori; rivelazioni e carte guardate restano da verificare in Fase 5.
+- **Una partita per avvio.** Finita la partita, o chiuso il client, il ponte si chiude.
 - **Carte a faccia in giù in campo** (morph, manifestazione): coperte per intero; i dati pubblici di queste carte (forza 2/2) andranno aggiunti.
 - **Id e ordine dei mazzi.** Gli id delle carte seguono l'ordine con cui Forge crea i mazzi: in teoria un client potrebbe dedurre qualcosa dall'id di una carta coperta. È lo stesso limite del gioco in rete di Forge; da valutare se rimescolare gli id nel ponte.
 - **Preferenze di Forge condivise.** Il ponte usa la stessa cartella utente di un Forge installato sullo stesso PC (cache delle immagini comprese). Crea le cartelle se mancano ma non salva preferenze; va comunque tenuto presente.

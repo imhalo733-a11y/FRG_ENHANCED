@@ -1,8 +1,12 @@
-## Tavolo 1 contro 1 in sola lettura (Fase 3), secondo docs/MOCKUP_TAVOLO.md.
+## Tavolo 1 contro 1 secondo docs/MOCKUP_TAVOLO.md: guarda (Fase 3) e gioca (Fase 4).
+##
+## Il tavolo non conosce le regole: mostra ciò che il motore chiede (prompt, pulsanti, carte
+## giocabili) e gli manda i clic. È il motore a decidere se un clic è valido.
 ##
 ## Argomenti dopo «--» sulla riga di comando:
 ##   --indirizzo=ws://127.0.0.1:8765   dove si trova il ponte
-##   --prova                           modalità di prova automatica: a fine partita controlla lo stato ed esce
+##   --prova                           modalità di prova automatica: a fine partita controlla lo stato ed esce;
+##                                     se il client controlla un giocatore, gioca il pilota automatico
 extends Control
 
 const FASI := {
@@ -42,6 +46,27 @@ var _cartella_foto := ""
 var _foto_meta_fatta := false
 ## Per ogni carta mostrata come mucchio, quante carte uguali rappresenta
 var _quante: Dictionary = {}
+
+# --- Fase 4: interazione
+const AZZURRO := Color("#7fd3ff")
+const ROSSO := Color("#e0533d")
+const BLU := Color("#5aa0ff")
+const VERDE_SCELTA := Color("#7ee08a")
+## Scelte in corso nel riquadro della richiesta aperta (indici), e danni per la divisione del danno
+var _richiesta_corrente := -1
+var _scelte_richiesta: Array = []
+var _danni: Array = []
+## Fino a quando (ms) il testo della richiesta lampeggia in rosso dopo un'azione non valida
+var _lampeggio_fino := 0
+var _avviso_fino := 0
+var _ultimo_avviso := ""
+# Pilota automatico (solo con --prova e un giocatore da controllare)
+var _pilota := PilotaAutomatico.new()
+var _versione_vista := -1
+var _quiete := 0.0
+var _versione_agita := -1
+# Cosa si è visto durante la partita, per i controlli di fine prova
+var _visto := {"terra_mia": false, "creatura_mia": false, "attacco_mio": false, "blocco_mio": false}
 
 
 func _ready() -> void:
@@ -95,6 +120,13 @@ func _process(delta: float) -> void:
 		if _tempo_prova > 900.0:
 			print("PROVA CLIENT FALLITA: la partita non è finita entro 15 minuti")
 			get_tree().quit(2)
+	if _prova and stato.io() >= 0 and not stato.e_finita():
+		_guida_pilota(delta)
+	var ora := Time.get_ticks_msec()
+	if (_lampeggio_fino > 0 and ora > _lampeggio_fino) or (_avviso_fino > 0 and ora > _avviso_fino):
+		_lampeggio_fino = 0 if ora > _lampeggio_fino else _lampeggio_fino
+		_avviso_fino = 0 if ora > _avviso_fino else _avviso_fino
+		_da_ridisegnare = true
 	_attesa_ridisegno += delta
 	# Al massimo dieci ridisegni al secondo, anche se il ponte manda più messaggi
 	if _da_ridisegnare and _attesa_ridisegno >= 0.1:
@@ -106,19 +138,29 @@ func _process(delta: float) -> void:
 func _su_messaggio(m: Dictionary) -> void:
 	stato.applica(m)
 	_da_ridisegnare = true
+	match String(m.get("tipo", "")):
+		"azioneNonValida":
+			_lampeggio_fino = Time.get_ticks_msec() + 600
+		"messaggio":
+			var d: Dictionary = m.get("dati", {})
+			_ultimo_avviso = _parola(d.get("testo"))
+			_avviso_fino = Time.get_ticks_msec() + 5000
+		"delta":
+			_osserva()
 	if String(m.get("tipo", "")) == "fine":
 		_connessione.chiudi()
 		_ridisegna()
 		if _cartella_foto != "":
 			await _scatta("tavolo-fine-partita.png")
 		if _prova:
-			_concludi_prova()
+			await _concludi_prova()
 
 
 # ---------------------------------------------------------------- disegno
 
 func _ridisegna() -> void:
 	for figlio in _livello.get_children():
+		_livello.remove_child(figlio)
 		figlio.queue_free()
 	_quante.clear()
 	var giocatori := stato.giocatori()
@@ -144,10 +186,19 @@ func _ridisegna() -> void:
 	_ritratto(io, Vector2(1180, 640), true)
 	_mano(io, 0.0, 762.0, true)
 
+	# Fase 4: cosa chiede il motore, vicino alla mano (mockup: in basso a destra)
+	if not stato.miei.is_empty():
+		_pannello_azioni()
+		_riserva_mana(io)
+	_avviso()
+	if not stato.richiesta.is_empty() and not stato.e_finita():
+		_finestra_richiesta()
+
 	if stato.e_finita():
 		_annuncia_fine()
 	elif _cartella_foto != "" and not _foto_meta_fatta and _numero(stato.partita().get("Turn")) >= 6 \
-			and not stato.zona(avversario, "Battlefield").is_empty():
+			and not stato.zona(avversario, "Battlefield").is_empty() \
+			and (stato.miei.is_empty() or (stato.tocca_a_me() and not stato.zona(io, "Battlefield").is_empty())):
 		_foto_meta_fatta = true
 		_scatta("tavolo-meta-partita.png")
 
@@ -159,12 +210,21 @@ func _ritratto(id: int, dove: Vector2, sono_io: bool) -> void:
 	var s := StyleBoxFlat.new()
 	s.bg_color = Color("#7a3b3b") if sono_io else Color("#3b4a7a")
 	s.border_color = ACCENTO if g.get("HasPriority") == true else Color("#c9cfdd")
+	if stato.giocatore_in_selezione("bersagli", id):
+		s.border_color = AZZURRO
+	elif stato.giocatore_in_selezione("scelte", id):
+		s.border_color = VERDE_SCELTA
 	s.set_border_width_all(3)
 	s.set_corner_radius_all(40)
 	tondo.add_theme_stylebox_override("panel", s)
 	tondo.size = Vector2(80, 80)
 	tondo.position = dove
-	tondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if stato.miei.is_empty():
+		tondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	else:
+		# Clic sul ritratto: il giocatore come bersaglio o come difensore da attaccare
+		tondo.mouse_filter = Control.MOUSE_FILTER_STOP
+		tondo.gui_input.connect(_su_clic.bind(_clic_giocatore.bind(id)))
 	_livello.add_child(tondo)
 	var iniziali := _testo(nome.left(2).to_upper(), 26, TESTO)
 	iniziali.position = Vector2(20, 18)
@@ -282,6 +342,10 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2) -> void:
 		vista.mouse_filter = Control.MOUSE_FILTER_STOP
 		vista.mouse_entered.connect(_mostra_dettaglio.bind(id))
 		vista.mouse_exited.connect(_nascondi_dettaglio)
+		if not stato.miei.is_empty():
+			vista.gui_input.connect(_su_clic.bind(_clic_carta.bind(id)))
+			vista.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		_segni(vista, id, misura)
 	vista.position = dove
 	var quante: int = _quante.get(id, 1)
 	if quante > 1:
@@ -371,6 +435,417 @@ func _annuncia_fine() -> void:
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
+# ---------------------------------------------------------------- Fase 4: interazione
+
+## Contorni sulla carta: giocabile (oro), selezionabile o bersaglio (azzurro), già scelta (verde),
+## in attacco (rosso) o in blocco (blu). Sono figli della carta, quindi ruotano con lei se è tappata.
+func _segni(vista: Control, id: int, misura: Vector2) -> void:
+	var c := stato.carta(id)
+	var colore := Color.TRANSPARENT
+	var scritta := ""
+	if stato.in_selezione("scelte", id):
+		colore = VERDE_SCELTA
+	elif stato.in_selezione("carte", id) or stato.in_selezione("bersagli", id):
+		colore = AZZURRO
+	elif stato.in_selezione("agibili", id):
+		colore = ACCENTO
+	if c.get("Attacking") == true:
+		scritta = "ATTACCA"
+		if colore == Color.TRANSPARENT:
+			colore = ROSSO
+	elif c.get("Blocking") == true:
+		scritta = "BLOCCA"
+		if colore == Color.TRANSPARENT:
+			colore = BLU
+	if colore != Color.TRANSPARENT:
+		var bordo := Panel.new()
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color.TRANSPARENT
+		st.border_color = colore
+		st.set_border_width_all(4)
+		st.set_corner_radius_all(9)
+		st.expand_margin_left = 3
+		st.expand_margin_right = 3
+		st.expand_margin_top = 3
+		st.expand_margin_bottom = 3
+		bordo.add_theme_stylebox_override("panel", st)
+		bordo.size = misura
+		bordo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vista.add_child(bordo)
+	if scritta != "":
+		var fondo := Panel.new()
+		var sf := StyleBoxFlat.new()
+		sf.bg_color = ROSSO if scritta == "ATTACCA" else BLU
+		sf.set_corner_radius_all(6)
+		fondo.add_theme_stylebox_override("panel", sf)
+		fondo.size = Vector2(misura.x - 8, 16)
+		fondo.position = Vector2(4, misura.y / 2 - 8)
+		fondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var t := _testo(scritta, 10, Color.WHITE)
+		t.size = fondo.size
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		fondo.add_child(t)
+		vista.add_child(fondo)
+
+
+func _su_clic(evento: InputEvent, azione: Callable) -> void:
+	if evento is InputEventMouseButton and evento.pressed and evento.button_index == MOUSE_BUTTON_LEFT:
+		azione.call()
+
+
+func _comando(dati: Dictionary) -> void:
+	if _connessione.invia("comando", dati) and _prova:
+		print("[client] comando ", JSON.stringify(dati))
+
+
+func _clic_carta(id: int) -> void:
+	if stato.richiesta.is_empty():
+		_comando({"azione": "carta", "id": id})
+
+
+func _clic_giocatore(id: int) -> void:
+	if stato.richiesta.is_empty():
+		_comando({"azione": "giocatore", "id": id})
+
+
+func _premi(quale: String) -> void:
+	if stato.richiesta.is_empty() and stato.tocca_a_me() and bool(stato.pulsanti.get(quale, {}).get("attivo", false)):
+		_comando({"azione": quale})
+
+
+func _unhandled_input(evento: InputEvent) -> void:
+	# Barra spaziatrice o Invio: il pulsante principale, come nei client digitali
+	if evento is InputEventKey and evento.pressed and not evento.echo \
+			and evento.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+		_premi("ok")
+		get_viewport().set_input_as_handled()
+
+
+## Testo della richiesta e i due pulsanti, in basso a destra vicino alla mano (mockup approvato).
+func _pannello_azioni() -> void:
+	var lampeggia := Time.get_ticks_msec() < _lampeggio_fino
+	var testo := ""
+	if stato.tocca_a_me() or not stato.richiesta.is_empty():
+		testo = _parola(stato.prompt.get("testo"))
+	elif not stato.e_finita():
+		testo = "Tocca all'avversario…"
+	var t := _scrivi(testo, Vector2(1110, 548), 12, ROSSO if lampeggia else TESTO)
+	t.size = Vector2(320, 86)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.clip_text = true
+	if not stato.tocca_a_me():
+		return
+	var ok: Dictionary = stato.pulsanti.get("ok", {})
+	var annulla: Dictionary = stato.pulsanti.get("annulla", {})
+	var evidenziato := String(stato.pulsanti.get("evidenziato", "ok"))
+	if _parola(ok.get("testo")) != "":
+		_pulsante(_parola(ok.get("testo")), Vector2(1190, 770), Vector2(220, 54), 20, bool(ok.get("attivo", false)),
+				evidenziato == "ok", _premi.bind("ok"))
+	if _parola(annulla.get("testo")) != "":
+		_pulsante(_parola(annulla.get("testo")), Vector2(1190, 834), Vector2(220, 34), 13, bool(annulla.get("attivo", false)),
+				evidenziato == "annulla", _premi.bind("annulla"))
+
+
+func _pulsante(testo: String, dove: Vector2, misura: Vector2, taglia: int, attivo: bool, principale: bool, azione: Callable) -> Button:
+	var b := Button.new()
+	b.text = testo
+	b.position = dove
+	b.size = misura
+	b.disabled = not attivo
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", taglia)
+	var st := StyleBoxFlat.new()
+	st.set_corner_radius_all(int(misura.y / 2))
+	if principale:
+		st.bg_color = ACCENTO
+		b.add_theme_color_override("font_color", Color("#1b1b1f"))
+		b.add_theme_color_override("font_hover_color", Color("#1b1b1f"))
+		b.add_theme_color_override("font_pressed_color", Color("#1b1b1f"))
+	else:
+		st.bg_color = Color(0, 0, 0, 0.25)
+		st.border_color = TESTO_SPENTO
+		st.set_border_width_all(1)
+		b.add_theme_color_override("font_color", TESTO)
+	var sopra := st.duplicate()
+	sopra.bg_color = st.bg_color.lightened(0.15)
+	var spento := st.duplicate()
+	spento.bg_color = Color(st.bg_color, 0.35)
+	b.add_theme_stylebox_override("normal", st)
+	b.add_theme_stylebox_override("hover", sopra)
+	b.add_theme_stylebox_override("pressed", sopra)
+	b.add_theme_stylebox_override("disabled", spento)
+	b.add_theme_color_override("font_disabled_color", TESTO_SPENTO)
+	b.pressed.connect(azione)
+	_livello.add_child(b)
+	return b
+
+
+## Mana nella riserva, accanto al ritratto: un clic lo usa per pagare.
+func _riserva_mana(id: int) -> void:
+	var riserva := stato.riserva_mana(id)
+	var x := 1270.0
+	for colore in riserva:
+		var b := _pulsante("%s ×%d" % [colore, riserva[colore]], Vector2(x, 650), Vector2(60, 26), 12,
+				stato.tocca_a_me(), false, _comando.bind({"azione": "mana", "colore": colore}))
+		b.tooltip_text = "Usa questo mana dalla riserva"
+		x += 66.0
+
+
+## Messaggio informativo di Forge, in alto al centro per qualche secondo.
+func _avviso() -> void:
+	if Time.get_ticks_msec() > _avviso_fino or _ultimo_avviso == "":
+		return
+	var t := _scrivi(_ultimo_avviso, Vector2(420, 360), 14, TESTO)
+	t.size = Vector2(600, 60)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+## Riquadro per le richieste bloccanti: scelte da un elenco, sì/no, divisione del danno.
+func _finestra_richiesta() -> void:
+	var r := stato.richiesta
+	var numero := int(r.get("richiesta", -1))
+	if numero != _richiesta_corrente:
+		_richiesta_corrente = numero
+		_scelte_richiesta = []
+		for i in r.get("predefinite", []):
+			_scelte_richiesta.append(int(i))
+		_danni = []
+		for x in r.get("proposta", []):
+			_danni.append(int(x))
+
+	var velo := ColorRect.new()
+	velo.color = Color(0, 0, 0, 0.45)
+	velo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	velo.mouse_filter = Control.MOUSE_FILTER_STOP # il tavolo non si tocca finché non si risponde
+	_livello.add_child(velo)
+
+	var riquadro := Panel.new()
+	var sr := StyleBoxFlat.new()
+	sr.bg_color = Color("#0f1a14")
+	sr.border_color = ACCENTO
+	sr.set_border_width_all(2)
+	sr.set_corner_radius_all(14)
+	riquadro.add_theme_stylebox_override("panel", sr)
+	riquadro.position = Vector2(440, 210)
+	riquadro.size = Vector2(560, 440)
+	_livello.add_child(riquadro)
+
+	var colonna := VBoxContainer.new()
+	colonna.position = Vector2(20, 16)
+	colonna.size = Vector2(520, 408)
+	colonna.add_theme_constant_override("separation", 8)
+	riquadro.add_child(colonna)
+
+	var titolo := _parola(r.get("titolo"))
+	if r.get("carta") != null:
+		var nome := _parola(stato.stato_carta(int(r.get("carta"))).get("Name"))
+		if nome != "":
+			titolo = nome if titolo == "" else "%s · %s" % [titolo, nome]
+	if titolo != "":
+		colonna.add_child(_testo(titolo, 13, TESTO_SPENTO))
+	if String(r.get("tipo")) == "assegnaDanno":
+		_contenuto_danno(r, colonna)
+	else:
+		_contenuto_scelta(r, colonna)
+
+
+func _contenuto_scelta(r: Dictionary, colonna: VBoxContainer) -> void:
+	var domanda := _testo(_parola(r.get("testo")), 15, TESTO)
+	domanda.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	domanda.custom_minimum_size = Vector2(520, 0)
+	colonna.add_child(domanda)
+	var minimo := int(r.get("min", 1))
+	var massimo := int(r.get("max", 1))
+	if massimo > 1:
+		colonna.add_child(_testo("Scegline da %d a %d" % [minimo, massimo], 12, TESTO_SPENTO))
+	var scorri := ScrollContainer.new()
+	scorri.custom_minimum_size = Vector2(520, 250)
+	scorri.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	colonna.add_child(scorri)
+	var elenco := VBoxContainer.new()
+	elenco.custom_minimum_size = Vector2(500, 0)
+	elenco.add_theme_constant_override("separation", 6)
+	scorri.add_child(elenco)
+	var opzioni: Array = r.get("opzioni", [])
+	var subito := minimo == 1 and massimo == 1 # una sola scelta obbligata: il clic risponde
+	for i in opzioni.size():
+		var scelta := _scelte_richiesta.has(i)
+		var b := Button.new()
+		b.text = ("✓ " if scelta and not subito else "") + _parola(opzioni[i].get("testo"), "?")
+		b.custom_minimum_size = Vector2(500, 36)
+		b.focus_mode = Control.FOCUS_NONE
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color("#2d4a39") if scelta else Color("#1d3127")
+		st.border_color = ACCENTO if scelta else Color("#3c5a49")
+		st.set_border_width_all(2)
+		st.set_corner_radius_all(8)
+		st.content_margin_left = 12
+		b.add_theme_stylebox_override("normal", st)
+		var sopra := st.duplicate()
+		sopra.bg_color = st.bg_color.lightened(0.12)
+		b.add_theme_stylebox_override("hover", sopra)
+		b.add_theme_stylebox_override("pressed", sopra)
+		b.add_theme_color_override("font_color", TESTO)
+		b.pressed.connect(_scegli_opzione.bind(i, subito, massimo))
+		elenco.add_child(b)
+	if not subito:
+		var conferma := _pulsante_finestra("Conferma", _scelte_richiesta.size() >= minimo and _scelte_richiesta.size() <= massimo,
+				func() -> void: _rispondi(_scelte_richiesta.duplicate()))
+		colonna.add_child(conferma)
+
+
+func _scegli_opzione(i: int, subito: bool, massimo: int) -> void:
+	if subito:
+		_rispondi([i])
+		return
+	if _scelte_richiesta.has(i):
+		_scelte_richiesta.erase(i)
+	elif massimo == 1:
+		_scelte_richiesta = [i]
+	elif _scelte_richiesta.size() < massimo:
+		_scelte_richiesta.append(i)
+	_da_ridisegnare = true
+
+
+func _contenuto_danno(r: Dictionary, colonna: VBoxContainer) -> void:
+	var danno := int(r.get("danno", 0))
+	var attaccante := _parola(stato.stato_carta(int(r.get("attaccante", -1))).get("Name"), "La creatura")
+	var assegnato := 0
+	for x in _danni:
+		assegnato += int(x)
+	var domanda := _testo("%s infligge %d danni. Dividili tra le creature che la bloccano." % [attaccante, danno], 15, TESTO)
+	domanda.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	domanda.custom_minimum_size = Vector2(520, 0)
+	colonna.add_child(domanda)
+	if not bool(r.get("ordineLibero", false)):
+		colonna.add_child(_testo("In ordine: una creatura riceve danno solo dopo che quelle prima hanno danno letale.", 12, TESTO_SPENTO))
+	var bloccanti: Array = r.get("bloccanti", [])
+	for i in bloccanti.size():
+		var b: Dictionary = bloccanti[i]
+		var nome := _parola(stato.stato_carta(int(b.get("carta", -1))).get("Name"), "Creatura")
+		colonna.add_child(_riga_danno("%s (letale %d)" % [nome, int(b.get("letale", 0))], i, danno - assegnato))
+	if r.get("difensore") != null and _danni.size() > bloccanti.size():
+		var dif: Dictionary = r.get("difensore")
+		var nome_dif := _parola(stato.giocatore(int(dif.get("id", -1))).get("Name"), "Difensore")
+		colonna.add_child(_riga_danno(nome_dif, bloccanti.size(), danno - assegnato))
+	colonna.add_child(_testo("Da assegnare: %d" % (danno - assegnato), 13, ACCENTO if danno != assegnato else TESTO_SPENTO))
+	colonna.add_child(_pulsante_finestra("Conferma", assegnato == danno, func() -> void: _rispondi_danno(_danni.duplicate())))
+
+
+func _riga_danno(nome: String, i: int, resto: int) -> HBoxContainer:
+	var riga := HBoxContainer.new()
+	riga.add_theme_constant_override("separation", 10)
+	var etichetta := _testo(nome, 14, TESTO)
+	etichetta.custom_minimum_size = Vector2(320, 30)
+	riga.add_child(etichetta)
+	var meno := Button.new()
+	meno.text = "−"
+	meno.custom_minimum_size = Vector2(36, 30)
+	meno.disabled = int(_danni[i]) <= 0
+	meno.pressed.connect(_cambia_danno.bind(i, -1))
+	riga.add_child(meno)
+	var valore := _testo(str(_danni[i]), 18, TESTO)
+	valore.custom_minimum_size = Vector2(40, 30)
+	valore.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	riga.add_child(valore)
+	var piu := Button.new()
+	piu.text = "+"
+	piu.custom_minimum_size = Vector2(36, 30)
+	piu.disabled = resto <= 0
+	piu.pressed.connect(_cambia_danno.bind(i, 1))
+	riga.add_child(piu)
+	return riga
+
+
+func _cambia_danno(i: int, quanto: int) -> void:
+	_danni[i] = max(0, int(_danni[i]) + quanto)
+	_da_ridisegnare = true
+
+
+func _pulsante_finestra(testo: String, attivo: bool, azione: Callable) -> Button:
+	var b := Button.new()
+	b.text = testo
+	b.disabled = not attivo
+	b.custom_minimum_size = Vector2(200, 44)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_END
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 16)
+	var st := StyleBoxFlat.new()
+	st.bg_color = ACCENTO
+	st.set_corner_radius_all(22)
+	var spento := st.duplicate()
+	spento.bg_color = Color(ACCENTO, 0.3)
+	b.add_theme_stylebox_override("normal", st)
+	b.add_theme_stylebox_override("hover", st)
+	b.add_theme_stylebox_override("pressed", st)
+	b.add_theme_stylebox_override("disabled", spento)
+	b.add_theme_color_override("font_color", Color("#1b1b1f"))
+	b.add_theme_color_override("font_disabled_color", Color("#1b1b1f"))
+	b.pressed.connect(azione)
+	return b
+
+
+func _rispondi(scelte: Array) -> void:
+	if _connessione.invia("risposta", {"richiesta": int(stato.richiesta.get("richiesta", -1)), "scelte": scelte}):
+		stato.richiesta_risposta()
+		_da_ridisegnare = true
+
+
+func _rispondi_danno(danni: Array) -> void:
+	if _connessione.invia("risposta", {"richiesta": int(stato.richiesta.get("richiesta", -1)), "danni": danni}):
+		stato.richiesta_risposta()
+		_da_ridisegnare = true
+
+
+# ---------------------------------------------------------------- pilota automatico (solo --prova)
+
+## Agisce quando le richieste del motore sono ferme da un attimo (prompt, pulsanti e selezione
+## arrivano in messaggi separati); se per 2 secondi non cambia nulla, riprova.
+func _guida_pilota(delta: float) -> void:
+	if stato.versione_richieste != _versione_vista:
+		_versione_vista = stato.versione_richieste
+		_quiete = 0.0
+		return
+	_quiete += delta
+	if _quiete >= 2.0:
+		_versione_agita = -1
+		_quiete = 0.0
+	if _quiete < 0.15 or _versione_agita == stato.versione_richieste:
+		return
+	_versione_agita = stato.versione_richieste
+	var azione := _pilota.decidi(stato)
+	match String(azione.get("azione", "")):
+		"carta":
+			_clic_carta(int(azione["id"]))
+		"ok", "annulla":
+			_premi(String(azione["azione"]))
+		"attaccaConTutti":
+			_comando({"azione": "attaccaConTutti"})
+		"risposta":
+			_rispondi(azione["scelte"])
+		"danno":
+			_rispondi_danno(azione["danni"])
+
+
+## Registra ciò che succede al giocatore controllato, per i controlli di fine prova.
+func _osserva() -> void:
+	var io := stato.io()
+	if io < 0:
+		return
+	for c in stato.zona(io, "Battlefield"):
+		var carta := stato.carta(c)
+		if CartaVista.e_terra(stato.stato_carta(c)):
+			_visto["terra_mia"] = true
+		elif not stato.stato_carta(c).is_empty():
+			_visto["creatura_mia"] = true
+		if carta.get("Attacking") == true:
+			_visto["attacco_mio"] = true
+		if carta.get("Blocking") == true:
+			_visto["blocco_mio"] = true
+
+
 # ---------------------------------------------------------------- dettaglio al passaggio del mouse
 
 func _mostra_dettaglio(id: int) -> void:
@@ -421,6 +896,63 @@ func _scrivi(t: String, dove: Vector2, taglia: int, colore: Color) -> Label:
 
 # ---------------------------------------------------------------- modalità di prova
 
+## Le richieste a scelta e la divisione del danno sono rare con i mazzi semplici: qui si disegnano
+## con dati inventati e si usano i loro comandi, perché ogni riga di codice del riquadro giri nella CI.
+func _verifica_finestre() -> Array:
+	var errori: Array = []
+	var io := stato.io()
+	var carte: Array = []
+	for g in stato.giocatori():
+		for c in stato.zona(g, "Battlefield") + stato.zona(g, "Graveyard"):
+			if not stato.stato_carta(c).is_empty():
+				carte.append(c)
+	if carte.size() < 3:
+		return ["carte scoperte insufficienti per la verifica dei riquadri"]
+
+	stato.richiesta = {"tipo": "assegnaDanno", "richiesta": -10, "attaccante": carte[0],
+		"bloccanti": [{"carta": carte[1], "letale": 2}, {"carta": carte[2], "letale": 1}],
+		"difensore": {"rif": "giocatore", "id": io}, "danno": 4, "ordineLibero": false, "proposta": [2, 1, 1]}
+	_ridisegna()
+	_finestra_richiesta()
+	if _conta_pulsanti("Conferma") != 1 or _conta_pulsanti("+") != 3:
+		errori.append("riquadro del danno incompleto")
+	if _cartella_foto != "":
+		_da_ridisegnare = false
+		await _scatta("riquadro-danno.png")
+	_cambia_danno(2, -1)
+	_cambia_danno(0, 1)
+	if _danni != [3, 1, 0]:
+		errori.append("divisione del danno non aggiornata: %s" % str(_danni))
+
+	stato.richiesta = {"tipo": "richiesta", "richiesta": -11, "testo": "Prova", "titolo": "", "carta": carte[0],
+		"opzioni": [{"testo": "uno"}, {"testo": "due"}, {"testo": "tre"}], "min": 1, "max": 2, "predefinite": [0]}
+	_ridisegna()
+	_finestra_richiesta()
+	if _conta_pulsanti("Conferma") != 1 or _conta_pulsanti("✓ uno") != 1 or _conta_pulsanti("tre") != 1:
+		errori.append("riquadro della scelta incompleto: Conferma %d, «✓ uno» %d, «tre» %d" % [
+			_conta_pulsanti("Conferma"), _conta_pulsanti("✓ uno"), _conta_pulsanti("tre")])
+	_scegli_opzione(2, false, 2)
+	if _cartella_foto != "":
+		_ridisegna()
+		_finestra_richiesta()
+		_da_ridisegnare = false
+		await _scatta("riquadro-scelta.png")
+	if _scelte_richiesta != [0, 2]:
+		errori.append("scelta multipla non aggiornata: %s" % str(_scelte_richiesta))
+	stato.richiesta = {}
+	_ridisegna()
+	return errori
+
+
+func _conta_pulsanti(testo: String, nodo: Node = null) -> int:
+	var n := 0
+	for figlio in (_livello if nodo == null else nodo).get_children():
+		if figlio is Button and (figlio as Button).text == testo:
+			n += 1
+		n += _conta_pulsanti(testo, figlio)
+	return n
+
+
 func _scatta(nome: String) -> void:
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
@@ -451,7 +983,7 @@ func _concludi_prova() -> void:
 				var carta := stato.carta(c)
 				if carta.get("Zone") != null and String(carta.get("Zone")) != zona:
 					errori.append("carta %d: zona %s ma elenco %s" % [c, carta.get("Zone"), zona])
-				if zona in ["Hand", "Library"] and (carta.has("Name") or not stato.stato_carta(c).is_empty()):
+				if stato.nascosta_per_me(c) and (carta.has("Name") or not stato.stato_carta(c).is_empty()):
 					errori.append("carta %d nascosta (%s) ma con i dati" % [c, zona])
 				if not stato.stato_carta(c).is_empty():
 					carte_viste += 1
@@ -459,9 +991,34 @@ func _concludi_prova() -> void:
 		errori.append("nessuna carta scoperta: il disegno non avrebbe nulla da mostrare")
 	if _livello.get_child_count() == 0:
 		errori.append("il tavolo non ha disegnato nulla")
+	if stato.fughe > 0:
+		errori.append("informazioni nascoste ricevute durante la partita: %d (prima: %s)" % [stato.fughe, stato.prima_fuga])
+	if not stato.richieste_non_gestite.is_empty():
+		errori.append("richieste di fasi successive arrivate: %s" % str(stato.richieste_non_gestite))
+	if stato.io() >= 0:
+		# Fase 4: il pilota ha giocato davvero, attraverso il client
+		var mano_vista := false
+		for c in stato.zona(stato.io(), "Hand"):
+			mano_vista = mano_vista or not stato.stato_carta(c).is_empty()
+		if not mano_vista and not stato.zona(stato.io(), "Hand").is_empty():
+			errori.append("la mano del giocatore è coperta: il filtro copre troppo")
+		if not _visto["terra_mia"]:
+			errori.append("nessuna terra giocata dal giocatore")
+		if not _visto["creatura_mia"]:
+			errori.append("nessuna magia lanciata e pagata dal giocatore")
+		if not _visto["attacco_mio"]:
+			errori.append("il giocatore non ha mai attaccato")
+		if _pilota.conteggi["blocchi"] > 0 and not _visto["blocco_mio"]:
+			errori.append("il pilota ha bloccato ma nessuna creatura risulta in blocco")
+		if stato.fine.get("vincitore") == null:
+			errori.append("nessun vincitore")
+		errori.append_array(await _verifica_finestre())
 	var riepilogo := "messaggi %d, turno %d, vincitore %s, carte scoperte %d, elementi disegnati %d" % [
 		stato.messaggi_ricevuti, _numero(stato.partita().get("Turn")), str(stato.fine.get("vincitore")),
 		carte_viste, _livello.get_child_count()]
+	if stato.io() >= 0:
+		riepilogo += ", azioni del pilota %s, visto %s, azioni non valide %d" % [
+			str(_pilota.conteggi), str(_visto), stato.azioni_non_valide]
 	if errori.is_empty():
 		print("PROVA CLIENT OK: " + riepilogo)
 		get_tree().quit(0)

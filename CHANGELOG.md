@@ -2,6 +2,14 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.3.0-alpha.1 — 06/12/2026
+
+- **Si gioca.** Il ponte apre una partita tu contro l'IA (mazzi semplici rosso e bianco) e riceve i tuoi clic: giocare terre, lanciare creature, pagare il mana, attaccare, bloccare, passare. La partita IA contro IA resta disponibile con `--spettatore`.
+- Protocollo v1: messaggi per la richiesta in corso, i due pulsanti e le carte giocabili; richieste a scelta e divisione del danno con risposta controllata dal ponte; comandi del client.
+- Client: testo della richiesta e pulsanti in basso a destra (barra spaziatrice = pulsante principale), clic su carte e ritratti, bordi per carte giocabili, selezionabili e scelte, strisce ATTACCA e BLOCCA, riquadro per le domande di Forge e per dividere il danno, riserva di mana accanto al ritratto.
+- Forge parte in italiano; stop di fase come le impostazioni predefinite di Forge.
+- CI: una partita intera giocata dal pilota automatico dentro il client, con il controllo delle informazioni nascoste messaggio per messaggio; prove delle richieste del ponte senza partita.
+
 ## 0.2.0-alpha.2 — 29/11/2026
 
 - `AVVIA_PONTE.bat` trova Maven anche quando IntelliJ IDEA è installato in un'altra cartella; se non lo trova affatto, usa il Maven Wrapper del progetto (`mvnw.cmd`), che scarica Maven da solo la prima volta.

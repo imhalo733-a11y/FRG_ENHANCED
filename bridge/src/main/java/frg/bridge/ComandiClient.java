@@ -1,0 +1,113 @@
+package frg.bridge;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import forge.card.MagicColor;
+import forge.game.GameView;
+import forge.game.card.CardView;
+import forge.game.player.PlayerView;
+import forge.gui.GuiBase;
+import forge.interfaces.IGameController;
+import forge.trackable.TrackableTypes;
+
+import java.util.function.Consumer;
+
+/**
+ * Messaggi dal client al ponte (Fase 4): comandi del giocatore e risposte alle richieste.
+ *
+ * Un comando diventa una chiamata a IGameController di Forge (selectCard, selectButtonOk...),
+ * eseguita sul thread dell'interfaccia del ponte come fa l'interfaccia desktop di Forge (rischio R6).
+ * Il client non decide nulla: se il clic non è valido, Forge lo ignora o lo segnala.
+ */
+final class ComandiClient {
+
+    private final GuiPonte gui;
+    private final RichiesteBloccanti richieste;
+    private final Consumer<Runnable> threadInterfaccia;
+
+    ComandiClient(final GuiPonte gui, final RichiesteBloccanti richieste) {
+        this(gui, richieste, r -> GuiBase.getInterface().invokeInEdtLater(r));
+    }
+
+    ComandiClient(final GuiPonte gui, final RichiesteBloccanti richieste, final Consumer<Runnable> threadInterfaccia) {
+        this.gui = gui;
+        this.richieste = richieste;
+        this.threadInterfaccia = threadInterfaccia;
+    }
+
+    /** Un messaggio JSON arrivato dal client (thread del WebSocket). */
+    void ricevi(final String testo) {
+        final JsonObject m = JsonParser.parseString(testo).getAsJsonObject();
+        if (m.get("v").getAsInt() != JsonRemote.VERSIONE_PROTOCOLLO) {
+            throw new IllegalArgumentException("versione del protocollo " + m.get("v"));
+        }
+        final JsonObject dati = m.has("dati") && m.get("dati").isJsonObject() ? m.getAsJsonObject("dati") : new JsonObject();
+        switch (m.get("tipo").getAsString()) {
+            case "comando" -> esegui(dati);
+            case "risposta" -> richieste.risposta(dati);
+            default -> throw new IllegalArgumentException("tipo sconosciuto " + m.get("tipo"));
+        }
+    }
+
+    private void esegui(final JsonObject d) {
+        final PlayerView io = gui.getIo();
+        if (io == null) {
+            throw new IllegalStateException("nessun giocatore controllato dal client (partita da spettatore)");
+        }
+        final IGameController c = gui.getGameController(io);
+        final String azione = d.get("azione").getAsString();
+        switch (azione) {
+            case "carta" -> {
+                final CardView carta = carta(d.get("id").getAsInt());
+                threadInterfaccia.accept(() -> c.selectCard(carta, null, null));
+            }
+            case "giocatore" -> {
+                final PlayerView g = giocatore(d.get("id").getAsInt());
+                threadInterfaccia.accept(() -> c.selectPlayer(g, null));
+            }
+            case "ok" -> threadInterfaccia.accept(c::selectButtonOk);
+            case "annulla" -> threadInterfaccia.accept(c::selectButtonCancel);
+            case "attaccaConTutti" -> threadInterfaccia.accept(c::alphaStrike);
+            case "mana" -> {
+                final byte colore = colore(d.get("colore").getAsString());
+                threadInterfaccia.accept(() -> c.useMana(colore));
+            }
+            case "abbandona" -> threadInterfaccia.accept(c::concede);
+            default -> throw new IllegalArgumentException("azione sconosciuta " + azione);
+        }
+    }
+
+    private CardView carta(final int id) {
+        final GameView gv = gui.getGameView();
+        final CardView c = gv == null ? null : gv.getTracker().getObj(TrackableTypes.CardViewType, id);
+        if (c == null) {
+            throw new IllegalArgumentException("carta sconosciuta " + id);
+        }
+        return c;
+    }
+
+    private PlayerView giocatore(final int id) {
+        final GameView gv = gui.getGameView();
+        if (gv != null) {
+            for (final PlayerView p : gv.getPlayers()) {
+                if (p.getId() == id) {
+                    return p;
+                }
+            }
+        }
+        throw new IllegalArgumentException("giocatore sconosciuto " + id);
+    }
+
+    /** Colore del mana dalla riserva: W, U, B, R, G oppure C (incolore). */
+    static byte colore(final String lettera) {
+        return switch (lettera) {
+            case "W" -> MagicColor.WHITE;
+            case "U" -> MagicColor.BLUE;
+            case "B" -> MagicColor.BLACK;
+            case "R" -> MagicColor.RED;
+            case "G" -> MagicColor.GREEN;
+            case "C" -> MagicColor.COLORLESS;
+            default -> throw new IllegalArgumentException("colore sconosciuto " + lettera);
+        };
+    }
+}

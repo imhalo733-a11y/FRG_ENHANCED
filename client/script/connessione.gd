@@ -1,12 +1,13 @@
 ## Collegamento WebSocket al ponte (protocol/README.md).
-## Riprova da solo finché il ponte non risponde; consegna ogni messaggio già letto dal JSON.
+## Riprova da solo finché il ponte non risponde; consegna ogni messaggio già letto dal JSON
+## e, dalla Fase 4, manda al ponte i comandi e le risposte del giocatore.
 class_name Connessione
 extends Node
 
 signal messaggio(m: Dictionary)
 signal stato_cambiato(testo: String)
 
-const VERSIONE_PROTOCOLLO := 0
+const VERSIONE_PROTOCOLLO := 1
 
 var indirizzo := "ws://127.0.0.1:8765"
 var _ws := WebSocketPeer.new()
@@ -23,6 +24,15 @@ func _ready() -> void:
 func chiudi() -> void:
 	_finito = true
 	_ws.close()
+
+
+## Manda un messaggio al ponte con la busta del protocollo. Restituisce false se il ponte non c'è.
+func invia(tipo: String, dati: Dictionary) -> bool:
+	if _ws.get_ready_state() != WebSocketPeer.STATE_OPEN:
+		push_warning("Messaggio non inviato, ponte non collegato: " + tipo)
+		return false
+	_ws.send_text(JSON.stringify({"v": VERSIONE_PROTOCOLLO, "tipo": tipo, "dati": dati}))
+	return true
 
 
 func _prova_a_collegarti() -> void:

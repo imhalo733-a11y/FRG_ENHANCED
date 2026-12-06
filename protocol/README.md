@@ -1,6 +1,6 @@
-# Protocollo ponte ↔ client — bozza v0
+# Protocollo ponte ↔ client — v1
 
-> Stato: **v0, implementata dal ponte** (Fase 2, Issue #3, versione 0.1.0-alpha.1). Copre lo stato della partita in sola lettura. Le richieste e i comandi sono elencati in `docs/IGUIGAME.md` e verranno definiti nelle fasi 4 e 5.
+> Stato: **v1, implementata da ponte e client** (Fase 4, Issue #11, versione 0.3.0-alpha.1). La v0 (Fase 2) copriva lo stato della partita in sola lettura; la v1 aggiunge le richieste al giocatore e i suoi comandi. Le richieste della Fase 5 (ordinamenti, divisioni generiche, testo libero) non sono ancora definite: il ponte le segnala con `richiestaNonGestita`.
 > Questo file è l'unico posto in cui si decide il formato: ponte e client si adeguano nello stesso commit.
 
 ## Trasporto
@@ -13,13 +13,13 @@
 Ogni messaggio ha la stessa busta:
 
 ```json
-{ "v": 0, "n": 17, "tipo": "delta", "dati": { } }
+{ "v": 1, "n": 17, "tipo": "delta", "dati": { } }
 ```
 
 | Campo | Significato |
 | --- | --- |
-| `v` | versione del protocollo; il client rifiuta versioni che non conosce |
-| `n` | numero progressivo del messaggio, dal ponte; serve a notare buchi e a rispondere alle richieste |
+| `v` | versione del protocollo; chi riceve rifiuta versioni che non conosce |
+| `n` | numero progressivo del messaggio, dal ponte; serve a notare buchi. I messaggi del client non lo hanno |
 | `tipo` | tipo del messaggio (sotto) |
 | `dati` | contenuto, diverso per tipo |
 
@@ -31,9 +31,64 @@ Ogni messaggio ha la stessa busta:
 | `vista` | `openView` | `giocatori`: id dei giocatori controllati da questo client (vuoto se spettatore) |
 | `delta` | `applyDelta` | `nuovi`, `modificati`, `eventi` |
 | `fine` | `finishGame`, o chiusura del ponte | `finita` (sì/no), `turno`, `squadraVincitrice`, `vincitore` (nome); arriva una volta sola |
-| `richiestaNonGestita` | richiesta bloccante senza un client capace di rispondere | `metodo`; in Fase 2 non deve mai comparire |
+| `richiestaNonGestita` | richiesta bloccante di una fase successiva | `metodo`; il ponte ha già dato a Forge la scelta predefinita |
 
-I messaggi di prompt (`showPromptMessage`, `updateButtons`, `setSelection`...) nella Fase 2 vengono inoltrati così come sono, con `tipo` uguale al nome del metodo di Forge e `dati.argomenti` come elenco: servono solo a far vedere che la partita avanza.
+Gli altri messaggi di Forge senza una forma propria (per esempio `showManaPool`, `showCombat`) vengono inoltrati così come sono, con `tipo` uguale al nome del metodo di Forge e `dati.argomenti` come elenco.
+
+## Messaggi della Fase 4: il motore chiede (ponte → client)
+
+Quando il motore aspetta un'azione libera (passare la priorità, dichiarare gli attaccanti, pagare il mana), manda tre messaggi. **Il client non risponde a questi messaggi**: il giocatore agisce sul tavolo e il client manda un `comando`.
+
+| `tipo` | Corrisponde a (Forge) | `dati` |
+| --- | --- | --- |
+| `prompt` | `showPromptMessage` | `giocatore` (id), `testo` (già in italiano), `carta` (id o null) |
+| `pulsanti` | `updateButtons` | `giocatore`, `ok` e `annulla`: `{testo, attivo}`; `evidenziato`: `"ok"` o `"annulla"` |
+| `selezione` | `setSelection` | `carte` (id selezionabili), `min`, `max`, `bersagli` (riferimenti `{rif, id}`), `scelte` (riferimenti già scelti), `agibili` (id delle carte su cui conviene agire: giocabili, attaccanti o bloccanti possibili) |
+| `attesa` | `awaitNextInput` | vuoti: il motore aspetta l'avversario |
+| `tocca` | `alertUser` | vuoti: tocca al giocatore |
+| `azioneNonValida` | `flashIncorrectAction`, o risposta non valida | vuoti |
+| `messaggio` | `message`, `showErrorDialog` | `testo`, `titolo`, `errore` (sì/no); informativo, non blocca |
+
+Le etichette dei pulsanti sono quelle di Forge e cambiano con la situazione: «OK / Concludi il turno» con la priorità, «OK / Alpha Strike» nella dichiarazione degli attaccanti, «Auto / Annulla» nel pagamento del mana, «Tieni / Mulligan» all'inizio.
+
+## Richieste bloccanti (ponte → client, con risposta)
+
+Per le scelte puntuali il motore **resta fermo** finché il client risponde. Il ponte trasforma le richieste di Forge in due forme sole; il client non riceve mai oggetti Java (rischio R3 di `docs/IGUIGAME.md`).
+
+**`richiesta`**: scegliere da un elenco. Copre `getAbilityToPlay` (con più abilità), `confirm`, `confirmWithCards`, `showConfirmDialog`, `showOptionDialog`, `showInputDialog` con opzioni, `getChoices`, `chooseSingleEntityForEffect`, `chooseEntitiesForEffect`.
+
+```json
+{ "richiesta": 3, "metodo": "showConfirmDialog", "testo": "…", "titolo": "…", "carta": null,
+  "opzioni": [ {"testo": "Sì"}, {"testo": "No"} ], "min": 1, "max": 1, "predefinite": [0], "coinvolte": [] }
+```
+
+Un'opzione che è una carta o un giocatore ha anche `rif` (`{"rif": "carta", "id": 33}`). Il nome di una carta che il giocatore non può vedere non viene scritto («Carta coperta»).
+
+**`assegnaDanno`**: dividere il danno di un attaccante bloccato da più creature (rischio R2). Se il primo bloccante assorbe tutto il danno, il ponte risponde da sé come l'interfaccia desktop di Forge e il client non riceve nulla.
+
+```json
+{ "richiesta": 4, "attaccante": 33, "bloccanti": [ {"carta": 51, "letale": 2}, {"carta": 52, "letale": 1} ],
+  "difensore": null, "danno": 4, "ordineLibero": false, "proposta": [2, 2] }
+```
+
+`proposta` ha un numero per bloccante, più uno finale per il difensore quando `difensore` non è null (travolgere): danno letale in ordine, il resto al difensore o all'ultimo bloccante.
+
+## Messaggi dal client al ponte (Fase 4)
+
+Stessa busta, senza `n`: `{ "v": 1, "tipo": …, "dati": { … } }`.
+
+| `tipo` | `dati` | Corrisponde a (`IGameController`) |
+| --- | --- | --- |
+| `comando` | `{"azione": "carta", "id": 33}` | `selectCard`: clic su una carta (giocarla, attaccare, bloccare, pagare con una terra) |
+| `comando` | `{"azione": "giocatore", "id": 1}` | `selectPlayer`: clic su un ritratto |
+| `comando` | `{"azione": "ok"}` / `{"azione": "annulla"}` | `selectButtonOk` / `selectButtonCancel` |
+| `comando` | `{"azione": "attaccaConTutti"}` | `alphaStrike` |
+| `comando` | `{"azione": "mana", "colore": "R"}` | `useMana`: mana dalla riserva (W, U, B, R, G, C) |
+| `comando` | `{"azione": "abbandona"}` | `concede` |
+| `risposta` | `{"richiesta": 3, "scelte": [0]}` | risposta a una `richiesta`: indici delle opzioni |
+| `risposta` | `{"richiesta": 4, "danni": [2, 2]}` | risposta ad `assegnaDanno`, nell'ordine di `proposta` |
+
+Il ponte esegue i comandi sul thread dell'interfaccia di Forge (rischio R6). Un comando non valido non fa danni: Forge lo ignora o manda `azioneNonValida`. Una risposta non valida (indici fuori elenco, troppe o troppo poche scelte, danno che non somma o che salta il letale) produce `azioneNonValida` e **la stessa richiesta di nuovo**, con un nuovo numero.
 
 ## Oggetti
 
@@ -87,6 +142,8 @@ Forge invia tutto e lascia all'interfaccia la scelta di cosa mostrare (rischio R
 { "tipo": "carta", "id": 55, "proprieta": { "Owner": 1, "Controller": 1, "Zone": "Hand", "GamePieceType": "CARD", "FacedownImageKey": "t:hidden", "Sickness": true, "Nascosta": true } }
 ```
 
+Con un giocatore umano (Fase 4) vale il suo punto di vista: la sua mano arriva scoperta, la mano dell'avversario e tutti i grimori coperti. Da spettatore tutte le mani sono coperte.
+
 Proprietà pubbliche di una carta coperta: `Owner`, `Controller`, `Zone`, `Tapped`, `Sickness`, `GamePieceType`, `FacedownImageKey`, più `Nascosta: true`. Lo stato (`statoCarta`: nome, costo, testo, forza) di una carta coperta non viene mai inviato. Regola di visibilità e limiti in `docs/PONTE.md`.
 
 Gli esempi qui sotto sono registrati con la sonda della Fase 1, **prima** del filtro, e mostrano proprio il problema che il filtro risolve.
@@ -111,3 +168,5 @@ Partita IA contro IA di 68 turni con due mazzi da 40 carte: 850 messaggi, circa 
 ## Domande aperte
 
 - Misurare un tavolo Commander a 4 giocatori (4 mazzi da 100 carte) quando ci arriveremo (Fase 6).
+- Fase 5: forma delle richieste di ordinamento (`order`, `manipulateCardList`), divisione generica (`assignGenericAmount`), testo libero (`showInputDialog` senza opzioni), carte rivelate (`DelayedReveal`).
+- I testi dei prompt e alcuni eventi (per esempio `GameEventBlockersDeclared`) contengono nomi di carte già scritti da Forge; per ora sono solo informazioni pubbliche, ma il filtro non li controlla.

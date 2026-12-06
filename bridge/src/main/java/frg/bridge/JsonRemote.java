@@ -12,6 +12,7 @@ import forge.gamemodes.net.IRemote;
 import forge.gamemodes.net.event.GuiGameEvent;
 import forge.gamemodes.net.event.IdentifiableNetEvent;
 import forge.gamemodes.net.event.NetEvent;
+import forge.gamemodes.match.Selection;
 import forge.trackable.TrackableCollection;
 
 import java.util.ArrayList;
@@ -23,16 +24,20 @@ import java.util.function.Supplier;
 /**
  * Il cuore del ponte: riceve i messaggi da ProtocolGuiGame di Forge e li trasforma
  * nei messaggi JSON di protocol/README.md (busta {v, n, tipo, dati}).
+ *
+ * Dalla Fase 4 traduce anche le richieste al giocatore: i prompt (testo, pulsanti, selezione)
+ * diventano messaggi puliti; le richieste bloccanti passano da {@link RichiesteBloccanti}.
  */
 public final class JsonRemote implements IRemote {
 
-    public static final int VERSIONE_PROTOCOLLO = 0;
+    public static final int VERSIONE_PROTOCOLLO = 1;
 
     private final Gson gson = new GsonBuilder().serializeNulls().create();
     private final Consumer<String> uscita;
     private final FiltroVisibilita filtro = new FiltroVisibilita();
     private final AtomicInteger numero = new AtomicInteger();
-    private final AtomicInteger richiesteSenzaRisposta = new AtomicInteger();
+    private final RichiesteBloccanti richieste =
+            new RichiesteBloccanti(this::invia, filtro::visibile, () -> invia("azioneNonValida", new JsonObject()));
     private volatile Supplier<GameView> partita = () -> null;
 
     /** @param uscita dove vanno i messaggi JSON già pronti (il server WebSocket) */
@@ -44,9 +49,18 @@ public final class JsonRemote implements IRemote {
         this.partita = partita;
     }
 
-    /** Richieste bloccanti arrivate senza un client capace di rispondere (in Fase 2 devono restare zero). */
+    /** Richieste bloccanti di fasi successive, a cui il ponte ha dato la scelta predefinita di Forge. */
     public int getRichiesteSenzaRisposta() {
-        return richiesteSenzaRisposta.get();
+        return richieste.getNonGestite();
+    }
+
+    /** Richieste bloccanti a cui il client ha risposto. */
+    public int getRichiesteGestite() {
+        return richieste.getGestite();
+    }
+
+    RichiesteBloccanti getRichieste() {
+        return richieste;
     }
 
     @Override
@@ -72,6 +86,32 @@ public final class JsonRemote implements IRemote {
             }
             case applyDelta -> invia("delta", filtro.delta((DeltaPacket) a[0], partita.get()));
             case finishGame -> inviaFine();
+            case showPromptMessage -> {
+                final JsonObject dati = new JsonObject();
+                dati.add("giocatore", id(a[0]));
+                dati.addProperty("testo", a[1] == null ? "" : (String) a[1]);
+                dati.add("carta", id(a[2]));
+                invia("prompt", dati);
+            }
+            case updateButtons -> {
+                final JsonObject dati = new JsonObject();
+                dati.add("giocatore", id(a[0]));
+                dati.add("ok", pulsante(a[1], a[3]));
+                dati.add("annulla", pulsante(a[2], a[4]));
+                dati.addProperty("evidenziato", (Boolean) a[5] ? "ok" : "annulla");
+                invia("pulsanti", dati);
+            }
+            case setSelection -> invia("selezione", selezione((Selection) a[0]));
+            case awaitNextInput -> invia("attesa", new JsonObject());
+            case alertUser -> invia("tocca", new JsonObject());
+            case flashIncorrectAction -> invia("azioneNonValida", new JsonObject());
+            case message, showErrorDialog -> {
+                final JsonObject dati = new JsonObject();
+                dati.addProperty("testo", a[0] == null ? "" : String.valueOf(a[0]));
+                dati.addProperty("titolo", a[1] == null ? "" : String.valueOf(a[1]));
+                dati.addProperty("errore", ev.getMethod() == forge.gamemodes.net.ProtocolMethod.showErrorDialog);
+                invia("messaggio", dati);
+            }
             default -> {
                 final JsonObject dati = new JsonObject();
                 dati.add("argomenti", JsonValori.valore(a, 0));
@@ -82,14 +122,39 @@ public final class JsonRemote implements IRemote {
 
     @Override
     public Object sendAndWait(final IdentifiableNetEvent event) {
-        // Fase 2: nessun giocatore umano, quindi nessuna richiesta bloccante attesa.
-        // Se arriva lo stesso, la si segnala e si lascia la scelta predefinita di Forge.
-        richiesteSenzaRisposta.incrementAndGet();
-        final GuiGameEvent ev = (GuiGameEvent) event;
-        final JsonObject dati = new JsonObject();
-        dati.addProperty("metodo", ev.getMethod().name());
-        invia("richiestaNonGestita", dati);
-        return null;
+        // Il thread di gioco resta fermo qui finché il client risponde
+        return richieste.rispondi((GuiGameEvent) event);
+    }
+
+    private static JsonElement id(final Object o) {
+        return o instanceof forge.trackable.TrackableObject t ? new com.google.gson.JsonPrimitive(t.getId()) : com.google.gson.JsonNull.INSTANCE;
+    }
+
+    private static JsonObject pulsante(final Object testo, final Object attivo) {
+        final JsonObject p = new JsonObject();
+        p.addProperty("testo", testo == null ? "" : String.valueOf(testo));
+        p.addProperty("attivo", Boolean.TRUE.equals(attivo));
+        return p;
+    }
+
+    /** Cosa si può toccare sul tavolo (Selection di Forge). */
+    private static JsonObject selezione(final Selection s) {
+        final JsonObject d = new JsonObject();
+        d.add("carte", ids(s.cards()));
+        d.addProperty("min", s.min());
+        d.addProperty("max", s.max());
+        d.add("bersagli", JsonValori.valore(s.targets(), 0));
+        d.add("scelte", JsonValori.valore(s.chosen(), 0));
+        d.add("agibili", ids(s.actionable()));
+        return d;
+    }
+
+    private static JsonArray ids(final List<? extends forge.trackable.TrackableObject> elenco) {
+        final JsonArray r = new JsonArray();
+        if (elenco != null) {
+            elenco.forEach(o -> r.add(o.getId()));
+        }
+        return r;
     }
 
     /** Messaggio finale: chi ha vinto, secondo lo stato di Forge. */
@@ -115,7 +180,7 @@ public final class JsonRemote implements IRemote {
 
     private boolean fineInviata;
 
-    private synchronized void invia(final String tipo, final JsonElement dati) {
+    synchronized void invia(final String tipo, final JsonElement dati) {
         final JsonObject busta = new JsonObject();
         busta.addProperty("v", VERSIONE_PROTOCOLLO);
         busta.addProperty("n", numero.incrementAndGet());

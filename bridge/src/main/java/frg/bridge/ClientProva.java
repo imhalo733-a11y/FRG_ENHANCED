@@ -206,8 +206,8 @@ public final class ClientProva extends WebSocketClient {
     private static final String REGISTRO = System.getProperty("frg.registro");
 
     private static synchronized void registra(final String testo) {
-        if (REGISTRO == null) {
-            return;
+        if (REGISTRO == null || REGISTRO.isBlank()) {
+            return; // la CI passa la proprietà vuota: nessun registro
         }
         try {
             java.nio.file.Files.writeString(java.nio.file.Path.of(REGISTRO), testo + System.lineSeparator(),
