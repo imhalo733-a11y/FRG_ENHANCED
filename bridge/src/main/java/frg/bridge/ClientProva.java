@@ -37,6 +37,10 @@ public final class ClientProva extends WebSocketClient {
         public int fughe;
         public int carteNascosteRicevute;
         public int carteInCampoConNome;
+        /** Stati di carta con l'indirizzo dell'illustrazione su Scryfall, e quelli con un indirizzo malformato. */
+        public int illustrazioni;
+        public int illustrazioniNonValide;
+        public String primaIllustrazioneNonValida;
         public String primaFuga;
         public String erroreFormato;
         /** Carte la cui zona non coincide con gli elenchi del loro giocatore, a fine partita. */
@@ -70,6 +74,8 @@ public final class ClientProva extends WebSocketClient {
         System.out.println("Messaggi ricevuti: " + r.messaggi + " " + r.perTipo);
         System.out.println("Partita finita: " + r.finita + ", vincitore: " + r.vincitore + ", turno " + r.ultimoTurno);
         System.out.println("Carte coperte ricevute senza dati: " + r.carteNascosteRicevute + ", carte scoperte ricevute con il nome: " + r.carteInCampoConNome);
+        System.out.println("Illustrazioni: " + r.illustrazioni + " indirizzi, " + r.illustrazioniNonValide + " malformati"
+                + (r.primaIllustrazioneNonValida == null ? "" : " (primo: " + r.primaIllustrazioneNonValida + ")"));
         System.out.println("Informazioni nascoste ricevute: " + r.fughe + (r.primaFuga == null ? "" : " (prima: " + r.primaFuga + ")"));
         c.close();
         System.exit(r.finita && r.fughe == 0 && r.erroreFormato == null ? 0 : 1);
@@ -196,11 +202,26 @@ public final class ClientProva extends WebSocketClient {
                     if (ZONE_NASCOSTE.contains(zonaCarta.get(idCarta))) {
                         fuga("stato della carta " + idCarta + " in " + zonaCarta.get(idCarta));
                     }
+                    if (p.has("Scryfall")) {
+                        final String percorso = p.get("Scryfall").getAsString();
+                        if (PERCORSO_SCRYFALL.matcher(percorso).matches()) {
+                            r.illustrazioni++;
+                        } else {
+                            r.illustrazioniNonValide++;
+                            if (r.primaIllustrazioneNonValida == null) {
+                                r.primaIllustrazioneNonValida = percorso;
+                            }
+                        }
+                    }
                 }
                 default -> { }
             }
         }
     }
+
+    /** Forma del percorso Scryfall che il client unisce a https://api.scryfall.com/cards/. */
+    private static final java.util.regex.Pattern PERCORSO_SCRYFALL = java.util.regex.Pattern.compile(
+            "[a-z0-9]+/[^/?#\\s]+/en\\?format=image&version=art_crop(&face=(front|back))?");
 
     /** Con -Dfrg.registro=percorso salva ogni messaggio ricevuto, uno per riga (utile per studiare il protocollo). */
     private static final String REGISTRO = System.getProperty("frg.registro");

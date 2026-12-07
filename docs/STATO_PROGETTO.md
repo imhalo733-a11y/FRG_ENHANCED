@@ -4,14 +4,15 @@ Fotografia aggiornata al 07/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.3.0-alpha.3** (si gioca: Umano contro IA dal client Godot, con frecce di combattimento e animazioni).
-- **Lavoro corrente: leggibilità del tavolo** (frecce di combattimento e animazioni di gioco), Issue #13, prima della Fase 5 — Interazioni complete (vedi `docs/PIANO.md`, sezione 6). Mockup approvato e codice pronto; la prima prova del responsabile (07/12) ha portato le correzioni della 0.3.0-alpha.3 (carta lanciata visibile nella pila, blocchi scelti da te, frecce senza scritte); manca la sua seconda prova. Poi illustrazioni e suoni base, sempre prima della Fase 5.
+- Versione: **0.3.0-alpha.4** (si gioca: Umano contro IA dal client Godot, con frecce di combattimento e animazioni).
+- **Lavoro corrente: leggibilità del tavolo** (frecce di combattimento e animazioni di gioco), Issue #13, prima della Fase 5 — Interazioni complete (vedi `docs/PIANO.md`, sezione 6). Mockup approvato e codice pronto; la prima prova del responsabile (07/12) ha portato le correzioni della 0.3.0-alpha.3 (carta lanciata visibile nella pila, blocchi scelti da te, frecce senza scritte); manca la sua seconda prova. In corso, sempre prima della Fase 5: illustrazioni (indirizzi e cache pronti, mockup del disegno da approvare) e suoni base (mockup da approvare).
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
 - Responsabile e titolare: Daniele Diciolla. Licenza GPL-3.0.
 
 ## Fatto
 
+- 07/12/2026 — Illustrazioni, prima parte, versione 0.3.0-alpha.4 (Issue #13): indirizzo Scryfall dal ponte solo per le carte visibili, scaricamento con cache nel client. Il disegno delle carte aspetta l'approvazione del mockup «Carte illustrate».
 - 07/12/2026 — Correzioni dopo la prima prova, versione 0.3.0-alpha.3 (Issue #13): la carta lanciata resta visibile nella pila mentre paghi, blocco in due clic (tua creatura, poi attaccante) perché Forge preselezionava il primo attaccante, frecce senza scritte né tratteggi.
 - 07/12/2026 — Leggibilità del tavolo, versione 0.3.0-alpha.2 (Issue #13): frecce di combattimento, movimenti di gioco (giocare, carta dell'IA mostrata al centro, tappare, pescare, morire, danno), impostazione Animazioni normali/veloci/spente. Manca la prova del responsabile sul suo PC.
 - 07/12/2026 — Fase 4 chiusa (Issue #11): il responsabile ha giocato sul suo PC Windows una partita intera contro l'IA, dall'inizio alla fine (sconfitta), solo dal client Godot.

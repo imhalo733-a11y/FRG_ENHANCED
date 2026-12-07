@@ -2,6 +2,14 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.3.0-alpha.4 — 07/12/2026
+
+Prima parte delle illustrazioni (Issue #13, piano grafico approvato il 07/12/2026). Ancora nulla di visibile sul tavolo.
+
+- Il ponte aggiunge allo stato di ogni carta visibile l'indirizzo della sua illustrazione su Scryfall, calcolato da Forge. Le carte coperte non lo ricevono mai.
+- Il client sa scaricare le illustrazioni una volta sola e tenerle sul PC, rispettando i limiti di Scryfall; senza rete la carta resta com'è.
+- CI: la partita del ponte controlla che gli indirizzi arrivino e siano ben formati; il client controlla percorsi, cache e lettura delle immagini senza usare la rete.
+
 ## 0.3.0-alpha.3 — 07/12/2026
 
 Correzioni dopo la prima partita del responsabile con frecce e animazioni (Issue #13).

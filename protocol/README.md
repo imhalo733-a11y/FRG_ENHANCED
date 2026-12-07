@@ -144,6 +144,10 @@ Forge invia tutto e lascia all'interfaccia la scelta di cosa mostrare (rischio R
 
 Con un giocatore umano (Fase 4) vale il suo punto di vista: la sua mano arriva scoperta, la mano dell'avversario e tutti i grimori coperti. Da spettatore tutte le mani sono coperte.
 
+Proprietà aggiunte dal ponte allo stato di una carta (non esistono in Forge):
+
+- `Scryfall` (dalla 0.3.0-alpha.4): percorso dell'illustrazione, da unire a `https://api.scryfall.com/cards/`, per esempio `m10/31/en?format=image&version=art_crop`. Lo calcola Forge (`ImageUtil.getScryfallDownloadUrl`) dall'`ImageKey`; c'è solo per le carte vere, non per pedine e facce speciali. Parte con lo stato, quindi mai per una carta coperta.
+
 Proprietà pubbliche di una carta coperta: `Owner`, `Controller`, `Zone`, `Tapped`, `Sickness`, `GamePieceType`, `FacedownImageKey`, più `Nascosta: true`. Lo stato (`statoCarta`: nome, costo, testo, forza) di una carta coperta non viene mai inviato. Regola di visibilità e limiti in `docs/PONTE.md`.
 
 Gli esempi qui sotto sono registrati con la sonda della Fase 1, **prima** del filtro, e mostrano proprio il problema che il filtro risolve.

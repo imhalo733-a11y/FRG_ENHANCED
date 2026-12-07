@@ -66,6 +66,12 @@ Come funziona, in breve: a ogni ridisegno il tavolo ricorda dove si trovava ogni
 
 I testi delle richieste e le etichette dei pulsanti sono quelli di Forge, in italiano: alcuni restano in inglese perché la traduzione di Forge non è completa («Alpha Strike»).
 
+## Illustrazioni (Issue #13, in corso)
+
+Il ponte manda l'indirizzo Scryfall dell'illustrazione solo per le carte che puoi vedere (proprietà `Scryfall`, `protocol/README.md`). `script/illustrazioni.gd` la scarica una volta sola, una richiesta alla volta (al massimo una ogni 120 ms, sotto il limite di Scryfall), e la tiene sul PC in `user://illustrazioni/` (su Windows `%APPDATA%\Godot\app_userdata\FRG_ENHANCED\illustrazioni`). Senza rete, o se Scryfall non risponde, la carta resta disegnata come oggi. Le immagini non entrano mai nel repository. Da riga di comando `--illustrazioni=spente` non scarica nulla; nelle prove della CI i download sono spenti, salvo per le foto.
+
+Il disegno delle carte con l'illustrazione aspetta l'approvazione del mockup (tavola «Carte illustrate» del canvas).
+
 ## Prova automatica (CI)
 
 La CI scarica Godot 4.7.1 e fa tre cose:
@@ -75,6 +81,8 @@ La CI scarica Godot 4.7.1 e fa tre cose:
 3. **giocando** (Fase 4): il ponte apre una partita Umano contro IA e nel client gioca il **pilota automatico**. Il pilota non tocca il ponte direttamente: sceglie un'azione e il tavolo la esegue con le stesse funzioni dei clic e dei pulsanti. Gioca una terra per turno, lancia le creature che Forge indica come giocabili, paga con **Auto**, attacca con tutto un turno sì e uno no (così nel turno dell'IA ha creature per bloccare), blocca con la prima creatura proposta, risponde alle domande con la scelta predefinita. A fine partita il client controlla, oltre ai punti sopra, che il giocatore abbia giocato una terra, lanciato e pagato una magia e attaccato, che i blocchi tentati risultino in campo, che non sia mai arrivata un'informazione nascosta (controllata **messaggio per messaggio**: grimori e mano dell'avversario) e che la sua mano invece sia scoperta. Infine disegna con dati inventati i riquadri della scelta e della divisione del danno, che con questi mazzi non capitano, e ne prova i comandi.
 
 La partita da spettatore gira con le animazioni **spente**, quella del pilota con le animazioni **normali**: a fine partita il client controlla che ogni tipo di movimento (giocare, lanciare nella pila, pescare, tappare, carta dell'IA, freccia, danno) sia partito almeno una volta. Il pilota manda a Forge i clic nativi, senza il blocco in due clic, che è controllato a parte con casi fissi.
+
+Controlla anche, senza rete, i percorsi delle illustrazioni accettati e rifiutati, i nomi dei file in cache, la lettura di un'immagine e che nessuna carta coperta abbia l'indirizzo dell'illustrazione.
 
 Poi scatta le foto del tavolo (a metà e a fine partita, una carta dell'IA al centro, le frecce di combattimento, la tua carta nella pila mentre paghi, più i due riquadri; per questa foto il pilota paga con un secondo di calma) e le scrive nel registro della CI, per la revisione grafica.
 
