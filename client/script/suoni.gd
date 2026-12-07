@@ -1,0 +1,82 @@
+## Suoni base del tavolo (mockup «Suoni base», approvato il 07/12/2026, Issue #13).
+##
+## Sei gesti, un suono breve ciascuno (fonti e licenze CC0 in client/suoni/FONTI.md).
+## Volume: normali, bassi (metà) o spenti, salvato come le animazioni in user://impostazioni.cfg.
+## Due suoni uguali ravvicinati ne fanno uno solo: tre terre tappate insieme fanno un tocco.
+class_name Suoni
+extends Node
+
+const SCELTE := ["normali", "bassi", "spenti"]
+const NOMI := {"normali": "Normali", "bassi": "Bassi", "spenti": "Spenti"}
+const FILE := "user://impostazioni.cfg"
+const ELENCO := ["pesca", "gioca", "gioca_ia", "tappa", "attacco", "danno", "muore"]
+## Intervallo minimo fra due suoni uguali (ms). L'attacco suona una volta per tutte le frecce.
+const PAUSA_MS := {"attacco": 1500}
+const PAUSA_PREDEFINITA_MS := 120
+
+static var scelta := "normali"
+
+var conteggio := {}
+var _flussi := {}
+var _ultimo := {}
+var _lettori: Array[AudioStreamPlayer] = []
+
+
+static func carica() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(FILE) == OK:
+		var s := String(cfg.get_value("tavolo", "suoni", "normali"))
+		if s in SCELTE:
+			scelta = s
+
+
+static func salva() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(FILE)
+	cfg.set_value("tavolo", "suoni", scelta)
+	cfg.save(FILE)
+
+
+static func prossima() -> void:
+	scelta = SCELTE[(SCELTE.find(scelta) + 1) % SCELTE.size()]
+	salva()
+
+
+func _ready() -> void:
+	for nome in ELENCO:
+		conteggio[nome] = 0
+		# Lettura diretta del file: funziona anche prima che Godot importi i suoni
+		var flusso := AudioStreamOggVorbis.load_from_file("res://suoni/%s.ogg" % nome)
+		if flusso != null:
+			_flussi[nome] = flusso
+	# Pochi lettori a turno: suoni diversi si possono sovrapporre
+	for i in 4:
+		var l := AudioStreamPlayer.new()
+		add_child(l)
+		_lettori.append(l)
+
+
+func caricati() -> int:
+	return _flussi.size()
+
+
+## Fa partire un suono, se il volume non è spento e non è appena suonato.
+func suona(nome: String) -> void:
+	if not _flussi.has(nome):
+		return
+	var ora := Time.get_ticks_msec()
+	var pausa: int = PAUSA_MS.get(nome, PAUSA_PREDEFINITA_MS)
+	if ora - int(_ultimo.get(nome, -100000)) < pausa:
+		return
+	_ultimo[nome] = ora
+	conteggio[nome] = int(conteggio[nome]) + 1
+	if scelta == "spenti":
+		return
+	var lettore := _lettori[0]
+	for l in _lettori:
+		if not l.playing:
+			lettore = l
+			break
+	lettore.stream = _flussi[nome]
+	lettore.volume_db = -6.0 if scelta == "normali" else -12.0
+	lettore.play()
