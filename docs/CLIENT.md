@@ -1,6 +1,6 @@
 # Il client Godot — come funziona e come avviarlo
 
-> Fasi 3 e 4 (Issue #4 e #11) e leggibilità del tavolo (Issue #13), versione 0.3.0-alpha.2. Codice in `client/`. Mockup approvato: `docs/MOCKUP_TAVOLO.md`.
+> Fasi 3 e 4 (Issue #4 e #11) e leggibilità del tavolo (Issue #13), versione 0.3.0-alpha.3. Codice in `client/`. Mockup approvato: `docs/MOCKUP_TAVOLO.md`.
 
 ## In una frase
 
@@ -22,7 +22,7 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 
 - **Avversario, in alto:** mano coperta, ritratto con la vita, grimorio e cimitero a destra, terre e poi creature.
 - **Centro:** turno e **solo la fase in corso**, in italiano.
-- **Pila:** a destra, con la descrizione di ogni oggetto.
+- **Pila:** a destra. Una carta lanciata ci resta intera dal lancio alla risoluzione, anche mentre paghi il mana; gli altri oggetti sono scritti.
 - **Tu, in basso:** creature, terre, mano; grimorio e cimitero a sinistra, ritratto con la vita a destra.
 - **Terre uguali** raggruppate in un mucchio con il numero (×5), come nei client digitali: venti Plains in fila non si leggono.
 - **Carta sotto il mouse**, ingrandita a sinistra con il suo testo.
@@ -39,7 +39,7 @@ Da spettatore entrambe le mani sono coperte: il ponte non manda le carte che nes
 | Pagare il mana | Pulsante **Auto** (paga Forge con le tue terre), oppure clic sulle terre una per una |
 | Passare | Pulsante grande **OK**, oppure **barra spaziatrice**. **Concludi il turno** passa fino alla fine del turno |
 | Attaccare | Nella dichiarazione degli attaccanti: clic sulle creature (bordo verde = scelta), poi **OK**. **Alpha Strike** attacca con tutte |
-| Bloccare | Nel turno dell'avversario: clic sull'attaccante da bloccare (se ce n'è più d'uno), poi sulla tua creatura, poi **OK** |
+| Bloccare | Nel turno dell'avversario. Un solo attaccante: clic sulla tua creatura, poi **OK**. Più attaccanti: clic sulla tua creatura (bordo azzurro), poi sull'attaccante che deve bloccare, poi **OK**; un secondo clic sulla tua creatura annulla la scelta. Per spostare un blocco rifai i due clic. Un clic su una creatura che blocca già quell'attaccante toglie il blocco |
 | Rispondere a una domanda di Forge | Riquadro al centro: clic sull'opzione; se se ne scelgono più d'una, **Conferma** |
 | Dividere il danno tra più bloccanti | Riquadro con − e + per ogni creatura; **Conferma** quando «Da assegnare» è 0 |
 
@@ -51,9 +51,10 @@ Mockup approvato: tavole «Combattimento con le frecce» e «Animazioni di gioco
 
 | Cosa succede | Cosa vedi | Durata |
 | --- | --- | --- |
-| Combattimento | Freccia **rossa** dall'attaccante a chi subisce il danno, con il danno scritto; **rossa tratteggiata** se l'attacco è bloccato; **azzurra** dal bloccante all'attaccante. Gli attaccanti avanzano verso il centro, i bloccanti si mettono davanti all'attaccante. Sulla vita, il danno in arrivo | 0,2 s per freccia, una dopo l'altra |
-| Giochi una carta | Vola dalla mano al suo posto, con un alone dorato che sfuma | 0,25 s, alone 1 s |
-| L'IA gioca una carta | Esce coperta, si gira al centro in grande, poi va al suo posto con un alone rosso che resta finché non agisci. Un clic salta l'attesa | 1 s circa |
+| Combattimento | Freccia **rossa** dall'attaccante al giocatore che attacca; se l'attacco è bloccato, al suo posto la freccia **azzurra** dal bloccante all'attaccante. Niente scritte sulle frecce (tolte il 07/12/2026 dopo la prima prova: confondevano con i nomi delle carte). Gli attaccanti avanzano verso il centro, i bloccanti si mettono davanti all'attaccante. Sulla vita, il danno in arrivo | 0,2 s per freccia, una dopo l'altra |
+| Lanci una magia | Vola dalla mano alla pila e ci resta mentre paghi; se annulli torna in mano | 0,25 s |
+| Giochi una carta | Vola dalla mano (o dalla pila) al suo posto, con un alone dorato che sfuma | 0,25 s, alone 1 s |
+| L'IA gioca una carta | Esce coperta, si gira al centro in grande, poi va nella pila (se è una magia) e infine al suo posto con un alone rosso che resta finché non agisci. Un clic salta l'attesa | 1 s circa |
 | Tappare, stappare | La carta ruota; tappata è un po' più scura | 0,15 s |
 | Pescare | La carta vola dal grimorio alla mano | 0,25 s |
 | Una creatura muore | Scivola nel cimitero e svanisce | 0,35 s |
@@ -61,7 +62,7 @@ Mockup approvato: tavole «Combattimento con le frecce» e «Animazioni di gioco
 
 Il pulsante **Animazioni** in alto a sinistra passa tra *Normali*, *Veloci* (metà tempo) e *Spente* (lo stato finale compare subito; frecce e aloni restano). La scelta resta salvata sul PC. Da riga di comando: `--animazioni=normali|veloci|spente`, solo per quella partita.
 
-Come funziona, in breve: a ogni ridisegno il tavolo ricorda dove si trovava ogni carta e in quale zona. Se una carta ha cambiato posto, il disegno nuovo parte dal posto vecchio e scivola a quello nuovo (`tavolo.gd`, `_muovi`). Se ha cambiato zona, una copia vola su un livello a parte mentre la carta vera resta invisibile fino all'arrivo (`_vola`). Le frecce sono disegnate da `frecce.gd` con i dati del combattimento che manda il ponte; la velocità sta in `movimenti.gd`.
+Come funziona, in breve: a ogni ridisegno il tavolo ricorda dove si trovava ogni carta e in quale zona. Se una carta ha cambiato posto, il disegno nuovo parte dal posto vecchio e scivola a quello nuovo (`tavolo.gd`, `_muovi`). Se ha cambiato zona, una copia vola su un livello a parte mentre la carta vera resta invisibile fino all'arrivo (`_vola`). Le frecce (senza scritte né tratteggi, decisione del 07/12/2026) sono disegnate da `frecce.gd` con i dati del combattimento che manda il ponte; la velocità sta in `movimenti.gd`.
 
 I testi delle richieste e le etichette dei pulsanti sono quelli di Forge, in italiano: alcuni restano in inglese perché la traduzione di Forge non è completa («Alpha Strike»).
 
@@ -73,9 +74,9 @@ La CI scarica Godot 4.7.1 e fa tre cose:
 2. **da spettatore** (Fase 3): il client segue una partita IA contro IA e alla fine controlla che i giocatori siano due, che non manchino messaggi, che le zone delle carte coincidano con gli elenchi dei giocatori, che nessuna carta coperta abbia dati e che il tavolo abbia disegnato qualcosa;
 3. **giocando** (Fase 4): il ponte apre una partita Umano contro IA e nel client gioca il **pilota automatico**. Il pilota non tocca il ponte direttamente: sceglie un'azione e il tavolo la esegue con le stesse funzioni dei clic e dei pulsanti. Gioca una terra per turno, lancia le creature che Forge indica come giocabili, paga con **Auto**, attacca con tutto un turno sì e uno no (così nel turno dell'IA ha creature per bloccare), blocca con la prima creatura proposta, risponde alle domande con la scelta predefinita. A fine partita il client controlla, oltre ai punti sopra, che il giocatore abbia giocato una terra, lanciato e pagato una magia e attaccato, che i blocchi tentati risultino in campo, che non sia mai arrivata un'informazione nascosta (controllata **messaggio per messaggio**: grimori e mano dell'avversario) e che la sua mano invece sia scoperta. Infine disegna con dati inventati i riquadri della scelta e della divisione del danno, che con questi mazzi non capitano, e ne prova i comandi.
 
-La partita da spettatore gira con le animazioni **spente**, quella del pilota con le animazioni **normali**: a fine partita il client controlla che ogni tipo di movimento (giocare, pescare, tappare, carta dell'IA, freccia, danno) sia partito almeno una volta.
+La partita da spettatore gira con le animazioni **spente**, quella del pilota con le animazioni **normali**: a fine partita il client controlla che ogni tipo di movimento (giocare, lanciare nella pila, pescare, tappare, carta dell'IA, freccia, danno) sia partito almeno una volta. Il pilota manda a Forge i clic nativi, senza il blocco in due clic, che è controllato a parte con casi fissi.
 
-Poi scatta le foto del tavolo (a metà e a fine partita, una carta dell'IA al centro, le frecce di combattimento, più i due riquadri) e le scrive nel registro della CI, per la revisione grafica.
+Poi scatta le foto del tavolo (a metà e a fine partita, una carta dell'IA al centro, le frecce di combattimento, la tua carta nella pila mentre paghi, più i due riquadri; per questa foto il pilota paga con un secondo di calma) e le scrive nel registro della CI, per la revisione grafica.
 
 ## Come avviarlo sul tuo PC (Windows), passo per passo
 
@@ -113,7 +114,7 @@ Per aggiornare il progetto senza giocare: nella cartella, `git pull` e poi `git 
 - Solo 1 contro 1 (Commander a 4 nella Fase 6) e solo i due mazzi semplici.
 - Bersagli, scelte modali, ordinamenti: Fase 5. Se Forge chiede un ordinamento, il ponte risponde con la scelta predefinita. Il mulligan (scegliere le carte da mettere in fondo con clic e OK) dovrebbe funzionare con i comandi della Fase 4, ma non è ancora provato.
 - Aspetto funzionale: pulsanti, segni e riquadri stanno dove dice il mockup. Le illustrazioni delle carte e i suoni base arrivano prima della Fase 5 (piano grafico approvato il 07/12/2026); la rifinitura alla Fase 7.
-- La carta dell'IA si mostra al centro quando arriva in campo, non quando viene lanciata: mentre è sulla pila si legge solo nel riquadro Pila. Con la pila vera (Fase 5) si mostrerà al lancio.
+- La pila mostra intere solo le carte lanciate dalla mano; abilità e magie copiate restano scritte (Fase 5).
 - I movimenti non si vedono nella CI: li controlla il conteggio dei movimenti partiti e le foto.
 - Il testo della richiesta di Forge è lungo (priorità, turno, fase, pila) e ripete cose già sul tavolo.
 - Se chiudi il client a metà partita, abbandoni: il ponte si chiude.
