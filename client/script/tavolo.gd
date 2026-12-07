@@ -780,14 +780,14 @@ func _frecce() -> void:
 			# Attacco bloccato: resta solo la freccia azzurra del blocco, il danno non arriva al giocatore.
 			# Niente scritte sulle frecce: colore e direzione bastano, il danno in arrivo è sulla vita.
 			if bersaglio != Vector2.INF and bloccanti.is_empty():
-				_aggiungi_freccia(f, "a%d" % a, ca, bersaglio, "attacco", "", 60.0)
+				_aggiungi_freccia(f, "a%d" % a, ca, bersaglio, "attacco", 60.0)
 			for b in bloccanti:
 				if _dove.has(b):
-					_aggiungi_freccia(f, "b%d>%d" % [b, a], _centro_carta(b), ca, "blocco", "", 50.0)
+					_aggiungi_freccia(f, "b%d>%d" % [b, a], _centro_carta(b), ca, "blocco", 50.0)
 	_livello.add_child(f)
 
 
-func _aggiungi_freccia(f: Frecce, chiave: String, da: Vector2, a: Vector2, tipo: String, testo: String, margine: float) -> void:
+func _aggiungi_freccia(f: Frecce, chiave: String, da: Vector2, a: Vector2, tipo: String, margine: float) -> void:
 	var durata := int(Movimenti.durata(0.2) * 1000)
 	var inizio: int
 	if _frecce_inizio.has(chiave):
@@ -802,7 +802,7 @@ func _aggiungi_freccia(f: Frecce, chiave: String, da: Vector2, a: Vector2, tipo:
 	if Time.get_ticks_msec() > inizio + durata + 200:
 		_foto_una("frecce-combattimento.png")
 	var dir := (a - da).normalized()
-	f.frecce.append({"da": da + dir * 40.0, "a": a - dir * margine, "tipo": tipo, "etichetta": testo,
+	f.frecce.append({"da": da + dir * 40.0, "a": a - dir * margine, "tipo": tipo,
 		"inizio": inizio, "durata": durata})
 
 

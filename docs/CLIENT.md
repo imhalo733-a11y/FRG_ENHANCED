@@ -62,7 +62,7 @@ Mockup approvato: tavole «Combattimento con le frecce» e «Animazioni di gioco
 
 Il pulsante **Animazioni** in alto a sinistra passa tra *Normali*, *Veloci* (metà tempo) e *Spente* (lo stato finale compare subito; frecce e aloni restano). La scelta resta salvata sul PC. Da riga di comando: `--animazioni=normali|veloci|spente`, solo per quella partita.
 
-Come funziona, in breve: a ogni ridisegno il tavolo ricorda dove si trovava ogni carta e in quale zona. Se una carta ha cambiato posto, il disegno nuovo parte dal posto vecchio e scivola a quello nuovo (`tavolo.gd`, `_muovi`). Se ha cambiato zona, una copia vola su un livello a parte mentre la carta vera resta invisibile fino all'arrivo (`_vola`). Le frecce sono disegnate da `frecce.gd` con i dati del combattimento che manda il ponte; la velocità sta in `movimenti.gd`.
+Come funziona, in breve: a ogni ridisegno il tavolo ricorda dove si trovava ogni carta e in quale zona. Se una carta ha cambiato posto, il disegno nuovo parte dal posto vecchio e scivola a quello nuovo (`tavolo.gd`, `_muovi`). Se ha cambiato zona, una copia vola su un livello a parte mentre la carta vera resta invisibile fino all'arrivo (`_vola`). Le frecce (senza scritte né tratteggi, decisione del 07/12/2026) sono disegnate da `frecce.gd` con i dati del combattimento che manda il ponte; la velocità sta in `movimenti.gd`.
 
 I testi delle richieste e le etichette dei pulsanti sono quelli di Forge, in italiano: alcuni restano in inglese perché la traduzione di Forge non è completa («Alpha Strike»).
 
