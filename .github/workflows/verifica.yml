@@ -1,17 +1,30 @@
 name: Verifica
 
+# Quando gira:
+# - pull_request: sempre, perché il check «Verifica» serve al merge. Se la PR tocca solo
+#   documenti, mockup, modelli di Issue/PR o file .bat (che la CI non prova), il job
+#   finisce in pochi secondi e salta compilazioni e partite.
+# - push su main: niente prove (le ha già fatte la PR); prepara soltanto le cache
+#   (Forge compilato, dipendenze Maven, Godot), così le PR successive le trovano.
+#   Le cache create su una branch di PR non sono visibili alle altre PR: solo quelle di main sì.
+# - workflow_dispatch: avvio a mano, prova completa.
 on:
   pull_request:
   push:
     branches: [main]
   workflow_dispatch:
 
+# Un nuovo push sulla stessa PR annulla l'esecuzione in corso. Su main non si annulla,
+# per non lasciare a metà il salvataggio delle cache.
 concurrency:
-  group: verifica-${{ github.ref }}
-  cancel-in-progress: true
+  group: verifica-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
+
+env:
+  GODOT_VERSIONE: "4.7.1-stable"
 
 jobs:
   verifica:
@@ -23,45 +36,122 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: true
+          # 2 commit: nelle PR il primo genitore del commit di prova è la testa di main,
+          # e serve per sapere quali file cambia la PR
+          fetch-depth: 2
 
-      - name: JDK 17 con cache Maven
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-          cache: maven
-          cache-dependency-path: |
-            forge/**/pom.xml
-            bridge/pom.xml
+      - name: Che cosa va provato
+        id: cosa
+        env:
+          EVENTO: ${{ github.event_name }}
+        run: |
+          client=false
+          if [ "$EVENTO" = "pull_request" ]; then
+            git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/modificati.txt"
+            echo "File cambiati dalla PR:"
+            cat "$RUNNER_TEMP/modificati.txt"
+            modo=leggera
+            while IFS= read -r f; do
+              case "$f" in
+                docs/*|*.md|LICENSE|*.bat|.github/ISSUE_TEMPLATE/*|.github/pull_request_template.md) ;;
+                *) modo=completa ;;
+              esac
+              case "$f" in
+                client/*) client=true ;;
+              esac
+            done < "$RUNNER_TEMP/modificati.txt"
+          elif [ "$EVENTO" = "push" ]; then
+            modo=cache
+          else
+            modo=completa
+            client=true
+          fi
+          echo "Modo: $modo (client cambiato: $client)"
+          echo "modo=$modo" >> "$GITHUB_OUTPUT"
+          echo "client=$client" >> "$GITHUB_OUTPUT"
+          echo "forge_sha=$(git rev-parse HEAD:forge)" >> "$GITHUB_OUTPUT"
+
+      - name: PR solo di documenti - niente compilazioni né partite
+        if: steps.cosa.outputs.modo == 'leggera'
+        run: echo "La PR cambia solo documenti, mockup, modelli o file .bat; le prove pesanti non servono."
 
       - name: Controllo che forge/ non contenga modifiche locali
         run: |
           test -z "$(git -C forge status --porcelain)"
 
-      - name: Compilazione dei moduli di Forge usati dal ponte
+      - name: JDK 17
+        if: steps.cosa.outputs.modo != 'leggera'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Un'unica cache per ~/.m2: dipendenze Maven e moduli di Forge già compilati.
+      # La chiave contiene il commit di Forge e il pom del ponte; se cambia solo il pom
+      # si riparte dalla cache precedente e si scarica solo ciò che manca.
+      - name: Cache Maven con Forge compilato
+        id: m2
+        if: steps.cosa.outputs.modo != 'leggera'
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-forge-${{ steps.cosa.outputs.forge_sha }}-${{ hashFiles('bridge/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-forge-${{ steps.cosa.outputs.forge_sha }}-
+            maven-${{ runner.os }}-
+
+      - name: Compilazione dei moduli di Forge usati dal ponte (solo se non già in cache)
+        if: steps.cosa.outputs.modo != 'leggera'
         working-directory: forge
-        # flatten:flatten installa pom con la versione già risolta, usabili dal ponte (rischio R5)
-        run: mvn -B -pl forge-gui -am flatten:flatten install -DskipTests
+        env:
+          FORGE_SHA: ${{ steps.cosa.outputs.forge_sha }}
+        # flatten:flatten installa pom con la versione già risolta, usabili dal ponte (rischio R5).
+        # Il file segno ricorda per quale commit di Forge sono stati installati i moduli in cache.
+        run: |
+          segno="$HOME/.m2/repository/forge/.frg-forge-sha"
+          if [ -f "$segno" ] && [ "$(cat "$segno")" = "$FORGE_SHA" ]; then
+            echo "Forge $FORGE_SHA già compilato e in cache: salto la compilazione."
+          else
+            mvn -B -pl forge-gui -am flatten:flatten install -DskipTests
+            mkdir -p "$(dirname "$segno")"
+            echo "$FORGE_SHA" > "$segno"
+          fi
+
+      - name: Ponte - solo scaricamento delle dipendenze per la cache (push su main)
+        if: steps.cosa.outputs.modo == 'cache' && steps.m2.outputs.cache-hit != 'true'
+        working-directory: bridge
+        run: mvn -B -DskipTests package
 
       - name: Ponte - compilazione, prove delle richieste e partita IA contro IA
+        if: steps.cosa.outputs.modo == 'completa'
         working-directory: bridge
         run: mvn -B verify
 
+      - name: Cache di Godot
+        if: steps.cosa.outputs.modo != 'leggera'
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/godot
+          key: godot-${{ runner.os }}-${{ env.GODOT_VERSIONE }}
+
       - name: Godot (versione fissata)
-        env:
-          GODOT_VERSIONE: "4.7.1-stable"
+        if: steps.cosa.outputs.modo != 'leggera'
         run: |
-          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSIONE}/Godot_v${GODOT_VERSIONE}_linux.x86_64.zip"
-          unzip -q godot.zip -d "$RUNNER_TEMP/godot"
-          echo "GODOT=$(ls $RUNNER_TEMP/godot/Godot_v*_linux.x86_64)" >> "$GITHUB_ENV"
-          rm godot.zip
+          if ! ls "$RUNNER_TEMP"/godot/Godot_v*_linux.x86_64 > /dev/null 2>&1; then
+            curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSIONE}/Godot_v${GODOT_VERSIONE}_linux.x86_64.zip"
+            unzip -q godot.zip -d "$RUNNER_TEMP/godot"
+            rm godot.zip
+          fi
+          echo "GODOT=$(ls "$RUNNER_TEMP"/godot/Godot_v*_linux.x86_64)" >> "$GITHUB_ENV"
 
       - name: Client - controllo degli script e importazione
+        if: steps.cosa.outputs.modo == 'completa'
         run: |
           "$GODOT" --headless --path client --import 2>&1 | tee godot-import.log
           ! grep -E "SCRIPT ERROR|Parse Error|ERROR:" godot-import.log
 
       - name: Client - partita IA contro IA seguita da spettatore, animazioni spente (Fase 3)
+        if: steps.cosa.outputs.modo == 'completa'
         run: |
           (cd bridge && mvn -B -q exec:java -Dexec.args="--spettatore --porta 8765 --veloce --attesa-client 300" > ../ponte.log 2>&1 &)
           timeout 900 "$GODOT" --headless --path client -- --prova --animazioni=spente 2>&1 | tee godot-prova.log
@@ -69,6 +159,7 @@ jobs:
           ! grep -E "SCRIPT ERROR|Parse Error" godot-prova.log
 
       - name: Client - partita Umano contro IA giocata dal pilota automatico, animazioni normali (Fase 4)
+        if: steps.cosa.outputs.modo == 'completa'
         run: |
           (cd bridge && mvn -B -q exec:java -Dexec.args="--porta 8766 --attesa-client 300 --durata-max 900" > ../ponte-umano.log 2>&1 &)
           timeout 900 "$GODOT" --headless --path client -- --prova --indirizzo=ws://127.0.0.1:8766 > godot-umano.log 2>&1 || true
@@ -76,7 +167,9 @@ jobs:
           grep -q "PROVA CLIENT OK" godot-umano.log
           ! grep -E "SCRIPT ERROR|Parse Error|Informazione nascosta" godot-umano.log
 
+      # Le foto costano una terza partita: si fanno solo se la PR cambia il client (o ad avvio manuale)
       - name: Client - foto del tavolo per la revisione grafica (non bloccante)
+        if: steps.cosa.outputs.modo == 'completa' && steps.cosa.outputs.client == 'true'
         continue-on-error: true
         run: |
           sudo apt-get install -y -qq xvfb > /dev/null
@@ -85,6 +178,7 @@ jobs:
 
       - name: Client - foto nel registro della CI (base64, per la revisione)
         # Lo spazio per gli artifact dell'account è esaurito: le foto escono come testo nel registro
+        if: steps.cosa.outputs.modo == 'completa' && steps.cosa.outputs.client == 'true'
         continue-on-error: true
         run: |
           for f in foto/*.png; do
