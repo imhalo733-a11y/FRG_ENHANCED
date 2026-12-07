@@ -90,17 +90,23 @@ Serve una volta sola:
    Il repository è privato: la prima volta Git apre il browser per farti accedere a GitHub.
 3. **Il progetto in Godot.** Apri Godot → **Importa** → scegli `C:\ForgeSviluppo\FRG_ENHANCED\client\project.godot` → **Importa e modifica**.
 
-Ogni volta che vuoi giocare una partita:
+Ogni volta che vuoi giocare una partita: in `C:\ForgeSviluppo\FRG_ENHANCED` fai doppio clic su **`GIOCA.bat`**. Fa tutto da solo:
 
-1. In `C:\ForgeSviluppo\FRG_ENHANCED` fai doppio clic su **`AVVIA_PONTE.bat`**. La prima volta compila Forge e ci mette qualche minuto; poi scrive «In ascolto».
-2. In Godot premi **F5** (Esegui progetto). Il client si collega e la partita parte: tu in basso con il mazzo rosso, l'IA in alto con il mazzo bianco.
-3. A fine partita il ponte si chiude da solo. Per giocarne un'altra, riavvia `AVVIA_PONTE.bat` e premi di nuovo F5.
+1. aggiorna il progetto da GitHub (`git pull`): non serve più farlo a mano;
+2. apre il ponte in una finestra sua (la prima volta, o dopo un aggiornamento di Forge, compila e ci mette qualche minuto);
+3. prepara il client e lo apre. Il client scrive «In attesa del ponte…» finché il ponte non è pronto, poi la partita parte: tu in basso con il mazzo rosso, l'IA in alto con il mazzo bianco.
 
-Per guardare una partita IA contro IA, come nella Fase 3: apri un Prompt dei comandi in quella cartella e avvia `AVVIA_PONTE.bat --spettatore --veloce`.
+A fine partita la finestra del ponte si chiude da sola; chiudi il client e, per un'altra partita, doppio clic di nuovo su `GIOCA.bat`. Non serve aprire l'editor di Godot: se è aperto, chiudilo prima.
+
+`GIOCA.bat` cerca Godot (`Godot_v4…_win64.exe`) in `C:\ForgeSviluppo`, accanto alla cartella del progetto, poi sul Desktop e in Download. Se lo tieni altrove, imposta la variabile d'ambiente `GODOT` con il percorso completo dell'eseguibile. Se l'aggiornamento non riesce (per esempio senza rete), lo dice e gioca con la versione già presente.
+
+Per guardare una partita IA contro IA, come nella Fase 3: doppio clic su **`GUARDA_IA_CONTRO_IA.bat`**.
+
+Il vecchio modo resta valido: `AVVIA_PONTE.bat` avvia solo il ponte, poi in Godot si preme **F5**.
 
 `AVVIA_PONTE.bat` cerca da solo Java (le JDK scaricate da IntelliJ in `%USERPROFILE%\.jdks`, oppure Temurin, BellSoft, Oracle) e Maven: quello incluso in IntelliJ IDEA, oppure uno installato; se non ne trova, usa il Maven Wrapper del progetto (`mvnw.cmd`), che la prima volta scarica Maven (circa 10 MB). Se non trova Java, lo dice e si ferma.
 
-Per aggiornare il progetto: nella cartella, `git pull` e poi `git submodule update --depth 1`.
+Per aggiornare il progetto senza giocare: nella cartella, `git pull` e poi `git submodule update --depth 1` (`GIOCA.bat` lo fa da solo).
 
 ## Limiti noti
 
