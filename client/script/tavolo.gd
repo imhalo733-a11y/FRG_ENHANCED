@@ -94,10 +94,16 @@ var _rivelazioni: Array = []
 var _ridisegna_alle := 0
 var _pulsante_animazioni: Button
 var _foto_animazioni := {}
+var _pila_vista_ms := {}
 ## Il giocatore disegnato in basso (io, o il primo giocatore da spettatore)
 var _basso := -1
 var _dove_prima: Dictionary = {}
-var _conteggio_animazioni := {"gioca": 0, "pesca": 0, "tappa": 0, "rivela": 0, "freccia": 0, "danno": 0, "cimitero": 0}
+## Per ogni carta che sta volando: quante copie volano ancora e quando finisce l'ultima (ms)
+var _voli_attivi: Dictionary = {}
+var _volo_fino: Dictionary = {}
+## Blocco in due clic (tua creatura, poi attaccante): la creatura scelta, -1 se nessuna
+var _bloccante_scelto := -1
+var _conteggio_animazioni := {"gioca": 0, "pesca": 0, "tappa": 0, "rivela": 0, "freccia": 0, "danno": 0, "cimitero": 0, "pila": 0}
 
 
 func _ready() -> void:
@@ -242,9 +248,13 @@ func _ridisegna() -> void:
 	_ritratto(avversario, Vector2(680, 46), false)
 	_mucchi(avversario, Vector2(1100, 60))
 
-	# Centro: fase in corso e pila
+	# Centro: fase in corso e pila. Le carte in lancio (tolte dalla mano ma non ancora
+	# risolte, anche mentre paghi il mana) si vedono nella pila, non spariscono.
+	var transito := _in_transito(giocatori)
 	_fase()
-	_pila()
+	_pila(transito)
+	if not _in_dichiarazione_blocchi():
+		_bloccante_scelto = -1
 
 	# Campi: prima si decidono i posti (gli attaccanti avanzano, i bloccanti vanno davanti
 	# all'attaccante che bloccano), poi si disegnano. Avversario in alto, io in basso.
@@ -260,7 +270,7 @@ func _ridisegna() -> void:
 	_mano(io, 0.0, 762.0, true)
 
 	_frecce()
-	_movimenti_di_zona(giocatori)
+	_movimenti_di_zona(giocatori, transito)
 
 	# Fase 4: cosa chiede il motore, vicino alla mano (mockup: in basso a destra)
 	if not stato.miei.is_empty():
@@ -507,9 +517,15 @@ func _fase() -> void:
 		pillola.add_child(t)
 
 
-func _pila() -> void:
+func _pila(transito: Array) -> void:
 	var oggetti := stato.pila()
 	_scrivi("PILA", Vector2(1180, 400), 12, TESTO_SPENTO)
+	if not transito.is_empty():
+		# Le carte lanciate si vedono intere; con i mazzi semplici la pila contiene solo loro
+		for i in transito.size():
+			_metti_carta(transito[i], Vector2(1180 + i * 26, 420), CartaVista.GRANDE)
+		_foto_pila(transito)
+		return
 	if oggetti.is_empty():
 		_scrivi("Vuota", Vector2(1180, 420), 12, TESTO_SPENTO)
 		return
@@ -561,6 +577,21 @@ func _ridisegna_tra(ms: int) -> void:
 	var quando: int = Time.get_ticks_msec() + maxi(0, ms)
 	if _ridisegna_alle == 0 or quando < _ridisegna_alle:
 		_ridisegna_alle = quando
+
+
+## Per la revisione grafica: una foto della tua carta ferma nella pila mentre paghi.
+func _foto_pila(transito: Array) -> void:
+	if _cartella_foto == "" or _foto_animazioni.has("pila-pagamento.png"):
+		return
+	var adesso := Time.get_ticks_msec()
+	for c in transito:
+		if _numero(stato.carta(c).get("Controller")) != _basso:
+			continue
+		if not _pila_vista_ms.has(c):
+			_pila_vista_ms[c] = adesso
+			_ridisegna_tra(550)
+		elif adesso > int(_pila_vista_ms[c]) + 500:
+			_foto_una("pila-pagamento.png")
 
 
 func _foto_una(nome: String) -> void:
@@ -736,28 +767,23 @@ func _frecce() -> void:
 		var bloccanti := _bloccanti_di(gruppo)
 		var d: Variant = gruppo.get("difensore")
 		var bersaglio := Vector2.INF
-		var verso_me := false
 		if d is Dictionary:
 			var did := int(d.get("id", -1))
 			if String(d.get("rif", "")) == "giocatore" and _centri_giocatore.has(did):
 				bersaglio = _centri_giocatore[did]
-				verso_me = did == stato.io()
 			elif String(d.get("rif", "")) == "carta" and _dove.has(did):
 				bersaglio = _centro_carta(did)
 		for a in _ids(gruppo.get("attaccanti")):
 			if not _dove.has(a):
 				continue
 			var ca := _centro_carta(a)
-			if bersaglio != Vector2.INF:
-				var potenza: int = max(0, _numero(stato.stato_carta(a).get("Power")))
-				if bloccanti.is_empty():
-					_aggiungi_freccia(f, "a%d" % a, ca, bersaglio, "attacco",
-							("attacca te · %d" if verso_me else "attacca · %d") % potenza, 60.0)
-				else:
-					_aggiungi_freccia(f, "a%d" % a, ca, bersaglio, "bloccato", "bloccato", 60.0)
+			# Attacco bloccato: resta solo la freccia azzurra del blocco, il danno non arriva al giocatore.
+			# Niente scritte sulle frecce: colore e direzione bastano, il danno in arrivo è sulla vita.
+			if bersaglio != Vector2.INF and bloccanti.is_empty():
+				_aggiungi_freccia(f, "a%d" % a, ca, bersaglio, "attacco", "", 60.0)
 			for b in bloccanti:
 				if _dove.has(b):
-					_aggiungi_freccia(f, "b%d>%d" % [b, a], _centro_carta(b), ca, "blocco", "blocca", 50.0)
+					_aggiungi_freccia(f, "b%d>%d" % [b, a], _centro_carta(b), ca, "blocco", "", 50.0)
 	_livello.add_child(f)
 
 
@@ -782,12 +808,14 @@ func _aggiungi_freccia(f: Frecce, chiave: String, da: Vector2, a: Vector2, tipo:
 
 ## Carte che hanno cambiato zona dall'ultimo ridisegno: pescare, giocare, morire.
 ## La zona precedente resta ricordata anche mentre la carta è sulla pila.
-func _movimenti_di_zona(giocatori: Array) -> void:
+func _movimenti_di_zona(giocatori: Array, transito: Array) -> void:
 	var adesso := {}
 	for g in giocatori:
 		for z in ["Hand", "Library", "Battlefield", "Graveyard", "Exile"]:
 			for c in stato.zona(g, z):
 				adesso[c] = {"zona": z, "chi": g}
+	for c in transito:
+		adesso[c] = {"zona": "Pila", "chi": _numero(stato.carta(c).get("Controller"), _numero(_zona_prima[c]["chi"]))}
 	var primo := _zona_prima.is_empty()
 	for c in adesso:
 		var prima: Variant = _zona_prima.get(c)
@@ -797,11 +825,39 @@ func _movimenti_di_zona(giocatori: Array) -> void:
 		_cambio_zona(c, String(prima["zona"]), String(adesso[c]["zona"]), int(adesso[c]["chi"]))
 
 
+## Carte uscite dalla mano o dalla pila e ora sulla pila di Forge: lanciate, anche durante il pagamento.
+func _in_transito(giocatori: Array) -> Array:
+	var nelle_zone := {}
+	for g in giocatori:
+		for z in ["Hand", "Library", "Battlefield", "Graveyard", "Exile"]:
+			for c in stato.zona(g, z):
+				nelle_zone[c] = true
+	var r: Array = []
+	for c in _zona_prima:
+		if nelle_zone.has(c) or String(_zona_prima[c]["zona"]) not in ["Hand", "Pila"]:
+			continue
+		if _parola(stato.carta(c).get("Zone")) == "Stack":
+			r.append(c)
+	r.sort()
+	return r
+
+
 func _cambio_zona(c: int, da: String, a: String, chi: int) -> void:
 	var mio := chi == _basso
 	var terra := CartaVista.e_terra(stato.stato_carta(c))
 	var partenza := _posto_prima(c, da, chi)
-	if a == "Battlefield":
+	if a == "Pila":
+		# Lanciata: vola nella pila. Quella dell'IA prima si mostra al centro.
+		_conta("pila")
+		if _dove.has(c):
+			var arrivo: Dictionary = _dove[c]
+			_vola(c, partenza, arrivo["pos"], 0.0, arrivo["misura"], not mio, false)
+	elif a == "Hand" and da == "Pila":
+		# Lancio annullato: la carta torna in mano
+		if _dove.has(c):
+			var arrivo: Dictionary = _dove[c]
+			_vola(c, partenza, arrivo["pos"], 0.0, arrivo["misura"], false, false)
+	elif a == "Battlefield":
 		_conta("gioca")
 		if mio:
 			_alone[c] = {"fino": Time.get_ticks_msec() + 1300, "colore": ACCENTO}
@@ -811,7 +867,7 @@ func _cambio_zona(c: int, da: String, a: String, chi: int) -> void:
 		_da_ridisegnare = true
 		if _dove.has(c):
 			var arrivo: Dictionary = _dove[c]
-			_vola(c, partenza, arrivo["pos"], arrivo["rot"], arrivo["misura"], not mio and not terra, false)
+			_vola(c, partenza, arrivo["pos"], arrivo["rot"], arrivo["misura"], da == "Hand" and not mio and not terra, false)
 	elif a == "Hand" and da == "Library":
 		_conta("pesca")
 		if _dove.has(c):
@@ -867,10 +923,21 @@ func _vola(c: int, da: Vector2, arrivo: Vector2, rotazione: float, misura: Vecto
 	_effetti.add_child(volo)
 	if not sparisce:
 		_in_volo[c] = true
+		_voli_attivi[c] = int(_voli_attivi.get(c, 0)) + 1
 		if _viste.has(c) and is_instance_valid(_viste[c]):
 			_viste[c].modulate.a = 0.0
 	var t := volo.create_tween()
+	# Se la stessa carta sta ancora volando (per esempio mostrata al centro e poi in pila),
+	# questo volo aspetta la fine del precedente
+	var ora := Time.get_ticks_msec()
+	var attesa := maxi(0, int(_volo_fino.get(c, 0)) - ora) / 1000.0
+	var totale := attesa + Movimenti.durata(0.35 if sparisce else 0.25)
+	if attesa > 0.0:
+		volo.visible = false
+		t.tween_interval(attesa)
+		t.tween_callback(func() -> void: volo.visible = true)
 	if rivela and not s.is_empty():
+		totale += Movimenti.durata(0.9)
 		_conta("rivela")
 		var dorso := CartaVista.dorso(misura)
 		volo.add_child(dorso)
@@ -897,6 +964,7 @@ func _vola(c: int, da: Vector2, arrivo: Vector2, rotazione: float, misura: Vecto
 		t.parallel().tween_property(volo, "scale", Vector2.ONE, Movimenti.durata(0.25))
 		t.parallel().tween_property(volo, "rotation", rotazione, Movimenti.durata(0.25))
 	t.tween_callback(_atterra.bind(c, volo, t, sparisce))
+	_volo_fino[c] = ora + int(totale * 1000)
 
 
 func _atterra(c: int, volo: Control, t: Tween, sparisce: bool) -> void:
@@ -904,6 +972,10 @@ func _atterra(c: int, volo: Control, t: Tween, sparisce: bool) -> void:
 	_rivelazioni.erase(t)
 	if sparisce:
 		return
+	_voli_attivi[c] = int(_voli_attivi.get(c, 1)) - 1
+	if int(_voli_attivi[c]) > 0:
+		return
+	_voli_attivi.erase(c)
 	_in_volo.erase(c)
 	if _viste.has(c) and is_instance_valid(_viste[c]):
 		_viste[c].modulate.a = 1.0
@@ -927,7 +999,9 @@ func _input(evento: InputEvent) -> void:
 func _segni(vista: Control, id: int, misura: Vector2) -> void:
 	var c := stato.carta(id)
 	var colore := Color.TRANSPARENT
-	if stato.in_selezione("scelte", id):
+	if id == _bloccante_scelto:
+		colore = AZZURRO
+	elif stato.in_selezione("scelte", id):
 		colore = VERDE_SCELTA
 	elif stato.in_selezione("carte", id) or stato.in_selezione("bersagli", id):
 		colore = AZZURRO
@@ -972,8 +1046,79 @@ func _comando(dati: Dictionary) -> void:
 
 
 func _clic_carta(id: int) -> void:
-	if stato.richiesta.is_empty():
-		_comando({"azione": "carta", "id": id})
+	if not stato.richiesta.is_empty():
+		return
+	# Blocchi con più attaccanti: clic sulla tua creatura, poi sull'attaccante che deve bloccare
+	if _in_dichiarazione_blocchi() and _attaccanti().size() > 1:
+		if id in _attaccanti() and _bloccante_scelto >= 0:
+			for c in _comandi_blocco(_bloccante_scelto, id, _combattimento()):
+				_comando({"azione": "carta", "id": c})
+			_bloccante_scelto = -1
+			_da_ridisegnare = true
+			return
+		if id in stato.zona(stato.io(), "Battlefield") and not CartaVista.e_terra(stato.stato_carta(id)):
+			_bloccante_scelto = -1 if _bloccante_scelto == id else id
+			_da_ridisegnare = true
+			return
+	_comando({"azione": "carta", "id": id})
+
+
+## Il motore aspetta i tuoi bloccanti.
+func _in_dichiarazione_blocchi() -> bool:
+	if _parola(stato.partita().get("Phase")) != "COMBAT_DECLARE_BLOCKERS" or not stato.tocca_a_me():
+		return false
+	for gruppo in _combattimento():
+		var d: Variant = gruppo.get("difensore")
+		if d is Dictionary and String(d.get("rif", "")) == "giocatore" and int(d.get("id", -1)) == stato.io():
+			return true
+	return false
+
+
+func _attaccanti() -> Array:
+	var r: Array = []
+	for gruppo in _combattimento():
+		r.append_array(_ids(gruppo.get("attaccanti")))
+	return r
+
+
+## Clic da mandare a Forge perché «bloccante» blocchi «attaccante». In Forge si sceglie prima
+## l'attaccante, poi la creatura; un secondo clic sulla stessa creatura toglie il blocco.
+## Se la creatura blocca già un altro attaccante, prima si toglie da lì. Se blocca già questo, si toglie.
+static func _comandi_blocco(bloccante: int, attaccante: int, gruppi: Array) -> Array:
+	var attuale := -1
+	for gruppo in gruppi:
+		var bloccanti := _ids(gruppo.get("bloccanti"))
+		if bloccanti.is_empty():
+			bloccanti = _ids(gruppo.get("bloccantiPrevisti"))
+		if bloccante in bloccanti:
+			var att := _ids(gruppo.get("attaccanti"))
+			if not att.is_empty():
+				attuale = att[0]
+	if attuale == attaccante:
+		return [attaccante, bloccante]
+	if attuale >= 0:
+		return [attuale, bloccante, attaccante, bloccante]
+	return [attaccante, bloccante]
+
+
+## Controllo fisso della traduzione «creatura → attaccante» nei clic che Forge si aspetta.
+func _verifica_comandi_blocco() -> Array:
+	var errori: Array = []
+	var gruppi := [
+		{"attaccanti": [5], "bloccanti": []},
+		{"attaccanti": [7], "bloccanti": [9]},
+		{"attaccanti": [8], "bloccanti": []},
+	]
+	var casi := [
+		[11, 5, [5, 11]],      # creatura libera: scegli l'attaccante, poi la creatura
+		[9, 8, [7, 9, 8, 9]],  # blocca già il 7: prima la si toglie, poi va sull'8
+		[9, 7, [7, 9]],        # blocca già il 7 e riclicchi il 7: il blocco si toglie
+	]
+	for caso in casi:
+		var ottenuto := _comandi_blocco(caso[0], caso[1], gruppi)
+		if ottenuto != caso[2]:
+			errori.append("blocco %d→%d: clic %s, attesi %s" % [caso[0], caso[1], str(ottenuto), str(caso[2])])
+	return errori
 
 
 func _clic_giocatore(id: int) -> void:
@@ -998,7 +1143,10 @@ func _unhandled_input(evento: InputEvent) -> void:
 func _pannello_azioni() -> void:
 	var lampeggia := Time.get_ticks_msec() < _lampeggio_fino
 	var testo := ""
-	if stato.tocca_a_me() or not stato.richiesta.is_empty():
+	if _bloccante_scelto >= 0:
+		testo = "Ora clicca l'attaccante che vuoi bloccare con %s. Clicca di nuovo la tua creatura per annullare." % \
+				_parola(stato.stato_carta(_bloccante_scelto).get("Name"), "la creatura scelta")
+	elif stato.tocca_a_me() or not stato.richiesta.is_empty():
 		testo = _parola(stato.prompt.get("testo"))
 	elif not stato.e_finita():
 		testo = "Tocca all'avversario…"
@@ -1285,13 +1433,20 @@ func _guida_pilota(delta: float) -> void:
 	if _quiete >= 2.0:
 		_versione_agita = -1
 		_quiete = 0.0
-	if _quiete < 0.15 or _versione_agita == stato.versione_richieste:
+	# Con le foto attive il pilota paga con calma la prima volta, per fotografare la pila
+	var attesa := 0.15
+	if _cartella_foto != "" and not _foto_animazioni.has("pila-pagamento.png") \
+			and not _in_transito(stato.giocatori()).is_empty():
+		attesa = 1.2
+	if _quiete < attesa or _versione_agita == stato.versione_richieste:
 		return
 	_versione_agita = stato.versione_richieste
 	var azione := _pilota.decidi(stato)
 	match String(azione.get("azione", "")):
 		"carta":
-			_clic_carta(int(azione["id"]))
+			# Il pilota manda il clic nativo di Forge: i blocchi in due clic sono per le persone
+			if stato.richiesta.is_empty():
+				_comando({"azione": "carta", "id": int(azione["id"])})
 		"ok", "annulla":
 			_premi(String(azione["azione"]))
 		"attaccaConTutti":
@@ -1487,10 +1642,11 @@ func _concludi_prova() -> void:
 			errori.append("nessun vincitore")
 		# Issue #13: frecce e movimenti sono partiti davvero durante la partita
 		if not Movimenti.spente():
-			for tipo in ["gioca", "pesca", "tappa", "rivela", "freccia", "danno"]:
+			for tipo in ["gioca", "pesca", "tappa", "rivela", "freccia", "danno", "pila"]:
 				if int(_conteggio_animazioni[tipo]) == 0:
 					errori.append("animazione mai partita: %s" % tipo)
 		errori.append_array(await _verifica_finestre())
+	errori.append_array(_verifica_comandi_blocco())
 	var riepilogo := "messaggi %d, turno %d, vincitore %s, carte scoperte %d, elementi disegnati %d" % [
 		stato.messaggi_ricevuti, _numero(stato.partita().get("Turn")), str(stato.fine.get("vincitore")),
 		carte_viste, _livello.get_child_count()]

@@ -2,6 +2,15 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.3.0-alpha.3 — 07/12/2026
+
+Correzioni dopo la prima partita del responsabile con frecce e animazioni (Issue #13).
+
+- **La carta lanciata non sparisce più.** Mentre paghi il mana, la creatura che hai lanciato vola dalla mano alla pila, a destra, e resta lì intera finché non si risolve; se annulli, torna in mano. Anche la carta dell'IA si mostra al centro già quando viene lanciata, poi va nella pila.
+- **Scegli tu chi bloccare.** Con più attaccanti, Forge preselezionava il primo e il blocco finiva lì. Ora: clic sulla tua creatura (bordo azzurro), poi sull'attaccante che deve bloccare; un secondo clic sulla tua creatura annulla. Per spostare un blocco basta rifare i due clic.
+- **Frecce più pulite.** Niente più scritte sulle frecce né frecce tratteggiate: se un attaccante è bloccato si vede solo la freccia azzurra del bloccante. Il danno in arrivo resta sulla vita.
+- CI: controllo fisso dei clic che il blocco in due clic manda a Forge; il movimento verso la pila deve partire almeno una volta; nuova foto della carta nella pila durante il pagamento.
+
 ## 0.3.0-alpha.2 — 07/12/2026
 
 - **Il tavolo racconta cosa succede** (Issue #13, mockup approvato il 07/12/2026). Frecce di combattimento: rossa dall'attaccante a chi subisce il danno, tratteggiata se l'attacco è bloccato, azzurra dal bloccante all'attaccante; nel turno dell'IA compaiono una alla volta. Gli attaccanti avanzano verso il centro, i bloccanti si mettono davanti all'attaccante che bloccano, sulla vita compare il danno in arrivo.
