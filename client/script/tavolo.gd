@@ -103,6 +103,7 @@ var _voli_attivi: Dictionary = {}
 var _volo_fino: Dictionary = {}
 ## Blocco in due clic (tua creatura, poi attaccante): la creatura scelta, -1 se nessuna
 var _bloccante_scelto := -1
+var illustrazioni: Illustrazioni
 var _conteggio_animazioni := {"gioca": 0, "pesca": 0, "tappa": 0, "rivela": 0, "freccia": 0, "danno": 0, "cimitero": 0, "pila": 0}
 
 
@@ -118,6 +119,14 @@ func _ready() -> void:
 			_cartella_foto = a.trim_prefix("--foto=")
 		elif a.begins_with("--animazioni=") and a.trim_prefix("--animazioni=") in Movimenti.SCELTE:
 			Movimenti.scelta = a.trim_prefix("--animazioni=")
+		elif a == "--illustrazioni=spente":
+			Illustrazioni.attive = false
+	# Nelle prove della CI niente download, salvo per le foto della revisione grafica
+	if _prova and _cartella_foto == "":
+		Illustrazioni.attive = false
+	illustrazioni = Illustrazioni.new()
+	illustrazioni.pronta.connect(func(_p: String) -> void: _da_ridisegnare = true)
+	add_child(illustrazioni)
 
 	var sfondo := ColorRect.new()
 	sfondo.color = SFONDO
@@ -1121,6 +1130,41 @@ func _verifica_comandi_blocco() -> Array:
 	return errori
 
 
+## Controlli fissi delle illustrazioni, senza rete: indirizzi accettati, nomi dei file, lettura.
+func _verifica_illustrazioni() -> Array:
+	var errori: Array = []
+	var buoni := ["m10/31/en?format=image&version=art_crop", "khm/123a/en?format=image&version=art_crop&face=back"]
+	var cattivi := ["https://altro.sito/x", "m10/31/en?format=image&version=large", "../m10/31/en?format=image&version=art_crop", ""]
+	for p in buoni:
+		if not Illustrazioni.valido(p):
+			errori.append("illustrazione: percorso valido rifiutato: %s" % p)
+	for p in cattivi:
+		if Illustrazioni.valido(p):
+			errori.append("illustrazione: percorso non valido accettato: %s" % p)
+	if Illustrazioni.file_di(buoni[0]) != "user://illustrazioni/m10_31_en.jpg":
+		errori.append("illustrazione: nome del file in cache %s" % Illustrazioni.file_di(buoni[0]))
+	if not Illustrazioni.file_di(buoni[1]).ends_with("_retro.jpg"):
+		errori.append("illustrazione: il retro non ha un file suo")
+	var prova := Image.create(8, 6, false, Image.FORMAT_RGB8)
+	prova.fill(Color.ORANGE)
+	if Illustrazioni.immagine_da(prova.save_jpg_to_buffer()) == null:
+		errori.append("illustrazione: un JPEG valido non si legge")
+	if Illustrazioni.immagine_da(PackedByteArray([1, 2, 3, 4, 5])) != null:
+		errori.append("illustrazione: dati non validi letti come immagine")
+	# Le carte coperte non hanno mai l'indirizzo: arriva solo nello stato della carta, che per loro non parte
+	var con_indirizzo := 0
+	for g in stato.giocatori():
+		for zona in ["Battlefield", "Graveyard", "Hand"]:
+			for c in stato.zona(g, zona):
+				if stato.nascosta_per_me(c) and stato.stato_carta(c).has("Scryfall"):
+					errori.append("carta %d coperta ma con l'illustrazione" % c)
+				elif not stato.nascosta_per_me(c) and stato.stato_carta(c).has("Scryfall"):
+					con_indirizzo += 1
+	if con_indirizzo == 0:
+		errori.append("nessuna carta scoperta con l'indirizzo dell'illustrazione")
+	return errori
+
+
 func _clic_giocatore(id: int) -> void:
 	if stato.richiesta.is_empty():
 		_comando({"azione": "giocatore", "id": id})
@@ -1647,6 +1691,7 @@ func _concludi_prova() -> void:
 					errori.append("animazione mai partita: %s" % tipo)
 		errori.append_array(await _verifica_finestre())
 	errori.append_array(_verifica_comandi_blocco())
+	errori.append_array(_verifica_illustrazioni())
 	var riepilogo := "messaggi %d, turno %d, vincitore %s, carte scoperte %d, elementi disegnati %d" % [
 		stato.messaggi_ricevuti, _numero(stato.partita().get("Turn")), str(stato.fine.get("vincitore")),
 		carte_viste, _livello.get_child_count()]

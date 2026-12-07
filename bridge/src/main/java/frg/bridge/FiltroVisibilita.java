@@ -270,6 +270,9 @@ final class FiltroVisibilita {
                 p.add(e.getKey().name(), JsonValori.daRete(e.getKey(), e.getValue()));
             }
         }
+        if ("statoCarta".equals(tipo)) {
+            ImmaginiScryfall.aggiungi(p); // lo stato parte solo per carte visibili
+        }
         r.add("proprieta", p);
         return r;
     }

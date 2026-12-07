@@ -84,6 +84,7 @@ final class JsonValori {
         for (final Map.Entry<TrackableProperty, Object> e : effettive(o).entrySet()) {
             p.add(e.getKey().name(), daRete(e.getKey(), versoRete(e.getKey(), e.getValue())));
         }
+        ImmaginiScryfall.aggiungi(p);
         return p;
     }
 
