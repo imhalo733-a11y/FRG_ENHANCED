@@ -2,6 +2,15 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.3.0-alpha.6 — 08/12/2026
+
+Correzioni dopo la prova del responsabile con carte illustrate e suoni (Issue #13).
+
+- **La carta lanciata si vede davvero mentre paghi.** Pagando a mano (scegliendo la terra), Forge toglie la carta dalla mano ma la segna sulla pila solo a pagamento finito: la carta spariva. Ora il client mette nella pila la carta di cui parla la richiesta di pagamento. La prova automatica paga con Auto e non lo vedeva: adesso controlla a ogni pagamento che la carta sia nella pila.
+- **Suono di attacco nuovo:** un fendente di lama (Kenney, RPG Audio, CC0) al posto del ventaglio di carte. Suona per ogni attaccante che dichiari, anche se lo togli e lo rimetti.
+- **Niente più scritte sopra le carte.** Turno e fase vanno nella colonna di sinistra, con gli avvisi di Forge; pila e testo della richiesta nella colonna di destra, con il testo che va a capo invece di uscire dallo schermo. La prova automatica controlla a ogni ridisegno che nessuna di queste scritte copra una carta o esca dallo schermo.
+- **La finestra si apre massimizzata**, così la mano non finisce sotto il bordo dello schermo.
+
 ## 0.3.0-alpha.5 — 07/12/2026
 
 **Carte illustrate e suoni** (Issue #13, mockup approvato il 07/12/2026).

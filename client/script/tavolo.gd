@@ -32,6 +32,11 @@ const TESTO := Color("#eef0f6")
 const TESTO_SPENTO := Color("#8a93ad")
 const ACCENTO := Color("#f2b84b")
 const LARGHEZZA := 1440.0
+const ALTEZZA := 900.0
+## Colonna di sinistra, fra lo zoom della carta (che finisce a y 460) e i mucchi (y 630)
+const COLONNA_SINISTRA := Vector2(60, 476)
+## Colonna di destra: pila in alto, testo della richiesta, poi ritratto e pulsanti
+const Y_PILA := 300.0
 
 var stato := StatoPartita.new()
 var _connessione: Connessione
@@ -79,6 +84,8 @@ var _dove: Dictionary = {}
 var _attuale: Dictionary = {}
 ## id carta -> {zona, chi}: zona all'ultimo ridisegno (resta anche quando la carta è sulla pila)
 var _zona_prima: Dictionary = {}
+## Prova: ridisegni durante un pagamento con la carta visibile nella pila (true) o sparita (false)
+var _pagamenti := {true: 0, false: 0}
 ## id della carta rappresentante di un mucchio di terre -> tutte le carte del mucchio
 var _membri: Dictionary = {}
 ## Carte che stanno volando sul livello degli effetti: la carta vera resta invisibile
@@ -89,6 +96,10 @@ var _vita_prima: Dictionary = {}
 var _scossa_fino: Dictionary = {}
 var _centri_giocatore: Dictionary = {}
 var _frecce_inizio: Dictionary = {}
+var _frecce_disegnate: Dictionary = {}
+var _scritte: Array = []
+## Prova: scritte trovate sopra una carta o fuori dallo schermo (solo la prima di ogni tipo)
+var _scritte_sbagliate: Dictionary = {}
 var _ultima_freccia_ms := 0
 var _rivelazioni: Array = []
 var _ridisegna_alle := 0
@@ -128,6 +139,10 @@ func _ready() -> void:
 	# Nelle prove della CI niente download, salvo per le foto della revisione grafica
 	if _prova and _cartella_foto == "":
 		Illustrazioni.attive = false
+	# La finestra parte massimizzata: su schermi più bassi di 900 punti (o con la barra delle
+	# applicazioni) la mano non finisce più sotto il bordo. Il tavolo si ridimensiona da solo.
+	if DisplayServer.get_name() != "headless" and _cartella_foto == "":
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)
 	illustrazioni = Illustrazioni.new()
 	illustrazioni.pronta.connect(func(_p: String) -> void: _da_ridisegnare = true)
 	add_child(illustrazioni)
@@ -264,6 +279,7 @@ func _ridisegna() -> void:
 		_livello.remove_child(figlio)
 		figlio.queue_free()
 	_quante.clear()
+	_scritte.clear()
 	var giocatori := stato.giocatori()
 	if giocatori.size() < 2:
 		_scrivi("In attesa della partita…", Vector2(560, 430), 22, TESTO)
@@ -280,6 +296,7 @@ func _ridisegna() -> void:
 	# Centro: fase in corso e pila. Le carte in lancio (tolte dalla mano ma non ancora
 	# risolte, anche mentre paghi il mana) si vedono nella pila, non spariscono.
 	var transito := _in_transito(giocatori)
+	_controlla_pagamento(giocatori, transito)
 	_fase()
 	_pila(transito)
 	if not _in_dichiarazione_blocchi():
@@ -310,6 +327,8 @@ func _ridisegna() -> void:
 	if not stato.richiesta.is_empty() and not stato.e_finita():
 		_finestra_richiesta()
 
+	if _prova:
+		_controlla_scritte()
 	if stato.e_finita():
 		_annuncia_fine()
 	elif _cartella_foto != "" and not _foto_meta_fatta and _numero(stato.partita().get("Turn")) >= 6 \
@@ -528,41 +547,40 @@ func _fase() -> void:
 	var fase := String(p.get("Phase", "")) if p.get("Phase") != null else ""
 	var di_turno := stato.giocatore(_numero(p.get("PlayerTurn"), -1))
 	var turno := "TURNO %d · %s" % [_numero(p.get("Turn")), _parola(di_turno.get("Name")).to_upper()]
-	_scrivi(turno, Vector2(470, 446), 13, TESTO_SPENTO)
+	_fisso(_scrivi(turno, Vector2(COLONNA_SINISTRA.x, COLONNA_SINISTRA.y), 13, TESTO_SPENTO))
 	if fase != "":
 		var pillola := Panel.new()
 		var s := StyleBoxFlat.new()
 		s.bg_color = ACCENTO
 		s.set_corner_radius_all(14)
 		pillola.add_theme_stylebox_override("panel", s)
-		pillola.position = Vector2(700, 436)
-		pillola.size = Vector2(270, 30)
+		pillola.position = COLONNA_SINISTRA + Vector2(0, 22)
+		pillola.size = Vector2(240, 30)
 		pillola.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_livello.add_child(pillola)
 		var t := _testo(FASI.get(fase, fase), 14, Color("#1b1b1f"))
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		t.size = Vector2(270, 30)
+		t.size = Vector2(240, 30)
 		t.position = Vector2(0, 4)
 		pillola.add_child(t)
+		_fisso(pillola)
 
 
 func _pila(transito: Array) -> void:
 	var oggetti := stato.pila()
-	_scrivi("PILA", Vector2(1180, 400), 12, TESTO_SPENTO)
+	_fisso(_scrivi("PILA", Vector2(1180, Y_PILA), 12, TESTO_SPENTO))
 	if not transito.is_empty():
 		# Le carte lanciate si vedono intere; con i mazzi semplici la pila contiene solo loro
 		for i in transito.size():
-			_metti_carta(transito[i], Vector2(1180 + i * 26, 420), CartaVista.GRANDE)
+			_metti_carta(transito[i], Vector2(1180 + i * 26, Y_PILA + 20), CartaVista.GRANDE)
 		_foto_pila(transito)
 		return
 	if oggetti.is_empty():
-		_scrivi("Vuota", Vector2(1180, 420), 12, TESTO_SPENTO)
+		_fisso(_scrivi("Vuota", Vector2(1180, Y_PILA + 20), 12, TESTO_SPENTO))
 		return
-	var y := 420.0
+	var y := Y_PILA + 20.0
 	for o in oggetti:
-		var riga := _scrivi(_parola(o.get("Description"), "?"), Vector2(1180, y), 12, TESTO)
-		riga.size = Vector2(230, 40)
-		riga.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_riquadro(_parola(o.get("Description"), "?"), Vector2(1180, y), Vector2(240, 40), 12, TESTO)
 		y += 44.0
 
 
@@ -804,6 +822,7 @@ func _frecce() -> void:
 		_frecce_inizio.clear()
 		return
 	var f := Frecce.new()
+	_frecce_disegnate.clear()
 	for gruppo in gruppi:
 		var bloccanti := _bloccanti_di(gruppo)
 		var d: Variant = gruppo.get("difensore")
@@ -825,12 +844,37 @@ func _frecce() -> void:
 			for b in bloccanti:
 				if _dove.has(b):
 					_aggiungi_freccia(f, "b%d>%d" % [b, a], _centro_carta(b), ca, "blocco", 50.0)
+	_dimentica_frecce_tolte()
 	_livello.add_child(f)
+
+
+## Prova: dichiari un attaccante, lo togli e lo rimetti: il suono dell'attacco parte due volte.
+func _verifica_attacco_ripetuto() -> Array:
+	var prima := int(_suoni.conteggio["attacco"])
+	var f := Frecce.new()
+	for giro in 2:
+		_frecce_disegnate.clear()
+		_aggiungi_freccia(f, "a-prova", Vector2.ZERO, Vector2(100, 0), "attacco", 0.0)
+		_dimentica_frecce_tolte()
+		await get_tree().create_timer(0.3).timeout
+		_frecce_disegnate.clear()
+		_dimentica_frecce_tolte()
+	f.free()
+	var volte := int(_suoni.conteggio["attacco"]) - prima
+	return [] if volte == 2 else ["attaccante tolto e rimesso: suono dell'attacco %d volte invece di 2" % volte]
+
+
+## Una freccia tolta (attaccante deselezionato) si dimentica: se la rimetti, riparte e risuona.
+func _dimentica_frecce_tolte() -> void:
+	for chiave in _frecce_inizio.keys():
+		if not _frecce_disegnate.has(chiave):
+			_frecce_inizio.erase(chiave)
 
 
 func _aggiungi_freccia(f: Frecce, chiave: String, da: Vector2, a: Vector2, tipo: String, margine: float) -> void:
 	var durata := int(Movimenti.durata(0.2) * 1000)
 	var inizio: int
+	_frecce_disegnate[chiave] = true
 	if _frecce_inizio.has(chiave):
 		inizio = int(_frecce_inizio[chiave])
 	else:
@@ -875,14 +919,54 @@ func _in_transito(giocatori: Array) -> Array:
 		for z in ["Hand", "Library", "Battlefield", "Graveyard", "Exile"]:
 			for c in stato.zona(g, z):
 				nelle_zone[c] = true
+	# Mentre paghi, Forge ha già tolto la carta dalla mano ma la segna sulla pila solo a
+	# pagamento finito: la carta di cui parla la richiesta in corso è già in lancio.
+	var in_lancio := _numero(stato.prompt.get("carta"), -1)
 	var r: Array = []
 	for c in _zona_prima:
 		if nelle_zone.has(c) or String(_zona_prima[c]["zona"]) not in ["Hand", "Pila"]:
 			continue
-		if _parola(stato.carta(c).get("Zone")) == "Stack":
+		if _parola(stato.carta(c).get("Zone")) == "Stack" or c == in_lancio:
 			r.append(c)
 	r.sort()
 	return r
+
+
+## Prova: le scritte del tavolo (fase, turno, pila, richiesta, avvisi) restano dentro lo schermo
+## e non coprono nessuna carta disegnata. Le carte tappate sono ruotate attorno al centro.
+func _controlla_scritte() -> void:
+	var schermo := Rect2(0, 0, LARGHEZZA, ALTEZZA)
+	var carte: Array = []
+	for id in _viste:
+		if not _dove.has(id):
+			continue
+		var d: Dictionary = _dove[id]
+		var misura: Vector2 = d["misura"]
+		if absf(sin(float(d["rot"]))) > 0.5:
+			misura = Vector2(misura.y, misura.x)
+		var centro: Vector2 = d["pos"] + Vector2(d["misura"]) / 2.0
+		carte.append([id, Rect2(centro - misura / 2.0, misura)])
+	for scritta in _scritte:
+		var c: Control = scritta
+		var r := Rect2(c.position, c.size)
+		var nome: String = (c as Label).text if c is Label else "pillola della fase"
+		if not schermo.encloses(r) and not _scritte_sbagliate.has("fuori"):
+			_scritte_sbagliate["fuori"] = "«%s» esce dallo schermo: %s" % [nome, str(r)]
+		for carta in carte:
+			if r.grow(-1).intersects(carta[1]) and not _scritte_sbagliate.has("sopra"):
+				_scritte_sbagliate["sopra"] = "«%s» copre la carta %d: %s su %s" % [nome, carta[0], str(r), str(carta[1])]
+
+
+## Prova: durante il pagamento la carta lanciata deve essere nella pila, non sparita.
+func _controlla_pagamento(giocatori: Array, transito: Array) -> void:
+	var c := _numero(stato.prompt.get("carta"), -1)
+	if not _prova or c < 0 or not _zona_prima.has(c) or String(_zona_prima[c]["zona"]) != "Hand":
+		return
+	for g in giocatori:
+		for z in ["Hand", "Library", "Battlefield", "Graveyard", "Exile"]:
+			if c in stato.zona(g, z):
+				return
+	_pagamenti[c in transito] = int(_pagamenti[c in transito]) + 1
 
 
 func _cambio_zona(c: int, da: String, a: String, chi: int) -> void:
@@ -1260,10 +1344,7 @@ func _pannello_azioni() -> void:
 		testo = _parola(stato.prompt.get("testo"))
 	elif not stato.e_finita():
 		testo = "Tocca all'avversario…"
-	var t := _scrivi(testo, Vector2(1110, 548), 12, ROSSO if lampeggia else TESTO)
-	t.size = Vector2(320, 86)
-	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	t.clip_text = true
+	_riquadro(testo, Vector2(1150, 470), Vector2(270, 150), 12, ROSSO if lampeggia else TESTO)
 	if not stato.tocca_a_me():
 		return
 	var ok: Dictionary = stato.pulsanti.get("ok", {})
@@ -1322,14 +1403,11 @@ func _riserva_mana(id: int) -> void:
 		x += 66.0
 
 
-## Messaggio informativo di Forge, in alto al centro per qualche secondo.
+## Messaggio informativo di Forge, nella colonna di sinistra per qualche secondo.
 func _avviso() -> void:
 	if Time.get_ticks_msec() > _avviso_fino or _ultimo_avviso == "":
 		return
-	var t := _scrivi(_ultimo_avviso, Vector2(420, 360), 14, TESTO)
-	t.size = Vector2(600, 60)
-	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_riquadro(_ultimo_avviso, COLONNA_SINISTRA + Vector2(0, 64), Vector2(250, 76), 13, TESTO)
 
 
 ## Riquadro per le richieste bloccanti: scelte da un elenco, sì/no, divisione del danno.
@@ -1626,6 +1704,24 @@ func _scrivi(t: String, dove: Vector2, taglia: int, colore: Color) -> Label:
 	return l
 
 
+## Testo che va a capo dentro un riquadro fisso. L'a capo va deciso prima della misura:
+## altrimenti l'etichetta si allarga quanto la riga intera e può uscire dallo schermo.
+func _riquadro(t: String, dove: Vector2, misura: Vector2, taglia: int, colore: Color) -> Label:
+	var l := _testo(t, taglia, colore)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.clip_text = true
+	l.position = dove
+	l.size = misura
+	_livello.add_child(l)
+	return _fisso(l)
+
+
+## Scritte del tavolo che non devono coprire carte né uscire dallo schermo (controllate nella prova).
+func _fisso(c: Control) -> Control:
+	_scritte.append(c)
+	return c
+
+
 # ---------------------------------------------------------------- modalità di prova
 
 ## Le richieste a scelta e la divisione del danno sono rare con i mazzi semplici: qui si disegnano
@@ -1751,6 +1847,11 @@ func _concludi_prova() -> void:
 			errori.append("nessuna terra giocata dal giocatore")
 		if not _visto["creatura_mia"]:
 			errori.append("nessuna magia lanciata e pagata dal giocatore")
+		for e in _scritte_sbagliate.values():
+			errori.append(e)
+		if int(_pagamenti[false]) > 0 or int(_pagamenti[true]) == 0:
+			errori.append("carta lanciata durante il pagamento: nella pila %d volte, sparita %d volte" % [
+				_pagamenti[true], _pagamenti[false]])
 		if not _visto["attacco_mio"]:
 			errori.append("il giocatore non ha mai attaccato")
 		if _pilota.conteggi["blocchi"] > 0 and not _visto["blocco_mio"]:
@@ -1763,6 +1864,7 @@ func _concludi_prova() -> void:
 				if int(_conteggio_animazioni[tipo]) == 0:
 					errori.append("animazione mai partita: %s" % tipo)
 		errori.append_array(await _verifica_finestre())
+		errori.append_array(await _verifica_attacco_ripetuto())
 		# Suoni base: tutti caricati e ognuno partito almeno una volta (anche a volume spento si contano)
 		if _suoni.caricati() != Suoni.ELENCO.size():
 			errori.append("suoni caricati %d su %d" % [_suoni.caricati(), Suoni.ELENCO.size()])
@@ -1777,6 +1879,7 @@ func _concludi_prova() -> void:
 	if stato.io() >= 0:
 		riepilogo += ", azioni del pilota %s, visto %s, azioni non valide %d" % [
 			str(_pilota.conteggi), str(_visto), stato.azioni_non_valide]
+		riepilogo += ", pagamenti con la carta nella pila %d" % _pagamenti[true]
 	riepilogo += ", animazioni (%s) %s" % [Movimenti.scelta, str(_conteggio_animazioni)]
 	riepilogo += ", suoni %s, carte con illustrazione %d" % [str(_suoni.conteggio), CartaVista.disegnate_con_illustrazione]
 	if errori.is_empty():
