@@ -54,7 +54,9 @@ func trama(percorso: String) -> Texture2D:
 		_memoria[percorso] = da_disco
 		dal_disco += 1
 		return da_disco
-	if attive and percorso != _in_corso and percorso not in _coda:
+	if not attive:
+		_fallite[percorso] = true  # niente download: non si riguarda il disco a ogni disegno
+	elif percorso != _in_corso and percorso not in _coda:
 		_coda.append(percorso)
 	return null
 
@@ -109,11 +111,14 @@ static func file_di(percorso: String) -> String:
 
 
 static func immagine_da(corpo: PackedByteArray) -> Image:
-	if corpo.size() < 4:
+	# Si guarda la firma del file prima di leggerlo: dati sbagliati non arrivano al lettore di Godot
+	if corpo.size() < 8:
 		return null
 	var immagine := Image.new()
-	var ok := immagine.load_jpg_from_buffer(corpo)
-	if ok != OK:
+	var ok := FAILED
+	if corpo[0] == 0xFF and corpo[1] == 0xD8 and corpo[2] == 0xFF:
+		ok = immagine.load_jpg_from_buffer(corpo)
+	elif corpo[0] == 0x89 and corpo[1] == 0x50 and corpo[2] == 0x4E and corpo[3] == 0x47:
 		ok = immagine.load_png_from_buffer(corpo)
 	return immagine if ok == OK and not immagine.is_empty() else null
 

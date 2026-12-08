@@ -147,6 +147,7 @@ Con un giocatore umano (Fase 4) vale il suo punto di vista: la sua mano arriva s
 Proprietà aggiunte dal ponte allo stato di una carta (non esistono in Forge):
 
 - `Scryfall` (dalla 0.3.0-alpha.4): percorso dell'illustrazione, da unire a `https://api.scryfall.com/cards/`, per esempio `m10/31/en?format=image&version=art_crop`. Lo calcola Forge (`ImageUtil.getScryfallDownloadUrl`) dall'`ImageKey`; c'è solo per le carte vere, non per pedine e facce speciali. Parte con lo stato, quindi mai per una carta coperta.
+- `Artista` (dalla 0.3.0-alpha.5): nome dell'illustratore, insieme a `Scryfall`. Scryfall chiede di mostrarlo accanto al ritaglio dell'illustrazione.
 
 Proprietà pubbliche di una carta coperta: `Owner`, `Controller`, `Zone`, `Tapped`, `Sickness`, `GamePieceType`, `FacedownImageKey`, più `Nascosta: true`. Lo stato (`statoCarta`: nome, costo, testo, forza) di una carta coperta non viene mai inviato. Regola di visibilità e limiti in `docs/PONTE.md`.
 

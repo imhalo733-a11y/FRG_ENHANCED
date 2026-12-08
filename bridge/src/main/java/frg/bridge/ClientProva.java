@@ -40,6 +40,7 @@ public final class ClientProva extends WebSocketClient {
         /** Stati di carta con l'indirizzo dell'illustrazione su Scryfall, e quelli con un indirizzo malformato. */
         public int illustrazioni;
         public int illustrazioniNonValide;
+        public int illustratori;
         public String primaIllustrazioneNonValida;
         public String primaFuga;
         public String erroreFormato;
@@ -206,6 +207,9 @@ public final class ClientProva extends WebSocketClient {
                         final String percorso = p.get("Scryfall").getAsString();
                         if (PERCORSO_SCRYFALL.matcher(percorso).matches()) {
                             r.illustrazioni++;
+                            if (p.has("Artista") && !p.get("Artista").getAsString().isBlank()) {
+                                r.illustratori++;
+                            }
                         } else {
                             r.illustrazioniNonValide++;
                             if (r.primaIllustrazioneNonValida == null) {

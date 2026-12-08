@@ -104,12 +104,16 @@ var _volo_fino: Dictionary = {}
 ## Blocco in due clic (tua creatura, poi attaccante): la creatura scelta, -1 se nessuna
 var _bloccante_scelto := -1
 var illustrazioni: Illustrazioni
+var _suoni: Suoni
+var _pulsante_suoni: Button
+var _tap_prima := {}
 var _conteggio_animazioni := {"gioca": 0, "pesca": 0, "tappa": 0, "rivela": 0, "freccia": 0, "danno": 0, "cimitero": 0, "pila": 0}
 
 
 func _ready() -> void:
 	var indirizzo := "ws://127.0.0.1:8765"
 	Movimenti.carica()
+	Suoni.carica()
 	for a in OS.get_cmdline_user_args():
 		if a == "--prova":
 			_prova = true
@@ -127,6 +131,7 @@ func _ready() -> void:
 	illustrazioni = Illustrazioni.new()
 	illustrazioni.pronta.connect(func(_p: String) -> void: _da_ridisegnare = true)
 	add_child(illustrazioni)
+	CartaVista.illustrazioni = illustrazioni
 
 	var sfondo := ColorRect.new()
 	sfondo.color = SFONDO
@@ -169,6 +174,21 @@ func _ready() -> void:
 		_aggiorna_pulsante_animazioni())
 	add_child(_pulsante_animazioni)
 	_aggiorna_pulsante_animazioni()
+
+	# Volume dei suoni, accanto: normali, bassi o spenti (mockup «Suoni base»)
+	_suoni = Suoni.new()
+	add_child(_suoni)
+	_pulsante_suoni = Button.new()
+	_pulsante_suoni.position = Vector2(214, 14)
+	_pulsante_suoni.size = Vector2(150, 26)
+	_pulsante_suoni.focus_mode = Control.FOCUS_NONE
+	_pulsante_suoni.add_theme_font_size_override("font_size", 12)
+	_pulsante_suoni.tooltip_text = "Volume dei suoni: normali, bassi o spenti"
+	_pulsante_suoni.pressed.connect(func() -> void:
+		Suoni.prossima()
+		_pulsante_suoni.text = "Suoni: " + Suoni.NOMI[Suoni.scelta])
+	_pulsante_suoni.text = "Suoni: " + Suoni.NOMI[Suoni.scelta]
+	add_child(_pulsante_suoni)
 
 	_stato_rete = _testo("", 11, TESTO_SPENTO)
 	_stato_rete.position = Vector2(16, 876)
@@ -268,11 +288,12 @@ func _ridisegna() -> void:
 	# Campi: prima si decidono i posti (gli attaccanti avanzano, i bloccanti vanno davanti
 	# all'attaccante che bloccano), poi si disegnano. Avversario in alto, io in basso.
 	var posti: Array = []
-	_campo(avversario, 176.0, 304.0, 28.0, posti)
-	_campo(io, 612.0, 484.0, -28.0, posti)
+	_campo(avversario, 152.0, 294.0, 28.0, posti)
+	_campo(io, 616.0, 474.0, -28.0, posti)
 	_bloccanti_davanti(posti)
 	for p in posti:
 		_metti_carta(p[0], p[1], p[2])
+	_suoni_tappate(giocatori)
 
 	_mucchi(io, Vector2(60, 630))
 	_ritratto(io, Vector2(1180, 640), true)
@@ -361,7 +382,8 @@ func _ritratto(id: int, dove: Vector2, sono_io: bool) -> void:
 		segno.add_child(t)
 		_livello.add_child(segno)
 
-	_scrivi(nome, dove + Vector2(-10, 108), 13, TESTO)
+	# L'avversario ha il nome accanto al ritratto: sotto ci sono già le sue terre
+	_scrivi(nome, dove + (Vector2(-10, 108) if sono_io else Vector2(96, 14)), 13, TESTO)
 
 
 func _mucchi(id: int, dove: Vector2) -> void:
@@ -428,7 +450,7 @@ func _fila(carte: Array, y: float, x_min: float, larghezza_max: float, avanti: f
 			dove += Vector2((CartaVista.GRANDE.y - CartaVista.GRANDE.x) / 2.0, 0)
 		if stato.carta(c).get("Attacking") == true or stato.carta(c).get("Blocking") == true:
 			# Una carta dritta è più alta di una tappata: avanza meno, per non coprire la fase in corso
-			dove.y += avanti if _tappata(c) else avanti / 2.0
+			dove.y += avanti if _tappata(c) else avanti / 4.0
 		posti.append([c, dove, CartaVista.GRANDE])
 		x += spazi[i] * scala
 
@@ -465,8 +487,6 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2) -> void:
 			vista.gui_input.connect(_su_clic.bind(_clic_carta.bind(id)))
 			vista.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		_segni(vista, id, misura)
-		if _tappata(id):
-			vista.modulate = Color(0.85, 0.85, 0.85)
 	vista.position = dove
 	vista.pivot_offset = misura / 2
 	_viste[id] = vista
@@ -515,7 +535,7 @@ func _fase() -> void:
 		s.bg_color = ACCENTO
 		s.set_corner_radius_all(14)
 		pillola.add_theme_stylebox_override("panel", s)
-		pillola.position = Vector2(700, 438)
+		pillola.position = Vector2(700, 436)
 		pillola.size = Vector2(270, 30)
 		pillola.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_livello.add_child(pillola)
@@ -677,6 +697,17 @@ func _muovi(vista: Control, id: int) -> void:
 		_conta("tappa")
 
 
+## Un tocco quando una carta in campo si tappa (anche con le animazioni spente).
+func _suoni_tappate(giocatori: Array) -> void:
+	var adesso := {}
+	for g in giocatori:
+		for c in stato.zona(g, "Battlefield"):
+			adesso[c] = _tappata(c)
+			if adesso[c] and _tap_prima.has(c) and not _tap_prima[c]:
+				_suoni.suona("tappa")
+	_tap_prima = adesso
+
+
 ## Alone sulla carta appena giocata: dorato per le tue (sfuma in 1 s), rosso per l'ultima dell'IA
 ## (resta finché non agisci).
 func _metti_alone(vista: Control, id: int, misura: Vector2) -> void:
@@ -720,6 +751,7 @@ func _cambio_vita(id: int, vita_ora: int, pannello: Panel, stile: StyleBoxFlat) 
 		if differenza < 0:
 			_scossa_fino[id] = ora + 400
 			_conta("danno")
+			_suoni.suona("danno")
 	_vita_prima[id] = vita_ora
 	var fino := int(_scossa_fino.get(id, 0))
 	if ora < fino:
@@ -806,6 +838,8 @@ func _aggiungi_freccia(f: Frecce, chiave: String, da: Vector2, a: Vector2, tipo:
 		_ultima_freccia_ms = inizio
 		_frecce_inizio[chiave] = inizio
 		_conta("freccia")
+		if tipo == "attacco":
+			_suoni.suona("attacco")
 		# Un ridisegno a freccia finita, per la foto della revisione grafica
 		_ridisegna_tra(inizio - Time.get_ticks_msec() + durata + 300)
 	if Time.get_ticks_msec() > inizio + durata + 200:
@@ -868,6 +902,7 @@ func _cambio_zona(c: int, da: String, a: String, chi: int) -> void:
 			_vola(c, partenza, arrivo["pos"], 0.0, arrivo["misura"], false, false)
 	elif a == "Battlefield":
 		_conta("gioca")
+		_suoni.suona("gioca" if mio else "gioca_ia")
 		if mio:
 			_alone[c] = {"fino": Time.get_ticks_msec() + 1300, "colore": ACCENTO}
 		else:
@@ -879,6 +914,7 @@ func _cambio_zona(c: int, da: String, a: String, chi: int) -> void:
 			_vola(c, partenza, arrivo["pos"], arrivo["rot"], arrivo["misura"], da == "Hand" and not mio and not terra, false)
 	elif a == "Hand" and da == "Library":
 		_conta("pesca")
+		_suoni.suona("pesca")
 		if _dove.has(c):
 			var arrivo: Dictionary = _dove[c]
 			_vola(c, partenza, arrivo["pos"], 0.0, arrivo["misura"], false, false)
@@ -887,6 +923,8 @@ func _cambio_zona(c: int, da: String, a: String, chi: int) -> void:
 		# Una magia dell'IA risolta (dalla mano al cimitero) si mostra prima al centro.
 		if a == "Graveyard":
 			_conta("cimitero")
+			if da == "Battlefield":
+				_suoni.suona("muore")
 		var misura: Vector2 = _dove_prima[c]["misura"] if _dove_prima.has(c) else CartaVista.GRANDE
 		_vola(c, partenza, _posto_mucchio(chi, a), 0.0, misura, da == "Hand" and not mio and not terra, true)
 
@@ -1149,8 +1187,36 @@ func _verifica_illustrazioni() -> Array:
 	prova.fill(Color.ORANGE)
 	if Illustrazioni.immagine_da(prova.save_jpg_to_buffer()) == null:
 		errori.append("illustrazione: un JPEG valido non si legge")
-	if Illustrazioni.immagine_da(PackedByteArray([1, 2, 3, 4, 5])) != null:
+	if Illustrazioni.immagine_da(PackedByteArray([1, 2, 3, 4, 5, 6, 7, 8, 9])) != null:
 		errori.append("illustrazione: dati non validi letti come immagine")
+	# Disegno: con l'immagine in memoria la carta la mostra, tappata o no, mai scurita (regola di Scryfall),
+	# e lo zoom mostra illustratore e copyright
+	var percorso := "prv/1/en?format=image&version=art_crop"
+	var trama := ImageTexture.create_from_image(prova)
+	illustrazioni._memoria[percorso] = trama
+	var finta := {"Name": "Carta di prova con un nome lungo", "ManaCost": "{2}{R}", "Type": "Creature - Prova",
+		"Scryfall": percorso, "Artista": "Nome Artista", "Power": 2, "Toughness": 2}
+	for tappata in [false, true]:
+		var vista := CartaVista.fronte(finta, tappata)
+		var arti := vista.find_children("*", "TextureRect", true, false)
+		if arti.size() != 1 or (arti[0] as TextureRect).texture != trama:
+			errori.append("illustrazione: la carta (tappata %s) non mostra l'immagine" % tappata)
+		else:
+			var n: CanvasItem = arti[0]
+			while n != null:
+				if n.modulate != Color.WHITE or n.self_modulate != Color.WHITE:
+					errori.append("illustrazione: immagine scurita o ricolorata (tappata %s)" % tappata)
+					break
+				n = n.get_parent() as CanvasItem
+		vista.free()
+	var zoom := CartaVista.dettaglio(finta)
+	var scritte := ""
+	for l in zoom.find_children("*", "Label", true, false):
+		scritte += (l as Label).text + "|"
+	if not scritte.contains("Ill. Nome Artista") or not scritte.contains("Wizards of the Coast"):
+		errori.append("illustrazione: lo zoom non mostra illustratore e copyright (%s)" % scritte)
+	zoom.free()
+	illustrazioni._memoria.erase(percorso)
 	# Le carte coperte non hanno mai l'indirizzo: arriva solo nello stato della carta, che per loro non parte
 	var con_indirizzo := 0
 	for g in stato.giocatori():
@@ -1525,13 +1591,7 @@ func _mostra_dettaglio(id: int) -> void:
 	var s := stato.stato_carta(id)
 	if s.is_empty():
 		return
-	var grande := CartaVista.fronte(s, false, Vector2(230, 322))
-	_dettaglio.add_child(grande)
-	var testo := _testo(_parola(s.get("OracleText")), 12, Color("#1b1b1f"))
-	testo.position = Vector2(10, 150)
-	testo.size = Vector2(210, 140)
-	testo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	grande.add_child(testo)
+	_dettaglio.add_child(CartaVista.dettaglio(s))
 
 
 func _nascondi_dettaglio() -> void:
@@ -1580,6 +1640,19 @@ func _verifica_finestre() -> Array:
 				carte.append(c)
 	if carte.size() < 3:
 		return ["carte scoperte insufficienti per la verifica dei riquadri"]
+
+	# Foto della carta ingrandita al passaggio del mouse: cornice, testo, illustratore e copyright
+	if _cartella_foto != "":
+		var scelta: int = carte[0]
+		for c in carte:
+			if stato.stato_carta(c).get("Power") != null:
+				scelta = c
+				break
+		_ridisegna()
+		_mostra_dettaglio(scelta)
+		_da_ridisegnare = false
+		await _scatta("carta-ingrandita.png")
+		_nascondi_dettaglio()
 
 	stato.richiesta = {"tipo": "assegnaDanno", "richiesta": -10, "attaccante": carte[0],
 		"bloccanti": [{"carta": carte[1], "letale": 2}, {"carta": carte[2], "letale": 1}],
@@ -1690,6 +1763,12 @@ func _concludi_prova() -> void:
 				if int(_conteggio_animazioni[tipo]) == 0:
 					errori.append("animazione mai partita: %s" % tipo)
 		errori.append_array(await _verifica_finestre())
+		# Suoni base: tutti caricati e ognuno partito almeno una volta (anche a volume spento si contano)
+		if _suoni.caricati() != Suoni.ELENCO.size():
+			errori.append("suoni caricati %d su %d" % [_suoni.caricati(), Suoni.ELENCO.size()])
+		for nome in Suoni.ELENCO:
+			if int(_suoni.conteggio[nome]) == 0:
+				errori.append("suono mai partito: %s" % nome)
 	errori.append_array(_verifica_comandi_blocco())
 	errori.append_array(_verifica_illustrazioni())
 	var riepilogo := "messaggi %d, turno %d, vincitore %s, carte scoperte %d, elementi disegnati %d" % [
@@ -1699,6 +1778,7 @@ func _concludi_prova() -> void:
 		riepilogo += ", azioni del pilota %s, visto %s, azioni non valide %d" % [
 			str(_pilota.conteggi), str(_visto), stato.azioni_non_valide]
 	riepilogo += ", animazioni (%s) %s" % [Movimenti.scelta, str(_conteggio_animazioni)]
+	riepilogo += ", suoni %s, carte con illustrazione %d" % [str(_suoni.conteggio), CartaVista.disegnate_con_illustrazione]
 	if errori.is_empty():
 		print("PROVA CLIENT OK: " + riepilogo)
 		get_tree().quit(0)

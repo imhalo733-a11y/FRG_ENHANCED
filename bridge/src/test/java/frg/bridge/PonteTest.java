@@ -63,6 +63,7 @@ class PonteTest {
             assertTrue(r.carteNascosteRicevute > 0, "il filtro ha coperto le carte in mano e nel grimorio");
             assertTrue(r.carteInCampoConNome > 0, "le carte scoperte arrivano con il nome: il filtro non copre troppo");
             assertTrue(r.illustrazioni > 0, "le carte scoperte arrivano con l'indirizzo dell'illustrazione");
+            assertTrue(r.illustratori > 0, "con l'illustrazione arriva il nome dell'illustratore");
             assertEquals(0, r.illustrazioniNonValide, "indirizzi Scryfall ben formati: " + r.primaIllustrazioneNonValida);
             assertEquals(0, r.discordanzeZone, "zona delle carte e elenchi dei giocatori coincidono");
             assertEquals(0, r.fughe, "nessuna informazione nascosta inviata: " + r.primaFuga);

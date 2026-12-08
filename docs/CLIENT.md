@@ -14,7 +14,9 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 | `scene/tavolo.tscn` | La scena principale: un solo nodo con lo script del tavolo |
 | `script/connessione.gd` | Il collegamento WebSocket al ponte. Se il ponte non c'è ancora, riprova ogni secondo |
 | `script/stato_partita.gd` | La copia locale della partita: applica stato completo, aggiornamenti ed eventi come dice `protocol/README.md`. Non conosce le regole di Magic |
-| `script/carta_vista.gd` | Il disegno di una carta: nome, costo, tipo, forza/costituzione, colore di sfondo secondo il colore della carta; dorso per le carte coperte; ruotata se tappata |
+| `script/carta_vista.gd` | Il disegno di una carta (cornice approvata il 07/12/2026): nome e costo in alto, illustrazione, tipo, forza/costituzione, illustratore; cornice del colore della carta; dorso per le carte coperte; ruotata se tappata. Anche la carta in grande al passaggio del mouse |
+| `script/illustrazioni.gd` | Scarica le illustrazioni da Scryfall e le tiene sul PC |
+| `script/suoni.gd` e `suoni/` | I sei suoni base e il loro volume; fonti e licenze in `suoni/FONTI.md` |
 | `script/tavolo.gd` | Il tavolo: avversario in alto, tu in basso, fase in corso al centro, pila a destra, carta ingrandita al passaggio del mouse; dalla Fase 4 i clic, i pulsanti e i riquadri delle richieste |
 | `script/pilota_automatico.gd` | Solo per la prova della CI: gioca al posto della persona usando gli stessi comandi dei clic |
 
@@ -25,10 +27,10 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 - **Pila:** a destra. Una carta lanciata ci resta intera dal lancio alla risoluzione, anche mentre paghi il mana; gli altri oggetti sono scritti.
 - **Tu, in basso:** creature, terre, mano; grimorio e cimitero a sinistra, ritratto con la vita a destra.
 - **Terre uguali** raggruppate in un mucchio con il numero (×5), come nei client digitali: venti Plains in fila non si leggono.
-- **Carta sotto il mouse**, ingrandita a sinistra con il suo testo.
+- **Carta sotto il mouse**, ingrandita a sinistra (250×350) con illustrazione, testo intero, illustratore e copyright.
 - **Fine partita:** riquadro con il vincitore.
 
-Da spettatore entrambe le mani sono coperte: il ponte non manda le carte che nessuno dei giocatori controllati può vedere. Le illustrazioni delle carte non ci sono ancora: le carte sono disegnate con i loro dati.
+Da spettatore entrambe le mani sono coperte: il ponte non manda le carte che nessuno dei giocatori controllati può vedere. Le carte misurano 96×134 in campo e in mano.
 
 ## Come si gioca (Fase 4)
 
@@ -66,11 +68,17 @@ Come funziona, in breve: a ogni ridisegno il tavolo ricorda dove si trovava ogni
 
 I testi delle richieste e le etichette dei pulsanti sono quelli di Forge, in italiano: alcuni restano in inglese perché la traduzione di Forge non è completa («Alpha Strike»).
 
-## Illustrazioni (Issue #13, in corso)
+## Illustrazioni (Issue #13)
 
-Il ponte manda l'indirizzo Scryfall dell'illustrazione solo per le carte che puoi vedere (proprietà `Scryfall`, `protocol/README.md`). `script/illustrazioni.gd` la scarica una volta sola, una richiesta alla volta (al massimo una ogni 120 ms, sotto il limite di Scryfall), e la tiene sul PC in `user://illustrazioni/` (su Windows `%APPDATA%\Godot\app_userdata\FRG_ENHANCED\illustrazioni`). Senza rete, o se Scryfall non risponde, la carta resta disegnata come oggi. Le immagini non entrano mai nel repository. Da riga di comando `--illustrazioni=spente` non scarica nulla; nelle prove della CI i download sono spenti, salvo per le foto.
+Il ponte manda l'indirizzo Scryfall dell'illustrazione solo per le carte che puoi vedere (proprietà `Scryfall`, `protocol/README.md`). `script/illustrazioni.gd` la scarica una volta sola, una richiesta alla volta (al massimo una ogni 120 ms, sotto il limite di Scryfall), e la tiene sul PC in `user://illustrazioni/` (su Windows `%APPDATA%\Godot\app_userdata\FRG_ENHANCED\illustrazioni`). Senza rete, o finché l'immagine non è arrivata, la carta ha la stessa cornice con un riquadro scuro al posto dell'illustrazione; quando arriva, il tavolo si ridisegna. Le immagini non entrano mai nel repository. Da riga di comando `--illustrazioni=spente` non scarica nulla; nelle prove della CI i download sono spenti, salvo per le foto.
 
-Il disegno delle carte con l'illustrazione aspetta l'approvazione del mockup (tavola «Carte illustrate» del canvas).
+Disegno (tavola «Carte illustrate» del canvas, opzione A approvata il 07/12/2026): la nostra cornice con il ritaglio dell'illustrazione, che copre il riquadro senza deformarsi. Regole di Scryfall rispettate: il nome dell'illustratore è sulla carta e, con il copyright, nella carta ingrandita; l'illustrazione non viene mai scurita o ricolorata, nemmeno quando la carta è tappata (si scurisce solo la cornice). Il nome della carta si rimpicciolisce o si accorcia con i puntini per non finire sopra il costo.
+
+## Suoni base (Issue #13)
+
+Mockup «Suoni base» approvato il 07/12/2026. Sei gesti hanno un suono breve: pescare, giocare una carta (un suono un po' diverso per l'IA), tappare, attaccare (una volta per tutto l'attacco), perdere vita, una creatura che muore. Due suoni uguali ravvicinati ne fanno uno solo, quindi pagare con tre terre fa un solo tocco. I suoni partono anche con le animazioni spente.
+
+Il pulsante **Suoni** in alto a sinistra, accanto ad Animazioni, passa tra *Normali*, *Bassi* (metà volume) e *Spenti*; la scelta resta salvata sul PC. I file sono in `client/suoni/`, tutti di Kenney con licenza CC0: fonti e impronte in `client/suoni/FONTI.md`.
 
 ## Prova automatica (CI)
 
@@ -82,9 +90,9 @@ La CI scarica Godot 4.7.1 e fa tre cose:
 
 La partita da spettatore gira con le animazioni **spente**, quella del pilota con le animazioni **normali**: a fine partita il client controlla che ogni tipo di movimento (giocare, lanciare nella pila, pescare, tappare, carta dell'IA, freccia, danno) sia partito almeno una volta. Il pilota manda a Forge i clic nativi, senza il blocco in due clic, che è controllato a parte con casi fissi.
 
-Controlla anche, senza rete, i percorsi delle illustrazioni accettati e rifiutati, i nomi dei file in cache, la lettura di un'immagine e che nessuna carta coperta abbia l'indirizzo dell'illustrazione.
+Controlla anche, senza rete, i percorsi delle illustrazioni accettati e rifiutati, i nomi dei file in cache, la lettura di un'immagine, che una carta (tappata o no) mostri l'immagine senza scurirla, che la carta ingrandita mostri illustratore e copyright, e che nessuna carta coperta abbia l'indirizzo dell'illustrazione. Con il pilota, ognuno dei sette file audio deve essere caricato e partito almeno una volta.
 
-Poi scatta le foto del tavolo (a metà e a fine partita, una carta dell'IA al centro, le frecce di combattimento, la tua carta nella pila mentre paghi, più i due riquadri; per questa foto il pilota paga con un secondo di calma) e le scrive nel registro della CI, per la revisione grafica.
+Poi scatta le foto del tavolo (a metà e a fine partita, una carta dell'IA al centro, le frecce di combattimento, la tua carta nella pila mentre paghi, una carta ingrandita, più i due riquadri; nella CI le foto scaricano le illustrazioni vere da Scryfall; per questa foto il pilota paga con un secondo di calma) e le scrive nel registro della CI, per la revisione grafica.
 
 ## Come avviarlo sul tuo PC (Windows), passo per passo
 

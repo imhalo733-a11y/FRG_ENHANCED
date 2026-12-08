@@ -1,10 +1,12 @@
-## Disegno di una carta in Fase 3: senza illustrazioni, solo i dati che manda il ponte.
-## Le immagini delle carte arriveranno più avanti (cache di Forge).
+## Disegno di una carta: cornice nostra con l'illustrazione di Scryfall, se è già sul PC.
 class_name CartaVista
 extends RefCounted
 
-const GRANDE := Vector2(84, 118)
+## Misure approvate con il mockup del 07/12/2026: 96×134 in campo e in mano (prima 84×118).
+const GRANDE := Vector2(96, 134)
 const PICCOLA := Vector2(56, 78)
+const BASE := GRANDE
+const DETTAGLIO := Vector2(250, 350)
 
 const COLORI := {
 	"W": Color("#f3efe2"),
@@ -19,6 +21,11 @@ const BORDO := Color("#2a2a33")
 const INCHIOSTRO := Color("#1b1b1f")
 const DORSO := Color("#2f3a5c")
 const BORDO_DORSO := Color("#9aa6c7")
+
+## Fonte delle illustrazioni (la crea il tavolo); senza, le carte restano senza immagine.
+static var illustrazioni: Illustrazioni = null
+## Quante carte sono state disegnate con l'illustrazione vera (per le prove).
+static var disegnate_con_illustrazione := 0
 
 
 static func e_terra(stato: Dictionary) -> bool:
@@ -46,55 +53,198 @@ static func dorso(misura: Vector2 = PICCOLA) -> Control:
 	return p
 
 
-## Fronte di una carta. «tappata» la ruota di 90 gradi.
+## Fronte di una carta, con la cornice approvata il 07/12/2026 (canvas, tavola «Carte illustrate»):
+## nome e costo in alto, illustrazione, tipo, forza/costituzione, illustratore in basso.
+## Si disegna alla misura BASE e si scala: in mano dell'avversario e in volo la carta è più piccola.
+## «tappata» la ruota di 90 gradi e scurisce la cornice, mai l'illustrazione (regola di Scryfall).
 static func fronte(stato: Dictionary, tappata: bool, misura: Vector2 = GRANDE) -> Control:
 	var radice := Control.new()
 	radice.custom_minimum_size = misura
 	radice.size = misura
+	var dentro := Control.new()
+	dentro.size = BASE
+	dentro.scale = Vector2.ONE * (misura.x / BASE.x)
+	dentro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	radice.add_child(dentro)
+
+	var terra := e_terra(stato)
+	var cornice := colore_di(stato)
+	if tappata:
+		cornice = cornice.darkened(0.18)
 	var p := Panel.new()
-	p.size = misura
-	p.add_theme_stylebox_override("panel", _stile(colore_di(stato), BORDO, 7))
+	p.size = BASE
+	p.add_theme_stylebox_override("panel", _stile(cornice, BORDO, 7))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.clip_contents = true
-	radice.add_child(p)
+	dentro.add_child(p)
 
-	var nome := _etichetta(_testo_di(stato.get("Name"), "?"), 10, true)
-	nome.position = Vector2(6, 4)
-	nome.custom_minimum_size = Vector2(misura.x - 12, 0)
-	nome.size = Vector2(misura.x - 12, 30)
-	nome.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var costo := costo_breve(stato.get("ManaCost"))
+	var spazio_costo := 0.0
+	if costo != "":
+		var c := _etichetta(costo, 9, true)
+		c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		c.position = Vector2(5, 2)
+		c.size = Vector2(BASE.x - 10, 15)
+		p.add_child(c)
+		spazio_costo = _larghezza(costo, 9) + 4.0
+	var nome := _etichetta("", 10, true)
+	_adatta(nome, _testo_di(stato.get("Name"), "?"), BASE.x - 10 - spazio_costo, 10, 8)
+	nome.position = Vector2(5, 2)
+	nome.size = Vector2(BASE.x - 10 - spazio_costo, 15)
 	p.add_child(nome)
 
-	var costo := _testo_di(stato.get("ManaCost"))
-	if costo != "" and costo != "no cost":
-		var c := _etichetta(costo, 9, false)
-		c.position = Vector2(6, 34)
-		p.add_child(c)
+	var alta := 96.0 if terra else 72.0
+	_arte(p, stato, Rect2(3, 18, BASE.x - 6, alta))
 
-	if not e_terra(stato):
-		var tipo := _etichetta(_testo_di(stato.get("Type")), 8, false)
-		tipo.position = Vector2(6, 50)
-		tipo.custom_minimum_size = Vector2(misura.x - 12, 0)
-		tipo.size = Vector2(misura.x - 12, 36)
-		tipo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if not terra:
+		var tipo := _etichetta(_tipo_breve(stato.get("Type")), 8, false)
+		tipo.position = Vector2(5, 92)
+		tipo.size = Vector2(BASE.x - 10, 13)
+		tipo.clip_text = true
+		tipo.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		p.add_child(tipo)
 
-	if stato.get("Power") != null and stato.get("Toughness") != null and not e_terra(stato):
-		var fc := _etichetta("%d/%d" % [int(stato["Power"]), int(stato["Toughness"])], 11, true)
-		fc.add_theme_color_override("font_color", Color.WHITE)
-		var sfondo := Panel.new()
-		sfondo.add_theme_stylebox_override("panel", _stile(INCHIOSTRO, INCHIOSTRO, 4))
-		sfondo.size = Vector2(34, 18)
-		sfondo.position = Vector2(misura.x - 40, misura.y - 24)
-		sfondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		fc.position = Vector2(4, 0)
-		sfondo.add_child(fc)
-		p.add_child(sfondo)
+	var artista := _testo_di(stato.get("Artista"))
+	if artista != "":
+		var ill := _etichetta("Ill. " + artista, 7, false)
+		ill.add_theme_color_override("font_color", Color("#3d3d46"))
+		ill.position = Vector2(5, BASE.y - 15)
+		ill.size = Vector2(BASE.x - 46 if not terra else BASE.x - 10, 12)
+		ill.clip_text = true
+		ill.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		p.add_child(ill)
+
+	if stato.get("Power") != null and stato.get("Toughness") != null and not terra:
+		_forza(p, stato, Vector2(BASE.x - 38, BASE.y - 22), 11)
 
 	if tappata:
 		radice.pivot_offset = misura / 2
 		radice.rotation_degrees = 90
 	return radice
+
+
+## La carta in grande al passaggio del mouse: stessa cornice, testo intero, illustratore e copyright.
+static func dettaglio(stato: Dictionary) -> Control:
+	var terra := e_terra(stato)
+	var p := Panel.new()
+	p.size = DETTAGLIO
+	p.add_theme_stylebox_override("panel", _stile(colore_di(stato), BORDO, 12))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.clip_contents = true
+	var costo := costo_breve(stato.get("ManaCost"))
+	var spazio := DETTAGLIO.x - 20 - (_larghezza(costo, 15) + 8.0 if costo != "" else 0.0)
+	var nome := _etichetta("", 16, true)
+	_adatta(nome, _testo_di(stato.get("Name"), "?"), spazio, 16, 12)
+	nome.position = Vector2(10, 5)
+	nome.size = Vector2(spazio, 24)
+	p.add_child(nome)
+	if costo != "":
+		var c := _etichetta(costo, 15, true)
+		c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		c.position = Vector2(10, 6)
+		c.size = Vector2(DETTAGLIO.x - 20, 24)
+		p.add_child(c)
+	var alta := 240.0 if terra else 176.0
+	_arte(p, stato, Rect2(6, 32, DETTAGLIO.x - 12, alta))
+	var y := 32.0 + alta + 6.0
+	var tipo := _etichetta(_testo_di(stato.get("Type")), 12, true)
+	tipo.position = Vector2(10, y)
+	tipo.size = Vector2(DETTAGLIO.x - 20, 18)
+	tipo.clip_text = true
+	tipo.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	p.add_child(tipo)
+	var testo := _etichetta(_testo_di(stato.get("OracleText")), 11, false)
+	testo.position = Vector2(10, y + 20)
+	testo.size = Vector2(DETTAGLIO.x - 20, DETTAGLIO.y - y - 20 - 44)
+	testo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	testo.clip_text = true
+	p.add_child(testo)
+	if stato.get("Power") != null and stato.get("Toughness") != null and not terra:
+		_forza(p, stato, Vector2(DETTAGLIO.x - 58, DETTAGLIO.y - 46), 15)
+	var credito := "™ & © Wizards of the Coast"
+	var artista := _testo_di(stato.get("Artista"))
+	if artista != "":
+		credito = "Ill. %s · %s" % [artista, credito]
+	var ill := _etichetta(credito, 9, false)
+	ill.add_theme_color_override("font_color", Color("#3d3d46"))
+	ill.position = Vector2(10, DETTAGLIO.y - 20)
+	ill.size = Vector2(DETTAGLIO.x - 20, 14)
+	ill.clip_text = true
+	ill.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	p.add_child(ill)
+	return p
+
+
+## Riquadro dell'illustrazione: l'immagine di Scryfall se è già sul PC, altrimenti un fondo scuro.
+## L'immagine copre il riquadro senza deformarsi (si tagliano i bordi, mai si stira).
+static func _arte(p: Control, stato: Dictionary, r: Rect2) -> void:
+	var fondo := Panel.new()
+	var sf := StyleBoxFlat.new()
+	sf.bg_color = colore_di(stato).darkened(0.45)
+	sf.set_corner_radius_all(3)
+	fondo.add_theme_stylebox_override("panel", sf)
+	fondo.position = r.position
+	fondo.size = r.size
+	fondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fondo.clip_contents = true
+	p.add_child(fondo)
+	var t: Texture2D = null
+	if illustrazioni != null:
+		t = illustrazioni.trama(_testo_di(stato.get("Scryfall")))
+	if t == null:
+		return
+	var arte := TextureRect.new()
+	arte.texture = t
+	arte.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	arte.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	arte.size = r.size
+	arte.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fondo.add_child(arte)
+	disegnate_con_illustrazione += 1
+
+
+static func _forza(p: Control, stato: Dictionary, dove: Vector2, taglia: int) -> void:
+	var fc := _etichetta("%d/%d" % [int(stato["Power"]), int(stato["Toughness"])], taglia, true)
+	fc.add_theme_color_override("font_color", Color.WHITE)
+	fc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var sfondo := Panel.new()
+	sfondo.add_theme_stylebox_override("panel", _stile(INCHIOSTRO, INCHIOSTRO, 4))
+	sfondo.size = Vector2(taglia * 3 + 1, taglia + 7)
+	sfondo.position = dove
+	sfondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fc.size = sfondo.size
+	fc.position = Vector2(0, 1)
+	sfondo.add_child(fc)
+	p.add_child(sfondo)
+
+
+static func _larghezza(testo: String, taglia: int) -> float:
+	return ThemeDB.fallback_font.get_string_size(testo, HORIZONTAL_ALIGNMENT_LEFT, -1, taglia).x
+
+
+## Scrive «testo» nello spazio dato: prima rimpicciolisce il carattere fino a «minima»,
+## poi accorcia con i puntini. Così il nome non finisce mai sopra il costo.
+static func _adatta(l: Label, testo: String, spazio: float, massima: int, minima: int) -> void:
+	var taglia := massima
+	while taglia > minima and _larghezza(testo, taglia) > spazio:
+		taglia -= 1
+	var t := testo
+	while t.length() > 1 and _larghezza(t, taglia) > spazio:
+		t = t.left(t.length() - 2) + "…"
+	l.text = t
+	l.add_theme_font_size_override("font_size", taglia)
+
+
+## «{2}{R}» → «2R»: in piccolo le graffe rubano spazio. «no cost» → nulla.
+static func costo_breve(v: Variant) -> String:
+	var costo := _testo_di(v)
+	if costo == "" or costo == "no cost":
+		return ""
+	return costo.replace("}{", "").replace("{", "").replace("}", "").replace(" ", "")
+
+
+static func _tipo_breve(v: Variant) -> String:
+	return _testo_di(v).replace("Creature - ", "").replace("Creature — ", "")
 
 
 static func _testo_di(v: Variant, predefinito: String = "") -> String:

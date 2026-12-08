@@ -2,6 +2,17 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.3.0-alpha.5 — 07/12/2026
+
+**Carte illustrate e suoni** (Issue #13, mockup approvato il 07/12/2026).
+
+- Le carte hanno la nuova cornice: nome e costo in alto, l'illustrazione di Scryfall, tipo, forza e costituzione, il nome dell'illustratore. Sono un po' più grandi: 96×134 (prima 84×118); le file del tavolo sono state risistemate e il nome dell'avversario sta accanto al suo ritratto.
+- La carta ingrandita al passaggio del mouse mostra illustrazione, testo intero, illustratore e copyright.
+- Le carte tappate scuriscono solo la cornice: Scryfall vieta di scurire le illustrazioni.
+- Sei suoni base di Kenney (CC0): pescare, giocare, tappare, attaccare, perdere vita, creatura che muore. Pulsante **Suoni** accanto ad Animazioni: normali, bassi o spenti.
+- Il ponte manda anche il nome dell'illustratore (`Artista`).
+- CI: controlli del disegno con l'illustrazione e della carta ingrandita, conteggio dei suoni, foto della carta ingrandita.
+
 ## 0.3.0-alpha.4 — 07/12/2026
 
 Prima parte delle illustrazioni (Issue #13, piano grafico approvato il 07/12/2026). Ancora nulla di visibile sul tavolo.
