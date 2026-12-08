@@ -23,8 +23,10 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 ## Cosa mostra
 
 - **Avversario, in alto:** mano coperta, ritratto con la vita, grimorio e cimitero a destra, terre e poi creature.
-- **Centro:** turno e **solo la fase in corso**, in italiano.
-- **Pila:** a destra. Una carta lanciata ci resta intera dal lancio alla risoluzione, anche mentre paghi il mana; gli altri oggetti sono scritti.
+- **A sinistra, fra la carta ingrandita e il tuo grimorio:** turno e **solo la fase in corso**, in italiano, e sotto gli avvisi di Forge. Stavano al centro e coprivano le carte (prova del 08/12/2026).
+- **A destra, dall'alto:** la pila, il testo della richiesta di Forge (va a capo e resta nello schermo), il tuo ritratto e i pulsanti. Una carta lanciata resta intera nella pila dal lancio alla risoluzione, anche mentre paghi il mana; gli altri oggetti sono scritti.
+- **Finestra:** si apre massimizzata e il tavolo si ridimensiona da solo, con bande nere ai lati se lo schermo è più largo.
+- Nella prova automatica il client controlla a ogni ridisegno che queste scritte non coprano carte e non escano dallo schermo.
 - **Tu, in basso:** creature, terre, mano; grimorio e cimitero a sinistra, ritratto con la vita a destra.
 - **Terre uguali** raggruppate in un mucchio con il numero (×5), come nei client digitali: venti Plains in fila non si leggono.
 - **Carta sotto il mouse**, ingrandita a sinistra (250×350) con illustrazione, testo intero, illustratore e copyright.
@@ -76,7 +78,7 @@ Disegno (tavola «Carte illustrate» del canvas, opzione A approvata il 07/12/20
 
 ## Suoni base (Issue #13)
 
-Mockup «Suoni base» approvato il 07/12/2026. Sei gesti hanno un suono breve: pescare, giocare una carta (un suono un po' diverso per l'IA), tappare, attaccare (una volta per tutto l'attacco), perdere vita, una creatura che muore. Due suoni uguali ravvicinati ne fanno uno solo, quindi pagare con tre terre fa un solo tocco. I suoni partono anche con le animazioni spente.
+Mockup «Suoni base» approvato il 07/12/2026. Sei gesti hanno un suono breve: pescare, giocare una carta (un suono un po' diverso per l'IA), tappare, attaccare (un fendente di lama a ogni attaccante dichiarato, anche se lo togli e lo rimetti; le frecce che compaiono insieme fanno un colpo solo), perdere vita, una creatura che muore. Due suoni uguali ravvicinati ne fanno uno solo, quindi pagare con tre terre fa un solo tocco. I suoni partono anche con le animazioni spente.
 
 Il pulsante **Suoni** in alto a sinistra, accanto ad Animazioni, passa tra *Normali*, *Bassi* (metà volume) e *Spenti*; la scelta resta salvata sul PC. I file sono in `client/suoni/`, tutti di Kenney con licenza CC0: fonti e impronte in `client/suoni/FONTI.md`.
 
@@ -86,7 +88,7 @@ La CI scarica Godot 4.7.1 e fa tre cose:
 
 1. controlla che gli script si carichino senza errori;
 2. **da spettatore** (Fase 3): il client segue una partita IA contro IA e alla fine controlla che i giocatori siano due, che non manchino messaggi, che le zone delle carte coincidano con gli elenchi dei giocatori, che nessuna carta coperta abbia dati e che il tavolo abbia disegnato qualcosa;
-3. **giocando** (Fase 4): il ponte apre una partita Umano contro IA e nel client gioca il **pilota automatico**. Il pilota non tocca il ponte direttamente: sceglie un'azione e il tavolo la esegue con le stesse funzioni dei clic e dei pulsanti. Gioca una terra per turno, lancia le creature che Forge indica come giocabili, paga con **Auto**, attacca con tutto un turno sì e uno no (così nel turno dell'IA ha creature per bloccare), blocca con la prima creatura proposta, risponde alle domande con la scelta predefinita. A fine partita il client controlla, oltre ai punti sopra, che il giocatore abbia giocato una terra, lanciato e pagato una magia e attaccato, che i blocchi tentati risultino in campo, che non sia mai arrivata un'informazione nascosta (controllata **messaggio per messaggio**: grimori e mano dell'avversario) e che la sua mano invece sia scoperta. Infine disegna con dati inventati i riquadri della scelta e della divisione del danno, che con questi mazzi non capitano, e ne prova i comandi.
+3. **giocando** (Fase 4): il ponte apre una partita Umano contro IA e nel client gioca il **pilota automatico**. Il pilota non tocca il ponte direttamente: sceglie un'azione e il tavolo la esegue con le stesse funzioni dei clic e dei pulsanti. Gioca una terra per turno, lancia le creature che Forge indica come giocabili, paga con **Auto**, attacca con tutto un turno sì e uno no (così nel turno dell'IA ha creature per bloccare), blocca con la prima creatura proposta, risponde alle domande con la scelta predefinita. A fine partita il client controlla, oltre ai punti sopra, che il giocatore abbia giocato una terra, lanciato e pagato una magia (con la carta nella pila per tutto il pagamento) e attaccato, che i blocchi tentati risultino in campo, che non sia mai arrivata un'informazione nascosta (controllata **messaggio per messaggio**: grimori e mano dell'avversario) e che la sua mano invece sia scoperta. Infine disegna con dati inventati i riquadri della scelta e della divisione del danno, che con questi mazzi non capitano, e ne prova i comandi.
 
 La partita da spettatore gira con le animazioni **spente**, quella del pilota con le animazioni **normali**: a fine partita il client controlla che ogni tipo di movimento (giocare, lanciare nella pila, pescare, tappare, carta dell'IA, freccia, danno) sia partito almeno una volta. Il pilota manda a Forge i clic nativi, senza il blocco in due clic, che è controllato a parte con casi fissi.
 

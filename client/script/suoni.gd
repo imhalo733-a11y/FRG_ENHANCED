@@ -10,8 +10,9 @@ const SCELTE := ["normali", "bassi", "spenti"]
 const NOMI := {"normali": "Normali", "bassi": "Bassi", "spenti": "Spenti"}
 const FILE := "user://impostazioni.cfg"
 const ELENCO := ["pesca", "gioca", "gioca_ia", "tappa", "attacco", "danno", "muore"]
-## Intervallo minimo fra due suoni uguali (ms). L'attacco suona una volta per tutte le frecce.
-const PAUSA_MS := {"attacco": 1500}
+## Intervallo minimo fra due suoni uguali (ms). L'attacco suona a ogni nuova freccia (anche se
+## riselezioni lo stesso attaccante); le frecce che compaiono insieme fanno un colpo solo.
+const PAUSA_MS := {"attacco": 250}
 const PAUSA_PREDEFINITA_MS := 120
 
 static var scelta := "normali"
