@@ -2,6 +2,16 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.4.0-alpha.3 — 08/12/2026
+
+**Fase 5: bersagli e scelte sul tavolo** (mockup approvato l'08/12/2026, Issue #27).
+
+- Quando Forge ti chiede di toccare carte o giocatori (bersagli, carte da sacrificare...), **le scelte valide brillano in azzurro** e le altre carte in campo hanno la **cornice velata**. Le terre non si velano, come nel mockup. Il velo lascia libera l'illustrazione, perché Scryfall non permette di scurirla.
+- **Freccia tratteggiata azzurra** dalla magia che stai lanciando alla scelta valida sotto il mouse. Le frecce di combattimento restano senza tratteggi.
+- Nella pila, la riga della magia che chiede la scelta ha l'etichetta azzurra «sceglie il bersaglio» (o «aspetta la tua scelta» se è dell'avversario). Una magia sulla pila che puoi scegliere, per esempio da neutralizzare, brilla e si tocca.
+- Sotto la richiesta di Forge compare «Le scelte valide sono in azzurro.»
+- CI: a ogni ridisegno con una scelta sul tavolo il client controlla che ogni carta valida brilli e che il velo sia solo sulle carte giuste. Controlla anche che il velo non copra mai l'illustrazione, che il tratteggio arrivi alla punta e che la freccia trovi la carta sotto il mouse. Due foto nuove per la revisione: la prima scelta vera e la freccia.
+
 ## 0.4.0-alpha.2 — 08/12/2026
 
 **Fase 5, prima parte visibile** (mockup approvato l'08/12/2026, Issue #27).

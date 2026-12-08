@@ -93,8 +93,7 @@ static func fronte(stato: Dictionary, tappata: bool, misura: Vector2 = GRANDE) -
 	nome.size = Vector2(BASE.x - 10 - spazio_costo, 15)
 	p.add_child(nome)
 
-	var alta := 96.0 if terra else 72.0
-	_arte(p, stato, Rect2(3, 18, BASE.x - 6, alta))
+	_arte(p, stato, area_arte(terra))
 
 	if not terra:
 		var tipo := _etichetta(_tipo_breve(stato.get("Type")), 8, false)
@@ -121,6 +120,41 @@ static func fronte(stato: Dictionary, tappata: bool, misura: Vector2 = GRANDE) -
 		radice.pivot_offset = misura / 2
 		radice.rotation_degrees = 90
 	return radice
+
+
+## Velo scuro sulla cornice di una carta che ora non puoi scegliere (Fase 5, mockup «Bersagli»).
+## Copre nome, tipo e bordo ma lascia libera l'illustrazione: Scryfall non permette di scurirla.
+## Si aggiunge come figlio della carta, quindi gira con lei se è tappata.
+static func velo(misura: Vector2, terra: bool) -> Control:
+	var radice := Control.new()
+	radice.name = "Velo"
+	radice.size = misura
+	radice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var k := misura.x / BASE.x
+	for r in pezzi_velo(terra):
+		var pezzo := ColorRect.new()
+		pezzo.color = Color(0.06, 0.1, 0.08, 0.62)
+		pezzo.position = r.position * k
+		pezzo.size = r.size * k
+		pezzo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		radice.add_child(pezzo)
+	return radice
+
+
+## I quattro pezzi del velo alla misura BASE: sopra, sotto, a sinistra e a destra dell'illustrazione.
+static func pezzi_velo(terra: bool) -> Array:
+	var arte := area_arte(terra)
+	return [
+		Rect2(0, 0, BASE.x, arte.position.y),
+		Rect2(0, arte.end.y, BASE.x, BASE.y - arte.end.y),
+		Rect2(0, arte.position.y, arte.position.x, arte.size.y),
+		Rect2(arte.end.x, arte.position.y, BASE.x - arte.end.x, arte.size.y),
+	]
+
+
+## Dove sta l'illustrazione sulla carta alla misura BASE (la stessa di fronte()).
+static func area_arte(terra: bool) -> Rect2:
+	return Rect2(3, 18, BASE.x - 6, 96.0 if terra else 72.0)
 
 
 ## La carta in grande al passaggio del mouse: stessa cornice, testo intero, illustratore e copyright.
