@@ -160,6 +160,25 @@ final class MazziPrecostruiti {
     }
 
     /** Un mazzo a caso diverso da quello scelto (null se non ce ne sono altri). */
+    /** {@code quanti} mazzi diversi fra loro e da quelli {@code esclusi}, a caso (Fase 6: avversari di una partita a 4). */
+    static List<String> aCasoDiversi(final List<Voce> voci, final java.util.Collection<String> esclusi, final int quanti,
+                                     final Random caso) {
+        final List<String> altri = new ArrayList<>();
+        for (final Voce v : voci) {
+            if (!esclusi.contains(v.nome())) {
+                altri.add(v.nome());
+            }
+        }
+        if (altri.size() < quanti) {
+            throw new IllegalStateException("Mazzi precostruiti insufficienti: " + altri.size() + " per " + quanti);
+        }
+        final List<String> scelti = new ArrayList<>();
+        for (int i = 0; i < quanti; i++) {
+            scelti.add(altri.remove(caso.nextInt(altri.size())));
+        }
+        return scelti;
+    }
+
     static String aCaso(final List<Voce> voci, final String escluso, final Random caso) {
         final List<String> altri = new ArrayList<>();
         for (final Voce v : voci) {

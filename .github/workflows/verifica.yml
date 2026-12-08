@@ -127,6 +127,18 @@ jobs:
         working-directory: bridge
         run: mvn -B verify
 
+      - name: Ponte - partita Commander a 4 IA, in sottofondo mentre gioca il client (Fase 6)
+        if: steps.cosa.outputs.modo == 'completa'
+        working-directory: bridge
+        # Dura circa 8 minuti: gira insieme alle partite del client. L'esito si controlla in fondo.
+        run: |
+          (mvn -B -q exec:java -Dexec.args="--spettatore --avversari 3 --veloce --seme 7 --porta 8769 --attesa-client 300 --durata-max 1800" > ../ponte-a4.log 2>&1 &)
+          (
+            for i in $(seq 150); do (echo > /dev/tcp/127.0.0.1/8769) 2>/dev/null && break; sleep 2; done
+            mvn -B -q exec:java -Dexec.mainClass=frg.bridge.ClientProva -Dexec.args="ws://127.0.0.1:8769" > ../client-a4.log 2>&1
+            echo $? > ../client-a4.esito
+          ) > /dev/null 2>&1 &
+
       - name: Cache di Godot
         if: steps.cosa.outputs.modo != 'leggera'
         uses: actions/cache@v6
@@ -203,6 +215,16 @@ jobs:
             echo "FOTO-FINE $(basename "$f")"
           done
 
+      - name: Ponte - esito della partita Commander a 4 IA (Fase 6)
+        if: steps.cosa.outputs.modo == 'completa'
+        run: |
+          for i in $(seq 360); do [ -f client-a4.esito ] && break; sleep 5; done
+          grep "\[ponte\] Mazzi\|\[ponte\] Esito" ponte-a4.log || true
+          tail -n 6 client-a4.log
+          test "$(cat client-a4.esito)" = "0"
+          grep -q "giocatori 4" client-a4.log
+          grep -q "Informazioni nascoste ricevute: 0" client-a4.log
+
       - name: Registri in caso di errore
         if: failure()
         run: |
@@ -212,6 +234,8 @@ jobs:
           tail -n 80 godot-umano.log || true
           tail -n 80 ponte-commander.log || true
           tail -n 80 godot-commander.log || true
+          tail -n 40 ponte-a4.log || true
+          tail -n 40 client-a4.log || true
 
       - name: Controllo finale che forge/ non contenga modifiche
         run: |

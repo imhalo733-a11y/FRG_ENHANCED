@@ -2,6 +2,15 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.5.0-alpha.1 — 08/12/2026
+
+**Fase 6: partita a 4 nel ponte** (Issue #40, primo blocco; ancora invisibile nel client).
+
+- Il ponte gioca Commander a 4: `--avversari 3` mette tre IA contro di te, `--spettatore --avversari 3` fa giocare quattro IA. I mazzi delle IA che non scegli sono precostruiti a caso, diversi fra loro e dal tuo; `--mazzo-ia` accetta più nomi separati da `;`.
+- Il client di prova conta byte, messaggio più grande e giocatori.
+- CI: una partita Commander fra quattro IA arriva fino alla fine, in sottofondo mentre il client gioca le sue partite, senza informazioni nascoste. Prima misura: 82 turni in 8 minuti, 4,7 MB di messaggi.
+- Il client Godot di oggi disegna un solo avversario: il tavolo a 4 arriva dopo il mockup.
+
 ## 0.4.0-alpha.9 — 08/12/2026
 
 **Apostrofi nei testi italiani di Forge** (Issue #38, scelta del responsabile).

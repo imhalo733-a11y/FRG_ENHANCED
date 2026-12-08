@@ -26,6 +26,11 @@ public final class ClientProva extends WebSocketClient {
     /** Riepilogo della partita ricevuta, per i test. */
     public static final class Riepilogo {
         public int messaggi;
+        /** Byte ricevuti in tutto e il messaggio più grande (Fase 6: peso della partita a 4). */
+        public long byteTotali;
+        public int byteMassimo;
+        /** Giocatori della partita (Fase 6). */
+        public int giocatori;
         public int buchiNellaNumerazione;
         public final Map<String, Integer> perTipo = new TreeMap<>();
         public boolean statoCompletoRicevuto;
@@ -72,7 +77,8 @@ public final class ClientProva extends WebSocketClient {
         c.attendiFine(3600);
         final Riepilogo r = c.getRiepilogo();
         System.out.println();
-        System.out.println("Messaggi ricevuti: " + r.messaggi + " " + r.perTipo);
+        System.out.println("Messaggi ricevuti: " + r.messaggi + " " + r.perTipo + ", " + r.byteTotali / 1024 + " KB in tutto, il più grande "
+                + r.byteMassimo / 1024 + " KB, giocatori " + r.giocatori);
         System.out.println("Partita finita: " + r.finita + ", vincitore: " + r.vincitore + ", turno " + r.ultimoTurno);
         System.out.println("Carte coperte ricevute senza dati: " + r.carteNascosteRicevute + ", carte scoperte ricevute con il nome: " + r.carteInCampoConNome);
         System.out.println("Illustrazioni: " + r.illustrazioni + " indirizzi, " + r.illustrazioniNonValide + " malformati"
@@ -98,6 +104,11 @@ public final class ClientProva extends WebSocketClient {
     @Override
     public void onMessage(final String testo) {
         registra(testo);
+        final int peso = testo.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+        synchronized (this) {
+            r.byteTotali += peso;
+            r.byteMassimo = Math.max(r.byteMassimo, peso);
+        }
         try {
             gestisci(JsonParser.parseString(testo).getAsJsonObject());
         } catch (final RuntimeException e) {
@@ -170,6 +181,7 @@ public final class ClientProva extends WebSocketClient {
                 case "giocatore" -> {
                     if (p.has("Name")) {
                         nomeGiocatore.put(id, p.get("Name").getAsString());
+                        r.giocatori = nomeGiocatore.size();
                     }
                     for (final String elenco : ELENCHI_ZONA) {
                         if (p.has(elenco) && p.get(elenco).isJsonArray()) {
