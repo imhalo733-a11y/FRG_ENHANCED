@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import forge.gamemodes.net.ProtocolMethod;
 import forge.gamemodes.net.event.GuiGameEvent;
+import forge.gui.interfaces.IGuiGame;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -113,6 +114,53 @@ class RichiesteBloccantiTest {
         assertEquals(0, r.get("max").getAsInt());
         assertEquals(1, c.ricevute.size(), "una sola richiesta, senza ripetizioni");
         assertEquals(0, c.errori.get());
+    }
+
+    /** Fase 5: ordinare abilità innescate insieme. Il client manda l'ordine come elenco di indici. */
+    @Test
+    @Timeout(10)
+    void ordinaTutti() {
+        final ClientFinto c = new ClientFinto(d -> scelte(2, 0, 1));
+        final Object esito = c.richieste.rispondi(new GuiGameEvent(ProtocolMethod.order,
+                "Ordina le abilità", "Si risolve per prima", 0, 0, List.of("a", "b", "c"), List.of(), null, false, true));
+        assertEquals(List.of("c", "a", "b"), ((IGuiGame.OrderResult<?>) esito).ordered());
+        final JsonObject r = c.ricevute.get(0);
+        assertEquals("order", r.get("metodo").getAsString());
+        assertEquals(3, r.get("min").getAsInt(), "si ordinano tutti");
+        assertEquals(3, r.get("max").getAsInt());
+        assertEquals(3, r.getAsJsonArray("predefinite").size(), "proposta: l'ordine di Forge");
+        assertEquals(0, c.richieste.getNonGestite());
+    }
+
+    /** Con un ordine già ricordato Forge mette gli oggetti nell'elenco di arrivo: valgono lo stesso. */
+    @Test
+    @Timeout(10)
+    void ordinaConOrdineRicordato() {
+        final ClientFinto c = new ClientFinto(d -> scelte(1, 0));
+        final Object esito = c.richieste.rispondi(new GuiGameEvent(ProtocolMethod.order,
+                "Riordina", "Prima", 0, 0, List.of(), List.of("x", "y"), null, false, true));
+        assertEquals(List.of("y", "x"), ((IGuiGame.OrderResult<?>) esito).ordered());
+    }
+
+    /** Un ordine incompleto (due indici su tre) non vale: la richiesta riparte. */
+    @Test
+    @Timeout(10)
+    void ordineIncompletoRipete() {
+        final AtomicInteger tentativi = new AtomicInteger();
+        final ClientFinto c = new ClientFinto(d -> tentativi.incrementAndGet() == 1 ? scelte(0, 1) : scelte(1, 2, 0));
+        final Object esito = c.richieste.rispondi(new GuiGameEvent(ProtocolMethod.order,
+                "Ordina", "Prima", 0, 0, List.of("a", "b", "c"), List.of(), null, false, false));
+        assertEquals(List.of("b", "c", "a"), ((IGuiGame.OrderResult<?>) esito).ordered());
+        assertEquals(1, c.errori.get());
+    }
+
+    /** Scegliere un sottoinsieme ordinato (sfiancare, arruolare) resta alla scelta predefinita di Forge. */
+    @Test
+    void ordineParzialeNonGestito() {
+        final ClientFinto c = new ClientFinto(d -> scelte(0));
+        c.richieste.rispondi(new GuiGameEvent(ProtocolMethod.order,
+                "Sfianca", "Sfiancati", 0, 2, List.of("a", "b"), null, null, false, false));
+        assertEquals(1, c.richieste.getNonGestite());
     }
 
     @Test

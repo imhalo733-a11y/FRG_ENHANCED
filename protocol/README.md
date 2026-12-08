@@ -55,14 +55,16 @@ Le etichette dei pulsanti sono quelle di Forge e cambiano con la situazione: «O
 
 Per le scelte puntuali il motore **resta fermo** finché il client risponde. Il ponte trasforma le richieste di Forge in due forme sole; il client non riceve mai oggetti Java (rischio R3 di `docs/IGUIGAME.md`).
 
-**`richiesta`**: scegliere da un elenco. Copre `getAbilityToPlay` (con più abilità), `confirm`, `confirmWithCards`, `showConfirmDialog`, `showOptionDialog`, `showInputDialog` con opzioni, `getChoices`, `chooseSingleEntityForEffect`, `chooseEntitiesForEffect`.
+**`richiesta`**: scegliere da un elenco. Copre `getAbilityToPlay` (con più abilità), `confirm`, `confirmWithCards`, `showConfirmDialog`, `showOptionDialog`, `showInputDialog` con opzioni, `getChoices`, `chooseSingleEntityForEffect`, `chooseEntitiesForEffect` e, dalla Fase 5, `order` quando si ordinano tutti gli oggetti (abilità innescate insieme, carte da rimettere nel grimorio).
 
 ```json
 { "richiesta": 3, "metodo": "showConfirmDialog", "testo": "…", "titolo": "…", "carta": null,
   "opzioni": [ {"testo": "Sì"}, {"testo": "No"} ], "min": 1, "max": 1, "predefinite": [0], "coinvolte": [] }
 ```
 
-Un'opzione che è una carta o un giocatore ha anche `rif` (`{"rif": "carta", "id": 33}`). Il nome di una carta che il giocatore non può vedere non viene scritto («Carta coperta»).
+Un'opzione che è una carta o un giocatore ha anche `rif` (`{"rif": "carta", "id": 33}`). Un'opzione che è un'abilità ha `carta`, l'id della carta da cui viene, se è visibile. Il nome di una carta che il giocatore non può vedere non viene scritto («Carta coperta»).
+
+Con `metodo` `order` si ordinano **tutti** gli oggetti: `min` e `max` sono il loro numero, `predefinite` l'ordine proposto da Forge e la risposta `scelte` è l'elenco degli indici nel nuovo ordine (il primo è quello che Forge mette «in cima»: per le abilità, quella che si risolve per prima). Un elenco incompleto o con ripetizioni fa ripartire la richiesta. Le scelte di un sottoinsieme ordinato (sfiancare, arruolare) restano alla scelta predefinita di Forge.
 
 **`assegnaDanno`**: dividere il danno di un attaccante bloccato da più creature (rischio R2). Se il primo bloccante assorbe tutto il danno, il ponte risponde da sé come l'interfaccia desktop di Forge e il client non riceve nulla.
 
@@ -174,5 +176,5 @@ Partita IA contro IA di 68 turni con due mazzi da 40 carte: 850 messaggi, circa 
 ## Domande aperte
 
 - Misurare un tavolo Commander a 4 giocatori (4 mazzi da 100 carte) quando ci arriveremo (Fase 6).
-- Fase 5: forma delle richieste di ordinamento (`order`, `manipulateCardList`), divisione generica (`assignGenericAmount`), testo libero (`showInputDialog` senza opzioni), carte rivelate (`DelayedReveal`).
+- Fase 5, ancora da fare: ordinamento di un sottoinsieme (`order` con oggetti che possono restare fuori), `manipulateCardList`, divisione generica (`assignGenericAmount`), testo libero (`showInputDialog` senza opzioni), carte rivelate (`DelayedReveal`).
 - I testi dei prompt e alcuni eventi (per esempio `GameEventBlockersDeclared`) contengono nomi di carte già scritti da Forge; per ora sono solo informazioni pubbliche, ma il filtro non li controlla.
