@@ -2,6 +2,19 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.4.0-alpha.4 — 08/12/2026
+
+**Fase 5: finestre di scelta** (mockup approvato l'08/12/2026, tavola «Fase5Finestre», Issue #27).
+
+- Le richieste di Forge si aprono in una **finestra grande al centro**, sopra il tavolo oscurato. La forma dipende da cosa si sceglie:
+  - **carte** (cercare nel grimorio, scegliere una creatura...): le carte vere con l'illustrazione, in una griglia che scorre. Con più di 12 carte compare «Cerca per nome…». La carta scelta ha il contorno verde con ✓; il mouse sopra la ingrandisce come sul tavolo.
+  - **numero** (quanto vale X): − e + fra il minimo e il massimo che dà Forge, il valore grande al centro, «Annulla» quando si può non scegliere;
+  - **carte rivelate**: le carte e un solo pulsante, «Ho visto»;
+  - **modalità e altri testi**: riquadri grandi con il testo intero, verdi quando scelti;
+  - **domande sì/no**: un clic risponde, con le carte coinvolte sopra.
+- Il pulsante oro dice quante ne hai scelte: «Conferma · 1 di 1», «Conferma · 2 (da 1 a 2)».
+- CI: il client disegna con dati fissi ogni forma e ne prova i comandi: la scelta, la ricerca che nasconde le carte sbagliate, − e + che non superano i limiti né toccano «Altro numero», «Ho visto», il sì/no. Quattro foto nuove per la revisione.
+
 ## 0.4.0-alpha.3 — 08/12/2026
 
 **Fase 5: bersagli e scelte sul tavolo** (mockup approvato l'08/12/2026, Issue #27).

@@ -69,6 +69,12 @@ const ROSSO := Color("#e0533d")
 const VERDE_SCELTA := Color("#7ee08a")
 ## Scelte in corso nel riquadro della richiesta aperta (indici), e danni per la divisione del danno
 var _richiesta_corrente := -1
+## Finestre di scelta (Fase 5): testo cercato fra le carte, la griglia, se la ricerca ha il cursore,
+## e la forma dell'ultima finestra disegnata (per la prova)
+var _filtro_richiesta := ""
+var _griglia_richiesta: GridContainer
+var _cerca_attiva := false
+var _forma_vista := ""
 var _scelte_richiesta: Array = []
 var _danni: Array = []
 ## Fino a quando (ms) il testo della richiesta lampeggia in rosso dopo un'azione non valida
@@ -1871,6 +1877,8 @@ func _finestra_richiesta() -> void:
 	var numero := int(r.get("richiesta", -1))
 	if numero != _richiesta_corrente:
 		_richiesta_corrente = numero
+		_filtro_richiesta = ""
+		_cerca_attiva = false
 		_scelte_richiesta = []
 		for i in r.get("predefinite", []):
 			_scelte_richiesta.append(int(i))
@@ -1879,10 +1887,12 @@ func _finestra_richiesta() -> void:
 			_danni.append(int(x))
 
 	var velo := ColorRect.new()
-	velo.color = Color(0, 0, 0, 0.45)
+	velo.color = Color(0, 0, 0, 0.55)
 	velo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	velo.mouse_filter = Control.MOUSE_FILTER_STOP # il tavolo non si tocca finché non si risponde
 	_livello.add_child(velo)
+	# Fase 5 (mockup «Finestre di scelta»): finestra grande al centro, salvo la divisione del danno
+	var grande := String(r.get("tipo")) != "assegnaDanno"
 
 	var riquadro := Panel.new()
 	var sr := StyleBoxFlat.new()
@@ -1891,13 +1901,15 @@ func _finestra_richiesta() -> void:
 	sr.set_border_width_all(2)
 	sr.set_corner_radius_all(14)
 	riquadro.add_theme_stylebox_override("panel", sr)
-	riquadro.position = Vector2(440, 210)
-	riquadro.size = Vector2(560, 440)
+	# Numeri e domande sì/no occupano meno posto: finestra più bassa, sempre centrata
+	var bassa := grande and _forma_richiesta(r) in ["numero", "domanda"]
+	riquadro.position = Vector2(340, 270) if bassa else (Vector2(340, 160) if grande else Vector2(440, 210))
+	riquadro.size = Vector2(760, 360) if bassa else (Vector2(760, 580) if grande else Vector2(560, 440))
 	_livello.add_child(riquadro)
 
 	var colonna := VBoxContainer.new()
-	colonna.position = Vector2(20, 16)
-	colonna.size = Vector2(520, 408)
+	colonna.position = Vector2(24, 18)
+	colonna.size = riquadro.size - Vector2(48, 36)
 	colonna.add_theme_constant_override("separation", 8)
 	riquadro.add_child(colonna)
 
@@ -1914,50 +1926,298 @@ func _finestra_richiesta() -> void:
 		_contenuto_scelta(r, colonna)
 
 
+## Una richiesta di Forge nella finestra al centro (mockup «Finestre di scelta», 08/12/2026).
+## Forma decisa dalle opzioni: carte (con l'illustrazione, cercabili se sono tante), numero (− e +),
+## testi lunghi (modalità), domande sì/no (si risponde con un clic). Carte solo da vedere: «Ho visto».
 func _contenuto_scelta(r: Dictionary, colonna: VBoxContainer) -> void:
-	var domanda := _testo(_parola(r.get("testo")), 15, TESTO)
+	var larghezza := colonna.size.x
+	var domanda := _testo(_parola(r.get("testo")), 16, TESTO)
 	domanda.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	domanda.custom_minimum_size = Vector2(520, 0)
+	domanda.custom_minimum_size = Vector2(larghezza, 0)
 	colonna.add_child(domanda)
 	var minimo := int(r.get("min", 1))
 	var massimo := int(r.get("max", 1))
-	if massimo > 1:
-		colonna.add_child(_testo("Scegline da %d a %d" % [minimo, massimo], 12, TESTO_SPENTO))
+	var opzioni: Array = r.get("opzioni", [])
+	var forma := _forma_richiesta(r)
+	_forma_vista = forma
+	match forma:
+		"domanda":
+			_contenuto_domanda(r, colonna)
+			return
+		"numero":
+			_contenuto_numero(r, colonna)
+			return
+	if forma in ["carte", "rivela"]:
+		_contenuto_carte(r, colonna, forma == "rivela")
+	else:
+		_contenuto_testi(opzioni, colonna, massimo)
+	if forma == "rivela":
+		colonna.add_child(_pulsante_finestra("Ho visto", true, func() -> void: _rispondi([])))
+		return
+	var pronte := _scelte_richiesta.size() >= minimo and _scelte_richiesta.size() <= massimo
+	var conta := "%d di %d" % [_scelte_richiesta.size(), massimo] if minimo == massimo \
+			else "%d (da %d a %d)" % [_scelte_richiesta.size(), minimo, massimo]
+	colonna.add_child(_pulsante_finestra("Conferma · " + conta, pronte, func() -> void: _rispondi(_scelte_richiesta.duplicate())))
+
+
+## «domanda»: sì/no e scelte di Forge che si chiudono con un clic; «numero»: un valore da un intervallo;
+## «rivela»: carte da guardare (niente da scegliere); «carte»: carte o giocatori; «testi»: tutto il resto.
+func _forma_richiesta(r: Dictionary) -> String:
+	var opzioni: Array = r.get("opzioni", [])
+	if String(r.get("metodo")) in ["confirm", "confirmWithCards", "showConfirmDialog", "showOptionDialog", "getAbilityToPlay"]:
+		return "domanda"
+	if int(r.get("max", 1)) == 0:
+		return "rivela"
+	if _numeri_opzioni(opzioni).size() >= 2:
+		return "numero"
+	var con_rif := 0
+	for o in opzioni:
+		if o.get("rif") is Dictionary:
+			con_rif += 1
+	return "carte" if con_rif > 0 and con_rif == opzioni.size() else "testi"
+
+
+## Indici delle opzioni che sono numeri. Forge chiede un numero come elenco di numeri,
+## a volte con una voce finale «Altro numero»: quella si ignora (i numeri arrivano già fino a 100).
+func _numeri_opzioni(opzioni: Array) -> Array:
+	var r: Array = []
+	for i in opzioni.size():
+		if _parola(opzioni[i].get("testo")).strip_edges().is_valid_int():
+			r.append(i)
+		elif i != opzioni.size() - 1:
+			return []
+	return r
+
+
+func _contenuto_domanda(r: Dictionary, colonna: VBoxContainer) -> void:
+	var coinvolte: Array = r.get("coinvolte", [])
+	if not coinvolte.is_empty():
+		var fila := HBoxContainer.new()
+		fila.add_theme_constant_override("separation", 8)
+		for c in coinvolte.slice(0, 7):
+			fila.add_child(_cella_carta({"rif": {"rif": "carta", "id": int(c)}}, -1, false, false))
+		colonna.add_child(fila)
+	var opzioni: Array = r.get("opzioni", [])
+	for i in opzioni.size():
+		colonna.add_child(_tessera(_parola(opzioni[i].get("testo"), "?"), i in _scelte_richiesta, colonna.size.x,
+				_rispondi.bind([i])))
+
+
+func _contenuto_numero(r: Dictionary, colonna: VBoxContainer) -> void:
+	var opzioni: Array = r.get("opzioni", [])
+	var numeri := _numeri_opzioni(opzioni)
+	if _scelte_richiesta.is_empty() or not int(_scelte_richiesta[0]) in numeri:
+		_scelte_richiesta = [numeri[0]]
+	var posto := numeri.find(int(_scelte_richiesta[0]))
+	var valore := int(_parola(opzioni[numeri[posto]].get("testo")))
+	var fila := HBoxContainer.new()
+	fila.alignment = BoxContainer.ALIGNMENT_CENTER
+	fila.add_theme_constant_override("separation", 24)
+	fila.custom_minimum_size = Vector2(colonna.size.x, 120)
+	var meno := _pulsante_finestra("−", posto > 0, func() -> void: _sposta_numero(-1))
+	meno.custom_minimum_size = Vector2(64, 64)
+	meno.add_theme_font_size_override("font_size", 30)
+	fila.add_child(meno)
+	var cifra := _testo(str(valore), 56, TESTO)
+	cifra.custom_minimum_size = Vector2(140, 80)
+	cifra.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cifra.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	fila.add_child(cifra)
+	var piu := _pulsante_finestra("+", posto < numeri.size() - 1, func() -> void: _sposta_numero(1))
+	piu.custom_minimum_size = Vector2(64, 64)
+	piu.add_theme_font_size_override("font_size", 30)
+	fila.add_child(piu)
+	colonna.add_child(fila)
+	var limiti := _testo("da %s a %s" % [_parola(opzioni[numeri[0]].get("testo")), _parola(opzioni[numeri[-1]].get("testo"))],
+			13, TESTO_SPENTO)
+	limiti.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	limiti.custom_minimum_size = Vector2(colonna.size.x, 0)
+	colonna.add_child(limiti)
+	var pulsanti := HBoxContainer.new()
+	pulsanti.alignment = BoxContainer.ALIGNMENT_END
+	pulsanti.add_theme_constant_override("separation", 12)
+	pulsanti.custom_minimum_size = Vector2(colonna.size.x, 0)
+	if int(r.get("min", 1)) == 0:
+		# «Uno o nessuno» di Forge: senza numero la magia o l'abilità si annulla
+		var annulla := _pulsante_finestra("Annulla", true, func() -> void: _rispondi([]))
+		annulla.add_theme_stylebox_override("normal", _stile_secondario())
+		annulla.add_theme_stylebox_override("hover", _stile_secondario())
+		annulla.add_theme_color_override("font_color", TESTO)
+		pulsanti.add_child(annulla)
+	pulsanti.add_child(_pulsante_finestra("Conferma · %d" % valore, true, func() -> void: _rispondi(_scelte_richiesta.duplicate())))
+	colonna.add_child(pulsanti)
+
+
+func _sposta_numero(passo: int) -> void:
+	var numeri := _numeri_opzioni(stato.richiesta.get("opzioni", []))
+	var posto := clampi(numeri.find(int(_scelte_richiesta[0])) + passo, 0, numeri.size() - 1)
+	_scelte_richiesta = [numeri[posto]]
+	_da_ridisegnare = true
+
+
+func _stile_secondario() -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0, 0, 0, 0.25)
+	st.border_color = TESTO_SPENTO
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(22)
+	return st
+
+
+## Carte (o giocatori) in una griglia che scorre; con più di 12 carte si cercano per nome.
+func _contenuto_carte(r: Dictionary, colonna: VBoxContainer, solo_vedere: bool) -> void:
+	var opzioni: Array = r.get("opzioni", [])
+	var massimo := int(r.get("max", 1))
+	if opzioni.size() > 12:
+		var cerca := LineEdit.new()
+		cerca.placeholder_text = "Cerca per nome…"
+		cerca.text = _filtro_richiesta
+		cerca.custom_minimum_size = Vector2(320, 34)
+		cerca.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		colonna.add_child(cerca)
+		cerca.text_changed.connect(func(t: String) -> void:
+			_filtro_richiesta = t
+			_filtra_carte())
+		if _cerca_attiva:
+			cerca.grab_focus.call_deferred()
+			cerca.caret_column = cerca.text.length()
+		cerca.focus_entered.connect(func() -> void: _cerca_attiva = true)
+		cerca.focus_exited.connect(func() -> void: _cerca_attiva = false)
 	var scorri := ScrollContainer.new()
-	scorri.custom_minimum_size = Vector2(520, 250)
+	scorri.custom_minimum_size = Vector2(colonna.size.x, 318)
+	scorri.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	colonna.add_child(scorri)
+	_griglia_richiesta = GridContainer.new()
+	_griglia_richiesta.columns = 6
+	_griglia_richiesta.add_theme_constant_override("h_separation", 10)
+	_griglia_richiesta.add_theme_constant_override("v_separation", 10)
+	scorri.add_child(_griglia_richiesta)
+	for i in opzioni.size():
+		_griglia_richiesta.add_child(_cella_carta(opzioni[i], i, i in _scelte_richiesta, not solo_vedere, massimo))
+	_filtra_carte()
+	if opzioni.size() > 12:
+		colonna.add_child(_testo("%d carte: scorri per vederle tutte." % opzioni.size(), 12, TESTO_SPENTO))
+
+
+## Una carta della finestra: con l'illustrazione, contorno verde e ✓ se scelta, ingrandita al passaggio del mouse.
+func _cella_carta(opzione: Dictionary, i: int, scelta: bool, cliccabile: bool, massimo: int = 1) -> Control:
+	var cella := Control.new()
+	cella.custom_minimum_size = Vector2(106, 144)
+	cella.set_meta("indice", i)
+	var rif: Dictionary = opzione.get("rif", {})
+	var id := int(rif.get("id", -1))
+	var vista: Control
+	if String(rif.get("rif", "")) == "giocatore":
+		vista = _tessera_giocatore(id)
+		cella.set_meta("nome", _parola(stato.giocatore(id).get("Name")))
+	else:
+		var s := stato.stato_carta(id)
+		vista = CartaVista.dorso(CartaVista.GRANDE) if s.is_empty() else CartaVista.fronte(s, false, CartaVista.GRANDE)
+		cella.set_meta("nome", _parola(s.get("Name"), _parola(opzione.get("testo"))))
+		if not s.is_empty():
+			cella.mouse_entered.connect(_mostra_dettaglio.bind(id))
+			cella.mouse_exited.connect(_nascondi_dettaglio)
+	vista.position = Vector2(5, 5)
+	vista.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cella.add_child(vista)
+	if scelta:
+		var bordo := Panel.new()
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color.TRANSPARENT
+		st.border_color = VERDE_SCELTA
+		st.set_border_width_all(4)
+		st.set_corner_radius_all(9)
+		bordo.add_theme_stylebox_override("panel", st)
+		bordo.position = Vector2(2, 2)
+		bordo.size = CartaVista.GRANDE + Vector2(6, 6)
+		bordo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cella.add_child(bordo)
+		var segno := _testo("✓", 18, Color("#1b1b1f"))
+		var ss := StyleBoxFlat.new()
+		ss.bg_color = VERDE_SCELTA
+		ss.set_corner_radius_all(12)
+		segno.add_theme_stylebox_override("normal", ss)
+		segno.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		segno.position = Vector2(76, 104)
+		segno.size = Vector2(24, 24)
+		cella.add_child(segno)
+	if cliccabile:
+		cella.mouse_filter = Control.MOUSE_FILTER_STOP
+		cella.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		cella.gui_input.connect(_su_clic.bind(_scegli_opzione.bind(i, false, massimo)))
+	else:
+		cella.mouse_filter = Control.MOUSE_FILTER_PASS
+	return cella
+
+
+func _tessera_giocatore(id: int) -> Control:
+	var p := Panel.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color("#7a3b3b") if id == stato.io() else Color("#3b4a7a")
+	st.border_color = Color("#c9cfdd")
+	st.set_border_width_all(3)
+	st.set_corner_radius_all(10)
+	p.add_theme_stylebox_override("panel", st)
+	p.size = CartaVista.GRANDE
+	var nome := _testo(_parola(stato.giocatore(id).get("Name"), "Giocatore"), 15, TESTO)
+	nome.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nome.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	nome.size = CartaVista.GRANDE
+	p.add_child(nome)
+	return p
+
+
+## Mostra solo le carte il cui nome contiene il testo cercato (senza ridisegnare: la ricerca resta attiva).
+func _filtra_carte() -> void:
+	if _griglia_richiesta == null or not is_instance_valid(_griglia_richiesta):
+		return
+	var cerca := _filtro_richiesta.strip_edges().to_lower()
+	for cella in _griglia_richiesta.get_children():
+		(cella as Control).visible = cerca == "" or String(cella.get_meta("nome", "")).to_lower().contains(cerca)
+
+
+## Testi lunghi (modalità di una carta, voci di Forge): riquadri grandi con il testo intero.
+func _contenuto_testi(opzioni: Array, colonna: VBoxContainer, massimo: int) -> void:
+	var scorri := ScrollContainer.new()
+	scorri.custom_minimum_size = Vector2(colonna.size.x, 340)
 	scorri.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	colonna.add_child(scorri)
 	var elenco := VBoxContainer.new()
-	elenco.custom_minimum_size = Vector2(500, 0)
-	elenco.add_theme_constant_override("separation", 6)
+	elenco.add_theme_constant_override("separation", 8)
 	scorri.add_child(elenco)
-	var opzioni: Array = r.get("opzioni", [])
-	var subito := minimo == 1 and massimo == 1 # una sola scelta obbligata: il clic risponde
 	for i in opzioni.size():
-		var scelta := _scelte_richiesta.has(i)
-		var b := Button.new()
-		b.text = ("✓ " if scelta and not subito else "") + _parola(opzioni[i].get("testo"), "?")
-		b.custom_minimum_size = Vector2(500, 36)
-		b.focus_mode = Control.FOCUS_NONE
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var st := StyleBoxFlat.new()
-		st.bg_color = Color("#2d4a39") if scelta else Color("#1d3127")
-		st.border_color = ACCENTO if scelta else Color("#3c5a49")
-		st.set_border_width_all(2)
-		st.set_corner_radius_all(8)
-		st.content_margin_left = 12
-		b.add_theme_stylebox_override("normal", st)
-		var sopra := st.duplicate()
-		sopra.bg_color = st.bg_color.lightened(0.12)
-		b.add_theme_stylebox_override("hover", sopra)
-		b.add_theme_stylebox_override("pressed", sopra)
-		b.add_theme_color_override("font_color", TESTO)
-		b.pressed.connect(_scegli_opzione.bind(i, subito, massimo))
-		elenco.add_child(b)
-	if not subito:
-		var conferma := _pulsante_finestra("Conferma", _scelte_richiesta.size() >= minimo and _scelte_richiesta.size() <= massimo,
-				func() -> void: _rispondi(_scelte_richiesta.duplicate()))
-		colonna.add_child(conferma)
+		elenco.add_child(_tessera(_parola(opzioni[i].get("testo"), "?"), i in _scelte_richiesta, colonna.size.x - 16,
+				_scegli_opzione.bind(i, false, massimo)))
+
+
+## Riquadro con un testo che va a capo: verde con ✓ se scelto.
+func _tessera(testo: String, scelta: bool, larghezza: float, azione: Callable) -> Button:
+	var b := Button.new()
+	b.text = ("✓  " if scelta else "") + testo
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.custom_minimum_size = Vector2(larghezza, 48)
+	b.focus_mode = Control.FOCUS_NONE
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_font_size_override("font_size", 15)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color("#2d4a39") if scelta else Color("#1d3127")
+	st.border_color = VERDE_SCELTA if scelta else Color("#3c5a49")
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(10)
+	st.content_margin_left = 14
+	st.content_margin_right = 14
+	st.content_margin_top = 10
+	st.content_margin_bottom = 10
+	b.add_theme_stylebox_override("normal", st)
+	var sopra := st.duplicate()
+	sopra.bg_color = st.bg_color.lightened(0.12)
+	b.add_theme_stylebox_override("hover", sopra)
+	b.add_theme_stylebox_override("pressed", sopra)
+	b.add_theme_color_override("font_color", TESTO)
+	b.add_theme_color_override("font_hover_color", TESTO)
+	b.pressed.connect(azione)
+	return b
 
 
 func _scegli_opzione(i: int, subito: bool, massimo: int) -> void:
@@ -2227,21 +2487,89 @@ func _verifica_finestre() -> Array:
 	if _danni != [3, 1, 0]:
 		errori.append("divisione del danno non aggiornata: %s" % str(_danni))
 
-	stato.richiesta = {"tipo": "richiesta", "richiesta": -11, "testo": "Prova", "titolo": "", "carta": carte[0],
+	# Testi lunghi (modalità): due da scegliere su tre, poi Conferma
+	stato.richiesta = {"tipo": "richiesta", "richiesta": -11, "metodo": "getChoices", "testo": "Scegli due modalità",
+		"titolo": "", "carta": carte[0],
 		"opzioni": [{"testo": "uno"}, {"testo": "due"}, {"testo": "tre"}], "min": 1, "max": 2, "predefinite": [0]}
-	_ridisegna()
-	_finestra_richiesta()
-	if _conta_pulsanti("Conferma") != 1 or _conta_pulsanti("✓ uno") != 1 or _conta_pulsanti("tre") != 1:
-		errori.append("riquadro della scelta incompleto: Conferma %d, «✓ uno» %d, «tre» %d" % [
-			_conta_pulsanti("Conferma"), _conta_pulsanti("✓ uno"), _conta_pulsanti("tre")])
+	_finestra_prova()
+	if _forma_vista != "testi" or _conta_pulsanti("Conferma · 1 (da 1 a 2)") != 1 or _conta_pulsanti("✓  uno") != 1 \
+			or _conta_pulsanti("tre") != 1:
+		errori.append("riquadro delle modalità incompleto: forma %s, Conferma %d, «✓  uno» %d, «tre» %d" % [_forma_vista,
+			_conta_pulsanti("Conferma · 1 (da 1 a 2)"), _conta_pulsanti("✓  uno"), _conta_pulsanti("tre")])
 	_scegli_opzione(2, false, 2)
 	if _cartella_foto != "":
-		_ridisegna()
-		_finestra_richiesta()
-		_da_ridisegnare = false
+		_finestra_prova()
 		await _scatta("riquadro-scelta.png")
 	if _scelte_richiesta != [0, 2]:
 		errori.append("scelta multipla non aggiornata: %s" % str(_scelte_richiesta))
+
+	# Carte (cercare nel grimorio): 14 carte vere, la ricerca per nome nasconde le altre senza ridisegnare
+	var opzioni: Array = []
+	for i in 14:
+		opzioni.append({"testo": "carta", "rif": {"rif": "carta", "id": carte[i % carte.size()]}})
+	stato.richiesta = {"tipo": "richiesta", "richiesta": -12, "metodo": "getChoices", "testo": "Cerca una carta",
+		"titolo": "", "carta": null, "opzioni": opzioni, "min": 1, "max": 1, "predefinite": []}
+	_finestra_prova()
+	if _forma_vista != "carte" or _griglia_richiesta.get_child_count() != 14 or _conta_pulsanti("Conferma · 0 di 1") != 1:
+		errori.append("riquadro delle carte incompleto: forma %s, celle %d" % [_forma_vista, _griglia_richiesta.get_child_count()])
+	_scegli_opzione(3, false, 1)
+	_finestra_prova()
+	if _scelte_richiesta != [3] or _conta_pulsanti("Conferma · 1 di 1") != 1:
+		errori.append("scelta della carta non aggiornata: %s" % str(_scelte_richiesta))
+	var nome := String(_griglia_richiesta.get_child(0).get_meta("nome"))
+	_filtro_richiesta = nome.left(4)
+	_filtra_carte()
+	var visibili := 0
+	for cella in _griglia_richiesta.get_children():
+		if (cella as Control).visible:
+			visibili += 1
+			if not String(cella.get_meta("nome")).to_lower().contains(nome.left(4).to_lower()):
+				errori.append("ricerca «%s»: resta visibile «%s»" % [nome.left(4), cella.get_meta("nome")])
+	if visibili == 0:
+		errori.append("ricerca «%s»: nessuna carta visibile" % nome.left(4))
+	_filtro_richiesta = ""
+	_filtra_carte()
+	if _cartella_foto != "":
+		await _scatta("riquadro-carte.png")
+
+	# Numero (quanto vale X): da 0 a 5 più «Altro numero», − e + spostano il valore
+	var numeri: Array = []
+	for i in 6:
+		numeri.append({"testo": str(i)})
+	numeri.append({"testo": "Altro numero…"})
+	stato.richiesta = {"tipo": "richiesta", "richiesta": -13, "metodo": "getChoices", "testo": "Quanto vale X?",
+		"titolo": "", "carta": carte[0], "opzioni": numeri, "min": 0, "max": 1, "predefinite": []}
+	_finestra_prova()
+	for passo in [1, 1, -1, 1, 1]:
+		_sposta_numero(passo)
+	_finestra_prova()
+	if _forma_vista != "numero" or _scelte_richiesta != [3] or _conta_pulsanti("Conferma · 3") != 1 \
+			or _conta_pulsanti("Annulla") != 1:
+		errori.append("riquadro del numero sbagliato: forma %s, scelta %s" % [_forma_vista, str(_scelte_richiesta)])
+	for k in 10:
+		_sposta_numero(1)
+	if _scelte_richiesta != [5]:
+		errori.append("il numero supera il massimo o tocca «Altro numero»: %s" % str(_scelte_richiesta))
+	if _cartella_foto != "":
+		_finestra_prova()
+		await _scatta("riquadro-numero.png")
+
+	# Carte rivelate: niente da scegliere, solo «Ho visto»
+	stato.richiesta = {"tipo": "richiesta", "richiesta": -14, "metodo": "getChoices", "testo": "L'IA rivela",
+		"titolo": "", "carta": null, "opzioni": opzioni.slice(0, 3), "min": 0, "max": 0, "predefinite": []}
+	_finestra_prova()
+	if _forma_vista != "rivela" or _conta_pulsanti("Ho visto") != 1 or _griglia_richiesta.get_child_count() != 3:
+		errori.append("riquadro delle carte rivelate incompleto: forma %s" % _forma_vista)
+	if _cartella_foto != "":
+		await _scatta("riquadro-rivela.png")
+
+	# Domanda sì/no: un clic risponde subito
+	stato.richiesta = {"tipo": "richiesta", "richiesta": -15, "metodo": "confirm", "testo": "Vuoi pagare?",
+		"titolo": "", "carta": carte[0], "opzioni": [{"testo": "Sì"}, {"testo": "No"}], "min": 1, "max": 1,
+		"predefinite": [0], "coinvolte": [carte[1]]}
+	_finestra_prova()
+	if _forma_vista != "domanda" or _conta_pulsanti("✓  Sì") != 1 or _conta_pulsanti("No") != 1:
+		errori.append("riquadro della domanda incompleto: forma %s" % _forma_vista)
 	stato.richiesta = {}
 	_ridisegna()
 	return errori
@@ -2300,6 +2628,13 @@ func _verifica_commander() -> Array:
 	elif _tassa_vista < 2:
 		errori.append("comandante lanciato ma la tassa mostrata non è mai salita (massimo %d)" % _tassa_vista)
 	return errori
+
+
+## Prova: il tavolo e sopra la finestra della richiesta inventata (a partita finita non si disegna da sola).
+func _finestra_prova() -> void:
+	_ridisegna()
+	_finestra_richiesta()
+	_da_ridisegnare = false
 
 
 func _conta_pulsanti(testo: String, nodo: Node = null) -> int:
