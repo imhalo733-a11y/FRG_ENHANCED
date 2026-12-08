@@ -102,7 +102,7 @@ Con `-Dfrg.registro=partita.jsonl` sul client di prova, ogni messaggio ricevuto 
 
 ## Limiti noti (da affrontare nelle fasi successive)
 
-- **Richieste della Fase 5.** Ordinare carte (`order`, `manipulateCardList`), dividere una quantità tra bersagli (`assignGenericAmount`), scrivere un testo: il ponte le segnala (`richiestaNonGestita`) e dà a Forge la scelta predefinita.
+- **Richieste a cui risponde ancora Forge** (Issue #36, Fase 6): dividere una quantità tra più bersagli (`assignGenericAmount`, oggi tutto sul primo), scegliere e ordinare un sottoinsieme (`order` con oggetti che restano fuori: sfiancare, arruolare), scrivere un testo libero (`showInputDialog` senza voci), `manipulateCardList` (solo con un'impostazione di Forge che il ponte non usa). Il ponte le segnala (`richiestaNonGestita`) e dà a Forge la scelta predefinita; la prova del client fallisce se ne arriva una.
 - **Visibilità con giocatori veri.** Con un giocatore umano si usa la regola di Forge (`canBeShownToAny`): verificata in Fase 4 su mano e grimori; rivelazioni e carte guardate restano da verificare in Fase 5.
 - **Una partita per avvio.** Finita la partita, o chiuso il client, il ponte si chiude.
 - **Carte a faccia in giù in campo** (morph, manifestazione): coperte per intero; i dati pubblici di queste carte (forza 2/2) andranno aggiunti.

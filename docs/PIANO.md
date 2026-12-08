@@ -118,7 +118,8 @@ Ogni fase ha un criterio di riuscita verificabile. Non si passa alla successiva 
    - *Chiusa il 07/12/2026:* protocollo v1 e partita Umano contro IA dal client; partita intera giocata dal responsabile sul suo PC Windows.
 5. **Interazioni complete.** Bersagli, scelte modali, pila, trigger multipli, scelte di carte, mulligan. Schermata minima «Nuova partita» per scegliere il mazzo (Issue #21, parte 1), necessaria al criterio di riuscita.
    - *Riuscita:* un mazzo Commander precostruito si gioca senza mai dover tornare al client Swing.
-6. **Commander a 4.** Il layout passa a quattro giocatori, come previsto dal design.
+   - *Chiusa il 08/12/2026:* zona di comando, pila, bersagli, finestre di scelta, ordine dei trigger, mano iniziale e schermata «Nuova partita» (0.4.0-alpha.1…alpha.8); il responsabile ha giocato sul suo PC una partita Commander intera, scelta da «Nuova partita», fino alla fine. Tre richieste rare a cui risponde ancora Forge (dividere una quantità tra bersagli, sottoinsieme ordinato, testo libero) passano alla Fase 6 (Issue #36), per scelta del responsabile.
+6. **Commander a 4.** Il layout passa a quattro giocatori, come previsto dal design. Si comincia dalle tre richieste rimaste dalla Fase 5 (Issue #36), con finestre pensate per il tavolo a 4.
    - *Riuscita:* partita Commander a 4 contro tre IA, leggibile senza aiuti.
 7. **Rifinitura.** Animazioni, effetti, suoni, schermate fuori dalla partita (menu iniziale, Issue #21 parte 2; veste grafica dell'editor di mazzi di Forge, Issue #22), installer.
 8. **Online.** Gioco in rete tra amici.
