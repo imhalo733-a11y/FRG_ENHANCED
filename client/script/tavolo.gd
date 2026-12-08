@@ -904,18 +904,20 @@ func _frecce() -> void:
 
 
 ## Prova: dichiari un attaccante, lo togli e lo rimetti: il suono dell'attacco parte due volte.
+## Le frecce vere del tavolo (la partita può finire durante un combattimento) restano intatte e
+## ogni suono si conta subito dopo la sua freccia, così i ridisegni nel frattempo non contano.
 func _verifica_attacco_ripetuto() -> Array:
-	var prima := int(_suoni.conteggio["attacco"])
 	var f := Frecce.new()
+	var volte := 0
 	for giro in 2:
-		_frecce_disegnate.clear()
+		var prima := int(_suoni.conteggio["attacco"])
 		_aggiungi_freccia(f, "a-prova", Vector2.ZERO, Vector2(100, 0), "attacco", 0.0)
+		volte += int(_suoni.conteggio["attacco"]) - prima
+		# L'attaccante viene tolto: la sua freccia non è più disegnata e va dimenticata
+		_frecce_disegnate.erase("a-prova")
 		_dimentica_frecce_tolte()
 		await get_tree().create_timer(0.3).timeout
-		_frecce_disegnate.clear()
-		_dimentica_frecce_tolte()
 	f.free()
-	var volte := int(_suoni.conteggio["attacco"]) - prima
 	return [] if volte == 2 else ["attaccante tolto e rimesso: suono dell'attacco %d volte invece di 2" % volte]
 
 
