@@ -30,7 +30,9 @@ Il progetto riguarda solo l'interfaccia. Tutto ciò che è regole di gioco resta
 | Dentro | Fuori (per ora) | Fuori (sempre) |
 | --- | --- | --- |
 | Partita contro l'IA, offline | Gioco online tra amici (ultima fase) | Modifiche al motore di regole |
-| Layout pensato per 4 giocatori (Commander) | Deck editor completo | Scrittura degli script delle carte |
+| Layout pensato per 4 giocatori (Commander) | Deck editor con funzioni nuove, diverse da quelle di Forge | Scrittura degli script delle carte |
+| Veste grafica nuova dell'editor di mazzi di Forge, con le sue funzioni (Fase 7, Issue #22) | | |
+| Menu iniziale e schermata «Nuova partita» (Issue #21) | | |
 | Primo prototipo 1 contro 1 | Modalità Adventure, Quest, Draft | Vendita, pubblicità, donazioni |
 | Ponte Java tra Forge e il client | Installer con Java incluso | Grafica, suoni o layout copiati da prodotti commerciali |
 | Client Godot per Windows | Altri sistemi operativi | |
@@ -46,7 +48,7 @@ Ogni riga è chiusa. Si riapre solo con un motivo nuovo, scritto qui.
 | Motore grafico | Godot 4, linguaggio GDScript | Nato per giochi 2D/3D animati, open source, sintassi vicina a Python, importa modelli da Blender | Python (pygame, Panda3D): troppo debole per la grafica voluta |
 | Collegamento al motore | Ponte Java che usa `ProtocolGuiGame` di Forge con un proprio `IRemote` e parla JSON via WebSocket (deciso con la Fase 1, `docs/IGUIGAME.md`) | Forge trasforma già ogni chiamata di `IGuiGame` in messaggi e aggiornamenti incrementali; il ponte deve solo trasportarli | Implementare a mano i 93 metodi di `IGuiGame`; modificare la UI Swing |
 | Codice di Forge | Mai modificato; collegato come submodule Git in `forge/` | Gli aggiornamenti (carte, espansioni, regole) entrano senza conflitti | Copia staccata e modificata: resta indietro in pochi mesi |
-| Repository | `imhalo733-a11y/FRG_ENHANCED`, nuovo e indipendente, privato | Progetto separato; un'eventuale collaborazione con Forge si valuta dopo | Fork del repo Card-Forge |
+| Repository | `imhalo733-a11y/FRG_ENHANCED`, nuovo e indipendente; pubblico dal 07/12/2026 (prima privato: i minuti gratuiti di GitHub Actions erano finiti) | Progetto separato; un'eventuale collaborazione con Forge si valuta dopo | Fork del repo Card-Forge |
 | Formato di riferimento | Commander a 4 giocatori per il design del layout | È il formato giocato dal responsabile; un layout a 4 si riduce a 2, il contrario si rompe | Partire dal layout 1 contro 1 |
 | Primo prototipo | 1 contro 1 contro l'IA | Bug trovati in minuti invece che in ore di partita | Prototipo subito a 4 giocatori |
 | Ordine di lavoro | Prima il ponte (parte invisibile), poi il client | Senza ponte il client non gioca; il ponte ha un criterio di riuscita oggettivo | Grafica su dati finti per prima |
@@ -55,6 +57,7 @@ Ogni riga è chiusa. Si riapre solo con un motivo nuovo, scritto qui.
 | Grafica (6/12/2026) | Prima le fasi difficili (4, 5, 6), poi illustrazioni e rifinitura (Fase 7) | Se l'interazione non regge, una bella grafica non serve; il rischio tecnico si scopre presto | Illustrazioni delle carte prima della Fase 4 |
 | Leggibilità (6/12/2026) | Frecce di combattimento e animazioni di gioco prima della Fase 5, con mockup da approvare | Con pila, trigger e 4 giocatori un tavolo che non mostra chi fa cosa diventa illeggibile | Rimandare tutto alla Fase 7 |
 | Piano grafico (7/12/2026) | Prima della Fase 5: leggibilità (Issue #13), poi illustrazioni delle carte da Scryfall e circa 6 suoni liberi dei gesti. Rifinitura, musica ed eventuali artisti alla Fase 7. Criterio: chi gioca ad Arena guarda due minuti di partita e capisce ogni azione senza leggere | Illustrazioni e movimenti servono anche alle Fasi 5 e 6; la rifinitura cambierebbe di nuovo con il tavolo a 4 | Tutta la grafica subito; obiettivo «bello come Arena» |
+| Editor di mazzi (8/12/2026) | Solo la veste grafica nuova dell'editor di Forge, in Godot sopra la logica dei mazzi di Forge esposta dal ponte, alla Fase 7 insieme al menu iniziale (Issue #21 e #22) | Le funzioni di Forge bastano; Swing non si ridipinge da Godot, quindi è comunque un'interfaccia da costruire, grande quanto una fase, che non serve per giocare | Editor nuovo con funzioni proprie; farlo subito dopo la Fase 5 |
 | Licenza | GPL-3.0 per tutto il repository, come Forge | Volontà del responsabile di restare in linea con i creatori; il ponte vive dentro Forge e deve esserlo | Licenza proprietaria come Cardalyst |
 
 ## 4. Architettura
@@ -113,11 +116,11 @@ Ogni fase ha un criterio di riuscita verificabile. Non si passa alla successiva 
 4. **Interazioni base.** Umano contro IA, 1 contro 1: giocare una terra, lanciare una magia, pagare il mana, attaccare, bloccare, passare il turno.
    - *Riuscita:* una partita con due mazzi semplici si gioca dall'inizio alla fine solo dal client Godot.
    - *Chiusa il 07/12/2026:* protocollo v1 e partita Umano contro IA dal client; partita intera giocata dal responsabile sul suo PC Windows.
-5. **Interazioni complete.** Bersagli, scelte modali, pila, trigger multipli, scelte di carte, mulligan.
+5. **Interazioni complete.** Bersagli, scelte modali, pila, trigger multipli, scelte di carte, mulligan. Schermata minima «Nuova partita» per scegliere il mazzo (Issue #21, parte 1), necessaria al criterio di riuscita.
    - *Riuscita:* un mazzo Commander precostruito si gioca senza mai dover tornare al client Swing.
 6. **Commander a 4.** Il layout passa a quattro giocatori, come previsto dal design.
    - *Riuscita:* partita Commander a 4 contro tre IA, leggibile senza aiuti.
-7. **Rifinitura.** Animazioni, effetti, suoni, schermate fuori dalla partita, installer.
+7. **Rifinitura.** Animazioni, effetti, suoni, schermate fuori dalla partita (menu iniziale, Issue #21 parte 2; veste grafica dell'editor di mazzi di Forge, Issue #22), installer.
 8. **Online.** Gioco in rete tra amici.
 
 ## 7. Principi di design dell'interfaccia
