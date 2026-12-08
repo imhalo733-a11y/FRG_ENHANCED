@@ -54,12 +54,11 @@ Con CI rossa, assente o non leggibile **non si esegue mai il merge**. Un nuovo a
 
 ## CI `Verifica`
 
-Workflow `.github/workflows/verifica.yml`, su Linux (i minuti Linux costano la metà di quelli Windows sul piano gratuito). A ogni PR e a ogni push su `main`:
+Workflow `.github/workflows/verifica.yml`, su Linux. Il job `Verifica` parte a ogni PR, a ogni push su `main` e ad avvio manuale, ma fa cose diverse per non sprecare minuti:
 
-1. checkout con submodule;
-2. JDK 17 Temurin con cache delle dipendenze Maven;
-3. compilazione dei moduli di Forge usati dal ponte;
-4. compilazione del ponte e partita IA contro IA automatica (`PonteTest`);
-5. di nuovo il controllo che `forge/` non abbia modifiche.
+- **PR che toccano codice, protocollo, CI o Forge** (prova completa): checkout con submodule; JDK 17; ripristino della cache Maven, che contiene anche i moduli di Forge già compilati per quel commit del submodule (la compilazione di Forge si rifà solo se il commit cambia); compilazione del ponte e partita IA contro IA (`PonteTest`); Godot (anche lui in cache); controllo degli script del client; partita spettatore; partita Umano contro IA col pilota automatico; foto del tavolo solo se la PR cambia `client/`; di nuovo il controllo che `forge/` non abbia modifiche.
+- **PR che toccano solo** `docs/`, file `.md`, `LICENSE`, file `.bat` (che la CI non può provare) o i modelli di Issue e PR: il job controlla `forge/` e finisce verde in pochi secondi. Vale comunque come `Verifica` verde per la regola di merge.
+- **Push su `main`**: nessuna prova (le ha già fatte la PR); il job prepara solo le cache (Forge compilato, dipendenze Maven, Godot), perché le cache create su una branch di PR non sono visibili alle altre PR, quelle di `main` sì.
+- **Avvio manuale** (`workflow_dispatch`): prova completa con le foto.
 
-Le esecuzioni superate da un nuovo push sulla stessa branch vengono annullate, per non sprecare minuti.
+Le esecuzioni di una PR superate da un nuovo push sulla stessa PR vengono annullate; su `main` no, per non interrompere il salvataggio delle cache.
