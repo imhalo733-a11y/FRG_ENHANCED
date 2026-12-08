@@ -188,10 +188,12 @@ static func dettaglio(stato: Dictionary) -> Control:
 	tipo.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	p.add_child(tipo)
 	var testo := _etichetta(_testo_di(stato.get("OracleText")), 11, false)
-	testo.position = Vector2(10, y + 20)
-	testo.size = Vector2(DETTAGLIO.x - 20, DETTAGLIO.y - y - 20 - 44)
+	# A capo prima della misura: altrimenti l'etichetta si allarga alla riga intera ed esce dalla carta
 	testo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	testo.clip_text = true
+	testo.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	testo.position = Vector2(10, y + 20)
+	testo.size = Vector2(DETTAGLIO.x - 20, DETTAGLIO.y - y - 20 - 44)
 	p.add_child(testo)
 	if stato.get("Power") != null and stato.get("Toughness") != null and not terra:
 		_forza(p, stato, Vector2(DETTAGLIO.x - 58, DETTAGLIO.y - 46), 15)

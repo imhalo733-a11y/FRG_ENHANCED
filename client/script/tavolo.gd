@@ -8,6 +8,7 @@
 ##   --prova                           modalità di prova automatica: a fine partita controlla lo stato ed esce;
 ##                                     se il client controlla un giocatore, gioca il pilota automatico
 ##   --animazioni=normali|veloci|spente  velocità delle animazioni per questa partita (non viene salvata)
+##   --prova-mazzi=semplici|MAZZO;MAZZO_IA  con --prova: cosa sceglie il pilota nella schermata «Nuova partita»
 extends Control
 
 const FASI := {
@@ -59,6 +60,11 @@ var _prova := false
 var _tempo_prova := 0.0
 ## Con --foto=cartella salva due immagini del tavolo (a metà e a fine partita), per la revisione grafica
 var _cartella_foto := ""
+## Schermata «Nuova partita» (Fase 5, Issue #21 parte 1): c'è finché la partita non parte
+var _nuova_partita: NuovaPartita = null
+var _prova_mazzi := ""
+var _menu_visto := false
+var _errori_menu: Array = []
 var _foto_meta_fatta := false
 ## Per ogni carta mostrata come mucchio, quante carte uguali rappresenta
 var _quante: Dictionary = {}
@@ -179,6 +185,8 @@ func _ready() -> void:
 			Movimenti.scelta = a.trim_prefix("--animazioni=")
 		elif a == "--illustrazioni=spente":
 			Illustrazioni.attive = false
+		elif a.begins_with("--prova-mazzi="):
+			_prova_mazzi = a.trim_prefix("--prova-mazzi=")
 		elif a.begins_with("--priorita="):
 			priorita_automatica = a.trim_prefix("--priorita=") != "completa"
 	# Nelle prove della CI niente download, salvo per le foto della revisione grafica
@@ -306,6 +314,15 @@ func _process(delta: float) -> void:
 
 func _su_messaggio(m: Dictionary) -> void:
 	stato.applica(m)
+	if String(m.get("tipo", "")) == "mazzi":
+		_apri_nuova_partita(m.get("dati", {}))
+		return
+	if _nuova_partita != null:
+		if stato.giocatori().size() >= 2:
+			_nuova_partita.queue_free()
+			_nuova_partita = null
+		elif String(m.get("tipo", "")) == "messaggio":
+			_nuova_partita.avvisa(_parola(m.get("dati", {}).get("testo")))
 	# Appena la partita c'è e il client gioca, il ponte riceve la scelta sulla priorità
 	if not _priorita_inviata and not stato.miei.is_empty() and stato.giocatori().size() >= 2:
 		_invia_priorita()
@@ -2986,6 +3003,12 @@ func _concludi_prova() -> void:
 		errori.append_array(_verifica_commander())
 		errori.append_array(await _verifica_mira())
 		errori.append_array(await _verifica_mano_iniziale())
+		if _prova_mazzi != "":
+			if not _menu_visto:
+				errori.append("la schermata «Nuova partita» non è mai comparsa")
+			elif stato.e_commander() != (_prova_mazzi != "semplici"):
+				errori.append("partita Commander %s, ma nella schermata il pilota ha scelto «%s»" % [stato.e_commander(), _prova_mazzi])
+		errori.append_array(_errori_menu)
 		for e in _segni_sbagliati.values():
 			errori.append(e)
 		if int(_pilota.conteggi["selezioni"]) > 0 and _scelte_tavolo_disegnate == 0:
@@ -3022,3 +3045,68 @@ func _concludi_prova() -> void:
 		for e in errori.slice(0, 20):
 			print("  - " + str(e))
 		get_tree().quit(1)
+
+
+# ---------------------------------------------------------------- schermata «Nuova partita»
+
+func _apri_nuova_partita(dati: Dictionary) -> void:
+	if _nuova_partita != null:
+		_nuova_partita.queue_free()
+	_menu_visto = true
+	_nuova_partita = NuovaPartita.new()
+	_nuova_partita.illustrazioni = illustrazioni
+	_nuova_partita.ricorda = not _prova
+	_nuova_partita.scelta.connect(func(d: Dictionary) -> void:
+		if not _connessione.invia("nuovaPartita", d):
+			_nuova_partita.avvisa("Ponte non collegato: riavvia con GIOCA.bat"))
+	add_child(_nuova_partita)
+	_nuova_partita.carica(dati)
+	if _prova:
+		_prova_nuova_partita()
+
+
+## Pilota della prova nella schermata: ricerca, filtro dei colori, poi la scelta di --prova-mazzi.
+func _prova_nuova_partita() -> void:
+	var np := _nuova_partita
+	await get_tree().create_timer(0.3).timeout
+	var arm := "Arm for Battle [CMR] [2020]"
+	var tutti := np.nomi_visibili().size()
+	if tutti < 100:
+		_errori_menu.append("schermata «Nuova partita»: solo %d mazzi nell'elenco" % tutti)
+	np.cerca("arm for")
+	if not arm in np.nomi_visibili():
+		_errori_menu.append("ricerca «arm for»: manca %s (%s)" % [arm, str(np.nomi_visibili())])
+	np.cerca("wyleth")
+	if np.nomi_visibili() != [arm]:
+		_errori_menu.append("ricerca per comandante «wyleth»: %s" % str(np.nomi_visibili()))
+	np.cerca("")
+	np.scambia_colore("R")
+	np.scambia_colore("W")
+	var rw := np.nomi_visibili().size()
+	if rw == 0 or rw >= tutti or not arm in np.nomi_visibili():
+		_errori_menu.append("filtro dei colori R+W: %d mazzi su %d" % [rw, tutti])
+	np.scambia_colore("R")
+	np.scambia_colore("W")
+	if np.nomi_visibili().size() != tutti:
+		_errori_menu.append("filtro dei colori tolto: %d mazzi su %d" % [np.nomi_visibili().size(), tutti])
+	if _prova_mazzi == "" or _prova_mazzi == "semplici":
+		np.scegli_formato("semplici")
+	else:
+		var nomi := _prova_mazzi.split(";")
+		np.scegli_mazzo(nomi[0])
+		if nomi.size() > 1:
+			np.avversario_a_caso(false)
+			np.scegli_mazzo(nomi[1])
+		if np.mazzo_scelto("tu") != nomi[0] or (nomi.size() > 1 and np.mazzo_scelto("ia") != nomi[1]):
+			_errori_menu.append("scelta dei mazzi: tu «%s», IA «%s»" % [np.mazzo_scelto("tu"), np.mazzo_scelto("ia")])
+	if not np.puo_iniziare():
+		_errori_menu.append("«Inizia la partita» spento dopo la scelta")
+	if _cartella_foto != "":
+		# Le illustrazioni dei comandanti visibili arrivano da Scryfall una alla volta
+		var attesa := 0.0
+		while attesa < 8.0 and (illustrazioni._in_corso != "" or not illustrazioni._coda.is_empty()):
+			await get_tree().create_timer(0.25).timeout
+			attesa += 0.25
+		np._costruisci()
+		await _scatta("nuova-partita.png")
+	np.inizia()

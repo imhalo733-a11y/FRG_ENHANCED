@@ -72,9 +72,14 @@ public final class Ponte {
         }
         final Esito esito = spettatore
                 ? trasmettiPartita(porta, seme, veloce, attesaClient, durataMax)
-                : giocaPartita(porta, seme, attesaClient, durataMax, mazzoUmano, mazzoIa);
+                : partita(porta, seme, false, attesaClient, durataMax, false, mazzoUmano, mazzoIa,
+                        mazzoUmano == null && mazzoIa == null);
         System.out.println("[ponte] Esito: " + esito);
         System.exit(esito.finita() ? 0 : 1);
+    }
+
+    static File forgeDir() {
+        return new File(System.getProperty("frg.forge.dir", "../forge")).getAbsoluteFile();
     }
 
     /** Prepara Forge una volta sola per processo. */
@@ -82,7 +87,7 @@ public final class Ponte {
         if (GuiBase.getInterface() != null) {
             return;
         }
-        final File forgeDir = new File(System.getProperty("frg.forge.dir", "../forge")).getAbsoluteFile();
+        final File forgeDir = forgeDir();
         final File assets = new File(forgeDir, "forge-gui");
         if (!new File(assets, "res").isDirectory()) {
             throw new IllegalStateException("Cartella di Forge non trovata: " + assets
@@ -147,17 +152,22 @@ public final class Ponte {
      */
     public static Esito giocaPartita(final int porta, final long seme, final long attesaClient, final long durataMax,
                                      final String mazzoUmano, final String mazzoIa) throws Exception {
-        return partita(porta, seme, false, attesaClient, durataMax, false, mazzoUmano, mazzoIa);
+        return partita(porta, seme, false, attesaClient, durataMax, false, mazzoUmano, mazzoIa, false);
     }
 
     private static Esito partita(final int porta, final long seme, final boolean veloce, final long attesaClient,
                                  final long durataMax, final boolean spettatore) throws Exception {
-        return partita(porta, seme, veloce, attesaClient, durataMax, spettatore, null, null);
+        return partita(porta, seme, veloce, attesaClient, durataMax, spettatore, null, null, false);
     }
 
+    /**
+     * Con {@code scelta} (Fase 5, Issue #21 parte 1) il ponte non sceglie i mazzi: manda al client l'elenco
+     * («mazzi») e aspetta la sua «nuovaPartita». È quello che succede avviando il ponte senza --mazzo-umano
+     * né --mazzo-ia: il client mostra la schermata «Nuova partita».
+     */
     private static Esito partita(final int porta, final long seme, final boolean veloce, final long attesaClient,
                                  final long durataMax, final boolean spettatore, final String nomeMazzoUmano,
-                                 final String nomeMazzoIa) throws Exception {
+                                 final String nomeMazzoIa, final boolean scelta) throws Exception {
         preparaForge();
         final ServerProtocollo server = new ServerProtocollo(porta);
         server.start();
@@ -170,9 +180,19 @@ public final class Ponte {
                 System.err.println("[ponte] Nessun client collegato entro " + attesaClient + " secondi");
                 return new Esito(false, null, 0, 0, 0);
             }
+            final JsonRemote remote = new JsonRemote(server::invia);
+            String mazzoTu = nomeMazzoUmano;
+            String mazzoAvversario = nomeMazzoIa;
+            if (scelta) {
+                final SceltaMazzi.Scelta s = SceltaMazzi.chiedi(server, remote, forgeDir(), durataMax);
+                if (s == null) {
+                    return new Esito(false, null, 0, 0, 0);
+                }
+                mazzoTu = s.tu();
+                mazzoAvversario = s.ia();
+            }
             MyRandom.setRandom(new Random(seme));
 
-            final JsonRemote remote = new JsonRemote(server::invia);
             final HostedMatch match = new HostedMatch();
             final GuiPonte gui = new GuiPonte(remote, match::getGame);
             SEGNAPOSTO.set(gui);
@@ -190,8 +210,8 @@ public final class Ponte {
                 server.suMessaggio(comandi::ricevi);
                 // Se il client si chiude a metà partita, il giocatore abbandona: nessuno risponderebbe più a Forge
                 server.suChiusura(() -> abbandona(gui, remote));
-                final Deck du = nomeMazzoUmano == null ? mazzoUmano() : caricaMazzo(nomeMazzoUmano);
-                final Deck di = nomeMazzoIa == null ? mazzoIa() : caricaMazzo(nomeMazzoIa);
+                final Deck du = mazzoTu == null ? mazzoUmano() : caricaMazzo(mazzoTu);
+                final Deck di = mazzoAvversario == null ? mazzoIa() : caricaMazzo(mazzoAvversario);
                 final boolean commander = du.has(DeckSection.Commander) && di.has(DeckSection.Commander);
                 final GameRules r = commander ? HostedMatch.getDefaultRules(GameType.Commander) : regole;
                 r.setGamesPerMatch(1);
@@ -272,8 +292,7 @@ public final class Ponte {
     static Deck caricaMazzo(final String nome) {
         File f = new File(nome);
         if (!f.isFile()) {
-            final File forgeDir = new File(System.getProperty("frg.forge.dir", "../forge")).getAbsoluteFile();
-            f = new File(forgeDir, "forge-gui/res/quest/commanderprecons/" + nome + ".dck");
+            f = new File(forgeDir(), MazziPrecostruiti.CARTELLA + "/" + nome + ".dck");
         }
         if (!f.isFile()) {
             throw new IllegalArgumentException("Mazzo non trovato: " + nome);

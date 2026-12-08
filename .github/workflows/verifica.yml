@@ -161,17 +161,20 @@ jobs:
       - name: Client - partita Umano contro IA giocata dal pilota automatico, animazioni normali (Fase 4)
         if: steps.cosa.outputs.modo == 'completa'
         run: |
+          # Senza mazzi il ponte apre la schermata «Nuova partita»: il pilota sceglie i mazzi semplici
           (cd bridge && mvn -B -q exec:java -Dexec.args="--porta 8766 --attesa-client 300 --durata-max 900" > ../ponte-umano.log 2>&1 &)
-          timeout 900 "$GODOT" --headless --path client -- --prova --indirizzo=ws://127.0.0.1:8766 > godot-umano.log 2>&1 || true
+          timeout 900 "$GODOT" --headless --path client -- --prova --prova-mazzi=semplici --indirizzo=ws://127.0.0.1:8766 > godot-umano.log 2>&1 || true
           grep -v "^\[client\] comando" godot-umano.log | tail -n 30
+          grep -q "Nuova partita: mazzi semplici" ponte-umano.log
           grep -q "PROVA CLIENT OK" godot-umano.log
           ! grep -E "SCRIPT ERROR|Parse Error|Informazione nascosta" godot-umano.log
 
       - name: Client - partita Commander con due mazzi precostruiti di Forge, giocata dal pilota (Fase 5)
         if: steps.cosa.outputs.modo == 'completa'
         run: |
-          (cd bridge && mvn -B -q exec:java -Dexec.args="--porta 8768 --attesa-client 300 --durata-max 900 --mazzo-umano 'Arm for Battle [CMR] [2020]' --mazzo-ia 'Arcane Maelstrom [C20] [2020]'" > ../ponte-commander.log 2>&1 &)
-          timeout 900 "$GODOT" --headless --path client -- --prova --indirizzo=ws://127.0.0.1:8768 > godot-commander.log 2>&1 || true
+          # I mazzi si scelgono nella schermata «Nuova partita», come sul PC
+          (cd bridge && mvn -B -q exec:java -Dexec.args="--porta 8768 --attesa-client 300 --durata-max 900" > ../ponte-commander.log 2>&1 &)
+          timeout 900 "$GODOT" --headless --path client -- --prova "--prova-mazzi=Arm for Battle [CMR] [2020];Arcane Maelstrom [C20] [2020]" --indirizzo=ws://127.0.0.1:8768 > godot-commander.log 2>&1 || true
           grep "\[ponte\] Mazzi" ponte-commander.log
           grep -v "^\[client\] comando" godot-commander.log | tail -n 30
           grep -q "(Commander)" ponte-commander.log
@@ -185,8 +188,8 @@ jobs:
         run: |
           sudo apt-get install -y -qq xvfb > /dev/null
           # Dalla Fase 5 le foto si fanno con la partita Commander: zona di comando e pila piena
-          (cd bridge && mvn -B -q exec:java -Dexec.args="--porta 8767 --attesa-client 300 --durata-max 900 --mazzo-umano 'Arm for Battle [CMR] [2020]' --mazzo-ia 'Arcane Maelstrom [C20] [2020]'" > ../ponte-foto.log 2>&1 &)
-          timeout 600 xvfb-run -a -s "-screen 0 1440x900x24" "$GODOT" --path client --rendering-driver opengl3 -- --prova --indirizzo=ws://127.0.0.1:8767 --foto="$GITHUB_WORKSPACE/foto" 2>&1 | grep -v "^\[client\] comando" | tail -n 20
+          (cd bridge && mvn -B -q exec:java -Dexec.args="--porta 8767 --attesa-client 300 --durata-max 900" > ../ponte-foto.log 2>&1 &)
+          timeout 600 xvfb-run -a -s "-screen 0 1440x900x24" "$GODOT" --path client --rendering-driver opengl3 -- --prova "--prova-mazzi=Arm for Battle [CMR] [2020];Arcane Maelstrom [C20] [2020]" --indirizzo=ws://127.0.0.1:8767 --foto="$GITHUB_WORKSPACE/foto" 2>&1 | grep -v "^\[client\] comando" | tail -n 20
 
       - name: Client - foto nel registro della CI (base64, per la revisione)
         # Lo spazio per gli artifact dell'account è esaurito: le foto escono come testo nel registro
