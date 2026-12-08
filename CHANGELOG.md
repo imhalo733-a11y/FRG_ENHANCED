@@ -2,6 +2,14 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.4.0-alpha.9 — 08/12/2026
+
+**Apostrofi nei testi italiani di Forge** (Issue #38, scelta del responsabile).
+
+- Forge perdeva gli apostrofi dei testi italiani («Lintelligenza artificiale») e in circa 30 testi lasciava `{0}` al posto del nome della carta o del giocatore («Lanello tenta {0}»). Il motivo: Forge passa ogni testo a `MessageFormat`, dove un apostrofo da solo apre una parte «tra virgolette», e il file italiano non li raddoppia come quello inglese.
+- All'avvio il ponte copia i testi italiani e inglesi di Forge in una cartella temporanea, con gli apostrofi raddoppiati, e li fa usare a Forge. `forge/` non si tocca. Forge ha già la sua correzione (PR Card-Forge/forge#11913, non ancora unita): quando arriva nel submodule, la copia si toglie.
+- CI: due prove nuove del ponte («L'intelligenza», «L'anello tenta» con il nome, lettere accentate intatte, inglese uguale).
+
 ## 0.4.0-alpha.8 — 08/12/2026
 
 **Correzioni dalla seconda partita Commander del responsabile** (08/12/2026, Issue #27).
