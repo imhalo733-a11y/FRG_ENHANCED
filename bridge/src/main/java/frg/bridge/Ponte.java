@@ -108,6 +108,8 @@ public final class Ponte {
             prefs.setPref(FPref.UI_SHOW_ACTIONABLE_HIGHLIGHTS, true);
             return null;
         });
+        // Apostrofi italiani che Forge perde («Lintelligenza»): copia corretta dei testi (prova del 08/12/2026)
+        TestiItaliani.installa(new File(assets, "res" + File.separator + "languages"), "it-IT");
     }
 
     /** Interfaccia della partita in corso: Forge la chiede alla base quando apre una partita da spettatore. */

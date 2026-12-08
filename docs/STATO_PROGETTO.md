@@ -4,7 +4,7 @@ Fotografia aggiornata al 08/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.4.0-alpha.8** (si gioca: Umano contro IA, 1 contro 1, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
+- Versione: **0.4.0-alpha.9** (si gioca: Umano contro IA, 1 contro 1, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
 - **Lavoro corrente: Fase 6 — Commander a 4** (`docs/PIANO.md` sezione 6). Primo blocco: le tre richieste di Forge a cui il ponte risponde ancora da solo (Issue #36: dividere una quantità tra più bersagli, sottoinsieme ordinato, testo libero), con mockup da approvare. Poi il tavolo a quattro giocatori. La Fase 5 è chiusa (Issue #27): versioni da 0.4.0-alpha.1 a 0.4.0-alpha.8.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
@@ -12,6 +12,7 @@ Fotografia aggiornata al 08/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Fatto
 
+- 08/12/2026 — Versione 0.4.0-alpha.9: apostrofi dei testi italiani di Forge corretti dal ponte (Issue #38), in attesa della correzione di Forge (PR Card-Forge/forge#11913).
 - 08/12/2026 — **Fase 5 chiusa** (Issue #27): il responsabile ha giocato sul suo PC una partita Commander intera, con il mazzo scelto dalla schermata «Nuova partita», fino alla fine, senza aprire Forge. Le tre richieste rare rimaste passano alla Fase 6 (Issue #36).
 - 08/12/2026 — Blocco di leggibilità e grafica chiuso (Issue #13): il responsabile ha provato la 0.3.0-alpha.7 («le modifiche funzionano tutte»), anche il blocco con due attaccanti. Pile di grimorio e cimitero e icone di mana nella Issue #26 (Fase 7).
 - 08/12/2026 — Versione 0.4.0-alpha.8: correzioni dalla seconda partita Commander del responsabile (seme a caso, «1 carta», forza 0).
