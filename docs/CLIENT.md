@@ -14,7 +14,7 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 | `scene/tavolo.tscn` | La scena principale: un solo nodo con lo script del tavolo |
 | `script/connessione.gd` | Il collegamento WebSocket al ponte. Se il ponte non c'è ancora, riprova ogni secondo |
 | `script/stato_partita.gd` | La copia locale della partita: applica stato completo, aggiornamenti ed eventi come dice `protocol/README.md`. Non conosce le regole di Magic |
-| `script/carta_vista.gd` | Il disegno di una carta (cornice approvata il 07/12/2026): nome e costo in alto, illustrazione, tipo, forza/costituzione, illustratore; cornice del colore della carta; dorso per le carte coperte; ruotata se tappata. Anche la carta in grande al passaggio del mouse |
+| `script/carta_vista.gd` | Il disegno di una carta (cornice approvata il 07/12/2026): nome e costo in alto, illustrazione, tipo, forza/costituzione (per ogni creatura: Forge non manda i valori a 0, che quindi valgono 0), illustratore; cornice del colore della carta; dorso per le carte coperte; ruotata se tappata. Anche la carta in grande al passaggio del mouse |
 | `script/illustrazioni.gd` | Scarica le illustrazioni da Scryfall e le tiene sul PC |
 | `script/suoni.gd` e `suoni/` | I sei suoni base e il loro volume; fonti e licenze in `suoni/FONTI.md` |
 | `script/tavolo.gd` | Il tavolo: avversario in alto, tu in basso, fase in corso al centro, pila a destra, carta ingrandita al passaggio del mouse; dalla Fase 4 i clic, i pulsanti e i riquadri delle richieste |
@@ -76,7 +76,7 @@ Il pulsante **Animazioni** in alto a sinistra passa tra *Normali*, *Veloci* (met
 
 Come funziona, in breve: a ogni ridisegno il tavolo ricorda dove si trovava ogni carta e in quale zona. Se una carta ha cambiato posto, il disegno nuovo parte dal posto vecchio e scivola a quello nuovo (`tavolo.gd`, `_muovi`). Se ha cambiato zona, una copia vola su un livello a parte mentre la carta vera resta invisibile fino all'arrivo (`_vola`). Le frecce (senza scritte né tratteggi, decisione del 07/12/2026) sono disegnate da `frecce.gd` con i dati del combattimento che manda il ponte; la velocità sta in `movimenti.gd`.
 
-I testi delle richieste e le etichette dei pulsanti sono quelli di Forge, in italiano: alcuni restano in inglese perché la traduzione di Forge non è completa («Alpha Strike»).
+I testi delle richieste e le etichette dei pulsanti sono quelli di Forge, in italiano: alcuni restano in inglese perché la traduzione di Forge non è completa («Alpha Strike»). Dalla 0.4.0-alpha.8 il client accorda al singolare «1 carte» («Poni 1 carta in fondo al tuo grimorio»), che Forge lascia al plurale.
 
 ## Illustrazioni (Issue #13)
 

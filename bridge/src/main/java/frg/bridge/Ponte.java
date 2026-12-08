@@ -24,7 +24,7 @@ import java.util.Random;
 /**
  * Avvio del ponte.
  *
- * Uso: Ponte [--spettatore] [--porta 8765] [--seme 7] [--veloce] [--attesa-client 600] [--durata-max 14400]
+ * Uso: Ponte [--spettatore] [--porta 8765] [--seme N, predefinito a caso] [--veloce] [--attesa-client 600] [--durata-max 14400]
  *
  * Senza opzioni (Fase 4): partita Umano contro IA; l'umano gioca dal client.
  * Con --spettatore (Fasi 2 e 3): partita IA contro IA trasmessa in sola lettura; --veloce la accelera.
@@ -41,7 +41,7 @@ public final class Ponte {
 
     public static void main(final String[] args) throws Exception {
         int porta = 8765;
-        long seme = 7;
+        Long seme = null; // senza --seme, uno nuovo a ogni partita (prova del 08/12/2026: mano sempre uguale)
         boolean veloce = false;
         boolean spettatore = false;
         long attesaClient = 600;
@@ -54,7 +54,7 @@ public final class Ponte {
             }
             switch (args[i]) {
                 case "--porta" -> porta = Integer.parseInt(args[++i]);
-                case "--seme" -> seme = Long.parseLong(args[++i]);
+                case "--seme" -> seme = Long.valueOf(args[++i]);
                 case "--veloce" -> veloce = true;
                 case "--spettatore" -> spettatore = true;
                 case "--attesa-client" -> attesaClient = Long.parseLong(args[++i]);
@@ -67,6 +67,10 @@ public final class Ponte {
                 }
             }
         }
+        if (seme == null) {
+            seme = 1 + (long) new Random().nextInt(999_999_999); // corto, da poter riscrivere a mano
+        }
+        System.out.println("[ponte] Seme della partita: " + seme + " (per rigiocarla uguale: --seme " + seme + ")");
         if (durataMax < 0) {
             durataMax = spettatore ? 3600 : 4 * 3600; // una partita giocata da una persona può durare a lungo
         }

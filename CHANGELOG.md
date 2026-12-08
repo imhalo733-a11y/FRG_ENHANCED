@@ -2,6 +2,15 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.4.0-alpha.8 — 08/12/2026
+
+**Correzioni dalla seconda partita Commander del responsabile** (08/12/2026, Issue #27).
+
+- **Una mano diversa a ogni partita.** Il ponte partiva sempre con lo stesso seme (7), quindi il mazzo si mescolava sempre allo stesso modo: stessa mano, anche dopo il mulligan. Ora, senza `--seme`, il ponte sceglie un seme a caso e lo scrive nella sua finestra («Seme della partita: …»): con `--seme` e quel numero si rigioca la stessa partita. La CI passa `--seme 7`, così le sue partite restano uguali a ogni giro.
+- **«Poni 1 carta in fondo al tuo grimorio».** La traduzione italiana di Forge non accorda il numero («Poni 1 carte»): il client corregge «1 carte» in «1 carta» nei testi delle richieste e della mano iniziale.
+- **Forza 0 visibile.** Forge non manda i valori uguali a 0, quindi una creatura con forza 0 (Polygoyf con i cimiteri vuoti) non mostrava forza e costituzione. Ora ogni creatura le mostra, e un valore che manca vale 0 («0/1»).
+- CI: il client controlla la correzione di «1 carte» (anche che «11 carte» resti com'è) e che una creatura senza forza mostri «0/1», piccola e ingrandita.
+
 ## 0.4.0-alpha.7 — 08/12/2026
 
 **Correzioni dalla prima partita Commander del responsabile** (08/12/2026, Issue #27).

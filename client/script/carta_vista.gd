@@ -115,7 +115,7 @@ static func fronte(stato: Dictionary, tappata: bool, misura: Vector2 = GRANDE) -
 		ill.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		p.add_child(ill)
 
-	if stato.get("Power") != null and stato.get("Toughness") != null and not terra:
+	if ha_forza(stato) and not terra:
 		_forza(p, stato, Vector2(BASE.x - 38, BASE.y - 22), 11)
 
 	if tappata:
@@ -216,7 +216,7 @@ static func dettaglio(stato: Dictionary) -> Control:
 	var testo := _testo_regole_in(regole, taglia_testo, Vector2(DETTAGLIO.x - 20, DETTAGLIO.y - y - 20 - 44))
 	testo.position = Vector2(10, y + 20)
 	p.add_child(testo)
-	if stato.get("Power") != null and stato.get("Toughness") != null and not terra:
+	if ha_forza(stato) and not terra:
 		_forza(p, stato, Vector2(DETTAGLIO.x - 58, DETTAGLIO.y - 46), 15)
 	var credito := "™ & © Wizards of the Coast"
 	var artista := _testo_di(stato.get("Artista"))
@@ -261,7 +261,7 @@ static func _arte(p: Control, stato: Dictionary, r: Rect2) -> void:
 
 
 static func _forza(p: Control, stato: Dictionary, dove: Vector2, taglia: int) -> void:
-	var fc := _etichetta("%d/%d" % [int(stato["Power"]), int(stato["Toughness"])], taglia, true)
+	var fc := _etichetta("%d/%d" % [_valore(stato.get("Power")), _valore(stato.get("Toughness"))], taglia, true)
 	fc.add_theme_color_override("font_color", Color.WHITE)
 	fc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var sfondo := Panel.new()
@@ -273,6 +273,11 @@ static func _forza(p: Control, stato: Dictionary, dove: Vector2, taglia: int) ->
 	fc.position = Vector2(0, 1)
 	sfondo.add_child(fc)
 	p.add_child(sfondo)
+
+
+## Forza o costituzione: un valore mancante (Forge non manda lo 0) vale 0.
+static func _valore(v: Variant) -> int:
+	return 0 if v == null else int(v)
 
 
 static func _larghezza(testo: String, taglia: int) -> float:
@@ -302,6 +307,14 @@ static func _testo_regole_in(regole: String, taglia: int, misura: Vector2) -> La
 	testo.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	testo.size = misura
 	return testo
+
+
+## Forza e costituzione si mostrano per ogni creatura. Forge non manda i valori uguali al predefinito:
+## una forza 0 (Polygoyf con i cimiteri vuoti, prova del 08/12/2026) arriva come «mancante» e vale 0.
+static func ha_forza(stato: Dictionary) -> bool:
+	if _testo_di(stato.get("Type")).contains("Creature"):
+		return true
+	return stato.get("Power") != null and stato.get("Toughness") != null
 
 
 ## Testo delle regole da mostrare: paragrafi su righe singole, senza righe vuote.
