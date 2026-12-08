@@ -99,6 +99,22 @@ class RichiesteBloccantiTest {
         assertEquals("tre", r.getAsJsonArray("opzioni").get(2).getAsJsonObject().get("testo").getAsString());
     }
 
+    /** Forge mostra soltanto (AbstractGuiGame.reveal, minimo e massimo -1): si chiude con OK, senza scelte.
+     *  Prima della correzione la richiesta si ripeteva all'infinito e la partita Commander restava ferma all'avvio. */
+    @Test
+    @Timeout(10)
+    void sceltaSoloDaVedere() {
+        final ClientFinto c = new ClientFinto(d -> scelte());
+        final Object esito = c.richieste.rispondi(new GuiGameEvent(ProtocolMethod.getChoices,
+                "Carte rivelate", -1, -1, List.of("uno", "due"), null, null));
+        assertEquals(List.of(), esito);
+        final JsonObject r = c.ricevute.get(0);
+        assertEquals(0, r.get("min").getAsInt());
+        assertEquals(0, r.get("max").getAsInt());
+        assertEquals(1, c.ricevute.size(), "una sola richiesta, senza ripetizioni");
+        assertEquals(0, c.errori.get());
+    }
+
     @Test
     @Timeout(10)
     void clientAssenteDaLaSceltaPredefinita() {

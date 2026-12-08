@@ -123,7 +123,7 @@ const FILE_IMPOSTAZIONI := "user://impostazioni.cfg"
 static var priorita_automatica := true
 var _pulsante_priorita: Button
 var _priorita_inviata := false
-## Prova: priorità ricevute dal pilota con qualcosa da giocare (utili) e senza (inutili)
+## Prova: fermate di Forge su una priorità con qualcosa da giocare (utili) e senza (inutili)
 var _fermate := {"utili": 0, "inutili": 0}
 var _tap_prima := {}
 var _conteggio_animazioni := {"gioca": 0, "pesca": 0, "tappa": 0, "rivela": 0, "freccia": 0, "danno": 0, "cimitero": 0, "pila": 0}
@@ -283,6 +283,11 @@ func _su_messaggio(m: Dictionary) -> void:
 			_avviso_fino = Time.get_ticks_msec() + 5000
 		"delta":
 			_osserva()
+		"tocca":
+			# Forge si ferma ad aspettare il giocatore: con una priorità, conta se aveva qualcosa da giocare.
+			# Si guarda il messaggio di Forge, non l'azione del pilota, che può partire da uno stato vecchio.
+			if _prova and String(stato.prompt.get("testo", "")).begins_with("Priorità:"):
+				_fermate["utili" if not stato.selezione.get("agibili", []).is_empty() else "inutili"] += 1
 	if String(m.get("tipo", "")) == "fine":
 		_connessione.chiudi()
 		_ridisegna()
@@ -909,6 +914,8 @@ func _frecce() -> void:
 func _verifica_attacco_ripetuto() -> Array:
 	var f := Frecce.new()
 	var volte := 0
+	# Se la partita è finita con un attacco, il suo suono è appena partito: si aspetta la pausa
+	await get_tree().create_timer(0.3).timeout
 	for giro in 2:
 		var prima := int(_suoni.conteggio["attacco"])
 		_aggiungi_freccia(f, "a-prova", Vector2.ZERO, Vector2(100, 0), "attacco", 0.0)
@@ -1693,9 +1700,9 @@ func _guida_pilota(delta: float) -> void:
 			if stato.richiesta.is_empty():
 				_comando({"azione": "carta", "id": int(azione["id"])})
 		"ok", "annulla":
-			if String(stato.prompt.get("testo", "")).begins_with("Priorità:"):
-				_fermate["utili" if not stato.selezione.get("agibili", []).is_empty() else "inutili"] += 1
 			_premi(String(azione["azione"]))
+		"giocatore":
+			_comando({"azione": "giocatore", "id": int(azione["id"])})
 		"attaccaConTutti":
 			_comando({"azione": "attaccaConTutti"})
 		"risposta":

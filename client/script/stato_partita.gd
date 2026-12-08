@@ -116,6 +116,14 @@ func richiesta_risposta() -> void:
 ## Le carte che questo client non deve conoscere: tutti i grimori, e le mani dei giocatori che non controlla.
 func nascosta_per_me(id_carta: int) -> bool:
 	var c := carta(id_carta)
+	# Forge può far guardare una carta nascosta (cercare nel grimorio, carte rivelate):
+	# lo dice la proprietà PlayerMayLook, con i giocatori che possono guardarla
+	var possono: Variant = c.get("PlayerMayLook")
+	if possono is Array:
+		for g in miei:
+			for x in possono:
+				if int(x) == int(g):
+					return false
 	var zona_carta := _parola(c.get("Zone"))
 	if zona_carta == "Library":
 		return true

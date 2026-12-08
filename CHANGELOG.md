@@ -2,6 +2,17 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.4.0-alpha.1 — 08/12/2026
+
+**Inizio della Fase 5** (Issue #27): prime correzioni trovate facendo giocare al pilota una partita Commander vera.
+
+- **Partita Commander dal ponte:** opzioni `--mazzo-umano` e `--mazzo-ia`, con un file `.dck` o il nome di un mazzo Commander precostruito di Forge. Se entrambi hanno un comandante, si gioca con le regole Commander. Serve alla CI e, più avanti, alla schermata «Nuova partita».
+- **La partita Commander non si blocca più all'avvio.** Forge mostra le carte che l'IA non sa giocare con una scelta «solo da vedere», e il ponte la ripeteva all'infinito. Ora si chiude con OK.
+- **Controllo delle informazioni nascoste più preciso:** una carta del grimorio o della mano dell'avversario con il nome non è un errore se Forge dice che puoi guardarla (cercare nel grimorio, carte rivelate). Prima segnalava 168 falsi allarmi a partita.
+- Il pilota automatico sceglie bersagli e carte sul tavolo, quando OK da solo non basta.
+- Il controllo del passaggio automatico guarda le fermate di Forge, non le azioni del pilota, che potevano partire da uno stato vecchio. Il controllo del suono di attacco ripetuto aspetta la pausa del suono se la partita finisce con un attacco.
+- CI: quarta partita, Commander, giocata dal pilota con tutti i controlli (circa 90 secondi).
+
 ## 0.3.0-alpha.7 — 08/12/2026
 
 **Passaggio automatico della priorità** (scelta del responsabile dell'08/12/2026).

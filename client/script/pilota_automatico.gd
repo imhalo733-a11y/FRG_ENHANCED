@@ -19,7 +19,7 @@ var _turni_di_attacco := 0
 var _provate: Dictionary = {}
 
 ## Quante volte ha fatto ciascuna cosa, per i controlli di fine partita.
-var conteggi := {"terre": 0, "magie": 0, "attacchi": 0, "blocchi": 0, "richieste": 0, "danni": 0, "ok": 0, "annulla": 0}
+var conteggi := {"terre": 0, "magie": 0, "attacchi": 0, "blocchi": 0, "richieste": 0, "danni": 0, "selezioni": 0, "ok": 0, "annulla": 0}
 
 
 ## Restituisce l'azione da fare ora, oppure {} se non c'è nulla da fare.
@@ -66,7 +66,22 @@ func decidi(stato: StatoPartita) -> Dictionary:
 				conteggi["blocchi"] += 1
 				return {"azione": "carta", "id": int(c)}
 
-	if bool(stato.pulsanti.get("ok", {}).get("attivo", false)):
+	# Scelte sul tavolo che OK non chiude (bersagli, carte da sacrificare...): il primo elemento
+	# selezionabile non ancora scelto, carta o giocatore. Forge accetta solo quelli validi.
+	var ok_attivo := bool(stato.pulsanti.get("ok", {}).get("attivo", false))
+	if not ok_attivo:
+		var scelte: Array = stato.selezione.get("scelte", [])
+		for c in stato.selezione.get("carte", []):
+			if not stato.in_selezione("scelte", int(c)):
+				conteggi["selezioni"] += 1
+				return {"azione": "carta", "id": int(c)}
+		for b in stato.selezione.get("bersagli", []):
+			if typeof(b) == TYPE_DICTIONARY and not scelte.has(b):
+				conteggi["selezioni"] += 1
+				var rif := String(b.get("rif", ""))
+				return {"azione": "giocatore" if rif == "giocatore" else "carta", "id": int(b.get("id", -1))}
+
+	if ok_attivo:
 		conteggi["ok"] += 1
 		return {"azione": "ok"}
 	conteggi["annulla"] += 1

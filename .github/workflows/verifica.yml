@@ -167,6 +167,17 @@ jobs:
           grep -q "PROVA CLIENT OK" godot-umano.log
           ! grep -E "SCRIPT ERROR|Parse Error|Informazione nascosta" godot-umano.log
 
+      - name: Client - partita Commander con due mazzi precostruiti di Forge, giocata dal pilota (Fase 5)
+        if: steps.cosa.outputs.modo == 'completa'
+        run: |
+          (cd bridge && mvn -B -q exec:java -Dexec.args="--porta 8768 --attesa-client 300 --durata-max 900 --mazzo-umano 'Arm for Battle [CMR] [2020]' --mazzo-ia 'Arcane Maelstrom [C20] [2020]'" > ../ponte-commander.log 2>&1 &)
+          timeout 900 "$GODOT" --headless --path client -- --prova --indirizzo=ws://127.0.0.1:8768 > godot-commander.log 2>&1 || true
+          grep "\[ponte\] Mazzi" ponte-commander.log
+          grep -v "^\[client\] comando" godot-commander.log | tail -n 30
+          grep -q "(Commander)" ponte-commander.log
+          grep -q "PROVA CLIENT OK" godot-commander.log
+          ! grep -E "SCRIPT ERROR|Parse Error|Informazione nascosta" godot-commander.log
+
       # Le foto costano una terza partita: si fanno solo se la PR cambia il client (o ad avvio manuale)
       - name: Client - foto del tavolo per la revisione grafica (non bloccante)
         if: steps.cosa.outputs.modo == 'completa' && steps.cosa.outputs.client == 'true'
@@ -195,6 +206,8 @@ jobs:
           tail -n 60 godot-prova.log || true
           tail -n 80 ponte-umano.log || true
           tail -n 80 godot-umano.log || true
+          tail -n 80 ponte-commander.log || true
+          tail -n 80 godot-commander.log || true
 
       - name: Controllo finale che forge/ non contenga modifiche
         run: |
