@@ -85,6 +85,7 @@ Stessa busta, senza `n`: `{ "v": 1, "tipo": …, "dati": { … } }`.
 | `comando` | `{"azione": "attaccaConTutti"}` | `alphaStrike` |
 | `comando` | `{"azione": "mana", "colore": "R"}` | `useMana`: mana dalla riserva (W, U, B, R, G, C) |
 | `comando` | `{"azione": "abbandona"}` | `concede` |
+| `comando` | `{"azione": "passaggioAutomatico", "attivo": true}` | `applyYieldUpdate(SetYieldPref(YIELD_AUTO_PASS_NO_ACTIONS))` (dalla 0.3.0-alpha.7): con `true` Forge passa da solo la priorità quando il giocatore non ha niente da giocare; vale solo per questo giocatore e per questa partita. Il client lo manda appena la partita c'è e a ogni cambio dell'interruttore |
 | `risposta` | `{"richiesta": 3, "scelte": [0]}` | risposta a una `richiesta`: indici delle opzioni |
 | `risposta` | `{"richiesta": 4, "danni": [2, 2]}` | risposta ad `assegnaDanno`, nell'ordine di `proposta` |
 

@@ -6,8 +6,10 @@ import forge.card.MagicColor;
 import forge.game.GameView;
 import forge.game.card.CardView;
 import forge.game.player.PlayerView;
+import forge.gamemodes.match.YieldUpdate;
 import forge.gui.GuiBase;
 import forge.interfaces.IGameController;
+import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.trackable.TrackableTypes;
 
 import java.util.function.Consumer;
@@ -73,6 +75,14 @@ final class ComandiClient {
                 threadInterfaccia.accept(() -> c.useMana(colore));
             }
             case "abbandona" -> threadInterfaccia.accept(c::concede);
+            case "passaggioAutomatico" -> {
+                // Preferenza di Forge «passa se non hai azioni» (YIELD_AUTO_PASS_NO_ACTIONS), solo per
+                // questo giocatore. Forge decide da solo se hai qualcosa da giocare; accesa a priorità
+                // già in corso, passa subito se non hai niente.
+                final String attivo = String.valueOf(d.get("attivo").getAsBoolean());
+                threadInterfaccia.accept(() -> c.applyYieldUpdate(
+                        new YieldUpdate.SetYieldPref(FPref.YIELD_AUTO_PASS_NO_ACTIONS, attivo)));
+            }
             default -> throw new IllegalArgumentException("azione sconosciuta " + azione);
         }
     }

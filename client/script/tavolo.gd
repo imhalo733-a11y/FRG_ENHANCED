@@ -117,6 +117,14 @@ var _bloccante_scelto := -1
 var illustrazioni: Illustrazioni
 var _suoni: Suoni
 var _pulsante_suoni: Button
+## Passaggio automatico della priorità (scelta del responsabile, 08/12/2026): con «Automatica»
+## Forge passa da solo quando non hai niente da giocare; con «Completa» ti fermi a ogni priorità.
+const FILE_IMPOSTAZIONI := "user://impostazioni.cfg"
+static var priorita_automatica := true
+var _pulsante_priorita: Button
+var _priorita_inviata := false
+## Prova: priorità ricevute dal pilota con qualcosa da giocare (utili) e senza (inutili)
+var _fermate := {"utili": 0, "inutili": 0}
 var _tap_prima := {}
 var _conteggio_animazioni := {"gioca": 0, "pesca": 0, "tappa": 0, "rivela": 0, "freccia": 0, "danno": 0, "cimitero": 0, "pila": 0}
 
@@ -125,9 +133,12 @@ func _ready() -> void:
 	var indirizzo := "ws://127.0.0.1:8765"
 	Movimenti.carica()
 	Suoni.carica()
+	_carica_priorita()
 	for a in OS.get_cmdline_user_args():
 		if a == "--prova":
 			_prova = true
+			# La prova non dipende dalle impostazioni salvate sul PC: automatica, salvo --priorita=completa
+			priorita_automatica = true
 		elif a.begins_with("--indirizzo="):
 			indirizzo = a.trim_prefix("--indirizzo=")
 		elif a.begins_with("--foto="):
@@ -136,6 +147,8 @@ func _ready() -> void:
 			Movimenti.scelta = a.trim_prefix("--animazioni=")
 		elif a == "--illustrazioni=spente":
 			Illustrazioni.attive = false
+		elif a.begins_with("--priorita="):
+			priorita_automatica = a.trim_prefix("--priorita=") != "completa"
 	# Nelle prove della CI niente download, salvo per le foto della revisione grafica
 	if _prova and _cartella_foto == "":
 		Illustrazioni.attive = false
@@ -205,6 +218,21 @@ func _ready() -> void:
 	_pulsante_suoni.text = "Suoni: " + Suoni.NOMI[Suoni.scelta]
 	add_child(_pulsante_suoni)
 
+	# Passaggio automatico della priorità, sotto Animazioni (accanto toccherebbe la mano avversaria piena)
+	_pulsante_priorita = Button.new()
+	_pulsante_priorita.position = Vector2(16, 46)
+	_pulsante_priorita.size = Vector2(190, 26)
+	_pulsante_priorita.focus_mode = Control.FOCUS_NONE
+	_pulsante_priorita.add_theme_font_size_override("font_size", 12)
+	_pulsante_priorita.tooltip_text = "Automatica: se non hai niente da giocare, si passa da solo.\nCompleta: ti fermi a ogni priorità."
+	_pulsante_priorita.pressed.connect(func() -> void:
+		priorita_automatica = not priorita_automatica
+		_salva_priorita()
+		_aggiorna_pulsante_priorita()
+		_invia_priorita())
+	add_child(_pulsante_priorita)
+	_aggiorna_pulsante_priorita()
+
 	_stato_rete = _testo("", 11, TESTO_SPENTO)
 	_stato_rete.position = Vector2(16, 876)
 	add_child(_stato_rete)
@@ -242,6 +270,9 @@ func _process(delta: float) -> void:
 
 func _su_messaggio(m: Dictionary) -> void:
 	stato.applica(m)
+	# Appena la partita c'è e il client gioca, il ponte riceve la scelta sulla priorità
+	if not _priorita_inviata and not stato.miei.is_empty() and stato.giocatori().size() >= 2:
+		_invia_priorita()
 	_da_ridisegnare = true
 	match String(m.get("tipo", "")):
 		"azioneNonValida":
@@ -611,6 +642,30 @@ func _annuncia_fine() -> void:
 # ---------------------------------------------------------------- leggibilità: frecce e movimenti (Issue #13)
 # Regole del mockup approvato: ogni movimento racconta qualcosa che il motore ha già deciso,
 # dura meno di mezzo secondo (la carta dell'IA si ferma 0,6 s, saltabile con un clic) e non blocca i comandi.
+
+func _aggiorna_pulsante_priorita() -> void:
+	_pulsante_priorita.text = "Priorità: " + ("Automatica" if priorita_automatica else "Completa")
+
+
+func _invia_priorita() -> void:
+	if stato.miei.is_empty() or stato.e_finita():
+		return
+	_priorita_inviata = true
+	_comando({"azione": "passaggioAutomatico", "attivo": priorita_automatica})
+
+
+func _carica_priorita() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(FILE_IMPOSTAZIONI) == OK:
+		priorita_automatica = String(cfg.get_value("tavolo", "priorita", "automatica")) != "completa"
+
+
+func _salva_priorita() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(FILE_IMPOSTAZIONI)
+	cfg.set_value("tavolo", "priorita", "automatica" if priorita_automatica else "completa")
+	cfg.save(FILE_IMPOSTAZIONI)
+
 
 func _aggiorna_pulsante_animazioni() -> void:
 	_pulsante_animazioni.text = "Animazioni: " + String(Movimenti.NOMI[Movimenti.scelta])
@@ -1636,6 +1691,8 @@ func _guida_pilota(delta: float) -> void:
 			if stato.richiesta.is_empty():
 				_comando({"azione": "carta", "id": int(azione["id"])})
 		"ok", "annulla":
+			if String(stato.prompt.get("testo", "")).begins_with("Priorità:"):
+				_fermate["utili" if not stato.selezione.get("agibili", []).is_empty() else "inutili"] += 1
 			_premi(String(azione["azione"]))
 		"attaccaConTutti":
 			_comando({"azione": "attaccaConTutti"})
@@ -1849,6 +1906,10 @@ func _concludi_prova() -> void:
 			errori.append("nessuna magia lanciata e pagata dal giocatore")
 		for e in _scritte_sbagliate.values():
 			errori.append(e)
+		# Passaggio automatico: Forge non deve fermare il pilota quando non ha niente da giocare
+		if priorita_automatica and int(_fermate["inutili"]) > 0:
+			errori.append("priorità automatica: fermate senza niente da giocare %d (con qualcosa: %d)" % [
+				_fermate["inutili"], _fermate["utili"]])
 		if int(_pagamenti[false]) > 0 or int(_pagamenti[true]) == 0:
 			errori.append("carta lanciata durante il pagamento: nella pila %d volte, sparita %d volte" % [
 				_pagamenti[true], _pagamenti[false]])
@@ -1880,6 +1941,7 @@ func _concludi_prova() -> void:
 		riepilogo += ", azioni del pilota %s, visto %s, azioni non valide %d" % [
 			str(_pilota.conteggi), str(_visto), stato.azioni_non_valide]
 		riepilogo += ", pagamenti con la carta nella pila %d" % _pagamenti[true]
+		riepilogo += ", priorità %s %s" % ["automatica" if priorita_automatica else "completa", str(_fermate)]
 	riepilogo += ", animazioni (%s) %s" % [Movimenti.scelta, str(_conteggio_animazioni)]
 	riepilogo += ", suoni %s, carte con illustrazione %d" % [str(_suoni.conteggio), CartaVista.disegnate_con_illustrazione]
 	if errori.is_empty():
