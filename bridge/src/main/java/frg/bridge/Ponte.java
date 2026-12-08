@@ -1,6 +1,8 @@
 package frg.bridge;
 
 import forge.deck.Deck;
+import forge.deck.DeckSection;
+import forge.deck.io.DeckSerializer;
 import forge.game.GameRules;
 import forge.game.GameType;
 import forge.game.GameView;
@@ -44,6 +46,8 @@ public final class Ponte {
         boolean spettatore = false;
         long attesaClient = 600;
         long durataMax = -1;
+        String mazzoUmano = null;
+        String mazzoIa = null;
         for (int i = 0; i < args.length; i++) {
             if (args[i].isBlank()) {
                 continue; // AVVIA_PONTE.bat senza opzioni passa un argomento vuoto
@@ -55,6 +59,8 @@ public final class Ponte {
                 case "--spettatore" -> spettatore = true;
                 case "--attesa-client" -> attesaClient = Long.parseLong(args[++i]);
                 case "--durata-max" -> durataMax = Long.parseLong(args[++i]);
+                case "--mazzo-umano" -> mazzoUmano = args[++i];
+                case "--mazzo-ia" -> mazzoIa = args[++i];
                 default -> {
                     System.err.println("Argomento sconosciuto: " + args[i]);
                     System.exit(2);
@@ -66,7 +72,7 @@ public final class Ponte {
         }
         final Esito esito = spettatore
                 ? trasmettiPartita(porta, seme, veloce, attesaClient, durataMax)
-                : giocaPartita(porta, seme, attesaClient, durataMax);
+                : giocaPartita(porta, seme, attesaClient, durataMax, mazzoUmano, mazzoIa);
         System.out.println("[ponte] Esito: " + esito);
         System.exit(esito.finita() ? 0 : 1);
     }
@@ -131,11 +137,27 @@ public final class Ponte {
     /** Fase 4: Umano contro IA, l'umano gioca dal client. */
     public static Esito giocaPartita(final int porta, final long seme, final long attesaClient, final long durataMax)
             throws Exception {
-        return partita(porta, seme, false, attesaClient, durataMax, false);
+        return giocaPartita(porta, seme, attesaClient, durataMax, null, null);
+    }
+
+    /**
+     * Fase 5: Umano contro IA con mazzi scelti. Un mazzo è un file .dck di Forge oppure il nome di un mazzo
+     * Commander precostruito di Forge (res/quest/commanderprecons). Se entrambi hanno un comandante,
+     * si gioca con le regole Commander. Senza mazzi, i due mazzi semplici della Fase 4.
+     */
+    public static Esito giocaPartita(final int porta, final long seme, final long attesaClient, final long durataMax,
+                                     final String mazzoUmano, final String mazzoIa) throws Exception {
+        return partita(porta, seme, false, attesaClient, durataMax, false, mazzoUmano, mazzoIa);
     }
 
     private static Esito partita(final int porta, final long seme, final boolean veloce, final long attesaClient,
                                  final long durataMax, final boolean spettatore) throws Exception {
+        return partita(porta, seme, veloce, attesaClient, durataMax, spettatore, null, null);
+    }
+
+    private static Esito partita(final int porta, final long seme, final boolean veloce, final long attesaClient,
+                                 final long durataMax, final boolean spettatore, final String nomeMazzoUmano,
+                                 final String nomeMazzoIa) throws Exception {
         preparaForge();
         final ServerProtocollo server = new ServerProtocollo(porta);
         server.start();
@@ -168,9 +190,18 @@ public final class Ponte {
                 server.suMessaggio(comandi::ricevi);
                 // Se il client si chiude a metà partita, il giocatore abbandona: nessuno risponderebbe più a Forge
                 server.suChiusura(() -> abbandona(gui, remote));
-                final RegisteredPlayer umano = new RegisteredPlayer(mazzoUmano()).setPlayer(new LobbyPlayerHuman("Giocatore"));
-                final RegisteredPlayer ia = new RegisteredPlayer(mazzoIa()).setPlayer(GamePlayerUtil.createAiPlayer("IA"));
-                match.startMatch(regole, null, List.of(umano, ia), umano, gui);
+                final Deck du = nomeMazzoUmano == null ? mazzoUmano() : caricaMazzo(nomeMazzoUmano);
+                final Deck di = nomeMazzoIa == null ? mazzoIa() : caricaMazzo(nomeMazzoIa);
+                final boolean commander = du.has(DeckSection.Commander) && di.has(DeckSection.Commander);
+                final GameRules r = commander ? HostedMatch.getDefaultRules(GameType.Commander) : regole;
+                r.setGamesPerMatch(1);
+                final RegisteredPlayer umano = (commander ? RegisteredPlayer.forCommander(du) : new RegisteredPlayer(du))
+                        .setPlayer(new LobbyPlayerHuman("Giocatore"));
+                final RegisteredPlayer ia = (commander ? RegisteredPlayer.forCommander(di) : new RegisteredPlayer(di))
+                        .setPlayer(GamePlayerUtil.createAiPlayer("IA"));
+                System.out.println("[ponte] Mazzi: " + du.getName() + " contro " + di.getName()
+                        + (commander ? " (Commander)" : ""));
+                match.startMatch(r, null, List.of(umano, ia), umano, gui);
             }
 
             final long fine = System.currentTimeMillis() + durataMax * 1000;
@@ -236,6 +267,23 @@ public final class Ponte {
     }
 
     private static volatile long ultimoTentativo;
+
+    /** Un file .dck, oppure il nome di un mazzo Commander precostruito incluso in Forge. */
+    static Deck caricaMazzo(final String nome) {
+        File f = new File(nome);
+        if (!f.isFile()) {
+            final File forgeDir = new File(System.getProperty("frg.forge.dir", "../forge")).getAbsoluteFile();
+            f = new File(forgeDir, "forge-gui/res/quest/commanderprecons/" + nome + ".dck");
+        }
+        if (!f.isFile()) {
+            throw new IllegalArgumentException("Mazzo non trovato: " + nome);
+        }
+        final Deck d = DeckSerializer.fromFile(f);
+        if (d == null || d.getMain().isEmpty()) {
+            throw new IllegalArgumentException("Mazzo vuoto o illeggibile: " + f);
+        }
+        return d;
+    }
 
     private static Deck mazzo(final String nome, final String terra, final String creatura) {
         final Deck d = new Deck(nome);

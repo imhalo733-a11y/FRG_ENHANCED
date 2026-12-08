@@ -84,7 +84,7 @@ Il pulsante **Priorità** in alto a sinistra, sotto Animazioni, passa tra *Autom
 
 Lo decide Forge, non il client, con la sua ricerca delle azioni possibili (la stessa che accende il bordo oro delle carte giocabili). Contro l'IA non c'è il rischio di far capire all'avversario che non hai risposte.
 
-Nella prova automatica il pilota gioca con *Automatica* e il client controlla che Forge non lo fermi mai con una priorità senza niente da giocare (con *Completa* succede decine di volte a partita).
+Nella prova automatica il pilota gioca con *Automatica* e il client controlla, a ogni fermata di Forge, che non si fermi mai su una priorità senza niente da giocare (con *Completa* succede decine di volte a partita).
 
 ## Suoni base (Issue #13)
 
@@ -94,11 +94,12 @@ Il pulsante **Suoni** in alto a sinistra, accanto ad Animazioni, passa tra *Norm
 
 ## Prova automatica (CI)
 
-La CI scarica Godot 4.7.1 e fa tre cose:
+La CI scarica Godot 4.7.1 e fa quattro cose:
 
 1. controlla che gli script si carichino senza errori;
 2. **da spettatore** (Fase 3): il client segue una partita IA contro IA e alla fine controlla che i giocatori siano due, che non manchino messaggi, che le zone delle carte coincidano con gli elenchi dei giocatori, che nessuna carta coperta abbia dati e che il tavolo abbia disegnato qualcosa;
 3. **giocando** (Fase 4): il ponte apre una partita Umano contro IA e nel client gioca il **pilota automatico**. Il pilota non tocca il ponte direttamente: sceglie un'azione e il tavolo la esegue con le stesse funzioni dei clic e dei pulsanti. Gioca una terra per turno, lancia le creature che Forge indica come giocabili, paga con **Auto**, attacca con tutto un turno sì e uno no (così nel turno dell'IA ha creature per bloccare), blocca con la prima creatura proposta, risponde alle domande con la scelta predefinita. A fine partita il client controlla, oltre ai punti sopra, che il giocatore abbia giocato una terra, lanciato e pagato una magia (con la carta nella pila per tutto il pagamento) e attaccato, che i blocchi tentati risultino in campo, che non sia mai arrivata un'informazione nascosta (controllata **messaggio per messaggio**: grimori e mano dell'avversario) e che la sua mano invece sia scoperta. Infine disegna con dati inventati i riquadri della scelta e della divisione del danno, che con questi mazzi non capitano, e ne prova i comandi.
+4. **Commander** (Fase 5): stessa prova del punto 3, ma con due mazzi Commander precostruiti di Forge (*Arm for Battle* contro *Arcane Maelstrom*), regole Commander, circa 90 secondi. Il pilota sceglie anche bersagli e carte sul tavolo: quando OK non basta, clicca il primo elemento che Forge rende selezionabile. Il controllo delle informazioni nascoste accetta una carta del grimorio o della mano avversaria solo se Forge dice che puoi guardarla (proprietà `PlayerMayLook`, per esempio quando cerchi nel grimorio o quando Forge rivela le carte che l'IA non sa giocare).
 
 La partita da spettatore gira con le animazioni **spente**, quella del pilota con le animazioni **normali**: a fine partita il client controlla che ogni tipo di movimento (giocare, lanciare nella pila, pescare, tappare, carta dell'IA, freccia, danno) sia partito almeno una volta. Il pilota manda a Forge i clic nativi, senza il blocco in due clic, che è controllato a parte con casi fissi.
 

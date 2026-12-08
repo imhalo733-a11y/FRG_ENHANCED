@@ -140,8 +140,10 @@ final class RichiesteBloccanti {
             }
             case getChoices -> {
                 final List<Object> voci = (List<Object>) a[3];
-                final int min = (Integer) a[1];
-                final int max = (Integer) a[2];
+                // min e max a -1: Forge mostra soltanto (AbstractGuiGame.reveal), basta un OK senza scelte
+                final boolean soloMostra = (Integer) a[1] < 0 || (Integer) a[2] < 0;
+                final int min = soloMostra ? 0 : (Integer) a[1];
+                final int max = soloMostra ? 0 : (Integer) a[2];
                 final List<Object> gia = a[4] == null ? List.of() : (List<Object>) a[4];
                 final List<Integer> predefinite = new ArrayList<>();
                 for (final Object o : gia) {

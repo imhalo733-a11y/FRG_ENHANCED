@@ -97,7 +97,7 @@ mvn -B exec:java -Dexec.mainClass=frg.bridge.ClientProva   # finestra 2: il clie
 ```
 
 Senza `--spettatore` il ponte apre una partita Umano contro IA e serve il client Godot.
-Opzioni del ponte, con `-Dexec.args="..."`: `--spettatore`, `--porta 8765`, `--seme 7`, `--veloce` (solo spettatore), `--attesa-client 600` (secondi di attesa del client), `--durata-max` (secondi; 3600 da spettatore, 4 ore con l'umano).
+Opzioni del ponte, con `-Dexec.args="..."`: `--spettatore`, `--porta 8765`, `--seme 7`, `--veloce` (solo spettatore), `--attesa-client 600` (secondi di attesa del client), `--durata-max` (secondi; 3600 da spettatore, 4 ore con l'umano), `--mazzo-umano` e `--mazzo-ia` (dalla Fase 5: un file `.dck` di Forge oppure il nome di un mazzo Commander precostruito di Forge, per esempio `'Arm for Battle [CMR] [2020]'`, cercato in `forge/forge-gui/res/quest/commanderprecons`; se entrambi hanno un comandante si gioca con le regole Commander; senza, i due mazzi semplici della Fase 4).
 Con `-Dfrg.registro=partita.jsonl` sul client di prova, ogni messaggio ricevuto finisce in un file, una riga per messaggio.
 
 ## Limiti noti (da affrontare nelle fasi successive)
