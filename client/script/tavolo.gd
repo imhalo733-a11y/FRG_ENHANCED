@@ -60,6 +60,16 @@ var _prova := false
 var _tempo_prova := 0.0
 ## Con --foto=cartella salva due immagini del tavolo (a metà e a fine partita), per la revisione grafica
 var _cartella_foto := ""
+## Equipaggiamenti e aure: ospite → carte attaccate, e il contrario (ricalcolati a ogni ridisegno)
+var _attaccate := {}
+var _ospite := {}
+var _attaccate_disegnate := 0
+var _precarica_ricevute := -1
+var _precarica_percorsi := {}
+var _mie_con_percorso := {}  # percorso Scryfall di una mia carta vista → era fra quelle preparate
+var _pedine_viste := {}  # id pedina → ha l'illustrazione
+const PASSO_ATTACCATA := 22.0
+const STACCO_FILA := 24.0
 ## Schermata «Nuova partita» (Fase 5, Issue #21 parte 1): c'è finché la partita non parte
 var _nuova_partita: NuovaPartita = null
 var _prova_mazzi := ""
@@ -314,8 +324,19 @@ func _process(delta: float) -> void:
 
 func _su_messaggio(m: Dictionary) -> void:
 	stato.applica(m)
+	# Prova del 08/12/2026: l'elenco iniziale delle carte che l'IA gioca male non deve più arrivare
+	if _prova and String(m.get("tipo", "")) == "richiesta":
+		var d: Dictionary = m.get("dati", {})
+		if (_parola(d.get("testo")) + " " + _parola(d.get("titolo"))).contains("giocare bene queste carte"):
+			_errori_menu.append("arrivato l'elenco delle carte che l'IA non sa giocare: «%s»" % _parola(d.get("titolo")))
 	if String(m.get("tipo", "")) == "mazzi":
 		_apri_nuova_partita(m.get("dati", {}))
+		return
+	if String(m.get("tipo", "")) == "precarica":
+		_precarica_ricevute = (m.get("dati", {}).get("illustrazioni", []) as Array).size()
+		for x in m.get("dati", {}).get("illustrazioni", []):
+			_precarica_percorsi[str(x)] = true
+		illustrazioni.precarica(m.get("dati", {}).get("illustrazioni", []))
 		return
 	if _nuova_partita != null:
 		if stato.giocatori().size() >= 2:
@@ -396,9 +417,17 @@ func _ridisegna() -> void:
 	# Campi: prima si decidono i posti (gli attaccanti avanzano, i bloccanti vanno davanti
 	# all'attaccante che bloccano), poi si disegnano. Avversario in alto, io in basso.
 	var posti: Array = []
+	_calcola_attaccate(giocatori)
 	_campo(avversario, 152.0, 294.0, 28.0, posti)
 	_campo(io, 616.0, 474.0, -28.0, posti)
 	_bloccanti_davanti(posti)
+	posti = _metti_attaccate(posti)
+	if _prova:
+		# Le file del campo restano fra la zona di comando e la pila (x ≤ 1180, dove comincia la pila)
+		for p in posti:
+			var destra: float = p[1].x + CartaVista.GRANDE.x + (19.0 if _tappata(p[0]) else 0.0)
+			if destra > 1180.0 and _attaccate.get(p[0], []).is_empty() and not _ospite.has(p[0]):
+				_scritte_sbagliate["fila fuori"] = "una carta in campo esce dalla sua fila: arriva a x %d" % destra
 	for p in posti:
 		_metti_carta(p[0], p[1], p[2])
 	_suoni_tappate(giocatori)
@@ -584,16 +613,80 @@ func _tassa(id: int, carta: int, dove: Vector2) -> void:
 
 ## Campo di un giocatore: una fila per le terre e una per il resto (creature, artefatti...).
 ## «avanti» è lo spostamento verso il centro di chi attacca o blocca; i posti finiscono in «posti».
+## Righe come in Arena (prova del responsabile del 08/12/2026): davanti le creature (e gli altri
+## permanenti che combattono, come i planeswalker); dietro le terre e, dopo uno stacco, artefatti e
+## incantesimi che non sono creature. Equipaggiamenti e aure attaccati a una carta stanno dietro di lei.
 func _campo(id: int, y_terre: float, y_altro: float, avanti: float, posti: Array) -> void:
 	var terre: Array = []
+	var dietro: Array = []
 	var altro: Array = []
 	for c in stato.zona(id, "Battlefield"):
-		if CartaVista.e_terra(stato.stato_carta(c)):
+		if _ospite.has(c):
+			continue
+		var s := stato.stato_carta(c)
+		if CartaVista.e_terra(s):
 			terre.append(c)
+		elif _in_seconda_fila(s):
+			dietro.append(c)
 		else:
 			altro.append(c)
-	_fila(_raggruppa(terre), y_terre, 380.0, 700.0, avanti, posti)
+	var fila_dietro := _raggruppa(terre)
+	var stacco := fila_dietro.size() if not dietro.is_empty() and not fila_dietro.is_empty() else -1
+	fila_dietro.append_array(dietro)
+	_fila(fila_dietro, y_terre, 380.0, 760.0, avanti, posti, stacco)
 	_fila(altro, y_altro, 330.0, 780.0, avanti, posti)
+
+
+## Artefatti e incantesimi che non sono creature vanno nella fila delle terre.
+static func _in_seconda_fila(s: Dictionary) -> bool:
+	var tipo := str(s.get("Type", ""))
+	return not tipo.contains("Creature") and (tipo.contains("Artifact") or tipo.contains("Enchantment"))
+
+
+## Chi è attaccato a chi, fra le carte in campo: ospite → carte attaccate (equipaggiamenti, aure).
+func _calcola_attaccate(giocatori: Array) -> void:
+	_attaccate.clear()
+	_ospite.clear()
+	var in_campo := {}
+	for g in giocatori:
+		for c in stato.zona(g, "Battlefield"):
+			in_campo[int(c)] = true
+	for g in giocatori:
+		for c in stato.zona(g, "Battlefield"):
+			var a: Variant = stato.carta(c).get("EntityAttachedTo")
+			if typeof(a) != TYPE_DICTIONARY or String(a.get("rif", "")) != "carta":
+				continue
+			var ospite := int(a.get("id", -1))
+			if ospite == int(c) or not in_campo.has(ospite):
+				continue
+			if not _attaccate.has(ospite):
+				_attaccate[ospite] = []
+			_attaccate[ospite].append(int(c))
+			_ospite[int(c)] = ospite
+	# Un'aura su un equipaggiamento attaccato: resta con il suo ospite diretto, che però non ha un posto suo
+	for c in _ospite.keys():
+		if _ospite.has(_ospite[c]):
+			_attaccate[_ospite[c]].erase(c)
+			if _attaccate[_ospite[c]].is_empty():
+				_attaccate.erase(_ospite[c])
+			_ospite.erase(c)
+
+
+## Le carte attaccate spuntano a destra del loro ospite, dietro di lui, una ogni PASSO_ATTACCATA punti.
+func _metti_attaccate(posti: Array) -> Array:
+	var r: Array = []
+	for p in posti:
+		var ospite: int = p[0]
+		for k in range(_attaccate.get(ospite, []).size() - 1, -1, -1):
+			var c: int = _attaccate[ospite][k]
+			var tappato := _tappata(ospite)
+			var x_posto: float = p[1].x - ((CartaVista.GRANDE.y - CartaVista.GRANDE.x) / 2.0 if tappato else 0.0)
+			var largo: float = CartaVista.GRANDE.y if tappato else CartaVista.GRANDE.x
+			var dove := Vector2(x_posto + largo + PASSO_ATTACCATA * (k + 1) - CartaVista.GRANDE.x, p[1].y)
+			r.append([c, dove, CartaVista.GRANDE])
+			_attaccate_disegnate += 1
+		r.append(p)
+	return r
 
 
 ## Terre uguali (stesso nome, stessa posizione tappata o no) in un solo mucchio con il numero.
@@ -618,18 +711,27 @@ func _raggruppa(terre: Array) -> Array:
 
 ## Una fila di carte centrata. Una carta tappata è girata e occupa la sua altezza in larghezza.
 ## Se le carte non ci stanno, la fila si comprime in proporzione e le carte si sovrappongono.
-func _fila(carte: Array, y: float, x_min: float, larghezza_max: float, avanti: float, posti: Array) -> void:
+func _fila(carte: Array, y: float, x_min: float, larghezza_max: float, avanti: float, posti: Array, stacco: int = -1) -> void:
 	if carte.is_empty():
 		return
 	var spazi: Array = []
 	var totale := 0.0
-	for c in carte:
+	for i in carte.size():
+		var c: int = carte[i]
 		var w := CartaVista.GRANDE.y if _tappata(c) else CartaVista.GRANDE.x
+		# Spazio in più per le carte attaccate che spuntano a destra, e lo stacco fra terre e artefatti
+		w += PASSO_ATTACCATA * _attaccate.get(c, []).size()
+		if i == stacco - 1:
+			w += STACCO_FILA
 		spazi.append(w + 10.0)
 		totale += w + 10.0
 	totale -= 10.0
-	var scala: float = min(1.0, larghezza_max / totale)
-	var x: float = max(x_min, (LARGHEZZA - totale * scala) / 2.0)
+	# Compressa, la fila accorcia i passi fra le carte ma l'ultima resta intera: è lei che deve
+	# finire dentro larghezza_max (prima la fila sforava sulla pila e sul testo della richiesta)
+	var ultima: float = spazi[-1] - 10.0
+	var scala: float = 1.0 if totale <= larghezza_max else maxf(0.05, (larghezza_max - ultima) / maxf(1.0, totale - ultima))
+	var occupata: float = totale if scala >= 1.0 else larghezza_max
+	var x: float = max(x_min, (LARGHEZZA - occupata) / 2.0)
 	for i in carte.size():
 		var c: int = carte[i]
 		var dove := Vector2(x, y)
@@ -2628,6 +2730,16 @@ func _osserva() -> void:
 	var io := stato.io()
 	if io < 0:
 		return
+	for zona in ["Hand", "Battlefield"]:
+		for c in stato.zona(io, zona):
+			var percorso := str(stato.stato_carta(c).get("Scryfall", ""))
+			if percorso != "" and stato.carta(c).get("Token") != true:
+				_mie_con_percorso[percorso] = _precarica_percorsi.has(percorso)
+	# Pedine in campo (di tutti): quante hanno il percorso dell'illustrazione di Scryfall
+	for g in stato.giocatori():
+		for c in stato.zona(g, "Battlefield"):
+			if stato.carta(c).get("Token") == true and not _pedine_viste.has(c):
+				_pedine_viste[c] = str(stato.stato_carta(c).get("Scryfall", "")) != ""
 	for c in stato.zona(io, "Battlefield"):
 		var carta := stato.carta(c)
 		if CartaVista.e_terra(stato.stato_carta(c)):
@@ -3009,6 +3121,15 @@ func _concludi_prova() -> void:
 			elif stato.e_commander() != (_prova_mazzi != "semplici"):
 				errori.append("partita Commander %s, ma nella schermata il pilota ha scelto «%s»" % [stato.e_commander(), _prova_mazzi])
 		errori.append_array(_errori_menu)
+		errori.append_array(await _verifica_attaccate_e_testo())
+		if _precarica_ricevute < 1:
+			errori.append("il ponte non ha mandato le illustrazioni del mazzo da preparare (%d)" % _precarica_ricevute)
+		var preparate := _mie_con_percorso.values().count(true)
+		if not _mie_con_percorso.is_empty() and preparate < _mie_con_percorso.size() * 0.9:
+			errori.append("illustrazioni preparate in anticipo: solo %d delle %d carte mie viste" % [preparate, _mie_con_percorso.size()])
+		var pedine_con := _pedine_viste.values().count(true)
+		if not _pedine_viste.is_empty() and pedine_con == 0:
+			errori.append("nessuna delle %d pedine viste ha l'illustrazione di Scryfall" % _pedine_viste.size())
 		for e in _segni_sbagliati.values():
 			errori.append(e)
 		if int(_pilota.conteggi["selezioni"]) > 0 and _scelte_tavolo_disegnate == 0:
@@ -3031,6 +3152,7 @@ func _concludi_prova() -> void:
 		riepilogo += ", pagamenti con la carta nella pila %d" % _pagamenti[true]
 		riepilogo += ", priorità %s %s" % ["automatica" if priorita_automatica else "completa", str(_fermate)]
 		riepilogo += ", pila più lunga vista %d, ridisegni con scelta sul tavolo %d" % [_pila_piena_vista, _scelte_tavolo_disegnate]
+		riepilogo += ", carte attaccate disegnate %d, pedine con illustrazione %d su %d, illustrazioni da preparare %d (usate %d su %d)" % [_attaccate_disegnate, _pedine_viste.values().count(true), _pedine_viste.size(), _precarica_ricevute, _mie_con_percorso.values().count(true), _mie_con_percorso.size()]
 		riepilogo += ", mano iniziale disegnata %d" % _mano_iniziale_disegnata
 		if stato.e_commander():
 			riepilogo += ", tassa più alta vista %d, danni da comandante ricevuti %d" % [
@@ -3104,9 +3226,51 @@ func _prova_nuova_partita() -> void:
 	if _cartella_foto != "":
 		# Le illustrazioni dei comandanti visibili arrivano da Scryfall una alla volta
 		var attesa := 0.0
-		while attesa < 8.0 and (illustrazioni._in_corso != "" or not illustrazioni._coda.is_empty()):
+		while attesa < 8.0 and illustrazioni.occupata():
 			await get_tree().create_timer(0.25).timeout
 			attesa += 0.25
 		np._costruisci()
 		await _scatta("nuova-partita.png")
 	np.inizia()
+
+
+## Prova del 08/12/2026: testo intero nella carta ingrandita e carte attaccate dietro il loro ospite.
+func _verifica_attaccate_e_testo() -> Array:
+	var errori: Array = []
+	var t := CartaVista.testo_regole({"OracleText": "Choose one —\r\n\r\n• Abrade deals 3 damage to target creature.\r\n\r\n• Destroy target artifact."})
+	if t != "Choose one —\n• Abrade deals 3 damage to target creature.\n• Destroy target artifact.":
+		errori.append("testo della carta ingrandita: %s" % t.c_escape())
+	# Testo lungo: deve stare tutto dentro la carta (si accorcia l'illustrazione, poi il carattere)
+	for lungo in ["Trample\nWhenever Wyleth, Soul of Steel attacks, draw a card for each Aura and Equipment attached to it.",
+			"Flying, vigilance, trample. " + "Whenever this creature attacks, draw a card for each Aura and Equipment you control. ".repeat(6)]:
+		errori.append_array(await _verifica_testo_ingrandito(lungo))
+	# Carte attaccate: dietro l'ospite (prima nell'elenco) e spostate a destra
+	var vecchie := _attaccate.duplicate(true)
+	_attaccate = {900001: [900002, 900003]}
+	var posti := _metti_attaccate([[900001, Vector2(500, 474), CartaVista.GRANDE]])
+	_attaccate = vecchie
+	if posti.size() != 3 or int(posti[2][0]) != 900001:
+		errori.append("carte attaccate: ordine di disegno sbagliato %s" % str(posti))
+	elif not (posti[0][1].x > posti[1][1].x and posti[1][1].x > 500.0):
+		errori.append("carte attaccate: non spuntano a destra dell'ospite %s" % str(posti))
+	if not _in_seconda_fila({"Type": "Legendary Artifact"}) or _in_seconda_fila({"Type": "Artifact Creature - Golem"}) \
+			or not _in_seconda_fila({"Type": "Enchantment - Aura"}) or _in_seconda_fila({"Type": "Legendary Planeswalker - Chandra"}):
+		errori.append("fila dietro: tipi di carta divisi male")
+	return errori
+
+
+func _verifica_testo_ingrandito(lungo: String) -> Array:
+	var errori: Array = []
+	var d := CartaVista.dettaglio({"Name": "Prova", "Type": "Legendary Creature", "OracleText": lungo, "Power": 2, "Toughness": 2})
+	add_child(d)
+	await get_tree().process_frame
+	var trovato := false
+	for figlio in d.get_children():
+		if figlio is Label and String(figlio.text) == CartaVista.testo_regole({"OracleText": lungo}):
+			trovato = true
+			if figlio.get_line_count() > figlio.get_visible_line_count() or figlio.position.y + figlio.size.y > CartaVista.DETTAGLIO.y:
+				errori.append("testo fuori dalla carta ingrandita: %d righe, ne stanno %d («%s…»)" % [figlio.get_line_count(), figlio.get_visible_line_count(), lungo.left(30)])
+	if not trovato:
+		errori.append("testo della carta ingrandita non trovato")
+	d.queue_free()
+	return errori

@@ -95,6 +95,8 @@ Quando il ponte parte senza mazzi (`GIOCA.bat`), appena il client si collega man
 | --- | --- |
 | `nuovaPartita` | `{"formato": "commander", "tu": "<nome>", "ia": "<nome>"}`: `ia` vuoto = un altro mazzo a caso, diverso dal tuo. Con `"formato": "semplici"` i nomi non contano |
 
+Dopo la scelta, prima della partita, il ponte manda **`precarica`** con `illustrazioni`: i percorsi Scryfall (stessa forma della proprietà `Scryfall`) delle carte del tuo mazzo, senza doppioni e senza id di carte. Il client li scarica in anticipo; non dice niente del mazzo dell'avversario.
+
 Un nome che non è nell'elenco, o un formato sconosciuto, non apre niente: il ponte manda `messaggio` con `errore: true` e aspetta un'altra scelta. Se il client si scollega prima di scegliere, il ponte si chiude senza partita.
 
 ## Messaggi dal client al ponte (Fase 4)

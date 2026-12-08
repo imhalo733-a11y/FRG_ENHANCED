@@ -215,10 +215,16 @@ public final class Ponte {
                 final boolean commander = du.has(DeckSection.Commander) && di.has(DeckSection.Commander);
                 final GameRules r = commander ? HostedMatch.getDefaultRules(GameType.Commander) : regole;
                 r.setGamesPerMatch(1);
+                // Niente elenco iniziale «L'intelligenza artificiale non è in grado di giocare bene queste carte»:
+                // mostrava in anticipo carte del grimorio dell'avversario (nel client coperte) e non è una mossa
+                // della partita. Prova del responsabile del 08/12/2026.
+                r.setWarnAboutAICards(false);
                 final RegisteredPlayer umano = (commander ? RegisteredPlayer.forCommander(du) : new RegisteredPlayer(du))
                         .setPlayer(new LobbyPlayerHuman("Giocatore"));
                 final RegisteredPlayer ia = (commander ? RegisteredPlayer.forCommander(di) : new RegisteredPlayer(di))
                         .setPlayer(GamePlayerUtil.createAiPlayer("IA"));
+                // Il client prepara subito le illustrazioni del tuo mazzo (solo il tuo: lo conosci già)
+                remote.invia("precarica", ImmaginiScryfall.delMazzo(du));
                 System.out.println("[ponte] Mazzi: " + du.getName() + " contro " + di.getName()
                         + (commander ? " (Commander)" : ""));
                 match.startMatch(r, null, List.of(umano, ia), umano, gui);

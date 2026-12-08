@@ -4,8 +4,8 @@
 ## un percorso come «m10/31/en?format=image&version=art_crop». Qui lo si unisce all'indirizzo
 ## dell'API, si scarica l'immagine una volta sola e la si tiene in user://illustrazioni/ sul PC.
 ##
-## Regole di Scryfall: al massimo 10 richieste al secondo all'API (qui una ogni 120 ms, una alla
-## volta), cache su disco, immagini mai scurite, ricolorate o tagliate sul nome dell'illustratore.
+## Regole di Scryfall: al massimo 10 richieste al secondo all'API (qui una partenza ogni 100 ms),
+## cache su disco, immagini mai scurite, ricolorate o tagliate sul nome dell'illustratore.
 ## Senza rete o se Scryfall non risponde, la carta resta disegnata come oggi: nessun errore.
 class_name Illustrazioni
 extends Node
@@ -14,7 +14,11 @@ signal pronta(percorso: String)
 
 const API := "https://api.scryfall.com/cards/"
 const CARTELLA := "user://illustrazioni"
-const PAUSA_MS := 120
+## Scryfall chiede al massimo 10 richieste al secondo all'API: una partenza ogni 100 ms, mai di più.
+## Le immagini però arrivano dal loro server di immagini, senza limiti: se ne scaricano fino a
+## PARALLELE insieme (prima una alla volta, ed era lento: prova del responsabile del 08/12/2026).
+const PAUSA_MS := 100
+const PARALLELE := 4
 const ATTESA_MAX_S := 15.0
 const BYTE_MAX := 4 * 1024 * 1024
 
@@ -23,25 +27,28 @@ static var attive := true
 
 var _memoria := {}      # percorso → Texture2D
 var _fallite := {}      # percorso → true: non si riprova in questa partita
-var _coda: Array = []
-var _in_corso := ""
+var _coda: Array = []           # carte da disegnare adesso
+var _coda_bassa: Array = []     # carte del proprio mazzo, preparate in anticipo
+var _liberi: Array = []         # HTTPRequest pronti
+var _in_corso := {}             # HTTPRequest → percorso
 var _ultima_ms := -100000
-var _http: HTTPRequest
 var scaricate := 0
 var dal_disco := 0
 
 
 func _ready() -> void:
-	_http = HTTPRequest.new()
-	_http.timeout = ATTESA_MAX_S
-	_http.body_size_limit = BYTE_MAX
-	_http.max_redirects = 4
-	_http.request_completed.connect(_finita)
-	add_child(_http)
+	for i in PARALLELE:
+		var http := HTTPRequest.new()
+		http.timeout = ATTESA_MAX_S
+		http.body_size_limit = BYTE_MAX
+		http.max_redirects = 4
+		http.request_completed.connect(_finita.bind(http))
+		add_child(http)
+		_liberi.append(http)
 
 
-## L'illustrazione se è già pronta, altrimenti null; intanto la mette in coda.
-## Quando arriva, parte il segnale «pronta».
+## L'illustrazione se è già pronta, altrimenti null; intanto la mette in coda (davanti a quelle preparate
+## in anticipo). Quando arriva, parte il segnale «pronta».
 func trama(percorso: String) -> Texture2D:
 	if not valido(percorso):
 		return null
@@ -56,28 +63,53 @@ func trama(percorso: String) -> Texture2D:
 		return da_disco
 	if not attive:
 		_fallite[percorso] = true  # niente download: non si riguarda il disco a ogni disegno
-	elif percorso != _in_corso and percorso not in _coda:
+	elif percorso not in _in_corso.values() and percorso not in _coda:
+		_coda_bassa.erase(percorso)
 		_coda.append(percorso)
 	return null
 
 
-func _process(_delta: float) -> void:
-	if _in_corso != "" or _coda.is_empty() or Time.get_ticks_msec() - _ultima_ms < PAUSA_MS:
+## Prepara in anticipo le illustrazioni del proprio mazzo: solo quelle che non sono già sul PC,
+## dopo le carte che servono subito.
+func precarica(percorsi: Array) -> void:
+	if not attive:
 		return
-	_in_corso = _coda.pop_front()
+	for v in percorsi:
+		var percorso := str(v)
+		if not valido(percorso) or _memoria.has(percorso) or _fallite.has(percorso) \
+				or percorso in _coda or percorso in _coda_bassa or percorso in _in_corso.values() \
+				or FileAccess.file_exists(file_di(percorso)):
+			continue
+		_coda_bassa.append(percorso)
+
+
+## Ci sono download in corso o in coda.
+func occupata() -> bool:
+	return not _in_corso.is_empty() or not _coda.is_empty() or not _coda_bassa.is_empty()
+
+
+func _process(_delta: float) -> void:
+	if _liberi.is_empty() or (_coda.is_empty() and _coda_bassa.is_empty()) \
+			or Time.get_ticks_msec() - _ultima_ms < PAUSA_MS:
+		return
+	var percorso: String = _coda.pop_front() if not _coda.is_empty() else _coda_bassa.pop_front()
+	var http: HTTPRequest = _liberi.pop_back()
 	_ultima_ms = Time.get_ticks_msec()
 	var intestazioni := PackedStringArray([
 		"User-Agent: FRG_ENHANCED (client Godot per Forge, uso personale)",
 		"Accept: image/*;q=0.9,*/*;q=0.8",
 	])
-	if _http.request(API + _in_corso, intestazioni) != OK:
-		_fallite[_in_corso] = true
-		_in_corso = ""
+	if http.request(API + percorso, intestazioni) != OK:
+		_fallite[percorso] = true
+		_liberi.append(http)
+		return
+	_in_corso[http] = percorso
 
 
-func _finita(esito: int, codice: int, _intestazioni: PackedStringArray, corpo: PackedByteArray) -> void:
-	var percorso := _in_corso
-	_in_corso = ""
+func _finita(esito: int, codice: int, _intestazioni: PackedStringArray, corpo: PackedByteArray, http: HTTPRequest) -> void:
+	var percorso: String = _in_corso.get(http, "")
+	_in_corso.erase(http)
+	_liberi.append(http)
 	var immagine: Image = null
 	if esito == HTTPRequest.RESULT_SUCCESS and codice == 200:
 		immagine = immagine_da(corpo)

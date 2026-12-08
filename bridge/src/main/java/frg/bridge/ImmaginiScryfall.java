@@ -1,12 +1,19 @@
 package frg.bridge;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import forge.ImageKeys;
+import forge.StaticData;
+import forge.card.CardEdition;
+import forge.deck.Deck;
+import forge.deck.DeckSection;
 import forge.item.PaperCard;
 import forge.util.ImageUtil;
 
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -48,16 +55,95 @@ final class ImmaginiScryfall {
         }
     }
 
+    /**
+     * Messaggio «precarica»: i percorsi delle illustrazioni del mazzo del giocatore (comandante e
+     * mazzo principale), senza doppioni e senza id di carte. Il client le scarica prima che servano.
+     */
+    static JsonObject delMazzo(final Deck mazzo) {
+        final Set<String> percorsi = new LinkedHashSet<>();
+        for (final DeckSection sezione : new DeckSection[]{DeckSection.Commander, DeckSection.Main}) {
+            if (!mazzo.has(sezione)) {
+                continue;
+            }
+            for (final Map.Entry<PaperCard, Integer> e : mazzo.get(sezione)) {
+                final PaperCard c = e.getKey();
+                try {
+                    if (c.getCollectorNumber() != null && !c.getCollectorNumber().isEmpty()) {
+                        percorsi.add(ImageUtil.getScryfallDownloadUrl(c, "", null, "en", true));
+                    }
+                } catch (final RuntimeException ignorata) {
+                    // senza percorso la carta si scarica quando compare, come prima
+                }
+            }
+        }
+        final JsonArray elenco = new JsonArray();
+        percorsi.forEach(elenco::add);
+        final JsonObject d = new JsonObject();
+        d.add("illustrazioni", elenco);
+        return d;
+    }
+
     /** Percorso relativo, per esempio {@code m10/31/en?format=image&version=art_crop}; "" se non c'è. */
     static String percorso(final String chiaveImmagine) {
         return dati(chiaveImmagine)[0];
     }
 
     private static String[] dati(final String chiaveImmagine) {
-        if (chiaveImmagine == null || !chiaveImmagine.startsWith(ImageKeys.CARD_PREFIX)) {
+        if (chiaveImmagine == null) {
+            return NESSUNA;
+        }
+        if (chiaveImmagine.startsWith(ImageKeys.TOKEN_PREFIX)) {
+            return MEMORIA.computeIfAbsent(chiaveImmagine, ImmaginiScryfall::calcolaPedina);
+        }
+        if (!chiaveImmagine.startsWith(ImageKeys.CARD_PREFIX)) {
             return NESSUNA;
         }
         return MEMORIA.computeIfAbsent(chiaveImmagine, ImmaginiScryfall::calcola);
+    }
+
+    /**
+     * Pedine (prova del responsabile del 08/12/2026): la chiave di Forge è «t:nome|SET» o «t:nome|SET|numero».
+     * Come fa Forge (ImageFetcher), si cerca la pedina fra quelle del set e si usa il set delle pedine di
+     * Scryfall (per esempio «tcmr»). Senza numero si prende la prima stampa che ne ha uno.
+     */
+    static String[] calcolaPedina(final String chiaveImmagine) {
+        String chiave = chiaveImmagine.substring(ImageKeys.TOKEN_PREFIX.length());
+        String faccia = "";
+        if (chiave.endsWith(ImageKeys.BACKFACE_POSTFIX)) {
+            chiave = chiave.substring(0, chiave.length() - ImageKeys.BACKFACE_POSTFIX.length());
+            faccia = "back";
+        }
+        final String[] parti = chiave.split("\\|");
+        if (parti.length < 2) {
+            return NESSUNA;
+        }
+        try {
+            final CardEdition edizione = StaticData.instance().getEditions().get(parti[1]);
+            if (edizione == null || edizione.getType() == CardEdition.Type.CUSTOM_SET
+                    || edizione.getTokensCode() == null || edizione.getTokensCode().isEmpty()) {
+                return NESSUNA;
+            }
+            String numero = parti.length > 2 ? parti[2] : "";
+            String artista = "";
+            for (final CardEdition.EditionEntry e : edizione.getTokens().get(parti[0])) {
+                if (e.collectorNumber() == null || e.collectorNumber().isEmpty()) {
+                    continue;
+                }
+                if (numero.isEmpty() || numero.equals(e.collectorNumber())) {
+                    numero = e.collectorNumber();
+                    artista = e.artistName() == null ? "" : e.artistName().trim();
+                    break;
+                }
+            }
+            if (numero.isEmpty()) {
+                return NESSUNA;
+            }
+            final String percorso = ImageUtil.getScryfallTokenDownloadUrl(numero, edizione.getTokensCode(), "en", faccia)
+                    .replace("version=normal", "version=art_crop");
+            return new String[]{percorso, artista};
+        } catch (final RuntimeException e) {
+            return NESSUNA;
+        }
     }
 
     private static String[] calcola(final String chiaveImmagine) {
