@@ -200,5 +200,5 @@ Partita IA contro IA di 68 turni con due mazzi da 40 carte: 850 messaggi, circa 
 ## Domande aperte
 
 - Misurare un tavolo Commander a 4 giocatori (4 mazzi da 100 carte) quando ci arriveremo (Fase 6).
-- Fase 5, ancora da fare: ordinamento di un sottoinsieme (`order` con oggetti che possono restare fuori), `manipulateCardList`, divisione generica (`assignGenericAmount`), testo libero (`showInputDialog` senza opzioni), carte rivelate (`DelayedReveal`).
+- Ancora da fare (Issue #36, Fase 6): ordinamento di un sottoinsieme (`order` con oggetti che possono restare fuori), divisione generica (`assignGenericAmount`), testo libero (`showInputDialog` senza opzioni), `manipulateCardList`. Le carte rivelate dopo una ricerca (`DelayedReveal`) non sono una richiesta dell'interfaccia: Forge le mostra con le richieste già gestite.
 - I testi dei prompt e alcuni eventi (per esempio `GameEventBlockersDeclared`) contengono nomi di carte già scritti da Forge; per ora sono solo informazioni pubbliche, ma il filtro non li controlla.
