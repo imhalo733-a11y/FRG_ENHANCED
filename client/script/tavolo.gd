@@ -36,7 +36,17 @@ const ALTEZZA := 900.0
 ## Colonna di sinistra, fra lo zoom della carta (che finisce a y 460) e i mucchi (y 630)
 const COLONNA_SINISTRA := Vector2(60, 476)
 ## Colonna di destra: pila in alto, testo della richiesta, poi ritratto e pulsanti
-const Y_PILA := 300.0
+const Y_PILA := 150.0
+const X_PILA := 1176.0
+## Fase 5 (mockup approvato l'8/12/2026): righe della pila e zona di comando
+const RIGA_PILA := Vector2(236, 68)
+const PASSO_PILA := 72.0
+const RIGHE_PILA := 4
+const MINI := Vector2(40, 56)
+const COMANDO := Vector2(72, 100)
+const ORO := Color("#d6b25e")
+const GRIGIO_CHIARO := Color("#c9cfdd")
+const ZONE := ["Hand", "Library", "Battlefield", "Graveyard", "Exile", "Command"]
 
 var stato := StatoPartita.new()
 var _connessione: Connessione
@@ -125,6 +135,11 @@ var _pulsante_priorita: Button
 var _priorita_inviata := false
 ## Prova: fermate di Forge su una priorità con qualcosa da giocare (utili) e senza (inutili)
 var _fermate := {"utili": 0, "inutili": 0}
+## Prova Fase 5: zone di comando disegnate, tassa più alta vista sul tuo comandante, pila più lunga vista
+var _comando_visto := {}
+var _tassa_vista := 0
+var _pila_piena_vista := 0
+var _righe_pila_disegnate := 0
 var _tap_prima := {}
 var _conteggio_animazioni := {"gioca": 0, "pesca": 0, "tappa": 0, "rivela": 0, "freccia": 0, "danno": 0, "cimitero": 0, "pila": 0}
 
@@ -328,6 +343,7 @@ func _ridisegna() -> void:
 	_mano(avversario, 0.0, -40.0, false)
 	_ritratto(avversario, Vector2(680, 46), false)
 	_mucchi(avversario, Vector2(1100, 60))
+	_zona_comando(avversario, Vector2(930, 24))
 
 	# Centro: fase in corso e pila. Le carte in lancio (tolte dalla mano ma non ancora
 	# risolte, anche mentre paghi il mana) si vedono nella pila, non spariscono.
@@ -349,6 +365,7 @@ func _ridisegna() -> void:
 	_suoni_tappate(giocatori)
 
 	_mucchi(io, Vector2(60, 630))
+	_zona_comando(io, Vector2(260, 600))
 	_ritratto(io, Vector2(1180, 640), true)
 	_mano(io, 0.0, 762.0, true)
 
@@ -439,6 +456,12 @@ func _ritratto(id: int, dove: Vector2, sono_io: bool) -> void:
 
 	# L'avversario ha il nome accanto al ritratto: sotto ci sono già le sue terre
 	_scrivi(nome, dove + (Vector2(-10, 108) if sono_io else Vector2(96, 14)), 13, TESTO)
+	if stato.e_commander():
+		# Danni da comandante: a 21 dallo stesso comandante si perde. Il tuo valore sta sotto la riserva di mana.
+		var danni := stato.danni_da_comandante(id)
+		var dove_danni := Vector2(1270, 690) if sono_io else dove + Vector2(96, 34)
+		_fisso(_scrivi("Danni da comandante", dove_danni, 12, GRIGIO_CHIARO))
+		_fisso(_scrivi("ricevuti: %d di 21" % danni, dove_danni + Vector2(0, 16), 12, ROSSO if danni > 0 else GRIGIO_CHIARO))
 
 
 func _mucchi(id: int, dove: Vector2) -> void:
@@ -446,7 +469,69 @@ func _mucchi(id: int, dove: Vector2) -> void:
 	_scrivi("Cimitero\n%d" % stato.zona(id, "Graveyard").size(), dove + Vector2(100, 0), 12, TESTO)
 	var esilio := stato.zona(id, "Exile").size()
 	if esilio > 0:
-		_scrivi("Esilio\n%d" % esilio, dove + Vector2(200, 0), 12, TESTO)
+		_scrivi("Esilio\n%d" % esilio, _posto_mucchio(id, "Exile"), 12, TESTO)
+
+
+## Zona di comando (Commander): riquadro dorato con il comandante e la tassa sotto.
+## Clic sul comandante: lo lanci, come una carta in mano. Vuota quando il comandante è in campo.
+func _zona_comando(id: int, dove: Vector2) -> void:
+	var carte := stato.zona(id, "Command")
+	var comandanti := stato.comandanti(id)
+	if carte.is_empty() and comandanti.is_empty():
+		return
+	var posti: int = maxi(1, carte.size())
+	var riquadro := Panel.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(ORO, 0.08)
+	st.border_color = ORO
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(10)
+	riquadro.add_theme_stylebox_override("panel", st)
+	riquadro.position = dove
+	riquadro.size = Vector2(28 + posti * COMANDO.x + (posti - 1) * 8, 124)
+	riquadro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_livello.add_child(riquadro)
+	var titolo := _scrivi("Comando", dove + Vector2(8, -10), 11, ORO)
+	var fondo := StyleBoxFlat.new()
+	fondo.bg_color = SFONDO
+	fondo.content_margin_left = 5
+	fondo.content_margin_right = 5
+	titolo.add_theme_stylebox_override("normal", fondo)
+	_fisso(titolo)
+	if carte.is_empty():
+		var vuota := _riquadro("Vuota", dove + Vector2(14, 44), Vector2(COMANDO.x, 20), 11, TESTO_SPENTO)
+		vuota.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_tassa(id, comandanti[0], dove + Vector2(14, 6 + COMANDO.y))
+	for i in carte.size():
+		var posto := dove + Vector2(14 + i * (COMANDO.x + 8), 6)
+		_metti_carta(carte[i], posto, COMANDO)
+		if carte[i] in comandanti:
+			_tassa(id, carte[i], posto + Vector2(0, COMANDO.y))
+	if _prova:
+		_comando_visto[id] = true
+
+
+## Pillola dorata «Tassa +N» sotto il comandante, larga quanto la carta.
+func _tassa(id: int, carta: int, dove: Vector2) -> void:
+	var tassa := stato.tassa_comandante(id, carta)
+	var pillola := Panel.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = ORO
+	st.set_corner_radius_all(8)
+	pillola.add_theme_stylebox_override("panel", st)
+	pillola.position = dove + Vector2(4, 0)
+	pillola.size = Vector2(COMANDO.x - 8, 16)
+	pillola.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_livello.add_child(pillola)
+	var t := _testo("Tassa +%d" % tassa if tassa > 0 else "Tassa 0", 11, Color("#1b1b1f"))
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.position = Vector2(0, -1)
+	t.size = pillola.size
+	t.clip_text = true
+	pillola.add_child(t)
+	_fisso(pillola)
+	if _prova:
+		_tassa_vista = maxi(_tassa_vista, tassa if id == _basso else 0)
 
 
 ## Campo di un giocatore: una fila per le terre e una per il resto (creature, artefatti...).
@@ -517,7 +602,10 @@ func _tappata(id: int) -> bool:
 func _mano(id: int, _x: float, y: float, sono_io: bool) -> void:
 	var carte := stato.zona(id, "Hand")
 	var misura := CartaVista.GRANDE if sono_io else CartaVista.PICCOLA
+	# Con la zona di comando dell'avversario (x 930) la sua mano resta più stretta
 	var passo: float = min(misura.x + 6.0, 560.0 / max(1, carte.size()))
+	if not sono_io and not stato.comandanti(id).is_empty():
+		passo = min(passo, (400.0 - misura.x) / max(1, carte.size() - 1))
 	var totale: float = passo * max(0, carte.size() - 1) + misura.x
 	var x: float = (LARGHEZZA - totale) / 2.0
 	for c in carte:
@@ -525,7 +613,9 @@ func _mano(id: int, _x: float, y: float, sono_io: bool) -> void:
 		x += passo
 	if not sono_io:
 		var quante := "1 carta" if carte.size() == 1 else "%d carte" % carte.size()
-		_scrivi("Mano: " + quante, Vector2(LARGHEZZA / 2 + 300, 12), 12, TESTO_SPENTO)
+		# Accanto alla zona di comando dell'avversario (x 930-1030), se c'è
+		var x_mano := LARGHEZZA / 2 + (320.0 if not stato.comandanti(id).is_empty() else 300.0)
+		_scrivi("Mano: " + quante, Vector2(x_mano, 12), 12, TESTO_SPENTO)
 
 
 func _metti_carta(id: int, dove: Vector2, misura: Vector2) -> void:
@@ -602,22 +692,141 @@ func _fase() -> void:
 		_fisso(pillola)
 
 
+## Pila leggibile (mockup Fase 5): una riga per oggetto, dall'alto, cioè nell'ordine in cui si risolve.
+## Ogni riga ha la carta in piccolo, chi l'ha giocata e cosa fa. La carta che stai pagando va in cima.
 func _pila(transito: Array) -> void:
+	var righe := _righe_pila(transito)
+	_disegna_pila(righe, true)
+	if _prova and righe.size() >= 2:
+		_pila_piena_vista = maxi(_pila_piena_vista, righe.size())
+	_foto_pila(transito)
+
+
+## I dati delle righe: prima le carte in lancio che Forge non ha ancora messo sulla pila, poi la pila.
+func _righe_pila(transito: Array) -> Array:
 	var oggetti := stato.pila()
-	_fisso(_scrivi("PILA", Vector2(1180, Y_PILA), 12, TESTO_SPENTO))
-	if not transito.is_empty():
-		# Le carte lanciate si vedono intere; con i mazzi semplici la pila contiene solo loro
-		for i in transito.size():
-			_metti_carta(transito[i], Vector2(1180 + i * 26, Y_PILA + 20), CartaVista.GRANDE)
-		_foto_pila(transito)
-		return
-	if oggetti.is_empty():
-		_fisso(_scrivi("Vuota", Vector2(1180, Y_PILA + 20), 12, TESTO_SPENTO))
-		return
-	var y := Y_PILA + 20.0
+	var magie := {}
 	for o in oggetti:
-		_riquadro(_parola(o.get("Description"), "?"), Vector2(1180, y), Vector2(240, 40), 12, TESTO)
-		y += 44.0
+		if o.get("Ability") != true:
+			magie[_numero(o.get("SourceCard"), -1)] = true
+	var righe: Array = []
+	for c in transito:
+		if not magie.has(c):
+			righe.append({"carta": c, "chi": _numero(stato.carta(c).get("Controller"), -1),
+				"testo": CartaVista._tipo_breve(stato.stato_carta(c).get("Type")), "tipo": "lancio", "magia": true})
+	for o in oggetti:
+		var tipo := "magia"
+		if o.get("Ability") == true:
+			tipo = "innescata" if _numero(o.get("SourceTrigger"), -1) >= 0 else "attivata"
+		righe.append({"carta": _numero(o.get("SourceCard"), -1), "chi": _numero(o.get("ActivatingPlayer"), -1),
+			"testo": _cosa_fa(o), "tipo": tipo, "magia": tipo == "magia"})
+	return righe
+
+
+## Cosa fa un oggetto della pila, senza le note tecniche di Forge tra parentesi quadre.
+## Per una magia Forge ripete solo il nome: si mostra il tipo della carta. Poi i bersagli.
+func _cosa_fa(o: Dictionary) -> String:
+	var testo := _parola(o.get("Description")).strip_edges()
+	var togli := RegEx.create_from_string("\\s*\\[[^\\]]*\\]\\s*$")
+	testo = togli.sub(testo, "").strip_edges()
+	var chiave := _parola(o.get("Key"))
+	var nome_tradotto := chiave.substr(0, chiave.find(" (")) if chiave.find(" (") > 0 else ""
+	if o.get("Ability") != true and (testo == "" or testo == nome_tradotto):
+		testo = CartaVista._tipo_breve(stato.stato_carta(_numero(o.get("SourceCard"), -1)).get("Type"))
+	var bersagli: Array = []
+	for c in (o.get("TargetCards") if o.get("TargetCards") is Array else []):
+		bersagli.append(_parola(stato.stato_carta(int(c)).get("Name"), "una carta coperta"))
+	for g in (o.get("TargetPlayers") if o.get("TargetPlayers") is Array else []):
+		bersagli.append("te" if int(g) == stato.io() else _parola(stato.giocatore(int(g)).get("Name"), "un giocatore"))
+	if not bersagli.is_empty():
+		testo += ("\n" if testo != "" else "") + "Bersagli: " + ", ".join(bersagli)
+	return testo
+
+
+## Disegna al massimo RIGHE_PILA righe; se sono di più, l'ultima dice quante restano sotto.
+## «vere»: le carte in lancio sono quelle del tavolo (servono ai movimenti); nella prova finta no.
+func _disegna_pila(righe: Array, vere: bool) -> int:
+	var titolo := "PILA · si risolve dall'alto" if righe.size() > 1 else "PILA"
+	_fisso(_scrivi(titolo, Vector2(X_PILA, Y_PILA), 12, TESTO_SPENTO))
+	if righe.is_empty():
+		_fisso(_scrivi("Vuota", Vector2(X_PILA, Y_PILA + 22), 12, TESTO_SPENTO))
+		return 0
+	var quante: int = righe.size() if righe.size() <= RIGHE_PILA else RIGHE_PILA - 1
+	for i in quante:
+		_riga_pila(righe[i], i, Vector2(X_PILA, Y_PILA + 22 + i * PASSO_PILA), vere)
+	if righe.size() > quante:
+		_fisso(_scrivi("…e altri %d sotto" % (righe.size() - quante),
+				Vector2(X_PILA, Y_PILA + 22 + quante * PASSO_PILA), 12, TESTO_SPENTO))
+	return quante
+
+
+func _riga_pila(r: Dictionary, i: int, dove: Vector2, vera: bool) -> void:
+	var c: int = r["carta"]
+	var abilita: bool = not r["magia"]
+	var fondo := Panel.new()
+	var st := StyleBoxFlat.new()
+	# Le abilità (innescate o attivate) sono in grigio; la prima a risolversi ha il bordo dorato
+	st.bg_color = Color("#2b3331") if abilita else Color("#20352a")
+	st.border_color = ACCENTO if i == 0 else Color("#5f6b8a")
+	st.set_border_width_all(2 if i == 0 else 1)
+	st.set_corner_radius_all(8)
+	fondo.add_theme_stylebox_override("panel", st)
+	fondo.position = dove
+	fondo.size = RIGA_PILA
+	fondo.mouse_filter = Control.MOUSE_FILTER_PASS
+	if c >= 0 and not stato.stato_carta(c).is_empty():
+		fondo.mouse_entered.connect(_mostra_dettaglio.bind(c))
+		fondo.mouse_exited.connect(_nascondi_dettaglio)
+	_livello.add_child(fondo)
+	_righe_pila_disegnate += 1
+
+	var posto := dove + Vector2(6, 6)
+	if vera and r["magia"] and c >= 0:
+		# La carta stessa, in piccolo: chi la lancia la vede volare qui
+		_metti_carta(c, posto, MINI)
+	else:
+		var s := stato.stato_carta(c)
+		var mini := CartaVista.dorso(MINI) if s.is_empty() else CartaVista.fronte(s, false, MINI)
+		mini.position = posto
+		mini.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_livello.add_child(mini)
+
+	var tondo := _testo(str(i + 1), 11, Color("#1b1b1f"))
+	var sn := StyleBoxFlat.new()
+	sn.bg_color = ACCENTO if i == 0 else GRIGIO_CHIARO
+	sn.set_corner_radius_all(9)
+	tondo.add_theme_stylebox_override("normal", sn)
+	tondo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tondo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tondo.position = dove + Vector2(52, 5)
+	tondo.size = Vector2(18, 18)
+	_livello.add_child(tondo)
+	_fisso(tondo)
+
+	var nome := _parola(stato.stato_carta(c).get("Name"), "Carta coperta")
+	var chi: int = r["chi"]
+	var di_chi := "tua" if chi == stato.io() else _parola(stato.giocatore(chi).get("Name"), "?")
+	var riga_nome := _riquadro("%s · %s" % [nome, di_chi], dove + Vector2(74, 4), Vector2(156, 18), 12, TESTO)
+	riga_nome.autowrap_mode = TextServer.AUTOWRAP_OFF
+	riga_nome.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+
+	var etichetta: String = {"lancio": "in pagamento", "innescata": "abilità innescata", "attivata": "abilità attivata"} \
+			.get(String(r["tipo"]), "")
+	var alto_testo := 26.0 if etichetta != "" else 42.0
+	var testo := _riquadro(String(r["testo"]), dove + Vector2(52, 23), Vector2(178, alto_testo), 10, GRIGIO_CHIARO)
+	testo.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	testo.tooltip_text = String(r["testo"])
+	if etichetta != "":
+		var chip := _testo(etichetta, 9, Color("#1b1b1f") if r["tipo"] == "lancio" else TESTO)
+		var sc := StyleBoxFlat.new()
+		sc.bg_color = ACCENTO if r["tipo"] == "lancio" else Color("#5f6b8a")
+		sc.set_corner_radius_all(7)
+		sc.content_margin_left = 6
+		sc.content_margin_right = 6
+		chip.add_theme_stylebox_override("normal", sc)
+		chip.position = dove + Vector2(52, 50)
+		_livello.add_child(chip)
+		_fisso(chip)
 
 
 func _annuncia_fine() -> void:
@@ -962,7 +1171,7 @@ func _aggiungi_freccia(f: Frecce, chiave: String, da: Vector2, a: Vector2, tipo:
 func _movimenti_di_zona(giocatori: Array, transito: Array) -> void:
 	var adesso := {}
 	for g in giocatori:
-		for z in ["Hand", "Library", "Battlefield", "Graveyard", "Exile"]:
+		for z in ZONE:
 			for c in stato.zona(g, z):
 				adesso[c] = {"zona": z, "chi": g}
 	for c in transito:
@@ -980,7 +1189,7 @@ func _movimenti_di_zona(giocatori: Array, transito: Array) -> void:
 func _in_transito(giocatori: Array) -> Array:
 	var nelle_zone := {}
 	for g in giocatori:
-		for z in ["Hand", "Library", "Battlefield", "Graveyard", "Exile"]:
+		for z in ZONE:
 			for c in stato.zona(g, z):
 				nelle_zone[c] = true
 	# Mentre paghi, Forge ha già tolto la carta dalla mano ma la segna sulla pila solo a
@@ -988,7 +1197,7 @@ func _in_transito(giocatori: Array) -> Array:
 	var in_lancio := _numero(stato.prompt.get("carta"), -1)
 	var r: Array = []
 	for c in _zona_prima:
-		if nelle_zone.has(c) or String(_zona_prima[c]["zona"]) not in ["Hand", "Pila"]:
+		if nelle_zone.has(c) or String(_zona_prima[c]["zona"]) not in ["Hand", "Pila", "Command"]:
 			continue
 		if _parola(stato.carta(c).get("Zone")) == "Stack" or c == in_lancio:
 			r.append(c)
@@ -1024,10 +1233,10 @@ func _controlla_scritte() -> void:
 ## Prova: durante il pagamento la carta lanciata deve essere nella pila, non sparita.
 func _controlla_pagamento(giocatori: Array, transito: Array) -> void:
 	var c := _numero(stato.prompt.get("carta"), -1)
-	if not _prova or c < 0 or not _zona_prima.has(c) or String(_zona_prima[c]["zona"]) != "Hand":
+	if not _prova or c < 0 or not _zona_prima.has(c) or String(_zona_prima[c]["zona"]) not in ["Hand", "Command"]:
 		return
 	for g in giocatori:
-		for z in ["Hand", "Library", "Battlefield", "Graveyard", "Exile"]:
+		for z in ZONE:
 			if c in stato.zona(g, z):
 				return
 	_pagamenti[c in transito] = int(_pagamenti[c in transito]) + 1
@@ -1043,6 +1252,11 @@ func _cambio_zona(c: int, da: String, a: String, chi: int) -> void:
 		if _dove.has(c):
 			var arrivo: Dictionary = _dove[c]
 			_vola(c, partenza, arrivo["pos"], 0.0, arrivo["misura"], not mio, false)
+	elif a == "Command":
+		# Il comandante torna nella zona di comando: vola nel riquadro dorato e resta visibile
+		if _dove.has(c):
+			var arrivo: Dictionary = _dove[c]
+			_vola(c, partenza, arrivo["pos"], 0.0, arrivo["misura"], false, false)
 	elif a == "Hand" and da == "Pila":
 		# Lancio annullato: la carta torna in mano
 		if _dove.has(c):
@@ -1094,7 +1308,10 @@ func _posto_mucchio(chi: int, zona: String) -> Vector2:
 		"Graveyard":
 			return Vector2(160, 630) if basso else Vector2(1200, 60)
 		"Exile":
-			return Vector2(260, 630) if basso else Vector2(1300, 60)
+			# Il tuo esilio sta sotto il grimorio: accanto c'è la zona di comando
+			return Vector2(60, 680) if basso else Vector2(1300, 60)
+		"Command":
+			return Vector2(274, 606) if basso else Vector2(944, 30)
 		"Hand":
 			return Vector2(LARGHEZZA / 2 - 42, 762) if basso else Vector2(LARGHEZZA / 2 - 28, -40)
 	return Vector2(LARGHEZZA / 2 - 42, 380)
@@ -1851,6 +2068,61 @@ func _verifica_finestre() -> Array:
 	return errori
 
 
+## Pila con molti oggetti (rara con i mazzi della CI): si disegna con righe inventate e si controlla
+## che si vedano 3 righe più «…e altri N sotto», tutte sopra il testo della richiesta (y 470).
+func _verifica_pila() -> Array:
+	var errori: Array = []
+	var carte: Array = []
+	for g in stato.giocatori():
+		for c in stato.zona(g, "Battlefield") + stato.zona(g, "Graveyard"):
+			if not stato.stato_carta(c).is_empty():
+				carte.append(c)
+	if carte.is_empty():
+		return ["nessuna carta scoperta per la verifica della pila"]
+	var lungo := "Un testo molto lungo che deve andare a capo e poi fermarsi con i puntini, senza uscire dalla riga " \
+			+ "né coprire la riga sotto, anche se continua ancora."
+	var righe: Array = []
+	for i in 6:
+		righe.append({"carta": carte[i % carte.size()], "chi": stato.giocatori()[i % 2], "testo": lungo,
+			"tipo": ["lancio", "magia", "innescata", "attivata", "magia", "magia"][i], "magia": i in [0, 1, 4, 5]})
+	_ridisegna()
+	var prima := _righe_pila_disegnate
+	var scritte_prima := _scritte.size()
+	var quante := _disegna_pila(righe, false)
+	if quante != RIGHE_PILA - 1 or _righe_pila_disegnate - prima != RIGHE_PILA - 1:
+		errori.append("pila con 6 oggetti: righe disegnate %d invece di %d" % [quante, RIGHE_PILA - 1])
+	var altri := false
+	for k in range(scritte_prima, _scritte.size()):
+		var c: Control = _scritte[k]
+		if c is Label and (c as Label).text == "…e altri 3 sotto":
+			altri = true
+		if c.position.y + c.size.y > 466.0 or c.position.x + c.size.x > LARGHEZZA:
+			errori.append("pila: «%s» esce dal suo spazio: %s" % [(c as Label).text if c is Label else "?", str(Rect2(c.position, c.size))])
+			break
+	if not altri:
+		errori.append("pila con 6 oggetti: manca «…e altri 3 sotto»")
+	if _cartella_foto != "":
+		_da_ridisegnare = false
+		await _scatta("pila-piena.png")
+	_ridisegna()
+	return errori
+
+
+## Commander: zone di comando disegnate per tutti e due, comandante lanciato dal client, tassa salita.
+func _verifica_commander() -> Array:
+	if not stato.e_commander():
+		return []
+	var errori: Array = []
+	for g in stato.giocatori():
+		if not _comando_visto.has(g):
+			errori.append("zona di comando mai disegnata per il giocatore %d" % g)
+	if int(_pilota.conteggi["comandante"]) == 0:
+		errori.append("il pilota non ha mai lanciato il comandante dalla zona di comando")
+	elif _tassa_vista < 2:
+		errori.append("comandante lanciato ma la tassa mostrata non è mai salita (massimo %d)" % _tassa_vista)
+	return errori
+
+
 func _conta_pulsanti(testo: String, nodo: Node = null) -> int:
 	var n := 0
 	for figlio in (_livello if nodo == null else nodo).get_children():
@@ -1885,7 +2157,7 @@ func _concludi_prova() -> void:
 		errori.append("messaggi persi: %d buchi" % stato.buchi_nella_numerazione)
 	var carte_viste := 0
 	for g in giocatori:
-		for zona in ["Hand", "Library", "Battlefield", "Graveyard", "Exile"]:
+		for zona in ZONE:
 			for c in stato.zona(g, zona):
 				var carta := stato.carta(c)
 				if carta.get("Zone") != null and String(carta.get("Zone")) != zona:
@@ -1934,6 +2206,8 @@ func _concludi_prova() -> void:
 				if int(_conteggio_animazioni[tipo]) == 0:
 					errori.append("animazione mai partita: %s" % tipo)
 		errori.append_array(await _verifica_finestre())
+		errori.append_array(await _verifica_pila())
+		errori.append_array(_verifica_commander())
 		errori.append_array(await _verifica_attacco_ripetuto())
 		# Suoni base: tutti caricati e ognuno partito almeno una volta (anche a volume spento si contano)
 		if _suoni.caricati() != Suoni.ELENCO.size():
@@ -1951,6 +2225,10 @@ func _concludi_prova() -> void:
 			str(_pilota.conteggi), str(_visto), stato.azioni_non_valide]
 		riepilogo += ", pagamenti con la carta nella pila %d" % _pagamenti[true]
 		riepilogo += ", priorità %s %s" % ["automatica" if priorita_automatica else "completa", str(_fermate)]
+		riepilogo += ", pila più lunga vista %d" % _pila_piena_vista
+		if stato.e_commander():
+			riepilogo += ", tassa più alta vista %d, danni da comandante ricevuti %d" % [
+				_tassa_vista, stato.danni_da_comandante(stato.io())]
 	riepilogo += ", animazioni (%s) %s" % [Movimenti.scelta, str(_conteggio_animazioni)]
 	riepilogo += ", suoni %s, carte con illustrazione %d" % [str(_suoni.conteggio), CartaVista.disegnate_con_illustrazione]
 	if errori.is_empty():
