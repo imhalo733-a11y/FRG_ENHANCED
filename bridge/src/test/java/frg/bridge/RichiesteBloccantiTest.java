@@ -10,7 +10,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
@@ -18,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Le richieste bloccanti (Fase 4) senza avviare una partita: il ponte manda la richiesta,
@@ -39,7 +42,7 @@ class RichiesteBloccantiTest {
                 synchronized (ricevute) {
                     ricevute.add(d);
                 }
-                if (tipo.equals("richiesta") || tipo.equals("assegnaDanno")) {
+                if (tipo.equals("richiesta") || tipo.equals("assegnaDanno") || tipo.equals("dividi")) {
                     final JsonObject r = risposta.apply(d);
                     r.addProperty("richiesta", d.get("richiesta").getAsInt());
                     new Thread(() -> richieste.risposta(r)).start();
@@ -154,13 +157,210 @@ class RichiesteBloccantiTest {
         assertEquals(1, c.errori.get());
     }
 
-    /** Scegliere un sottoinsieme ordinato (sfiancare, arruolare) resta alla scelta predefinita di Forge. */
+    // ------------------------------------------------------------ Fase 6, Issue #36: sottoinsieme ordinato
+
+    /** Stremare gli attaccanti (Forge: order con 0 e 2 oggetti che restano): se ne sceglie quanti si vuole. */
     @Test
-    void ordineParzialeNonGestito() {
-        final ClientFinto c = new ClientFinto(d -> scelte(0));
-        c.richieste.rispondi(new GuiGameEvent(ProtocolMethod.order,
-                "Sfianca", "Sfiancati", 0, 2, List.of("a", "b"), null, null, false, false));
-        assertEquals(1, c.richieste.getNonGestite());
+    @Timeout(10)
+    void stremareUnSottoinsieme() {
+        final ClientFinto c = new ClientFinto(d -> scelte(1));
+        final Object esito = c.richieste.rispondi(new GuiGameEvent(ProtocolMethod.order,
+                "Vuoi stremare gli attaccanti?", "Stremato", 0, 2, List.of("a", "b"), null, null, false, false));
+        assertEquals(List.of("b"), ((IGuiGame.OrderResult<?>) esito).ordered());
+        final JsonObject r = c.ricevute.get(0);
+        assertEquals("order", r.get("metodo").getAsString());
+        assertEquals("Stremato", r.get("gruppo").getAsString(), "il nome che Forge dà alle scelte");
+        assertEquals(0, r.get("min").getAsInt());
+        assertEquals(2, r.get("max").getAsInt());
+        assertEquals(0, c.richieste.getNonGestite(), "non è più una scelta del ponte");
+    }
+
+    /** Profetizza 2 (Forge: many con -1, quindi order con -1 e -1): da nessuna a tutte in fondo, nell'ordine scelto.
+     *  Prima della Fase 6 il ponte mandava tutte le carte in fondo senza chiedere. */
+    @Test
+    @Timeout(10)
+    void profetizzaSceglieCosaVaInFondo() {
+        final ClientFinto c = new ClientFinto(d -> scelte(1, 0));
+        final Object esito = c.richieste.rispondi(new GuiGameEvent(ProtocolMethod.order,
+                "Seleziona le carte da mettere in fondo", "In fondo", -1, -1, List.of("x", "y"), null, null, false, false));
+        assertEquals(List.of("y", "x"), ((IGuiGame.OrderResult<?>) esito).ordered());
+        assertEquals(0, c.ricevute.get(0).get("min").getAsInt());
+        assertEquals(2, c.ricevute.get(0).get("max").getAsInt());
+    }
+
+    /** Scartare esattamente 2 carte su 3 (many con minimo e massimo 2): una sola scelta non vale e la richiesta riparte. */
+    @Test
+    @Timeout(10)
+    void sottoinsiemeDiMisuraEsatta() {
+        final AtomicInteger tentativi = new AtomicInteger();
+        final ClientFinto c = new ClientFinto(d -> tentativi.incrementAndGet() == 1 ? scelte(0) : scelte(2, 0));
+        final Object esito = c.richieste.rispondi(new GuiGameEvent(ProtocolMethod.order,
+                "Scarta 2 carte", "Scartate", 1, 1, List.of("a", "b", "c"), null, null, false, false));
+        assertEquals(List.of("c", "a"), ((IGuiGame.OrderResult<?>) esito).ordered());
+        assertEquals(2, c.ricevute.get(0).get("min").getAsInt());
+        assertEquals(2, c.ricevute.get(0).get("max").getAsInt());
+        assertEquals(1, c.errori.get());
+    }
+
+    @Test
+    void quanteSceltePossibili() {
+        assertArrayEquals(new int[]{0, 3}, RichiesteBloccanti.sceltePossibili(3, -1, -1), "massimo negativo: quante si vuole");
+        assertArrayEquals(new int[]{0, 2}, RichiesteBloccanti.sceltePossibili(2, 0, 2), "stremare: da 0 a tutte");
+        assertArrayEquals(new int[]{2, 2}, RichiesteBloccanti.sceltePossibili(3, 1, 1), "ne resta esattamente una");
+        assertArrayEquals(new int[]{3, 3}, RichiesteBloccanti.sceltePossibili(3, 0, 0), "ordinare tutte");
+        assertArrayEquals(new int[]{0, 3}, RichiesteBloccanti.sceltePossibili(3, -1, 5), "minimo negativo: nessun limite sotto");
+    }
+
+    // ------------------------------------------------------------ Fase 6, Issue #36: numero oltre l'elenco e testo
+
+    private static List<Object> numeriFinoA9EAltro() {
+        final List<Object> voci = new ArrayList<>();
+        for (int i = 0; i <= 9; i++) voci.add(i);
+        voci.add("Altro...");
+        return voci;
+    }
+
+    /** X oltre 9: il client sceglie «Altro...» con il numero; la domanda successiva di Forge non arriva al client. */
+    @Test
+    @Timeout(10)
+    void numeroOltreLElenco() {
+        final AtomicInteger tentativi = new AtomicInteger();
+        final ClientFinto c = new ClientFinto(d -> {
+            final JsonObject r = scelte(10);
+            switch (tentativi.incrementAndGet()) {
+                case 1 -> { } // «Altro...» senza numero: non vale
+                case 2 -> r.addProperty("numero", 7); // non è oltre l'elenco: non vale
+                default -> r.addProperty("numero", 12);
+            }
+            return r;
+        });
+        final Object scelta = c.richieste.rispondi(new GuiGameEvent(ProtocolMethod.getChoices,
+                "Quanto vale X?", 0, 1, numeriFinoA9EAltro(), null, null));
+        assertEquals(List.of("Altro..."), scelta);
+        assertTrue(c.ricevute.get(0).get("altroNumero").getAsBoolean());
+        assertEquals(2, c.errori.get());
+        final Object numero = c.richieste.rispondi(new GuiGameEvent(ProtocolMethod.showInputDialog,
+                "Inserisci un numero maggiore o uguale a 0:", "Quanto vale X?", null, "", null, true));
+        assertEquals("12", numero, "Forge riceve il numero già scelto");
+        assertEquals(3, c.ricevute.size(), "nessuna richiesta in più al client");
+    }
+
+    /** Un numero dell'elenco si sceglie come sempre, senza numero in sospeso. */
+    @Test
+    @Timeout(10)
+    void numeroDellElenco() {
+        final ClientFinto c = new ClientFinto(d -> d.has("altroNumero") ? scelte(4) : testo("3"));
+        assertEquals(List.of(4), c.richieste.rispondi(new GuiGameEvent(ProtocolMethod.getChoices,
+                "Quanto vale X?", 0, 1, numeriFinoA9EAltro(), null, null)));
+        assertEquals("3", c.richieste.rispondi(new GuiGameEvent(ProtocolMethod.showInputDialog,
+                "Inserisci un numero:", "X", null, "", null, true)), "senza numero in sospeso si chiede al client");
+        assertEquals(2, c.ricevute.size());
+    }
+
+    private static JsonObject testo(final String t) {
+        final JsonObject r = new JsonObject();
+        r.addProperty("testo", t);
+        return r;
+    }
+
+    /** Numero scritto: lettere o numeri negativi non valgono; null vuol dire Annulla. Prima il ponte rispondeva da solo. */
+    @Test
+    @Timeout(10)
+    void numeroScritto() {
+        final AtomicInteger tentativi = new AtomicInteger();
+        final ClientFinto c = new ClientFinto(d -> switch (tentativi.incrementAndGet()) {
+            case 1 -> testo("dodici");
+            case 2 -> testo("-3");
+            default -> testo(" 25 ");
+        });
+        assertEquals("25", c.richieste.rispondi(new GuiGameEvent(ProtocolMethod.showInputDialog,
+                "Inserisci un numero compreso tra 0 e 30:", "Quante volte?", null, "", null, true)));
+        final JsonObject r = c.ricevute.get(0);
+        assertEquals("showInputDialog", r.get("metodo").getAsString());
+        assertTrue(r.get("numerico").getAsBoolean());
+        assertEquals(2, c.errori.get());
+        assertEquals(0, c.richieste.getNonGestite());
+
+        final ClientFinto annulla = new ClientFinto(d -> new JsonObject());
+        assertNull(annulla.richieste.rispondi(new GuiGameEvent(ProtocolMethod.showInputDialog,
+                "Nome?", "Titolo", null, "", null, false)), "senza testo: Annulla");
+    }
+
+    // ------------------------------------------------------------ Fase 6, Issue #36: dividere una quantità
+
+    private static JsonObject quantita(final int... q) {
+        final JsonObject r = new JsonObject();
+        final JsonArray a = new JsonArray();
+        for (final int x : q) a.add(x);
+        r.add("quantita", a);
+        return r;
+    }
+
+    /** Arc Lightning: 3 danni tra due bersagli, almeno 1 ciascuno. Prima il ponte metteva tutto sul primo. */
+    @Test
+    @Timeout(10)
+    void dividereDanniTraBersagli() {
+        final AtomicInteger tentativi = new AtomicInteger();
+        final ClientFinto c = new ClientFinto(d -> switch (tentativi.incrementAndGet()) {
+            case 1 -> quantita(3, 0); // il secondo bersaglio deve riceverne almeno 1
+            case 2 -> quantita(2, 2); // la somma deve essere 3
+            default -> quantita(1, 2);
+        });
+        final Map<Object, Integer> bersagli = new LinkedHashMap<>();
+        bersagli.put("Sarkhan's Whelp", 3);
+        bersagli.put("IA 3", 3);
+        final Object esito = c.richieste.rispondi(new GuiGameEvent(ProtocolMethod.assignGenericAmount,
+                null, bersagli, 3, true, "danno"));
+        assertEquals(Map.of("Sarkhan's Whelp", 1, "IA 3", 2), esito);
+        final JsonObject r = c.ricevute.get(0);
+        assertEquals("dividi", r.get("tipo").getAsString());
+        assertEquals(3, r.get("quantita").getAsInt());
+        assertTrue(r.get("almenoUno").getAsBoolean());
+        assertEquals("danno", r.get("etichetta").getAsString());
+        assertEquals(2, r.getAsJsonArray("voci").size());
+        assertEquals("IA 3", r.getAsJsonArray("voci").get(1).getAsJsonObject().get("testo").getAsString());
+        assertEquals(3, r.getAsJsonArray("voci").get(1).getAsJsonObject().get("massimo").getAsInt());
+        assertEquals("[2,1]", r.get("proposta").toString(), "1 a ciascuno, il resto al primo");
+        assertEquals(2, c.errori.get());
+        assertEquals(0, c.richieste.getNonGestite());
+    }
+
+    /** Mana di più colori, al massimo 1 per colore: ogni voce torna a Forge, anche con 0. */
+    @Test
+    @Timeout(10)
+    void dividereConMassimi() {
+        final ClientFinto c = new ClientFinto(d -> quantita(0, 1, 1));
+        final Map<Object, Integer> colori = new LinkedHashMap<>();
+        colori.put("bianco", 1);
+        colori.put("rosso", 1);
+        colori.put("verde", 1);
+        final Object esito = c.richieste.rispondi(new GuiGameEvent(ProtocolMethod.assignGenericAmount,
+                null, colori, 2, false, "mana"));
+        assertEquals(Map.of("bianco", 0, "rosso", 1, "verde", 1), esito);
+        assertEquals("[1,1,0]", c.ricevute.get(0).get("proposta").toString());
+    }
+
+    @Test
+    void controlliSullaDivisione() {
+        final int[] massimi = {3, 3};
+        assertArrayEquals(new int[]{2, 1}, RichiesteBloccanti.propostaDivisione(massimi, 3, true));
+        assertArrayEquals(new int[]{3, 0}, RichiesteBloccanti.propostaDivisione(massimi, 3, false));
+        assertArrayEquals(new int[]{1, 1, 0}, RichiesteBloccanti.propostaDivisione(new int[]{1, 1, 1}, 2, false));
+        assertArrayEquals(new int[]{1, 2}, RichiesteBloccanti.divisioneValida(JsonParser.parseString("[1,2]"), massimi, 3, true));
+        assertNull(RichiesteBloccanti.divisioneValida(JsonParser.parseString("[3,0]"), massimi, 3, true), "almeno 1 a ciascuno");
+        assertArrayEquals(new int[]{3, 0}, RichiesteBloccanti.divisioneValida(JsonParser.parseString("[3,0]"), massimi, 3, false));
+        assertNull(RichiesteBloccanti.divisioneValida(JsonParser.parseString("[1,1]"), massimi, 3, false), "la somma è esatta");
+        assertNull(RichiesteBloccanti.divisioneValida(JsonParser.parseString("[4,-1]"), massimi, 3, false), "niente negativi né oltre il massimo");
+        assertNull(RichiesteBloccanti.divisioneValida(JsonParser.parseString("[1.5,1.5]"), massimi, 3, false), "solo interi");
+        assertNull(RichiesteBloccanti.divisioneValida(JsonParser.parseString("[3]"), massimi, 3, false), "una voce per bersaglio");
+    }
+
+    @Test
+    void riconoscereLElencoConAltro() {
+        assertTrue(RichiesteBloccanti.numeriConAltro(numeriFinoA9EAltro()));
+        assertEquals(false, RichiesteBloccanti.numeriConAltro(List.of(0, 1, 2)), "senza «Altro...»");
+        assertEquals(false, RichiesteBloccanti.numeriConAltro(List.of(0, 2, "Altro...")), "numeri non consecutivi");
+        assertEquals(false, RichiesteBloccanti.numeriConAltro(List.of("a", "b")), "non sono numeri");
     }
 
     @Test

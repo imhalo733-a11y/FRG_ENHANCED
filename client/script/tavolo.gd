@@ -96,6 +96,11 @@ const MANO_GRANDE := Vector2(120, 168)
 var _mano_iniziale_disegnata := 0
 var _scelte_richiesta: Array = []
 var _danni: Array = []
+## Fase 6 (Issue #36): testo o numero scritto, numero oltre l'elenco di Forge («Altro…»)
+var _testo_scritto := ""
+var _scrivi_attivo := false
+var _numero_libero := -1
+var _conferma_scritta: Button
 ## Fino a quando (ms) il testo della richiesta lampeggia in rosso dopo un'azione non valida
 var _lampeggio_fino := 0
 var _avviso_fino := 0
@@ -2108,6 +2113,9 @@ func _finestra_richiesta() -> void:
 		_danni = []
 		for x in r.get("proposta", []):
 			_danni.append(int(x))
+		_testo_scritto = _parola(r.get("iniziale"))
+		_scrivi_attivo = true
+		_numero_libero = -1
 
 	var velo := ColorRect.new()
 	velo.color = Color(0, 0, 0, 0.55)
@@ -2125,7 +2133,7 @@ func _finestra_richiesta() -> void:
 	sr.set_corner_radius_all(14)
 	riquadro.add_theme_stylebox_override("panel", sr)
 	# Numeri e domande sì/no occupano meno posto: finestra più bassa, sempre centrata
-	var bassa := grande and _forma_richiesta(r) in ["numero", "domanda"]
+	var bassa := grande and String(r.get("tipo")) == "richiesta" and _forma_richiesta(r) in ["numero", "domanda", "scrivi"]
 	riquadro.position = Vector2(340, 270) if bassa else (Vector2(340, 160) if grande else Vector2(440, 210))
 	riquadro.size = Vector2(760, 360) if bassa else (Vector2(760, 580) if grande else Vector2(560, 440))
 	_livello.add_child(riquadro)
@@ -2143,10 +2151,13 @@ func _finestra_richiesta() -> void:
 			titolo = nome if titolo == "" else "%s · %s" % [titolo, nome]
 	if titolo != "":
 		colonna.add_child(_testo(titolo, 13, TESTO_SPENTO))
-	if String(r.get("tipo")) == "assegnaDanno":
-		_contenuto_danno(r, colonna)
-	else:
-		_contenuto_scelta(r, colonna)
+	match String(r.get("tipo")):
+		"assegnaDanno":
+			_contenuto_danno(r, colonna)
+		"dividi":
+			_contenuto_dividi(r, colonna)
+		_:
+			_contenuto_scelta(r, colonna)
 
 
 ## Una richiesta di Forge nella finestra al centro (mockup «Finestre di scelta», 08/12/2026).
@@ -2173,6 +2184,12 @@ func _contenuto_scelta(r: Dictionary, colonna: VBoxContainer) -> void:
 		"ordina":
 			_contenuto_ordine(r, colonna)
 			return
+		"sottoinsieme":
+			_contenuto_sottoinsieme(r, colonna)
+			return
+		"scrivi":
+			_contenuto_scrivi(r, colonna)
+			return
 	if forma in ["carte", "rivela"]:
 		_contenuto_carte(r, colonna, forma == "rivela")
 	else:
@@ -2188,10 +2205,14 @@ func _contenuto_scelta(r: Dictionary, colonna: VBoxContainer) -> void:
 
 ## «domanda»: sì/no e scelte di Forge che si chiudono con un clic; «numero»: un valore da un intervallo;
 ## «rivela»: carte da guardare (niente da scegliere); «carte»: carte o giocatori; «testi»: tutto il resto.
+## Fase 6: «sottoinsieme» (alcune voci di un elenco, in ordine), «scrivi» (testo o numero senza elenco).
 func _forma_richiesta(r: Dictionary) -> String:
 	var opzioni: Array = r.get("opzioni", [])
 	if String(r.get("metodo")) == "order":
-		return "ordina"
+		var tutte := int(r.get("min", 0)) == opzioni.size() and int(r.get("max", 0)) == opzioni.size()
+		return "ordina" if tutte else "sottoinsieme"
+	if String(r.get("metodo")) == "showInputDialog" and opzioni.is_empty():
+		return "scrivi"
 	if String(r.get("metodo")) in ["confirm", "confirmWithCards", "showConfirmDialog", "showOptionDialog", "getAbilityToPlay"]:
 		return "domanda"
 	if int(r.get("max", 1)) == 0:
@@ -2234,29 +2255,45 @@ func _contenuto_domanda(r: Dictionary, colonna: VBoxContainer) -> void:
 func _contenuto_numero(r: Dictionary, colonna: VBoxContainer) -> void:
 	var opzioni: Array = r.get("opzioni", [])
 	var numeri := _numeri_opzioni(opzioni)
-	if _scelte_richiesta.is_empty() or not int(_scelte_richiesta[0]) in numeri:
+	# Fase 6: con «altroNumero» l'ultima voce è «Altro…» di Forge e il numero può superare l'elenco
+	var altro := bool(r.get("altroNumero", false))
+	if _numero_libero < 0 and (_scelte_richiesta.is_empty() or not int(_scelte_richiesta[0]) in numeri):
 		_scelte_richiesta = [numeri[0]]
 	var posto := numeri.find(int(_scelte_richiesta[0]))
-	var valore := int(_parola(opzioni[numeri[posto]].get("testo")))
+	var valore := _valore_numero()
 	var fila := HBoxContainer.new()
 	fila.alignment = BoxContainer.ALIGNMENT_CENTER
 	fila.add_theme_constant_override("separation", 24)
 	fila.custom_minimum_size = Vector2(colonna.size.x, 120)
-	var meno := _pulsante_finestra("−", posto > 0, func() -> void: _sposta_numero(-1))
+	var meno := _pulsante_finestra("−", posto > 0 or _numero_libero >= 0, func() -> void: _sposta_numero(-1))
 	meno.custom_minimum_size = Vector2(64, 64)
 	meno.add_theme_font_size_override("font_size", 30)
+	meno.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	fila.add_child(meno)
-	var cifra := _testo(str(valore), 56, TESTO)
-	cifra.custom_minimum_size = Vector2(140, 80)
-	cifra.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cifra.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	fila.add_child(cifra)
-	var piu := _pulsante_finestra("+", posto < numeri.size() - 1, func() -> void: _sposta_numero(1))
+	if altro:
+		# Si può anche scrivere il numero con la tastiera
+		var campo := _campo_numero(str(valore))
+		campo.text_changed.connect(func(t: String) -> void:
+			if t.strip_edges().is_valid_int() and not t.strip_edges().begins_with("-") and not t.strip_edges().begins_with("+"):
+				_imposta_numero(clampi(int(t.strip_edges()), _valore_opzione(numeri[0]), NUMERO_MASSIMO))
+				if is_instance_valid(_conferma_scritta):
+					_conferma_scritta.text = "Conferma · %d" % _valore_numero())
+		fila.add_child(campo)
+	else:
+		var cifra := _testo(str(valore), 56, TESTO)
+		cifra.custom_minimum_size = Vector2(140, 80)
+		cifra.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cifra.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		fila.add_child(cifra)
+	var piu := _pulsante_finestra("+", posto < numeri.size() - 1 or (altro and valore < NUMERO_MASSIMO),
+			func() -> void: _sposta_numero(1))
 	piu.custom_minimum_size = Vector2(64, 64)
 	piu.add_theme_font_size_override("font_size", 30)
+	piu.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	fila.add_child(piu)
 	colonna.add_child(fila)
-	var limiti := _testo("da %s a %s" % [_parola(opzioni[numeri[0]].get("testo")), _parola(opzioni[numeri[-1]].get("testo"))],
+	var limiti := _testo("da %s in su: scrivi il numero o usa − e +" % _parola(opzioni[numeri[0]].get("testo")) if altro \
+			else "da %s a %s" % [_parola(opzioni[numeri[0]].get("testo")), _parola(opzioni[numeri[-1]].get("testo"))],
 			13, TESTO_SPENTO)
 	limiti.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	limiti.custom_minimum_size = Vector2(colonna.size.x, 0)
@@ -2267,19 +2304,151 @@ func _contenuto_numero(r: Dictionary, colonna: VBoxContainer) -> void:
 	pulsanti.custom_minimum_size = Vector2(colonna.size.x, 0)
 	if int(r.get("min", 1)) == 0:
 		# «Uno o nessuno» di Forge: senza numero la magia o l'abilità si annulla
-		var annulla := _pulsante_finestra("Annulla", true, func() -> void: _rispondi([]))
-		annulla.add_theme_stylebox_override("normal", _stile_secondario())
-		annulla.add_theme_stylebox_override("hover", _stile_secondario())
-		annulla.add_theme_color_override("font_color", TESTO)
-		pulsanti.add_child(annulla)
-	pulsanti.add_child(_pulsante_finestra("Conferma · %d" % valore, true, func() -> void: _rispondi(_scelte_richiesta.duplicate())))
+		pulsanti.add_child(_pulsante_secondario("Annulla", func() -> void: _rispondi([])))
+	_conferma_scritta = _pulsante_finestra("Conferma · %d" % valore, true, _conferma_numero)
+	pulsanti.add_child(_conferma_scritta)
 	colonna.add_child(pulsanti)
+
+
+const NUMERO_MASSIMO := 999
+
+
+func _valore_opzione(i: int) -> int:
+	return int(_parola(stato.richiesta.get("opzioni", [])[i].get("testo")))
+
+
+## Il numero scelto: quello oltre l'elenco («Altro…») o quello dell'opzione scelta.
+func _valore_numero() -> int:
+	if _numero_libero >= 0:
+		return _numero_libero
+	return _valore_opzione(int(_scelte_richiesta[0]))
+
+
+## Sceglie un valore: un'opzione dell'elenco se c'è, altrimenti «Altro…» con il numero (solo con «altroNumero»).
+func _imposta_numero(v: int) -> void:
+	var numeri := _numeri_opzioni(stato.richiesta.get("opzioni", []))
+	for i in numeri:
+		if _valore_opzione(i) == v:
+			_scelte_richiesta = [i]
+			_numero_libero = -1
+			return
+	if bool(stato.richiesta.get("altroNumero", false)) and v > _valore_opzione(numeri[-1]):
+		_scelte_richiesta = [(stato.richiesta.get("opzioni", []) as Array).size() - 1]
+		_numero_libero = v
 
 
 func _sposta_numero(passo: int) -> void:
 	var numeri := _numeri_opzioni(stato.richiesta.get("opzioni", []))
-	var posto := clampi(numeri.find(int(_scelte_richiesta[0])) + passo, 0, numeri.size() - 1)
-	_scelte_richiesta = [numeri[posto]]
+	if bool(stato.richiesta.get("altroNumero", false)):
+		_imposta_numero(clampi(_valore_numero() + passo, _valore_opzione(numeri[0]), NUMERO_MASSIMO))
+	else:
+		var posto := clampi(numeri.find(int(_scelte_richiesta[0])) + passo, 0, numeri.size() - 1)
+		_scelte_richiesta = [numeri[posto]]
+	_da_ridisegnare = true
+
+
+func _conferma_numero() -> void:
+	if _numero_libero >= 0:
+		_rispondi_con({"scelte": [(stato.richiesta.get("opzioni", []) as Array).size() - 1], "numero": _numero_libero})
+	else:
+		_rispondi(_scelte_richiesta.duplicate())
+
+
+## Campo per scrivere un numero, grande e centrato; resta attivo anche quando la finestra si ridisegna.
+func _campo_numero(testo: String) -> LineEdit:
+	var campo := LineEdit.new()
+	campo.text = testo
+	campo.custom_minimum_size = Vector2(160, 80)
+	campo.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	campo.add_theme_font_size_override("font_size", 44)
+	campo.max_length = 3
+	campo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	campo.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+	_tieni_attivo(campo)
+	return campo
+
+
+## Il campo da scrivere riprende il cursore dopo ogni ridisegno della finestra (se era attivo).
+func _tieni_attivo(campo: LineEdit) -> void:
+	if _scrivi_attivo:
+		var prendi := func() -> void:
+			if is_instance_valid(campo) and campo.is_inside_tree():
+				campo.grab_focus()
+				campo.caret_column = campo.text.length()
+		prendi.call_deferred()
+	campo.focus_entered.connect(func() -> void: _scrivi_attivo = true)
+	campo.focus_exited.connect(func() -> void: _scrivi_attivo = false)
+
+
+func _pulsante_secondario(testo: String, azione: Callable) -> Button:
+	var b := _pulsante_finestra(testo, true, azione)
+	b.add_theme_stylebox_override("normal", _stile_secondario())
+	b.add_theme_stylebox_override("hover", _stile_secondario())
+	b.add_theme_color_override("font_color", TESTO)
+	return b
+
+
+## Fase 6 (Issue #36): testo o numero da scrivere senza elenco. In partita è il numero che Forge chiede dopo
+## «Altro…», quando il ponte non lo conosce già (per esempio perché il primo era troppo grande).
+func _contenuto_scrivi(r: Dictionary, colonna: VBoxContainer) -> void:
+	var numerico := bool(r.get("numerico", false))
+	var fila := HBoxContainer.new()
+	fila.alignment = BoxContainer.ALIGNMENT_CENTER
+	fila.add_theme_constant_override("separation", 24)
+	fila.custom_minimum_size = Vector2(colonna.size.x, 110)
+	var campo: LineEdit
+	if numerico:
+		var meno := _pulsante_finestra("−", _scritto_valido() and int(_testo_scritto) > 0, func() -> void: _sposta_scritto(-1))
+		meno.custom_minimum_size = Vector2(64, 64)
+		meno.add_theme_font_size_override("font_size", 30)
+		meno.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		fila.add_child(meno)
+		campo = _campo_numero(_testo_scritto)
+		campo.max_length = 9
+		campo.custom_minimum_size = Vector2(220, 80)
+	else:
+		campo = LineEdit.new()
+		campo.text = _testo_scritto
+		campo.custom_minimum_size = Vector2(colonna.size.x - 40, 48)
+		campo.add_theme_font_size_override("font_size", 18)
+		_tieni_attivo(campo)
+	campo.text_changed.connect(func(t: String) -> void:
+		_testo_scritto = t
+		if is_instance_valid(_conferma_scritta):
+			_conferma_scritta.disabled = not _scritto_valido())
+	campo.text_submitted.connect(func(_t: String) -> void:
+		if _scritto_valido():
+			_rispondi_testo(_testo_scritto.strip_edges()))
+	fila.add_child(campo)
+	if numerico:
+		var piu := _pulsante_finestra("+", true, func() -> void: _sposta_scritto(1))
+		piu.custom_minimum_size = Vector2(64, 64)
+		piu.add_theme_font_size_override("font_size", 30)
+		piu.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		fila.add_child(piu)
+	colonna.add_child(fila)
+	var pulsanti := HBoxContainer.new()
+	pulsanti.alignment = BoxContainer.ALIGNMENT_END
+	pulsanti.add_theme_constant_override("separation", 12)
+	pulsanti.custom_minimum_size = Vector2(colonna.size.x, 0)
+	pulsanti.add_child(_pulsante_secondario("Annulla", func() -> void: _rispondi_testo(null)))
+	_conferma_scritta = _pulsante_finestra("Conferma", _scritto_valido(), func() -> void:
+		_rispondi_testo(_testo_scritto.strip_edges()))
+	pulsanti.add_child(_conferma_scritta)
+	colonna.add_child(pulsanti)
+
+
+## Un numero da scrivere vale solo se è fatto di cifre; un testo libero vale sempre.
+func _scritto_valido() -> bool:
+	if not bool(stato.richiesta.get("numerico", false)):
+		return true
+	var t := _testo_scritto.strip_edges()
+	return t.is_valid_int() and not t.begins_with("-") and not t.begins_with("+")
+
+
+func _sposta_scritto(passo: int) -> void:
+	var v := int(_testo_scritto.strip_edges()) if _scritto_valido() else 0
+	_testo_scritto = str(maxi(0, v + passo))
 	_da_ridisegnare = true
 
 
@@ -2446,6 +2615,72 @@ func _tessera(testo: String, scelta: bool, larghezza: float, azione: Callable) -
 	b.add_theme_color_override("font_hover_color", TESTO)
 	b.pressed.connect(azione)
 	return b
+
+
+## Fase 6 (Issue #36): scegliere alcune voci di un elenco, in ordine. Carte da mettere in fondo dopo
+## «Profetizza», attaccanti da stremare... Due file: quelle che restano e quelle scelte (con il nome che
+## Forge dà al gruppo); un clic sposta la carta, il numero è l'ordine in cui la si è scelta.
+func _contenuto_sottoinsieme(r: Dictionary, colonna: VBoxContainer) -> void:
+	var opzioni: Array = r.get("opzioni", [])
+	var minimo := int(r.get("min", 0))
+	var massimo := int(r.get("max", opzioni.size()))
+	var carte := true
+	for o in opzioni:
+		if not (o.get("rif") is Dictionary) and o.get("carta") == null:
+			carte = false
+	var restano: Array = []
+	for i in opzioni.size():
+		if not i in _scelte_richiesta:
+			restano.append(i)
+	var gruppo := testo_forge(_parola(r.get("gruppo")))
+	for parte in [["Restano", restano, false], [gruppo if gruppo != "" else "Scelte", _scelte_richiesta, true]]:
+		colonna.add_child(_testo(String(parte[0]), 12, ACCENTO if parte[2] else TESTO_SPENTO))
+		var scorri := ScrollContainer.new()
+		scorri.custom_minimum_size = Vector2(colonna.size.x, 150 if carte else 96)
+		scorri.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		colonna.add_child(scorri)
+		var fila := HBoxContainer.new()
+		fila.add_theme_constant_override("separation", 8)
+		scorri.add_child(fila)
+		var posto := 0
+		for i in parte[1]:
+			posto += 1
+			var i_opzione := int(i)
+			if carte:
+				var o: Dictionary = opzioni[i_opzione]
+				if not (o.get("rif") is Dictionary):
+					o = {"testo": o.get("testo"), "rif": {"rif": "carta", "id": int(o.get("carta"))}}
+				var cella := _cella_carta(o, i_opzione, false, true, massimo)
+				if parte[2]:
+					cella.add_child(_bollino(str(posto)))
+				fila.add_child(cella)
+			else:
+				var testo := ("%d.  " % posto if parte[2] else "") + _parola(opzioni[i_opzione].get("testo"), "?")
+				fila.add_child(_tessera(testo, parte[2], 220, _scegli_opzione.bind(i_opzione, false, massimo)))
+		if (parte[1] as Array).is_empty():
+			fila.add_child(_testo("nessuna", 12, TESTO_SPENTO))
+	colonna.add_child(_testo("Un clic sposta una carta da una fila all'altra; il numero è l'ordine in cui la scegli.", 12,
+			TESTO_SPENTO))
+	var pronte := _scelte_richiesta.size() >= minimo and _scelte_richiesta.size() <= massimo
+	var conta := "%d" % _scelte_richiesta.size() if minimo == 0 and massimo == opzioni.size() \
+			else ("%d di %d" % [_scelte_richiesta.size(), massimo] if minimo == massimo \
+			else "%d (da %d a %d)" % [_scelte_richiesta.size(), minimo, massimo])
+	colonna.add_child(_pulsante_finestra("Conferma · " + conta, pronte, func() -> void: _rispondi(_scelte_richiesta.duplicate())))
+
+
+## Il numero d'ordine in un cerchio oro, in alto a sinistra di una carta della finestra.
+func _bollino(testo: String) -> Label:
+	var n := _testo(testo, 13, Color("#1b1b1f"))
+	var st := StyleBoxFlat.new()
+	st.bg_color = ACCENTO
+	st.set_corner_radius_all(11)
+	n.add_theme_stylebox_override("normal", st)
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	n.position = Vector2(78, 108)
+	n.size = Vector2(22, 22)
+	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return n
 
 
 ## Ordinare (abilità innescate insieme, carte da rimettere nel grimorio): trascina le carte, oppure
@@ -2646,6 +2881,141 @@ func _cambia_danno(i: int, quanto: int) -> void:
 	_da_ridisegnare = true
 
 
+## Fase 6 (Issue #36): dividere una quantità tra più voci (danni o segnalini «divisi come preferisci»,
+## scudi di prevenzione, mana di più colori). Una riga per voce con − e +; il pulsante si accende quando
+## non resta niente da assegnare. Con il danno, «letale» quando una creatura ne riceve abbastanza.
+func _contenuto_dividi(r: Dictionary, colonna: VBoxContainer) -> void:
+	var quantita := int(r.get("quantita", 0))
+	var voci: Array = r.get("voci", [])
+	var almeno := bool(r.get("almenoUno", false))
+	var assegnato := 0
+	for x in _danni:
+		assegnato += int(x)
+	var cosa := _parola(r.get("etichetta"))
+	if bool(r.get("danno", false)):
+		cosa = "danni"
+	elif cosa.to_lower() == "shield":
+		cosa = "danni da prevenire" # etichetta di Forge non tradotta
+	var domanda := _testo("Dividi %d %s come preferisci.%s" % [quantita, cosa,
+			" Ogni bersaglio ne riceve almeno 1." if almeno else ""], 16, TESTO)
+	domanda.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	domanda.custom_minimum_size = Vector2(colonna.size.x, 0)
+	colonna.add_child(domanda)
+	var scorri := ScrollContainer.new()
+	scorri.custom_minimum_size = Vector2(colonna.size.x, 330)
+	scorri.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	colonna.add_child(scorri)
+	var elenco := VBoxContainer.new()
+	elenco.add_theme_constant_override("separation", 8)
+	scorri.add_child(elenco)
+	for i in mini(voci.size(), _danni.size()):
+		elenco.add_child(_riga_dividi(voci[i], i, quantita - assegnato, almeno, bool(r.get("danno", false)), colonna.size.x - 16))
+	var resto := _testo("%d da assegnare, su %d" % [quantita - assegnato, quantita], 15,
+			VERDE_SCELTA if assegnato == quantita else ACCENTO)
+	resto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	resto.custom_minimum_size = Vector2(colonna.size.x, 0)
+	colonna.add_child(resto)
+	colonna.add_child(_pulsante_finestra("Conferma", _divisione_pronta(r), func() -> void: _rispondi_con({"quantita": _danni.duplicate()})))
+
+
+func _divisione_pronta(r: Dictionary) -> bool:
+	var voci: Array = r.get("voci", [])
+	if _danni.size() != voci.size():
+		return false
+	var somma := 0
+	for i in _danni.size():
+		var x := int(_danni[i])
+		if x < (1 if bool(r.get("almenoUno", false)) else 0) or x > int(voci[i].get("massimo", r.get("quantita", 0))):
+			return false
+		somma += x
+	return somma == int(r.get("quantita", 0))
+
+
+## Una voce da dividere: la carta piccola (o il ritratto del giocatore), il nome, chi la controlla, − valore +.
+func _riga_dividi(voce: Dictionary, i: int, resto: int, almeno: bool, danno: bool, larghezza: float) -> Control:
+	var riga := HBoxContainer.new()
+	riga.add_theme_constant_override("separation", 12)
+	riga.custom_minimum_size = Vector2(larghezza, 84)
+	var rif: Dictionary = voce.get("rif", {}) if voce.get("rif") is Dictionary else {}
+	var id := int(rif.get("id", -1))
+	var nome := _parola(voce.get("testo"), "?")
+	var sotto := ""
+	var figura: Control
+	if String(rif.get("rif", "")) == "giocatore":
+		var g := stato.giocatore(id)
+		nome = _parola(g.get("Name"), nome)
+		sotto = "giocatore · vita %d" % _numero(g.get("Life"))
+		figura = Panel.new()
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color("#7a3b3b") if id == stato.io() else Color("#3b4a7a")
+		st.border_color = GRIGIO_CHIARO
+		st.set_border_width_all(3)
+		st.set_corner_radius_all(28)
+		figura.add_theme_stylebox_override("panel", st)
+		figura.custom_minimum_size = Vector2(56, 56)
+		figura.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var iniziali := _testo(nome.left(2).to_upper() if not nome.begins_with("IA ") else "I" + nome.substr(3, 1), 16, TESTO)
+		iniziali.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		iniziali.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		iniziali.size = Vector2(56, 56)
+		figura.add_child(iniziali)
+	elif String(rif.get("rif", "")) == "carta":
+		var s := stato.stato_carta(id)
+		nome = _parola(s.get("Name"), nome)
+		var chi := _parola(stato.giocatore(_numero(stato.carta(id).get("Controller"), -1)).get("Name"))
+		sotto = ("di %s" % chi) if chi != "" else ""
+		if CartaVista.ha_forza(s):
+			sotto += (" · " if sotto != "" else "") + "%d/%d" % [_numero(s.get("Power")), _numero(s.get("Toughness"))]
+		figura = Control.new()
+		figura.custom_minimum_size = CartaVista.PICCOLA
+		var vista := CartaVista.dorso(CartaVista.PICCOLA) if s.is_empty() else CartaVista.fronte(s, false, CartaVista.PICCOLA)
+		vista.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		figura.add_child(vista)
+		if not s.is_empty():
+			figura.mouse_filter = Control.MOUSE_FILTER_STOP
+			figura.mouse_entered.connect(_mostra_dettaglio.bind(id))
+			figura.mouse_exited.connect(_nascondi_dettaglio)
+	else:
+		figura = Control.new()
+		figura.custom_minimum_size = Vector2(56, 56)
+	riga.add_child(figura)
+	var nomi := VBoxContainer.new()
+	nomi.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nomi.alignment = BoxContainer.ALIGNMENT_CENTER
+	var titolo := HBoxContainer.new()
+	titolo.add_theme_constant_override("separation", 8)
+	titolo.add_child(_testo(nome, 15, TESTO))
+	var letale := int(voce.get("letale", 0))
+	if danno and letale > 0 and int(_danni[i]) >= letale:
+		var tag := _testo("letale", 11, Color.WHITE)
+		var st_tag := StyleBoxFlat.new()
+		st_tag.bg_color = ROSSO
+		st_tag.set_corner_radius_all(8)
+		st_tag.content_margin_left = 6
+		st_tag.content_margin_right = 6
+		tag.add_theme_stylebox_override("normal", st_tag)
+		titolo.add_child(tag)
+	nomi.add_child(titolo)
+	if sotto != "":
+		nomi.add_child(_testo(sotto, 12, TESTO_SPENTO))
+	riga.add_child(nomi)
+	var massimo := int(voce.get("massimo", 999))
+	var meno := _pulsante_finestra("−", int(_danni[i]) > (1 if almeno else 0), _cambia_danno.bind(i, -1))
+	var piu := _pulsante_finestra("+", resto > 0 and int(_danni[i]) < massimo, _cambia_danno.bind(i, 1))
+	for b in [meno, piu]:
+		b.custom_minimum_size = Vector2(44, 44)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.add_theme_font_size_override("font_size", 22)
+	riga.add_child(meno)
+	var valore := _testo(str(_danni[i]), 28, TESTO)
+	valore.custom_minimum_size = Vector2(48, 0)
+	valore.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	valore.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	riga.add_child(valore)
+	riga.add_child(piu)
+	return riga
+
+
 func _pulsante_finestra(testo: String, attivo: bool, azione: Callable) -> Button:
 	var b := Button.new()
 	b.text = testo
@@ -2673,6 +3043,20 @@ func _rispondi(scelte: Array) -> void:
 	if _connessione.invia("risposta", {"richiesta": int(stato.richiesta.get("richiesta", -1)), "scelte": scelte}):
 		stato.richiesta_risposta()
 		_da_ridisegnare = true
+
+
+## Risposta con dati diversi dagli indici: «numero» con «Altro…», «quantita» per «dividi».
+func _rispondi_con(dati: Dictionary) -> void:
+	var d := dati.duplicate()
+	d["richiesta"] = int(stato.richiesta.get("richiesta", -1))
+	if _connessione.invia("risposta", d):
+		stato.richiesta_risposta()
+		_da_ridisegnare = true
+
+
+## Risposta a un testo o numero da scrivere; null vuol dire Annulla.
+func _rispondi_testo(testo: Variant) -> void:
+	_rispondi_con({"testo": testo})
 
 
 func _rispondi_danno(danni: Array) -> void:
@@ -2723,6 +3107,10 @@ func _guida_pilota(delta: float) -> void:
 			_rispondi(azione["scelte"])
 		"danno":
 			_rispondi_danno(azione["danni"])
+		"dividi":
+			_rispondi_con({"quantita": azione["quantita"]})
+		"scrivi":
+			_rispondi_testo(azione["testo"])
 
 
 ## Registra ciò che succede al giocatore controllato, per i controlli di fine prova.
@@ -2961,9 +3349,116 @@ func _verifica_finestre() -> Array:
 			(b as Button).pressed.emit()
 	if _scelte_richiesta != [0, 1, 2]:
 		errori.append("«Ordine predefinito» non rimette l'ordine di Forge: %s" % str(_scelte_richiesta))
+	errori.append_array(await _verifica_finestre_fase6(carte))
 	stato.richiesta = {}
 	_ridisegna()
 	return errori
+
+
+## Le tre finestre della Issue #36 (Fase 6): dividere, scegliere alcune carte in ordine, numero oltre l'elenco
+## e numero scritto. Richieste inventate con carte e giocatori veri della partita.
+func _verifica_finestre_fase6(carte: Array) -> Array:
+	var errori: Array = []
+	var altri: Array = []
+	for g in stato.giocatori():
+		if g != stato.io():
+			altri.append(g)
+	# Dividere 3 danni tra una creatura e un giocatore, almeno 1 ciascuno (Arc Lightning)
+	stato.richiesta = {"tipo": "dividi", "richiesta": -20, "carta": carte[0], "etichetta": "danno", "danno": true,
+		"quantita": 3, "almenoUno": true, "proposta": [2, 1],
+		"voci": [{"testo": "creatura", "rif": {"rif": "carta", "id": carte[1]}, "massimo": 3, "letale": 2},
+			{"testo": "giocatore", "rif": {"rif": "giocatore", "id": altri[0]}, "massimo": 3}]}
+	_finestra_prova()
+	if _conta_pulsanti("Conferma") != 1 or _conta_pulsanti("+") != 2 or _spento("Conferma"):
+		errori.append("finestra «dividi» incompleta o Conferma spenta con la proposta valida")
+	if not _contiene_testo(_livello, "letale"):
+		errori.append("finestra «dividi»: manca «letale» sulla creatura con 2 danni su 2")
+	if _cartella_foto != "":
+		await _scatta("riquadro-dividi.png")
+	_cambia_danno(1, -1)
+	_finestra_prova()
+	if _danni != [2, 0] or not _spento("Conferma"):
+		errori.append("finestra «dividi»: con un bersaglio a 0 Conferma deve spegnersi (%s)" % str(_danni))
+	_cambia_danno(1, 1)
+	_cambia_danno(0, -1)
+	_cambia_danno(1, 1)
+	_finestra_prova()
+	if _danni != [1, 2] or _spento("Conferma"):
+		errori.append("finestra «dividi»: divisione 1 e 2 non accettata (%s)" % str(_danni))
+
+	# Profetizza 2: da nessuna a tutte in fondo; il numero è l'ordine di scelta
+	stato.richiesta = {"tipo": "richiesta", "richiesta": -21, "metodo": "order", "testo": "Seleziona le carte da mettere in fondo al tuo grimorio",
+		"titolo": "", "carta": null, "gruppo": "Carte da mettere sul fondo", "min": 0, "max": 2, "predefinite": [],
+		"opzioni": [{"testo": "a", "rif": {"rif": "carta", "id": carte[0]}}, {"testo": "b", "rif": {"rif": "carta", "id": carte[1]}}]}
+	_finestra_prova()
+	if _forma_vista != "sottoinsieme" or _conta_pulsanti("Conferma · 0") != 1 or not _contiene_testo(_livello, "Carte da mettere sul fondo"):
+		errori.append("finestra del sottoinsieme incompleta: forma %s" % _forma_vista)
+	_scegli_opzione(1, false, 2)
+	_scegli_opzione(0, false, 2)
+	_finestra_prova()
+	if _scelte_richiesta != [1, 0] or _conta_pulsanti("Conferma · 2") != 1:
+		errori.append("sottoinsieme: scelte %s invece di [1, 0]" % str(_scelte_richiesta))
+	_scegli_opzione(1, false, 2)
+	_finestra_prova()
+	if _scelte_richiesta != [0]:
+		errori.append("sottoinsieme: un secondo clic non rimette la carta fra quelle che restano (%s)" % str(_scelte_richiesta))
+	if _cartella_foto != "":
+		await _scatta("riquadro-sottoinsieme.png")
+
+	# Quanto vale X, oltre 9: «Altro…» con il numero
+	var numeri: Array = []
+	for i in 10:
+		numeri.append({"testo": str(i)})
+	numeri.append({"testo": "Altro..."})
+	stato.richiesta = {"tipo": "richiesta", "richiesta": -22, "metodo": "getChoices", "testo": "Quanto vale X?",
+		"titolo": "", "carta": carte[0], "opzioni": numeri, "min": 0, "max": 1, "predefinite": [], "altroNumero": true}
+	_finestra_prova()
+	for k in 12:
+		_sposta_numero(1)
+	_finestra_prova()
+	if _forma_vista != "numero" or _numero_libero != 12 or _scelte_richiesta != [10] or _conta_pulsanti("Conferma · 12") != 1:
+		errori.append("numero oltre l'elenco: valore %d, scelta %s" % [_numero_libero, str(_scelte_richiesta)])
+	if _livello.find_children("*", "LineEdit", true, false).is_empty():
+		errori.append("numero oltre l'elenco: manca il campo per scriverlo")
+	for k in 4:
+		_sposta_numero(-1)
+	if _numero_libero != -1 or _scelte_richiesta != [8]:
+		errori.append("numero oltre l'elenco: tornando a 8 deve valere l'opzione 8 (%d, %s)" % [_numero_libero, str(_scelte_richiesta)])
+	_imposta_numero(25)
+	if _cartella_foto != "":
+		_finestra_prova()
+		await _scatta("riquadro-numero-oltre.png")
+
+	# Numero scritto (dopo «Altro…», quando il ponte non lo conosce già)
+	stato.richiesta = {"tipo": "richiesta", "richiesta": -23, "metodo": "showInputDialog",
+		"testo": "Inserisci un numero compreso tra 0 e 30:", "titolo": "Quante volte?", "carta": null, "opzioni": [],
+		"min": 0, "max": 0, "predefinite": [], "numerico": true, "iniziale": ""}
+	_finestra_prova()
+	if _forma_vista != "scrivi" or _conta_pulsanti("Annulla") != 1 or not _spento("Conferma"):
+		errori.append("finestra del numero scritto: forma %s, Conferma deve essere spenta senza numero" % _forma_vista)
+	_sposta_scritto(1)
+	_sposta_scritto(1)
+	_finestra_prova()
+	if _testo_scritto != "2" or _spento("Conferma"):
+		errori.append("numero scritto: − e + non funzionano (%s)" % _testo_scritto)
+	_testo_scritto = "dodici"
+	if _scritto_valido():
+		errori.append("numero scritto: «dodici» non deve valere")
+	if PilotaAutomatico.numero_suggerito(stato.richiesta) != "0":
+		errori.append("pilota: per «tra 0 e 30» deve scrivere 0, non %s" % PilotaAutomatico.numero_suggerito(stato.richiesta))
+	_testo_scritto = "14"
+	if _cartella_foto != "":
+		_finestra_prova()
+		await _scatta("riquadro-scrivi.png")
+	return errori
+
+
+## Se il pulsante della finestra con quel testo è spento (o manca, così i controlli falliscono).
+func _spento(testo: String) -> bool:
+	for b in _livello.find_children("*", "Button", true, false):
+		if (b as Button).text == testo:
+			return (b as Button).disabled
+	return true
 
 
 ## Pila con molti oggetti (rara con i mazzi della CI): si disegna con righe inventate e si controlla

@@ -21,7 +21,7 @@ var prompt: Dictionary = {}
 var pulsanti: Dictionary = {}
 ## {carte, min, max, bersagli, scelte, agibili}
 var selezione: Dictionary = {}
-## Richiesta bloccante in attesa di risposta: i dati del messaggio più "tipo" («richiesta» o «assegnaDanno»)
+## Richiesta bloccante in attesa di risposta: i dati del messaggio più "tipo" («richiesta», «assegnaDanno» o «dividi»)
 var richiesta: Dictionary = {}
 ## Il motore aspetta l'avversario (awaitNextInput di Forge)
 var in_attesa := false
@@ -84,7 +84,7 @@ func applica(m: Dictionary) -> void:
 		"attesa":
 			in_attesa = true
 			versione_richieste += 1
-		"richiesta", "assegnaDanno":
+		"richiesta", "assegnaDanno", "dividi":
 			richiesta = dati.duplicate()
 			richiesta["tipo"] = m.get("tipo")
 			versione_richieste += 1

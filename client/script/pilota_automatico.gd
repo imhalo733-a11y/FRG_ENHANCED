@@ -20,12 +20,13 @@ var _turni_di_attacco := 0
 var _provate: Dictionary = {}
 
 ## Quante volte ha fatto ciascuna cosa, per i controlli di fine partita.
-var conteggi := {"terre": 0, "magie": 0, "attacchi": 0, "blocchi": 0, "richieste": 0, "danni": 0, "selezioni": 0, "ok": 0, "annulla": 0, "comandante": 0}
+var conteggi := {"terre": 0, "magie": 0, "attacchi": 0, "blocchi": 0, "richieste": 0, "danni": 0, "divisioni": 0, "scritte": 0, "selezioni": 0, "ok": 0, "annulla": 0, "comandante": 0}
 
 
 ## Restituisce l'azione da fare ora, oppure {} se non c'è nulla da fare.
 ## Forme: {"azione": "carta", "id"}, {"azione": "ok"}, {"azione": "annulla"}, {"azione": "attaccaConTutti"},
-##        {"azione": "risposta", "scelte": [...]}, {"azione": "danno", "danni": [...]}
+##        {"azione": "risposta", "scelte": [...]}, {"azione": "danno", "danni": [...]},
+##        {"azione": "dividi", "quantita": [...]}, {"azione": "scrivi", "testo": "..."}
 func decidi(stato: StatoPartita) -> Dictionary:
 	if not stato.richiesta.is_empty():
 		return _rispondi(stato.richiesta)
@@ -106,6 +107,12 @@ func _rispondi(r: Dictionary) -> Dictionary:
 	if String(r.get("tipo", "")) == "assegnaDanno":
 		conteggi["danni"] += 1
 		return {"azione": "danno", "danni": r.get("proposta", [])}
+	if String(r.get("tipo", "")) == "dividi":
+		conteggi["divisioni"] += 1
+		return {"azione": "dividi", "quantita": r.get("proposta", [])}
+	if String(r.get("metodo", "")) == "showInputDialog" and (r.get("opzioni", []) as Array).is_empty():
+		conteggi["scritte"] += 1
+		return {"azione": "scrivi", "testo": numero_suggerito(r)}
 	conteggi["richieste"] += 1
 	var predefinite: Array = r.get("predefinite", [])
 	var minimo := int(r.get("min", 0))
@@ -118,6 +125,16 @@ func _rispondi(r: Dictionary) -> Dictionary:
 		for i in minimo:
 			scelte.append(i)
 	return {"azione": "risposta", "scelte": scelte}
+
+
+## Per un numero da scrivere: quello proposto da Forge se è un numero, altrimenti il primo numero del testo
+## («Inserisci un numero compreso tra 3 e 10» → 3), altrimenti 0. Un testo libero resta quello proposto.
+static func numero_suggerito(r: Dictionary) -> String:
+	var iniziale := str(r.get("iniziale", "")).strip_edges()
+	if not bool(r.get("numerico", false)) or iniziale.is_valid_int():
+		return iniziale
+	var cifre := RegEx.create_from_string("[0-9]+").search(str(r.get("testo", "")))
+	return cifre.get_string() if cifre != null else "0"
 
 
 static func _contiene(elenco: Array, id: int) -> bool:
