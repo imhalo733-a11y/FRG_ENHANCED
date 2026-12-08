@@ -1307,7 +1307,7 @@ func _mano_iniziale(io: int) -> void:
 	riquadro.size = Vector2(1140, 520)
 	riquadro.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_livello.add_child(riquadro)
-	var testo := _testo(_parola(stato.prompt.get("testo")), 16, TESTO)
+	var testo := _testo(testo_forge(_parola(stato.prompt.get("testo"))), 16, TESTO)
 	testo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	testo.position = riquadro.position + Vector2(28, 20)
 	testo.size = Vector2(riquadro.size.x - 56, 90)
@@ -2023,7 +2023,7 @@ func _pannello_azioni() -> void:
 		testo = "Ora clicca l'attaccante che vuoi bloccare con %s. Clicca di nuovo la tua creatura per annullare." % \
 				_parola(stato.stato_carta(_bloccante_scelto).get("Name"), "la creatura scelta")
 	elif stato.tocca_a_me() or not stato.richiesta.is_empty():
-		testo = _parola(stato.prompt.get("testo"))
+		testo = testo_forge(_parola(stato.prompt.get("testo")))
 		if stato.scelta_sul_tavolo():
 			testo += "\nLe scelte valide sono in azzurro." 
 	elif not stato.e_finita():
@@ -2136,7 +2136,7 @@ func _finestra_richiesta() -> void:
 	colonna.add_theme_constant_override("separation", 8)
 	riquadro.add_child(colonna)
 
-	var titolo := _parola(r.get("titolo"))
+	var titolo := testo_forge(_parola(r.get("titolo")))
 	if r.get("carta") != null:
 		var nome := _parola(stato.stato_carta(int(r.get("carta"))).get("Name"))
 		if nome != "":
@@ -2154,7 +2154,7 @@ func _finestra_richiesta() -> void:
 ## testi lunghi (modalità), domande sì/no (si risponde con un clic). Carte solo da vedere: «Ho visto».
 func _contenuto_scelta(r: Dictionary, colonna: VBoxContainer) -> void:
 	var larghezza := colonna.size.x
-	var domanda := _testo(_parola(r.get("testo")), 16, TESTO)
+	var domanda := _testo(testo_forge(_parola(r.get("testo"))), 16, TESTO)
 	domanda.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	domanda.custom_minimum_size = Vector2(larghezza, 0)
 	colonna.add_child(domanda)
@@ -3122,6 +3122,7 @@ func _concludi_prova() -> void:
 				errori.append("partita Commander %s, ma nella schermata il pilota ha scelto «%s»" % [stato.e_commander(), _prova_mazzi])
 		errori.append_array(_errori_menu)
 		errori.append_array(await _verifica_attaccate_e_testo())
+		errori.append_array(_verifica_testi_e_forza())
 		if _precarica_ricevute < 1:
 			errori.append("il ponte non ha mandato le illustrazioni del mazzo da preparare (%d)" % _precarica_ricevute)
 		var preparate := _mie_con_percorso.values().count(true)
@@ -3274,3 +3275,38 @@ func _verifica_testo_ingrandito(lungo: String) -> Array:
 		errori.append("testo della carta ingrandita non trovato")
 	d.queue_free()
 	return errori
+
+
+## Piccole correzioni ai testi italiani di Forge, che non accorda il numero: «Poni 1 carte» → «Poni 1 carta»
+## (prova del 08/12/2026).
+static func testo_forge(t: String) -> String:
+	var r := RegEx.create_from_string("(?<![0-9])1 carte\\b")
+	return r.sub(t, "1 carta", true)
+
+
+## Prova del 08/12/2026: «Poni 1 carta» al singolare e forza 0 visibile (Forge non manda i valori a 0).
+func _verifica_testi_e_forza() -> Array:
+	var errori: Array = []
+	var prove := {"Poni 1 carte in fondo al tuo grimorio": "Poni 1 carta in fondo al tuo grimorio",
+			"Poni 11 carte in fondo": "Poni 11 carte in fondo", "Scarta 2 carte": "Scarta 2 carte",
+			"Scegli 1 carte. Pesca 1 carte": "Scegli 1 carta. Pesca 1 carta"}
+	for prima in prove:
+		if testo_forge(prima) != prove[prima]:
+			errori.append("testo di Forge corretto male: «%s» diventa «%s»" % [prima, testo_forge(prima)])
+	var polygoyf := {"Name": "Polygoyf", "Type": "Creature - Lhurgoyf", "Toughness": 1}
+	if not CartaVista.ha_forza(polygoyf) or CartaVista.ha_forza({"Name": "Sol Ring", "Type": "Artifact"}):
+		errori.append("forza e costituzione: creature e non creature divise male")
+	for vista in [CartaVista.fronte(polygoyf, false), CartaVista.dettaglio(polygoyf)]:
+		if not _contiene_testo(vista, "0/1"):
+			errori.append("Polygoyf senza «0/1» (forza 0 non mostrata)")
+		vista.free()
+	return errori
+
+
+func _contiene_testo(nodo: Node, cercato: String) -> bool:
+	if nodo is Label and String(nodo.text) == cercato:
+		return true
+	for figlio in nodo.get_children():
+		if _contiene_testo(figlio, cercato):
+			return true
+	return false
