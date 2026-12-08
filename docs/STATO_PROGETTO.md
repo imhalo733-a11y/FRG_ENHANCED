@@ -5,7 +5,7 @@ Fotografia aggiornata al 08/12/2026. Descrive lo stato corrente; le attività fu
 ## Riferimenti correnti
 
 - Versione: **0.4.0-alpha.9** (si gioca: Umano contro IA, 1 contro 1, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
-- **Lavoro corrente: Fase 6 — Commander a 4** (`docs/PIANO.md` sezione 6). Primo blocco: le tre richieste di Forge a cui il ponte risponde ancora da solo (Issue #36: dividere una quantità tra più bersagli, sottoinsieme ordinato, testo libero), con mockup da approvare. Poi il tavolo a quattro giocatori. La Fase 5 è chiusa (Issue #27): versioni da 0.4.0-alpha.1 a 0.4.0-alpha.8.
+- **Lavoro corrente: Fase 6 — Commander a 4** (Issue #40, `docs/PIANO.md` sezione 6). Ordine approvato dal responsabile l'08/12/2026: partita a 4 nel ponte e nella CI (invisibile); un solo mockup da approvare (tavolo a 4, giocatore da attaccare, divisione dei danni della Issue #36, «Nuova partita» con il numero di avversari); codice a blocchi, a partire dalle tre richieste rimaste (Issue #36); prova del responsabile. La Fase 5 è chiusa (Issue #27): versioni da 0.4.0-alpha.1 a 0.4.0-alpha.8.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
 - Responsabile e titolare: Daniele Diciolla. Licenza GPL-3.0.
