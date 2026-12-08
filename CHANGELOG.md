@@ -2,6 +2,15 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.4.0-alpha.5 — 08/12/2026
+
+**Fase 5: ordine delle abilità e mano iniziale** (mockup approvato l'08/12/2026, tavola «Fase5Finestre», 2 e 3).
+
+- **Ordinare le abilità innescate insieme** (e le carte da rimettere in cima al grimorio): finestra con le carte in fila, il numero del posto sopra ciascuna e il testo dell'abilità sotto. Si trascina una carta su un'altra per scambiarle, oppure si usano ◀ e ▶. La prima a sinistra si risolve per prima. «Ordine predefinito» rimette l'ordine proposto da Forge. Prima il ponte usava sempre l'ordine di Forge senza chiedere.
+- **Mano iniziale grande al centro**: prima del primo turno (chi inizia, «Vuoi tenere la mano?», carte da mettere in fondo dopo un mulligan) la mano si vede grande sopra il tavolo oscurato, con i pulsanti di Forge («Tieni», «Mulligan»). La carta scelta per il fondo del grimorio si abbassa e ha il contorno verde.
+- Protocollo: la richiesta `order` (vedi `protocol/README.md`).
+- CI: quattro prove nuove del ponte sull'ordine (tutto, ordine ricordato, risposta incompleta che fa ripartire la richiesta, sottoinsieme che resta a Forge). Il client controlla che la mano iniziale si veda al centro durante la partita, prova ◀ ▶, lo scambio e «Ordine predefinito», e con una mano finta che la carta scelta si abbassi. Due foto nuove.
+
 ## 0.4.0-alpha.4 — 08/12/2026
 
 **Fase 5: finestre di scelta** (mockup approvato l'08/12/2026, tavola «Fase5Finestre», Issue #27).

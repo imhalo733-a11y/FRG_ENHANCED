@@ -173,8 +173,8 @@ final class RichiesteBloccanti {
             }
             case assignCombatDamage -> danno((CardView) a[0], (List<CardView>) a[1], (Integer) a[2],
                     (GameEntityView) a[3], (Boolean) a[4]);
-            // Fase 5: ordinamenti, divisioni generiche, manipolazione di elenchi. Scelta predefinita di Forge.
-            case order -> nonGestita(ev, new IGuiGame.OrderResult<>(new ArrayList<>((List<Object>) a[4]), false));
+            case order -> ordina(ev, a);
+            // Fase 5, più avanti: divisioni generiche, manipolazione di elenchi. Scelta predefinita di Forge.
             case manipulateCardList -> {
                 final List<CardView> carte = new ArrayList<>();
                 ((Iterable<CardView>) a[1]).forEach(carte::add);
@@ -190,6 +190,38 @@ final class RichiesteBloccanti {
             }
             default -> nonGestita(ev, null);
         };
+    }
+
+    /**
+     * Ordinare tutti gli oggetti di un elenco (abilità innescate insieme, carte da mettere in cima al grimorio...).
+     * Forge può mandarli in «sourceChoices» o, se ricorda un ordine già scelto, in «destChoices»: si uniscono.
+     * Il primo dell'elenco è quello che Forge chiama «top» (per le abilità: si risolve per primo).
+     * Le scelte di un sottoinsieme ordinato (remainingObjects diversi da 0, per esempio sfiancare) restano
+     * alla scelta predefinita di Forge.
+     */
+    @SuppressWarnings("unchecked")
+    private Object ordina(final GuiGameEvent ev, final Object[] a) {
+        final List<Object> voci = new ArrayList<>();
+        if (a[4] != null) {
+            voci.addAll((List<Object>) a[4]);
+        }
+        if (a[5] != null) {
+            voci.addAll((List<Object>) a[5]);
+        }
+        if ((Integer) a[2] != 0 || (Integer) a[3] != 0) {
+            return nonGestita(ev, new IGuiGame.OrderResult<>(new ArrayList<>((List<Object>) a[4]), false));
+        }
+        if (voci.size() < 2) {
+            return new IGuiGame.OrderResult<>(voci, false);
+        }
+        final List<Integer> predefinite = new ArrayList<>();
+        for (int i = 0; i < voci.size(); i++) {
+            predefinite.add(i);
+        }
+        final String testo = (a[1] == null ? "" : a[1] + ": ") + "il primo a sinistra";
+        final List<Integer> s = scegli("order", testo, (String) a[0], (CardView) a[6], opzioni(voci, null),
+                voci.size(), voci.size(), predefinite, List.of());
+        return new IGuiGame.OrderResult<>(s == null ? voci : scelte(voci, s), false);
     }
 
     private Object nonGestita(final GuiGameEvent ev, final Object predefinita) {
@@ -419,6 +451,9 @@ final class RichiesteBloccanti {
             o.addProperty("testo", etichetta(v, testo));
             if (v instanceof CardView || v instanceof PlayerView) {
                 o.add("rif", JsonValori.valore(v, 0));
+            } else if (v instanceof SpellAbilityView s && s.getHostCard() != null && visibile.test(s.getHostCard())) {
+                // Abilità (per esempio innescate da ordinare): la carta da cui vengono, per mostrarla
+                o.addProperty("carta", s.getHostCard().getId());
             }
             r.add(o);
         }

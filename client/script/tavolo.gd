@@ -75,6 +75,9 @@ var _filtro_richiesta := ""
 var _griglia_richiesta: GridContainer
 var _cerca_attiva := false
 var _forma_vista := ""
+## Mano iniziale (Fase 5): carte grandi al centro prima del primo turno; contatori per la prova
+const MANO_GRANDE := Vector2(120, 168)
+var _mano_iniziale_disegnata := 0
 var _scelte_richiesta: Array = []
 var _danni: Array = []
 ## Fino a quando (ms) il testo della richiesta lampeggia in rosso dopo un'azione non valida
@@ -386,13 +389,17 @@ func _ridisegna() -> void:
 	_mucchi(io, Vector2(60, 630))
 	_zona_comando(io, Vector2(260, 600))
 	_ritratto(io, Vector2(1180, 640), true)
-	_mano(io, 0.0, 762.0, true)
+	var iniziale := _in_mano_iniziale()
+	if not iniziale:
+		_mano(io, 0.0, 762.0, true)
 
 	_frecce()
 	_movimenti_di_zona(giocatori, transito)
 
 	# Fase 4: cosa chiede il motore, vicino alla mano (mockup: in basso a destra)
-	if not stato.miei.is_empty():
+	if iniziale:
+		_mano_iniziale(io)
+	elif not stato.miei.is_empty():
 		_pannello_azioni()
 		_riserva_mana(io)
 	_avviso()
@@ -1158,6 +1165,57 @@ func _frecce() -> void:
 	_livello.add_child(f)
 
 
+## Prima del primo turno (chi inizia, mulligan, carte da mettere in fondo): la mano è grande al centro,
+## sopra il tavolo oscurato, con i pulsanti di Forge («Tieni», «Mulligan»...). Mockup «Finestre di scelta», 3.
+func _in_mano_iniziale() -> bool:
+	return stato.tocca_a_me() and stato.richiesta.is_empty() and _numero(stato.partita().get("Turn"), 0) == 0
+
+
+func _mano_iniziale(io: int) -> void:
+	var velo := ColorRect.new()
+	velo.color = Color(0, 0, 0, 0.55)
+	velo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	velo.mouse_filter = Control.MOUSE_FILTER_STOP
+	_livello.add_child(velo)
+	var riquadro := Panel.new()
+	var sr := StyleBoxFlat.new()
+	sr.bg_color = Color("#0f1a14")
+	sr.border_color = ACCENTO
+	sr.set_border_width_all(2)
+	sr.set_corner_radius_all(14)
+	riquadro.add_theme_stylebox_override("panel", sr)
+	riquadro.position = Vector2(150, 170)
+	riquadro.size = Vector2(1140, 520)
+	riquadro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_livello.add_child(riquadro)
+	var testo := _testo(_parola(stato.prompt.get("testo")), 16, TESTO)
+	testo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	testo.position = riquadro.position + Vector2(28, 20)
+	testo.size = Vector2(riquadro.size.x - 56, 90)
+	testo.clip_text = true
+	_livello.add_child(testo)
+	# La mano: grande; le carte scelte (da mettere in fondo) si abbassano e hanno il contorno verde
+	var carte := stato.zona(io, "Hand")
+	var passo: float = min(MANO_GRANDE.x + 12.0, (riquadro.size.x - 80.0 - MANO_GRANDE.x) / max(1, carte.size() - 1))
+	var totale: float = passo * max(0, carte.size() - 1) + MANO_GRANDE.x
+	var x: float = (LARGHEZZA - totale) / 2.0
+	for c in carte:
+		var abbassata := stato.in_selezione("scelte", c)
+		_metti_carta(c, Vector2(x, 300 + (28 if abbassata else 0)), MANO_GRANDE)
+		x += passo
+	var ok: Dictionary = stato.pulsanti.get("ok", {})
+	var annulla: Dictionary = stato.pulsanti.get("annulla", {})
+	var y := riquadro.position.y + riquadro.size.y - 76
+	if _parola(annulla.get("testo")) != "":
+		_pulsante(_parola(annulla.get("testo")), Vector2(LARGHEZZA / 2 - 250, y), Vector2(230, 50), 17,
+				bool(annulla.get("attivo", false)), false, _premi.bind("annulla"))
+	if _parola(ok.get("testo")) != "":
+		_pulsante(_parola(ok.get("testo")), Vector2(LARGHEZZA / 2 + 20, y), Vector2(230, 50), 17,
+				bool(ok.get("attivo", false)), true, _premi.bind("ok"))
+	if _prova:
+		_mano_iniziale_disegnata += 1
+
+
 ## Fase 5, bersagli: durante una scelta sul tavolo le carte in campo che non puoi scegliere
 ## hanno la cornice velata (le terre no, come nel mockup). Le scelte valide brillano in azzurro.
 func _spenta(id: int, s: Dictionary) -> bool:
@@ -1236,6 +1294,52 @@ func _controlla_segni_scelta() -> void:
 		if scelta and valida and not vista.has_node("Valida") and not stato.in_selezione("scelte", id) \
 				and not _segni_sbagliati.has("valida"):
 			_segni_sbagliati["valida"] = "carta %d sceglibile ma senza il contorno azzurro che brilla" % id
+
+
+## Prova: la mano iniziale si è vista grande al centro durante la partita (la domanda «Vuoi tenere la mano?»).
+## Poi, con una mano finta, la carta scelta per il fondo del grimorio (mulligan) si disegna abbassata.
+## Il pilota non fa mulligan: cambierebbe tutta la partita della CI. Il clic sulla carta è quello del tavolo.
+func _verifica_mano_iniziale() -> Array:
+	var errori: Array = []
+	if _mano_iniziale_disegnata == 0:
+		errori.append("la mano iniziale non si è mai vista al centro")
+	var io := stato.io()
+	var finta: Array = []
+	# Carte scoperte, dritte e non raggruppate, come in una mano vera
+	for g in stato.giocatori():
+		for c in stato.zona(g, "Graveyard") + stato.zona(g, "Battlefield"):
+			if not stato.stato_carta(c).is_empty() and not _tappata(c) and int(_quante.get(c, 1)) == 1 \
+					and not _membri.has(c) and finta.size() < 7:
+				finta.append(c)
+	if finta.size() < 2:
+		return errori + ["carte insufficienti per la prova della mano iniziale"]
+	var giocatore := stato.giocatore(io)
+	var mano_vera: Variant = giocatore.get("Hand")
+	var selezione_vera := stato.selezione
+	var prompt_vero := stato.prompt
+	var pulsanti_veri := stato.pulsanti
+	giocatore["Hand"] = finta
+	stato.selezione = {"scelte": [{"rif": "carta", "id": finta[1]}]}
+	stato.prompt = {"testo": "Poni 1 carte in fondo al tuo grimorio"}
+	stato.pulsanti = {"ok": {"testo": "OK", "attivo": true}, "annulla": {"testo": "Auto", "attivo": false}}
+	_ridisegna()
+	_quante.clear()
+	_mano_iniziale(io)
+	_da_ridisegnare = false
+	var prima: Dictionary = _dove.get(finta[0], {})
+	var scelta: Dictionary = _dove.get(finta[1], {})
+	if prima.is_empty() or scelta.is_empty() or prima["misura"] != MANO_GRANDE:
+		errori.append("mano iniziale: carte non disegnate grandi")
+	elif float(scelta["pos"].y) - float(prima["pos"].y) < 20.0:
+		errori.append("mano iniziale: la carta scelta per il fondo non è abbassata (%s contro %s)" % [scelta["pos"], prima["pos"]])
+	if _cartella_foto != "":
+		await _scatta("mano-iniziale.png")
+	giocatore["Hand"] = mano_vera
+	stato.selezione = selezione_vera
+	stato.prompt = prompt_vero
+	stato.pulsanti = pulsanti_veri
+	_ridisegna()
+	return errori
 
 
 ## Prova: la freccia del bersaglio con dati fissi, sul tavolo vero di fine partita.
@@ -1947,6 +2051,9 @@ func _contenuto_scelta(r: Dictionary, colonna: VBoxContainer) -> void:
 		"numero":
 			_contenuto_numero(r, colonna)
 			return
+		"ordina":
+			_contenuto_ordine(r, colonna)
+			return
 	if forma in ["carte", "rivela"]:
 		_contenuto_carte(r, colonna, forma == "rivela")
 	else:
@@ -1964,6 +2071,8 @@ func _contenuto_scelta(r: Dictionary, colonna: VBoxContainer) -> void:
 ## «rivela»: carte da guardare (niente da scegliere); «carte»: carte o giocatori; «testi»: tutto il resto.
 func _forma_richiesta(r: Dictionary) -> String:
 	var opzioni: Array = r.get("opzioni", [])
+	if String(r.get("metodo")) == "order":
+		return "ordina"
 	if String(r.get("metodo")) in ["confirm", "confirmWithCards", "showConfirmDialog", "showOptionDialog", "getAbilityToPlay"]:
 		return "domanda"
 	if int(r.get("max", 1)) == 0:
@@ -2218,6 +2327,136 @@ func _tessera(testo: String, scelta: bool, larghezza: float, azione: Callable) -
 	b.add_theme_color_override("font_hover_color", TESTO)
 	b.pressed.connect(azione)
 	return b
+
+
+## Ordinare (abilità innescate insieme, carte da rimettere nel grimorio): trascina le carte, oppure
+## usa ◀ e ▶. La prima a sinistra è quella che Forge chiama «in cima» (per le abilità: si risolve prima).
+func _contenuto_ordine(r: Dictionary, colonna: VBoxContainer) -> void:
+	var opzioni: Array = r.get("opzioni", [])
+	if _scelte_richiesta.size() != opzioni.size():
+		_scelte_richiesta = range(opzioni.size())
+	var scorri := ScrollContainer.new()
+	scorri.custom_minimum_size = Vector2(colonna.size.x, 330)
+	scorri.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	colonna.add_child(scorri)
+	var fila := HBoxContainer.new()
+	fila.add_theme_constant_override("separation", 12)
+	scorri.add_child(fila)
+	for posto in _scelte_richiesta.size():
+		fila.add_child(_cella_ordine(opzioni[int(_scelte_richiesta[posto])], posto, _scelte_richiesta.size()))
+	var nota := _testo("Trascina una carta su un'altra per scambiarle di posto, oppure usa ◀ e ▶.", 12, TESTO_SPENTO)
+	colonna.add_child(nota)
+	var pulsanti := HBoxContainer.new()
+	pulsanti.alignment = BoxContainer.ALIGNMENT_END
+	pulsanti.add_theme_constant_override("separation", 12)
+	pulsanti.custom_minimum_size = Vector2(colonna.size.x, 0)
+	var predefinito := _pulsante_finestra("Ordine predefinito", true, func() -> void:
+		_scelte_richiesta = []
+		for i in stato.richiesta.get("predefinite", []):
+			_scelte_richiesta.append(int(i))
+		_da_ridisegnare = true)
+	predefinito.add_theme_stylebox_override("normal", _stile_secondario())
+	predefinito.add_theme_stylebox_override("hover", _stile_secondario())
+	predefinito.add_theme_color_override("font_color", TESTO)
+	pulsanti.add_child(predefinito)
+	pulsanti.add_child(_pulsante_finestra("Conferma l'ordine", true, func() -> void: _rispondi(_scelte_richiesta.duplicate())))
+	colonna.add_child(pulsanti)
+
+
+## Una casella da ordinare: numero del posto, carta (o la carta da cui viene l'abilità), testo, ◀ ▶.
+func _cella_ordine(opzione: Dictionary, posto: int, quante: int) -> Control:
+	var cella := VBoxContainer.new()
+	cella.custom_minimum_size = Vector2(112, 0)
+	cella.add_theme_constant_override("separation", 4)
+	var numero := _testo(str(posto + 1), 13, Color("#1b1b1f"))
+	var sn := StyleBoxFlat.new()
+	sn.bg_color = ACCENTO if posto == 0 else GRIGIO_CHIARO
+	sn.set_corner_radius_all(10)
+	numero.add_theme_stylebox_override("normal", sn)
+	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	numero.custom_minimum_size = Vector2(22, 20)
+	numero.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	cella.add_child(numero)
+	var carta := -1
+	var rif: Dictionary = opzione.get("rif", {}) if opzione.get("rif") is Dictionary else {}
+	if String(rif.get("rif", "")) == "carta":
+		carta = int(rif.get("id", -1))
+	elif opzione.get("carta") != null:
+		carta = int(opzione.get("carta"))
+	var s := stato.stato_carta(carta)
+	var vista: Control
+	if carta < 0:
+		# Niente carta (per esempio un costo da ordinare): un riquadro con il testo
+		vista = Panel.new()
+		var sv := StyleBoxFlat.new()
+		sv.bg_color = Color("#1d3127")
+		sv.border_color = Color("#3c5a49")
+		sv.set_border_width_all(2)
+		sv.set_corner_radius_all(8)
+		vista.add_theme_stylebox_override("panel", sv)
+		vista.size = CartaVista.GRANDE
+		var t := _riquadro_libero(_parola(opzione.get("testo"), "?"), CartaVista.GRANDE - Vector2(12, 12), 12)
+		t.position = Vector2(6, 6)
+		t.size = CartaVista.GRANDE - Vector2(12, 12)
+		vista.add_child(t)
+	else:
+		vista = CartaVista.dorso(CartaVista.GRANDE) if s.is_empty() else CartaVista.fronte(s, false, CartaVista.GRANDE)
+	vista.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var supporto := Control.new()
+	supporto.custom_minimum_size = CartaVista.GRANDE
+	supporto.add_child(vista)
+	supporto.mouse_filter = Control.MOUSE_FILTER_STOP
+	supporto.mouse_default_cursor_shape = Control.CURSOR_DRAG
+	if not s.is_empty():
+		supporto.mouse_entered.connect(_mostra_dettaglio.bind(carta))
+		supporto.mouse_exited.connect(_nascondi_dettaglio)
+	# Trascinare: si prende la carta da un posto e si lascia su un altro posto
+	supporto.set_drag_forwarding(
+		func(_punto: Vector2) -> Variant:
+			var anteprima := CartaVista.dorso(CartaVista.PICCOLA) if s.is_empty() else CartaVista.fronte(s, false, CartaVista.PICCOLA)
+			supporto.set_drag_preview(anteprima)
+			return {"posto_ordine": posto},
+		func(_punto: Vector2, dati: Variant) -> bool:
+			return dati is Dictionary and dati.has("posto_ordine"),
+		func(_punto: Vector2, dati: Variant) -> void:
+			_scambia_ordine(int(dati["posto_ordine"]), posto))
+	cella.add_child(supporto)
+	var testo := _riquadro_libero(_parola(opzione.get("testo"), "?"), Vector2(112, 58), 10)
+	testo.tooltip_text = _parola(opzione.get("testo"))
+	cella.add_child(testo)
+	var frecce := HBoxContainer.new()
+	frecce.add_theme_constant_override("separation", 6)
+	var sinistra := _pulsante_finestra("◀", posto > 0, _sposta_ordine.bind(posto, -1))
+	var destra := _pulsante_finestra("▶", posto < quante - 1, _sposta_ordine.bind(posto, 1))
+	for b in [sinistra, destra]:
+		b.custom_minimum_size = Vector2(50, 30)
+		b.add_theme_font_size_override("font_size", 13)
+		frecce.add_child(b)
+	cella.add_child(frecce)
+	return cella
+
+
+## Etichetta che va a capo dentro una misura fissa, per i contenitori (non è registrata fra le scritte del tavolo).
+func _riquadro_libero(t: String, misura: Vector2, taglia: int) -> Label:
+	var l := _testo(t, taglia, GRIGIO_CHIARO)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.clip_text = true
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.custom_minimum_size = misura
+	return l
+
+
+func _sposta_ordine(posto: int, passo: int) -> void:
+	_scambia_ordine(posto, clampi(posto + passo, 0, _scelte_richiesta.size() - 1))
+
+
+func _scambia_ordine(da: int, a: int) -> void:
+	if da == a or da < 0 or a < 0 or da >= _scelte_richiesta.size() or a >= _scelte_richiesta.size():
+		return
+	var x = _scelte_richiesta[da]
+	_scelte_richiesta[da] = _scelte_richiesta[a]
+	_scelte_richiesta[a] = x
+	_da_ridisegnare = true
 
 
 func _scegli_opzione(i: int, subito: bool, massimo: int) -> void:
@@ -2570,6 +2809,29 @@ func _verifica_finestre() -> Array:
 	_finestra_prova()
 	if _forma_vista != "domanda" or _conta_pulsanti("✓  Sì") != 1 or _conta_pulsanti("No") != 1:
 		errori.append("riquadro della domanda incompleto: forma %s" % _forma_vista)
+
+	# Ordinare tre abilità: ◀ ▶ e lo scambio (quello del trascinamento) cambiano l'ordine,
+	# «Ordine predefinito» lo rimette come lo propone Forge
+	stato.richiesta = {"tipo": "richiesta", "richiesta": -16, "metodo": "order", "titolo": "Ordina le abilità",
+		"testo": "Si risolve per prima: il primo a sinistra", "carta": null, "min": 3, "max": 3, "predefinite": [0, 1, 2],
+		"opzioni": [{"testo": "Abilità innescata A", "carta": carte[0]},
+			{"testo": "B", "rif": {"rif": "carta", "id": carte[1]}}, {"testo": "C"}]}
+	_finestra_prova()
+	if _forma_vista != "ordina" or _conta_pulsanti("Conferma l'ordine") != 1 or _conta_pulsanti("◀") != 3:
+		errori.append("riquadro dell'ordine incompleto: forma %s" % _forma_vista)
+	_sposta_ordine(0, 1)
+	_scambia_ordine(2, 0)
+	_sposta_ordine(0, -1)
+	if _scelte_richiesta != [2, 0, 1]:
+		errori.append("ordine non aggiornato: %s invece di [2, 0, 1]" % str(_scelte_richiesta))
+	_finestra_prova()
+	if _cartella_foto != "":
+		await _scatta("riquadro-ordine.png")
+	for b in _livello.find_children("*", "Button", true, false):
+		if (b as Button).text == "Ordine predefinito":
+			(b as Button).pressed.emit()
+	if _scelte_richiesta != [0, 1, 2]:
+		errori.append("«Ordine predefinito» non rimette l'ordine di Forge: %s" % str(_scelte_richiesta))
 	stato.richiesta = {}
 	_ridisegna()
 	return errori
@@ -2723,6 +2985,7 @@ func _concludi_prova() -> void:
 		errori.append_array(await _verifica_pila())
 		errori.append_array(_verifica_commander())
 		errori.append_array(await _verifica_mira())
+		errori.append_array(await _verifica_mano_iniziale())
 		for e in _segni_sbagliati.values():
 			errori.append(e)
 		if int(_pilota.conteggi["selezioni"]) > 0 and _scelte_tavolo_disegnate == 0:
@@ -2745,6 +3008,7 @@ func _concludi_prova() -> void:
 		riepilogo += ", pagamenti con la carta nella pila %d" % _pagamenti[true]
 		riepilogo += ", priorità %s %s" % ["automatica" if priorita_automatica else "completa", str(_fermate)]
 		riepilogo += ", pila più lunga vista %d, ridisegni con scelta sul tavolo %d" % [_pila_piena_vista, _scelte_tavolo_disegnate]
+		riepilogo += ", mano iniziale disegnata %d" % _mano_iniziale_disegnata
 		if stato.e_commander():
 			riepilogo += ", tassa più alta vista %d, danni da comandante ricevuti %d" % [
 				_tassa_vista, stato.danni_da_comandante(stato.io())]
