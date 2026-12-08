@@ -257,6 +257,12 @@ func tocca_a_me() -> bool:
 	return not selezione.get("carte", []).is_empty() or not selezione.get("bersagli", []).is_empty()
 
 
+## Il motore aspetta che tocchi carte o giocatori sul tavolo: bersagli, carte da sacrificare...
+## (attacchi e blocchi non elencano carte da toccare, solo quelle già scelte).
+func scelta_sul_tavolo() -> bool:
+	return tocca_a_me() and (not selezione.get("carte", []).is_empty() or not selezione.get("bersagli", []).is_empty())
+
+
 func in_selezione(chiave: String, id: int) -> bool:
 	for x in selezione.get(chiave, []):
 		if typeof(x) == TYPE_DICTIONARY:

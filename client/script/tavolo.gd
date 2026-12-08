@@ -140,6 +140,14 @@ var _comando_visto := {}
 var _tassa_vista := 0
 var _pila_piena_vista := 0
 var _righe_pila_disegnate := 0
+## Fase 5, bersagli: freccia tratteggiata dalla magia alla scelta valida sotto il mouse
+var _mira: Frecce
+var _mira_chiave := ""
+## Dove sta ogni riga vera della pila (carta -> centro del bordo sinistro), per far partire la freccia
+var _righe_pila_dove := {}
+## Prova: ridisegni con una scelta sul tavolo, e carte con il segno sbagliato (contorno o velo)
+var _scelte_tavolo_disegnate := 0
+var _segni_sbagliati := {}
 var _tap_prima := {}
 var _conteggio_animazioni := {"gioca": 0, "pesca": 0, "tappa": 0, "rivela": 0, "freccia": 0, "danno": 0, "cimitero": 0, "pila": 0}
 
@@ -200,6 +208,9 @@ func _ready() -> void:
 	_effetti.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_effetti.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_effetti)
+
+	_mira = Frecce.new()
+	_effetti.add_child(_mira)
 
 	_dettaglio = Control.new()
 	_dettaglio.position = Vector2(40, 110)
@@ -275,6 +286,7 @@ func _process(delta: float) -> void:
 		_lampeggio_fino = 0 if ora > _lampeggio_fino else _lampeggio_fino
 		_avviso_fino = 0 if ora > _avviso_fino else _avviso_fino
 		_da_ridisegnare = true
+	_aggiorna_mira()
 	_attesa_ridisegno += delta
 	# Al massimo dieci ridisegni al secondo, anche se il ponte manda più messaggi
 	if _da_ridisegnare and _attesa_ridisegno >= 0.1:
@@ -325,6 +337,7 @@ func _ridisegna() -> void:
 				_attuale[m] = _attuale[id]
 	_viste.clear()
 	_membri.clear()
+	_righe_pila_dove.clear()
 	_dove_prima = _dove.duplicate()
 	for figlio in _livello.get_children():
 		_livello.remove_child(figlio)
@@ -382,6 +395,7 @@ func _ridisegna() -> void:
 
 	if _prova:
 		_controlla_scritte()
+		_controlla_segni_scelta()
 	if stato.e_finita():
 		_annuncia_fine()
 	elif _cartella_foto != "" and not _foto_meta_fatta and _numero(stato.partita().get("Turn")) >= 6 \
@@ -400,6 +414,10 @@ func _ritratto(id: int, dove: Vector2, sono_io: bool) -> void:
 	s.border_color = ACCENTO if g.get("HasPriority") == true else Color("#c9cfdd")
 	if stato.giocatore_in_selezione("bersagli", id):
 		s.border_color = AZZURRO
+		if stato.scelta_sul_tavolo():
+			# Giocatore che puoi scegliere: brilla come le carte valide
+			s.shadow_color = Color(AZZURRO, 0.6)
+			s.shadow_size = 14
 	elif stato.giocatore_in_selezione("scelte", id):
 		s.border_color = VERDE_SCELTA
 	s.set_border_width_all(3)
@@ -632,6 +650,8 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2) -> void:
 			vista.gui_input.connect(_su_clic.bind(_clic_carta.bind(id)))
 			vista.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		_segni(vista, id, misura)
+		if _spenta(id, s):
+			vista.add_child(CartaVista.velo(misura, CartaVista.e_terra(s)))
 	vista.position = dove
 	vista.pivot_offset = misura / 2
 	_viste[id] = vista
@@ -777,7 +797,17 @@ func _riga_pila(r: Dictionary, i: int, dove: Vector2, vera: bool) -> void:
 	if c >= 0 and not stato.stato_carta(c).is_empty():
 		fondo.mouse_entered.connect(_mostra_dettaglio.bind(c))
 		fondo.mouse_exited.connect(_nascondi_dettaglio)
+	if vera and r["magia"] and stato.scelta_sul_tavolo() and stato.in_selezione("carte", c):
+		# Una magia sulla pila che puoi scegliere (per esempio da neutralizzare): la riga brilla e si tocca
+		st.border_color = AZZURRO
+		st.set_border_width_all(2)
+		st.shadow_color = Color(AZZURRO, 0.5)
+		st.shadow_size = 10
+		fondo.gui_input.connect(_su_clic.bind(_clic_carta.bind(c)))
+		fondo.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_livello.add_child(fondo)
+	if vera:
+		_righe_pila_dove[c] = dove + Vector2(0, RIGA_PILA.y / 2)
 	_righe_pila_disegnate += 1
 
 	var posto := dove + Vector2(6, 6)
@@ -812,14 +842,19 @@ func _riga_pila(r: Dictionary, i: int, dove: Vector2, vera: bool) -> void:
 
 	var etichetta: String = {"lancio": "in pagamento", "innescata": "abilità innescata", "attivata": "abilità attivata"} \
 			.get(String(r["tipo"]), "")
+	var aspetta := vera and stato.scelta_sul_tavolo() and c == _numero(stato.prompt.get("carta"), -1)
+	if aspetta:
+		# La magia o l'abilità per cui Forge ti chiede di scegliere
+		etichetta = "sceglie il bersaglio" if chi == stato.io() else "aspetta la tua scelta"
 	var alto_testo := 26.0 if etichetta != "" else 42.0
 	var testo := _riquadro(String(r["testo"]), dove + Vector2(52, 23), Vector2(178, alto_testo), 10, GRIGIO_CHIARO)
 	testo.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	testo.tooltip_text = String(r["testo"])
 	if etichetta != "":
-		var chip := _testo(etichetta, 9, Color("#1b1b1f") if r["tipo"] == "lancio" else TESTO)
+		var chiaro: bool = r["tipo"] == "lancio" or aspetta
+		var chip := _testo(etichetta, 9, Color("#1b1b1f") if chiaro else TESTO)
 		var sc := StyleBoxFlat.new()
-		sc.bg_color = ACCENTO if r["tipo"] == "lancio" else Color("#5f6b8a")
+		sc.bg_color = AZZURRO if aspetta else (ACCENTO if r["tipo"] == "lancio" else Color("#5f6b8a"))
 		sc.set_corner_radius_all(7)
 		sc.content_margin_left = 6
 		sc.content_margin_right = 6
@@ -1115,6 +1150,127 @@ func _frecce() -> void:
 					_aggiungi_freccia(f, "b%d>%d" % [b, a], _centro_carta(b), ca, "blocco", 50.0)
 	_dimentica_frecce_tolte()
 	_livello.add_child(f)
+
+
+## Fase 5, bersagli: durante una scelta sul tavolo le carte in campo che non puoi scegliere
+## hanno la cornice velata (le terre no, come nel mockup). Le scelte valide brillano in azzurro.
+func _spenta(id: int, s: Dictionary) -> bool:
+	if not stato.scelta_sul_tavolo() or CartaVista.e_terra(s):
+		return false
+	if _parola(stato.carta(id).get("Zone")) != "Battlefield":
+		return false
+	return not (stato.in_selezione("carte", id) or stato.in_selezione("bersagli", id) or stato.in_selezione("scelte", id))
+
+
+## Freccia tratteggiata dalla magia che chiede la scelta alla scelta valida sotto il mouse.
+## Non ridisegna il tavolo: la freccia sta sul livello degli effetti e cambia solo se cambia il bersaglio.
+func _aggiorna_mira() -> void:
+	var m := {}
+	if stato.scelta_sul_tavolo():
+		m = _mira_su(_livello.get_local_mouse_position())
+	var chiave := "" if m.is_empty() else "%s>%s" % [str(m["da"]), str(m["a"])]
+	if chiave == _mira_chiave:
+		return
+	_mira_chiave = chiave
+	_mira.frecce.clear()
+	if not m.is_empty():
+		var dir: Vector2 = (m["a"] - m["da"]).normalized()
+		_mira.frecce.append({"da": m["da"], "a": m["a"] - dir * 30.0, "tipo": "bersaglio", "inizio": 0, "durata": 1})
+	_mira.queue_redraw()
+
+
+## La scelta valida sotto il punto, con dove parte e dove arriva la freccia; vuoto se non c'è.
+func _mira_su(punto: Vector2) -> Dictionary:
+	var sorgente := _numero(stato.prompt.get("carta"), -1)
+	var a := Vector2.INF
+	for x in stato.selezione.get("carte", []):
+		var c := int(x)
+		if c != sorgente and _dove.has(c) and _rettangolo(c).has_point(punto):
+			a = _centro_carta(c)
+	for x in stato.selezione.get("bersagli", []):
+		if x is Dictionary and String(x.get("rif", "")) == "giocatore" and _centri_giocatore.has(int(x.get("id", -1))):
+			var centro: Vector2 = _centri_giocatore[int(x.get("id", -1))]
+			if Rect2(centro - Vector2(40, 63), Vector2(80, 104)).has_point(punto):
+				a = centro
+	if a == Vector2.INF:
+		return {}
+	# Parte dalla riga della pila della magia (bordo sinistro), o dalla carta che ha l'abilità
+	var da := Vector2(X_PILA, Y_PILA + 22 + RIGA_PILA.y / 2)
+	if _righe_pila_dove.has(sorgente):
+		da = _righe_pila_dove[sorgente]
+	elif _dove.has(sorgente):
+		da = _centro_carta(sorgente)
+	return {"da": da, "a": a}
+
+
+## Il rettangolo occupato da una carta disegnata (una carta tappata è girata attorno al centro).
+func _rettangolo(id: int) -> Rect2:
+	var d: Dictionary = _dove[id]
+	var misura: Vector2 = d["misura"]
+	if absf(sin(float(d["rot"]))) > 0.5:
+		misura = Vector2(misura.y, misura.x)
+	return Rect2(Vector2(d["pos"]) + Vector2(d["misura"]) / 2.0 - misura / 2.0, misura)
+
+
+## Prova: con una scelta sul tavolo, ogni carta valida brilla e ogni carta in campo non valida
+## (salvo le terre) ha il velo; senza scelta nessuna carta ha il velo.
+func _controlla_segni_scelta() -> void:
+	var scelta := stato.scelta_sul_tavolo()
+	if scelta:
+		_scelte_tavolo_disegnate += 1
+	for id in _viste:
+		var vista: Control = _viste[id]
+		if not is_instance_valid(vista) or stato.stato_carta(id).is_empty():
+			continue
+		var velata := vista.has_node("Velo")
+		var valida := stato.in_selezione("carte", id) or stato.in_selezione("bersagli", id)
+		var deve_velo := _spenta(id, stato.stato_carta(id))
+		if velata != deve_velo and not _segni_sbagliati.has("velo"):
+			_segni_sbagliati["velo"] = "carta %d: velo %s, atteso %s (scelta sul tavolo %s)" % [id, velata, deve_velo, scelta]
+		if scelta and valida and not vista.has_node("Valida") and not stato.in_selezione("scelte", id) \
+				and not _segni_sbagliati.has("valida"):
+			_segni_sbagliati["valida"] = "carta %d sceglibile ma senza il contorno azzurro che brilla" % id
+
+
+## Prova: la freccia del bersaglio con dati fissi, sul tavolo vero di fine partita.
+## Il velo non tocca mai l'illustrazione; il tratteggio alterna pieni e vuoti e finisce sulla punta.
+func _verifica_mira() -> Array:
+	var errori: Array = []
+	for terra in [false, true]:
+		for r in CartaVista.pezzi_velo(terra):
+			if (r as Rect2).intersects(CartaVista.area_arte(terra)):
+				errori.append("il velo copre l'illustrazione (terra %s): %s" % [terra, str(r)])
+	var linea := Frecce.punti(Vector2(1176, 205), Vector2(700, 360))
+	var tratti := Frecce.tratteggio(linea, 14.0, 10.0)
+	var lunghezza := 0.0
+	for i in range(1, linea.size()):
+		lunghezza += linea[i - 1].distance_to(linea[i])
+	if tratti.size() < int(lunghezza / 24.0) or (tratti[-1] as PackedVector2Array)[-1] != linea[linea.size() - 1]:
+		errori.append("tratteggio della freccia sbagliato: %d tratti su %d punti di linea" % [tratti.size(), int(lunghezza)])
+	# Una carta in campo come scelta valida e la pila vuota: la freccia parte dalla prima riga della pila
+	var carta := -1
+	for c in _dove:
+		if _parola(stato.carta(c).get("Zone")) == "Battlefield":
+			carta = c
+			break
+	if carta < 0:
+		return errori + ["nessuna carta in campo per la prova della freccia del bersaglio"]
+	var selezione_vera := stato.selezione
+	stato.selezione = {"carte": [carta], "bersagli": []}
+	var m := _mira_su(_centro_carta(carta))
+	if m.is_empty() or m["a"] != _centro_carta(carta):
+		errori.append("freccia del bersaglio: la carta %d sotto il mouse non è stata trovata" % carta)
+	if not _mira_su(Vector2(5, 895)).is_empty():
+		errori.append("freccia del bersaglio su un punto vuoto del tavolo")
+	if _cartella_foto != "" and not m.is_empty():
+		var dir: Vector2 = (m["a"] - m["da"]).normalized()
+		_mira.frecce = [{"da": m["da"], "a": m["a"] - dir * 30.0, "tipo": "bersaglio", "inizio": 0, "durata": 1}]
+		_mira.queue_redraw()
+		await _scatta("freccia-bersaglio.png")
+	_mira.frecce.clear()
+	_mira.queue_redraw()
+	stato.selezione = selezione_vera
+	return errori
 
 
 ## Prova: dichiari un attaccante, lo togli e lo rimetti: il suono dell'attacco parte due volte.
@@ -1437,6 +1593,22 @@ func _segni(vista: Control, id: int, misura: Vector2) -> void:
 		st.expand_margin_right = 3
 		st.expand_margin_top = 3
 		st.expand_margin_bottom = 3
+		if colore == AZZURRO and stato.scelta_sul_tavolo() and \
+				(stato.in_selezione("carte", id) or stato.in_selezione("bersagli", id)):
+			# Scelta valida (bersaglio, carta da sacrificare...): brilla in azzurro attorno alla carta.
+			# L'alone sta dietro la carta (primo figlio), così non tinge mai cornice e illustrazione.
+			var alone := Panel.new()
+			alone.name = "Valida"
+			var sa := StyleBoxFlat.new()
+			sa.bg_color = AZZURRO
+			sa.set_corner_radius_all(9)
+			sa.shadow_color = Color(AZZURRO, 0.6)
+			sa.shadow_size = 14
+			alone.add_theme_stylebox_override("panel", sa)
+			alone.size = misura
+			alone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			vista.add_child(alone)
+			vista.move_child(alone, 0)
 		bordo.add_theme_stylebox_override("panel", st)
 		bordo.size = misura
 		bordo.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1623,6 +1795,8 @@ func _pannello_azioni() -> void:
 				_parola(stato.stato_carta(_bloccante_scelto).get("Name"), "la creatura scelta")
 	elif stato.tocca_a_me() or not stato.richiesta.is_empty():
 		testo = _parola(stato.prompt.get("testo"))
+		if stato.scelta_sul_tavolo():
+			testo += "\nLe scelte valide sono in azzurro." 
 	elif not stato.e_finita():
 		testo = "Tocca all'avversario…"
 	_riquadro(testo, Vector2(1150, 470), Vector2(270, 150), 12, ROSSO if lampeggia else TESTO)
@@ -1907,6 +2081,11 @@ func _guida_pilota(delta: float) -> void:
 	if _cartella_foto != "" and not _foto_animazioni.has("pila-pagamento.png") \
 			and not _in_transito(stato.giocatori()).is_empty():
 		attesa = 1.2
+	# ...e la prima scelta sul tavolo (bersagli, sacrifici), per fotografare contorni e veli
+	if _cartella_foto != "" and not _foto_animazioni.has("scelta-sul-tavolo.png") and stato.scelta_sul_tavolo():
+		attesa = 1.2
+		if _quiete > 0.6:
+			_foto_una("scelta-sul-tavolo.png")
 	if _quiete < attesa or _versione_agita == stato.versione_richieste:
 		return
 	_versione_agita = stato.versione_richieste
@@ -2208,6 +2387,11 @@ func _concludi_prova() -> void:
 		errori.append_array(await _verifica_finestre())
 		errori.append_array(await _verifica_pila())
 		errori.append_array(_verifica_commander())
+		errori.append_array(await _verifica_mira())
+		for e in _segni_sbagliati.values():
+			errori.append(e)
+		if int(_pilota.conteggi["selezioni"]) > 0 and _scelte_tavolo_disegnate == 0:
+			errori.append("il pilota ha scelto carte sul tavolo ma il tavolo non ha mai mostrato la scelta")
 		errori.append_array(await _verifica_attacco_ripetuto())
 		# Suoni base: tutti caricati e ognuno partito almeno una volta (anche a volume spento si contano)
 		if _suoni.caricati() != Suoni.ELENCO.size():
@@ -2225,7 +2409,7 @@ func _concludi_prova() -> void:
 			str(_pilota.conteggi), str(_visto), stato.azioni_non_valide]
 		riepilogo += ", pagamenti con la carta nella pila %d" % _pagamenti[true]
 		riepilogo += ", priorità %s %s" % ["automatica" if priorita_automatica else "completa", str(_fermate)]
-		riepilogo += ", pila più lunga vista %d" % _pila_piena_vista
+		riepilogo += ", pila più lunga vista %d, ridisegni con scelta sul tavolo %d" % [_pila_piena_vista, _scelte_tavolo_disegnate]
 		if stato.e_commander():
 			riepilogo += ", tassa più alta vista %d, danni da comandante ricevuti %d" % [
 				_tassa_vista, stato.danni_da_comandante(stato.io())]
