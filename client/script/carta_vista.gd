@@ -7,6 +7,8 @@ const GRANDE := Vector2(96, 134)
 const PICCOLA := Vector2(56, 78)
 const BASE := GRANDE
 const DETTAGLIO := Vector2(250, 350)
+## Altezza minima dell'illustrazione nella carta ingrandita, quando il testo è lungo
+const ARTE_MINIMA := 96.0
 
 const COLORI := {
 	"W": Color("#f3efe2"),
@@ -178,7 +180,31 @@ static func dettaglio(stato: Dictionary) -> Control:
 		c.position = Vector2(10, 6)
 		c.size = Vector2(DETTAGLIO.x - 20, 24)
 		p.add_child(c)
+	# Testo intero (prova del 08/12/2026): Forge separa i paragrafi con righe vuote («\r\n\r\n»), che qui
+	# diventano un solo a capo. Se il testo è lungo, l'illustrazione si accorcia e poi il carattere rimpicciolisce.
+	var regole := testo_regole(stato)
 	var alta := 240.0 if terra else 176.0
+	var taglia_testo := 11
+	while regole != "":
+		var spazio_testo := DETTAGLIO.y - (32.0 + alta + 6.0) - 20 - 44
+		# Misura come la fa l'etichetta: righe a capo × (altezza del carattere + spazio fra le righe).
+		# Un'etichetta fuori dalla scena non sa ancora quante righe avrà: si misura con il paragrafo.
+		var font := ThemeDB.fallback_font
+		var paragrafo := TextParagraph.new()
+		paragrafo.add_string(regole, font, taglia_testo)
+		paragrafo.width = DETTAGLIO.x - 20
+		paragrafo.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+		var riga := font.get_height(taglia_testo) + ThemeDB.get_default_theme().get_constant("line_spacing", "Label")
+		var righe := paragrafo.get_line_count()
+		var stanno := int(floor((spazio_testo + 0.5) / riga))
+		if righe <= stanno:
+			break
+		if alta > ARTE_MINIMA:
+			alta = maxf(ARTE_MINIMA, alta - (righe - stanno) * riga)
+		elif taglia_testo > 8:
+			taglia_testo -= 1
+		else:
+			break
 	_arte(p, stato, Rect2(6, 32, DETTAGLIO.x - 12, alta))
 	var y := 32.0 + alta + 6.0
 	var tipo := _etichetta(_testo_di(stato.get("Type")), 12, true)
@@ -187,13 +213,8 @@ static func dettaglio(stato: Dictionary) -> Control:
 	tipo.clip_text = true
 	tipo.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	p.add_child(tipo)
-	var testo := _etichetta(_testo_di(stato.get("OracleText")), 11, false)
-	# A capo prima della misura: altrimenti l'etichetta si allarga alla riga intera ed esce dalla carta
-	testo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	testo.clip_text = true
-	testo.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	var testo := _testo_regole_in(regole, taglia_testo, Vector2(DETTAGLIO.x - 20, DETTAGLIO.y - y - 20 - 44))
 	testo.position = Vector2(10, y + 20)
-	testo.size = Vector2(DETTAGLIO.x - 20, DETTAGLIO.y - y - 20 - 44)
 	p.add_child(testo)
 	if stato.get("Power") != null and stato.get("Toughness") != null and not terra:
 		_forza(p, stato, Vector2(DETTAGLIO.x - 58, DETTAGLIO.y - 46), 15)
@@ -272,6 +293,25 @@ static func _adatta(l: Label, testo: String, spazio: float, massima: int, minima
 
 
 ## «{2}{R}» → «2R»: in piccolo le graffe rubano spazio. «no cost» → nulla.
+## L'etichetta del testo delle regole, già della sua misura.
+static func _testo_regole_in(regole: String, taglia: int, misura: Vector2) -> Label:
+	var testo := _etichetta(regole, taglia, false)
+	# A capo prima della misura: altrimenti l'etichetta si allarga alla riga intera ed esce dalla carta
+	testo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	testo.clip_text = true
+	testo.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	testo.size = misura
+	return testo
+
+
+## Testo delle regole da mostrare: paragrafi su righe singole, senza righe vuote.
+static func testo_regole(stato: Dictionary) -> String:
+	var t := _testo_di(stato.get("OracleText")).replace("\r\n", "\n").replace("\r", "\n").replace("\\n", "\n")
+	while t.contains("\n\n"):
+		t = t.replace("\n\n", "\n")
+	return t.strip_edges()
+
+
 static func costo_breve(v: Variant) -> String:
 	var costo := _testo_di(v)
 	if costo == "" or costo == "no cost":

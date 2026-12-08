@@ -2,6 +2,17 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.4.0-alpha.7 — 08/12/2026
+
+**Correzioni dalla prima partita Commander del responsabile** (08/12/2026, Issue #27).
+
+- **Niente più finestra di carte coperte all'avvio.** Forge mostrava l'elenco delle carte che l'IA «non è in grado di giocare bene», che sono carte del grimorio dell'avversario: nel client si vedevano coperte. Non è una mossa della partita e svela carte dell'avversario, quindi il ponte lo spegne (regola `warnAboutAICards` di Forge).
+- **Testo intero nella carta ingrandita.** Forge separa i paragrafi con due a capo, che occupavano lo spazio delle righe dopo («Choose one —» e basta). Ora i paragrafi vanno su righe singole e, se il testo è lungo, l'illustrazione si accorcia (fino a 96 punti) e poi il carattere rimpicciolisce.
+- **Righe del campo come in Arena.** Gli artefatti e gli incantesimi che non sono creature vanno nella fila delle terre, dopo uno stacco, non più fra le creature. Equipaggiamenti e aure attaccati a una carta stanno dietro di lei e ne spuntano a destra. Le file compresse non sforano più sulla pila e sul testo della richiesta.
+- **Pedine con l'illustrazione.** Il ponte manda il percorso Scryfall anche per le pedine (stesso modo di Forge: set delle pedine, per esempio «tcmr»).
+- **Illustrazioni più veloci.** Fino a 4 download insieme (prima uno alla volta), sempre al massimo 10 richieste al secondo a Scryfall. Appena scegli il mazzo, il ponte manda i percorsi delle illustrazioni del tuo mazzo (messaggio `precarica`) e il client le scarica in anticipo, dopo le carte che servono subito. Le immagini restano sul PC: alla seconda partita con lo stesso mazzo non si scarica nulla.
+- CI: prove del ponte per le pedine e per l'elenco da preparare. Il client controlla il testo intero nella carta ingrandita, le carte attaccate, i tipi nelle due file, che le file restino nel loro spazio, che le pedine abbiano il percorso dell'illustrazione, che le carte giocate fossero fra quelle preparate e che l'elenco dell'IA non arrivi più.
+
 ## 0.4.0-alpha.6 — 08/12/2026
 
 **Fase 5: schermata «Nuova partita»** (Issue #21, parte 1; mockup approvato l'08/12/2026, tavola «Fase5NuovaPartita»).
