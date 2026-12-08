@@ -4,7 +4,8 @@
 ##
 ## Non conosce le regole di Magic: segue le indicazioni del motore (carte «agibili»,
 ## carte selezionabili, pulsanti attivi). Strategia volutamente semplice:
-## - nella fase principale gioca una terra, poi le carte che Forge indica come giocabili;
+## - nella fase principale gioca una terra, poi le carte che Forge indica come giocabili,
+##   anche il comandante dalla zona di comando (Commander);
 ## - paga il mana con il pulsante principale (pagamento automatico di Forge);
 ## - attacca con tutto un turno sì e uno no, così nel turno dell'IA ha creature per bloccare;
 ## - nel turno dell'IA blocca con la prima creatura che Forge propone;
@@ -19,7 +20,7 @@ var _turni_di_attacco := 0
 var _provate: Dictionary = {}
 
 ## Quante volte ha fatto ciascuna cosa, per i controlli di fine partita.
-var conteggi := {"terre": 0, "magie": 0, "attacchi": 0, "blocchi": 0, "richieste": 0, "danni": 0, "selezioni": 0, "ok": 0, "annulla": 0}
+var conteggi := {"terre": 0, "magie": 0, "attacchi": 0, "blocchi": 0, "richieste": 0, "danni": 0, "selezioni": 0, "ok": 0, "annulla": 0, "comandante": 0}
 
 
 ## Restituisce l'azione da fare ora, oppure {} se non c'è nulla da fare.
@@ -44,11 +45,14 @@ func decidi(stato: StatoPartita) -> Dictionary:
 				_terra_nel_turno = turno
 				conteggi["terre"] += 1
 				return {"azione": "carta", "id": c}
-		for c in stato.zona(io, "Hand"):
+		# Prima il comandante: con i mazzi Commander è la carta che la prova deve vedere lanciata
+		for c in stato.zona(io, "Command") + stato.zona(io, "Hand"):
 			var chiave := "%d:%d" % [turno, c]
 			if not CartaVista.e_terra(stato.stato_carta(c)) and _contiene(agibili, c) and not _provate.has(chiave):
 				_provate[chiave] = true
 				conteggi["magie"] += 1
+				if c in stato.zona(io, "Command"):
+					conteggi["comandante"] += 1
 				return {"azione": "carta", "id": c}
 
 	# Dichiarazione degli attaccanti: una volta per turno, attacca con tutto un turno sì e uno no

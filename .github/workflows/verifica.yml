@@ -184,7 +184,8 @@ jobs:
         continue-on-error: true
         run: |
           sudo apt-get install -y -qq xvfb > /dev/null
-          (cd bridge && mvn -B -q exec:java -Dexec.args="--porta 8767 --attesa-client 300 --durata-max 900" > ../ponte-foto.log 2>&1 &)
+          # Dalla Fase 5 le foto si fanno con la partita Commander: zona di comando e pila piena
+          (cd bridge && mvn -B -q exec:java -Dexec.args="--porta 8767 --attesa-client 300 --durata-max 900 --mazzo-umano 'Arm for Battle [CMR] [2020]' --mazzo-ia 'Arcane Maelstrom [C20] [2020]'" > ../ponte-foto.log 2>&1 &)
           timeout 600 xvfb-run -a -s "-screen 0 1440x900x24" "$GODOT" --path client --rendering-driver opengl3 -- --prova --indirizzo=ws://127.0.0.1:8767 --foto="$GITHUB_WORKSPACE/foto" 2>&1 | grep -v "^\[client\] comando" | tail -n 20
 
       - name: Client - foto nel registro della CI (base64, per la revisione)

@@ -244,13 +244,17 @@ func io() -> int:
 	return -1 if miei.is_empty() else int(miei[0])
 
 
-## Il motore aspetta una scelta da questo client sul tavolo (prompt con almeno un pulsante attivo).
+## Il motore aspetta una scelta da questo client sul tavolo: un pulsante attivo o qualcosa da toccare.
 func tocca_a_me() -> bool:
 	if io() < 0 or pulsanti.is_empty() or in_attesa or e_finita():
 		return false
 	if pulsanti.get("giocatore") == null or int(pulsanti.get("giocatore")) != io():
 		return false
-	return bool(pulsanti.get("ok", {}).get("attivo", false)) or bool(pulsanti.get("annulla", {}).get("attivo", false))
+	if bool(pulsanti.get("ok", {}).get("attivo", false)) or bool(pulsanti.get("annulla", {}).get("attivo", false)):
+		return true
+	# Scelte obbligatorie sul tavolo («sacrifica un artefatto»): OK e Annulla restano spenti
+	# finché non tocchi una carta o un giocatore, ma il motore aspetta te.
+	return not selezione.get("carte", []).is_empty() or not selezione.get("bersagli", []).is_empty()
 
 
 func in_selezione(chiave: String, id: int) -> bool:
@@ -280,3 +284,45 @@ func riserva_mana(id_giocatore: int) -> Dictionary:
 			if int(m[k]) > 0 and COLORI_MANA.has(String(k)):
 				r[COLORI_MANA[String(k)]] = int(m[k])
 	return r
+
+
+# ---------------------------------------------------------------- Commander (Fase 5)
+
+## Partita con le regole Commander: almeno un giocatore ha un comandante.
+func e_commander() -> bool:
+	for g in giocatori():
+		if not comandanti(g).is_empty():
+			return true
+	return false
+
+
+## Id dei comandanti di un giocatore (ovunque siano: zona di comando, campo, pila...).
+func comandanti(id_giocatore: int) -> Array:
+	var r: Array = []
+	var elenco: Variant = giocatore(id_giocatore).get("Commander", [])
+	if elenco is Array:
+		for id in elenco:
+			r.append(int(id))
+	return r
+
+
+## Tassa del comandante: 2 mana in più per ogni volta che è già stato lanciato dalla zona di comando.
+func tassa_comandante(id_giocatore: int, carta: int) -> int:
+	return 2 * _valore_mappa(giocatore(id_giocatore).get("CommanderCast"), carta)
+
+
+## Danni da comandante ricevuti: il massimo arrivato da un solo comandante (a 21 si perde).
+func danni_da_comandante(id_giocatore: int) -> int:
+	var m: Variant = giocatore(id_giocatore).get("CommanderDamage")
+	var r := 0
+	if m is Dictionary:
+		for k in m:
+			if m[k] != null:
+				r = maxi(r, int(m[k]))
+	return r
+
+
+func _valore_mappa(m: Variant, chiave: int) -> int:
+	if m is Dictionary and m.get(str(chiave)) != null:
+		return int(m[str(chiave)])
+	return 0

@@ -4,8 +4,8 @@ Fotografia aggiornata al 07/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.4.0-alpha.1** (si gioca: Umano contro IA dal client Godot; dal ponte anche partite Commander con i mazzi precostruiti di Forge).
-- **Lavoro corrente: Fase 5 — Interazioni complete** (Issue #27, `docs/PIANO.md` sezione 6). Elenco di cosa manca ricavato da una partita Commander vera giocata dal pilota. Prima parte fatta (0.4.0-alpha.1): partita Commander dal ponte e nella CI, partita che non si blocca più all'avvio, controllo delle informazioni nascoste preciso. Prossimo passo: mockup delle parti nuove da approvare (zona di comando, bersagli, pila con più oggetti, scelte di carte, mulligan, numeri, «Nuova partita»).
+- Versione: **0.4.0-alpha.2** (si gioca: Umano contro IA dal client Godot; dal ponte anche partite Commander con i mazzi precostruiti di Forge, con zona di comando e pila leggibile nel client).
+- **Lavoro corrente: Fase 5 — Interazioni complete** (Issue #27, `docs/PIANO.md` sezione 6). Elenco di cosa manca ricavato da una partita Commander vera giocata dal pilota. Prima parte fatta (0.4.0-alpha.1): partita Commander dal ponte e nella CI, partita che non si blocca più all'avvio, controllo delle informazioni nascoste preciso. Mockup approvato dal responsabile l'08/12/2026 (canvas, tavole Fase5Tavolo, Fase5Finestre, Fase5NuovaPartita). Fatto in 0.4.0-alpha.2: zona di comando con tassa, danni da comandante, pila leggibile. Prossimi passi, una PR ciascuno: bersagli, finestre di scelta, schermata «Nuova partita».
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
 - Responsabile e titolare: Daniele Diciolla. Licenza GPL-3.0.
@@ -13,6 +13,7 @@ Fotografia aggiornata al 07/12/2026. Descrive lo stato corrente; le attività fu
 ## Fatto
 
 - 08/12/2026 — Blocco di leggibilità e grafica chiuso (Issue #13): il responsabile ha provato la 0.3.0-alpha.7 («le modifiche funzionano tutte»), anche il blocco con due attaccanti. Pile di grimorio e cimitero e icone di mana nella Issue #26 (Fase 7).
+- 08/12/2026 — Versione 0.4.0-alpha.2: zona di comando con tassa, danni da comandante e pila leggibile secondo il mockup approvato; corretto il blocco quando Forge chiede di toccare una carta senza OK.
 - 08/12/2026 — Fase 5 avviata, versione 0.4.0-alpha.1 (Issue #27): partita Commander con i mazzi precostruiti di Forge dal ponte e nella CI; corretti il blocco all'avvio (carte rivelate dall'IA) e i falsi allarmi del controllo delle informazioni nascoste; il pilota sceglie bersagli e carte.
 - 08/12/2026 — Passaggio automatico della priorità, versione 0.3.0-alpha.7 (scelta del responsabile): pulsante Priorità Automatica/Completa; con Automatica Forge passa da solo quando non hai niente da giocare.
 - 08/12/2026 — Correzioni dopo la prova di carte illustrate e suoni, versione 0.3.0-alpha.6 (Issue #13): carta nella pila anche pagando a mano, fendente di lama come suono di attacco a ogni attaccante, turno e fase a sinistra e testo della richiesta a destra senza coprire carte, finestra massimizzata. Editor di mazzi: il responsabile conferma il rifacimento in Godot in Fase 7 (Issue #22).

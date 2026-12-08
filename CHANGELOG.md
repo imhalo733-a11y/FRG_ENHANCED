@@ -2,6 +2,17 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.4.0-alpha.2 — 08/12/2026
+
+**Fase 5, prima parte visibile** (mockup approvato l'08/12/2026, Issue #27).
+
+- **Zona di comando:** riquadro dorato con il tuo comandante accanto al grimorio e quello dell'avversario in alto, con la **tassa** sotto (+2 per ogni volta che l'hai già lanciato). Clic sul comandante: lo lanci, come una carta in mano. Quando è in campo il riquadro dice «Vuota» e la tassa resta visibile. Il comandante che torna nella zona ci vola dentro.
+- **Danni da comandante** sotto il nome di ogni giocatore («ricevuti: 9 di 21», in rosso appena sono più di zero).
+- **Pila leggibile:** una riga per oggetto, dall'alto (la prima si risolve per prima, bordo dorato), con la carta in piccolo, di chi è, cosa fa e i bersagli. Abilità innescate e attivate in grigio con l'etichetta; la carta che stai pagando va in cima con «in pagamento». Al massimo quattro righe, poi «…e altri N sotto». Il mouse su una riga ingrandisce la carta.
+- **Correzione:** quando Forge ti chiede di toccare una carta senza OK (per esempio «sacrifica un artefatto»), il client diceva «Tocca all'avversario…» e la partita restava ferma. Ora mostra la richiesta e aspetta il tuo clic.
+- Il tuo esilio è sotto il grimorio, perché accanto c'è la zona di comando.
+- CI: nella partita Commander il pilota lancia il comandante dalla zona di comando; il client controlla che le due zone di comando si vedano, che la tassa salga e disegna una pila finta di sei oggetti (tre righe più «…e altri 3 sotto», dentro il suo spazio). Le foto per la revisione si fanno ora con la partita Commander.
+
 ## 0.4.0-alpha.1 — 08/12/2026
 
 **Inizio della Fase 5** (Issue #27): prime correzioni trovate facendo giocare al pilota una partita Commander vera.
