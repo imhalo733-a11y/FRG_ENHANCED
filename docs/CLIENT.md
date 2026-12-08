@@ -76,6 +76,16 @@ Il ponte manda l'indirizzo Scryfall dell'illustrazione solo per le carte che puo
 
 Disegno (tavola «Carte illustrate» del canvas, opzione A approvata il 07/12/2026): la nostra cornice con il ritaglio dell'illustrazione, che copre il riquadro senza deformarsi. Regole di Scryfall rispettate: il nome dell'illustratore è sulla carta e, con il copyright, nella carta ingrandita; l'illustrazione non viene mai scurita o ricolorata, nemmeno quando la carta è tappata (si scurisce solo la cornice). Il nome della carta si rimpicciolisce o si accorcia con i puntini per non finire sopra il costo.
 
+## Passaggio automatico della priorità
+
+Scelta del responsabile dell'08/12/2026, dopo la prova della 0.3.0-alpha.5: «chiedere tutte le volte se voglio risolvere un'azione anche se non ho nulla con cui rispondere è noioso».
+
+Il pulsante **Priorità** in alto a sinistra, sotto Animazioni, passa tra *Automatica* (predefinita) e *Completa*; la scelta resta salvata sul PC. Con *Automatica* il client chiede al ponte la preferenza di Forge «passa se non hai azioni»: quando ricevi la priorità e non hai niente da giocare (né terre, né magie, né abilità che puoi pagare; le abilità di mana non contano), Forge passa da solo. Ti fermi quindi solo quando puoi fare qualcosa. Le dichiarazioni di attacco e di blocco e i pagamenti non sono priorità: restano sempre a te. Con *Completa* ti fermi a ogni priorità, come prima.
+
+Lo decide Forge, non il client, con la sua ricerca delle azioni possibili (la stessa che accende il bordo oro delle carte giocabili). Contro l'IA non c'è il rischio di far capire all'avversario che non hai risposte.
+
+Nella prova automatica il pilota gioca con *Automatica* e il client controlla che Forge non lo fermi mai con una priorità senza niente da giocare (con *Completa* succede decine di volte a partita).
+
 ## Suoni base (Issue #13)
 
 Mockup «Suoni base» approvato il 07/12/2026. Sei gesti hanno un suono breve: pescare, giocare una carta (un suono un po' diverso per l'IA), tappare, attaccare (un fendente di lama a ogni attaccante dichiarato, anche se lo togli e lo rimetti; le frecce che compaiono insieme fanno un colpo solo), perdere vita, una creatura che muore. Due suoni uguali ravvicinati ne fanno uno solo, quindi pagare con tre terre fa un solo tocco. I suoni partono anche con le animazioni spente.

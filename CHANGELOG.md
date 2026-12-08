@@ -2,6 +2,15 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.3.0-alpha.7 — 08/12/2026
+
+**Passaggio automatico della priorità** (scelta del responsabile dell'08/12/2026).
+
+- Nuovo pulsante **Priorità** in alto a sinistra, sotto Animazioni: *Automatica* (predefinita) o *Completa*, salvato sul PC.
+- Con *Automatica*, quando non hai niente da giocare Forge passa da solo: niente più OK a ogni magia dell'IA o a ogni fase vuota. Usa la preferenza di Forge «passa se non hai azioni», per il solo giocatore del client.
+- Protocollo: nuovo comando `passaggioAutomatico`.
+- CI: il pilota gioca con *Automatica* e il client controlla che non venga mai fermato senza niente da giocare.
+
 ## 0.3.0-alpha.6 — 08/12/2026
 
 Correzioni dopo la prova del responsabile con carte illustrate e suoni (Issue #13).
