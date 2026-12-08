@@ -75,6 +75,28 @@ Con `metodo` `order` si ordinano **tutti** gli oggetti: `min` e `max` sono il lo
 
 `proposta` ha un numero per bloccante, più uno finale per il difensore quando `difensore` non è null (travolgere): danno letale in ordine, il resto al difensore o all'ultimo bloccante.
 
+## Schermata «Nuova partita» (Fase 5, dalla 0.4.0-alpha.6)
+
+Quando il ponte parte senza mazzi (`GIOCA.bat`), appena il client si collega manda **`mazzi`** e aspetta la scelta prima di aprire la partita.
+
+```json
+{ "commander": [ { "nome": "Arm for Battle [CMR] [2020]", "titolo": "Arm for Battle", "set": "CMR",
+                   "nomeSet": "Commander Legends", "anno": 2020, "colori": "RW",
+                   "comandanti": ["Wyleth, Soul of Steel"], "carte": 100,
+                   "comandante": { "Name": "Wyleth, Soul of Steel", "ManaCost": "{1}{R}{W}", "Type": "…",
+                                   "Colors": "RW", "OracleText": "…", "Power": "2", "Toughness": "2",
+                                   "Scryfall": "cmr/…/en?format=image&version=art_crop", "Artista": "…" } } ],
+  "semplici": { "tu": "Rosso semplice", "ia": "Bianco semplice" } }
+```
+
+`commander` è in ordine dal più recente; `colori` è l'identità di colore dei comandanti; `comandante` ha le stesse chiavi dello stato carta, così il client lo disegna come le altre carte. Il client risponde con:
+
+| `tipo` | `dati` |
+| --- | --- |
+| `nuovaPartita` | `{"formato": "commander", "tu": "<nome>", "ia": "<nome>"}`: `ia` vuoto = un altro mazzo a caso, diverso dal tuo. Con `"formato": "semplici"` i nomi non contano |
+
+Un nome che non è nell'elenco, o un formato sconosciuto, non apre niente: il ponte manda `messaggio` con `errore: true` e aspetta un'altra scelta. Se il client si scollega prima di scegliere, il ponte si chiude senza partita.
+
 ## Messaggi dal client al ponte (Fase 4)
 
 Stessa busta, senza `n`: `{ "v": 1, "tipo": …, "dati": { … } }`.

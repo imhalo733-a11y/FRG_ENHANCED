@@ -2,6 +2,18 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.4.0-alpha.6 — 08/12/2026
+
+**Fase 5: schermata «Nuova partita»** (Issue #21, parte 1; mockup approvato l'08/12/2026, tavola «Fase5NuovaPartita»).
+
+- Avviando con `GIOCA.bat` non parte più subito la partita con i mazzi semplici: si apre la schermata **«Nuova partita»**. Due formati: **Commander · 1 contro 1** e **Mazzi semplici (prova)**.
+- Commander: l'elenco dei **184 mazzi precostruiti** inclusi in Forge, dal più recente, con set, anno, pallini dei colori e la miniatura del comandante, che Scryfall scarica solo per le righe che si vedono. In cima c'è la ricerca per nome, comandante o set e il filtro dei colori W U B R G. A destra il comandante del mazzo scelto, in grande, con nome del set, numero di carte, colori e comandante.
+- Avversario: **«Mazzo a caso»** (un altro precostruito, diverso dal tuo, che vedi a inizio partita nella sua zona di comando) oppure **«Scegli il mazzo»**: l'elenco a sinistra passa a scegliere il suo, con il bordo azzurro e l'etichetta «IA».
+- «Inizia la partita» manda la scelta al ponte, che controlla che i mazzi siano nell'elenco e apre la partita. Il client si ricorda l'ultima scelta sul PC.
+- Ponte: senza `--mazzo-umano` e `--mazzo-ia` manda l'elenco (messaggio `mazzi`) e aspetta la scelta (`nuovaPartita`). Con le opzioni parte subito come prima. Protocollo in `protocol/README.md`.
+- Corretto: nella carta ingrandita il testo lungo non andava a capo e usciva dalla carta.
+- CI: cinque prove nuove del ponte (elenco, scelta valida, avversario a caso mai uguale al tuo, mazzi semplici, scelte non valide rifiutate). Le partite semplice e Commander del pilota passano dalla schermata: ricerca, colori, scelta, «Inizia la partita». Una foto nuova.
+
 ## 0.4.0-alpha.5 — 08/12/2026
 
 **Fase 5: ordine delle abilità e mano iniziale** (mockup approvato l'08/12/2026, tavola «Fase5Finestre», 2 e 3).
