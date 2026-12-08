@@ -1,6 +1,6 @@
 # Protocollo ponte ↔ client — v1
 
-> Stato: **v1, implementata da ponte e client** (Fase 4, Issue #11, versione 0.3.0-alpha.1). La v0 (Fase 2) copriva lo stato della partita in sola lettura; la v1 aggiunge le richieste al giocatore e i suoi comandi. Le richieste della Fase 5 (ordinamenti, divisioni generiche, testo libero) non sono ancora definite: il ponte le segnala con `richiestaNonGestita`.
+> Stato: **v1, implementata da ponte e client** (Fase 4, Issue #11, versione 0.3.0-alpha.1). La v0 (Fase 2) copriva lo stato della partita in sola lettura; la v1 aggiunge le richieste al giocatore e i suoi comandi. Dalla Fase 5 ci sono gli ordinamenti; dalla Fase 6 (0.5.0-alpha.2, Issue #36) le divisioni generiche (`dividi`), i sottoinsiemi ordinati, i numeri oltre l'elenco e il testo libero. Resta segnalata con `richiestaNonGestita` solo `manipulateCardList`, che il ponte non riceve con le sue impostazioni.
 > Questo file è l'unico posto in cui si decide il formato: ponte e client si adeguano nello stesso commit.
 
 ## Trasporto
@@ -55,7 +55,7 @@ Le etichette dei pulsanti sono quelle di Forge e cambiano con la situazione: «O
 
 Per le scelte puntuali il motore **resta fermo** finché il client risponde. Il ponte trasforma le richieste di Forge in due forme sole; il client non riceve mai oggetti Java (rischio R3 di `docs/IGUIGAME.md`).
 
-**`richiesta`**: scegliere da un elenco. Copre `getAbilityToPlay` (con più abilità), `confirm`, `confirmWithCards`, `showConfirmDialog`, `showOptionDialog`, `showInputDialog` con opzioni, `getChoices`, `chooseSingleEntityForEffect`, `chooseEntitiesForEffect` e, dalla Fase 5, `order` quando si ordinano tutti gli oggetti (abilità innescate insieme, carte da rimettere nel grimorio).
+**`richiesta`**: scegliere da un elenco. Copre `getAbilityToPlay` (con più abilità), `confirm`, `confirmWithCards`, `showConfirmDialog`, `showOptionDialog`, `showInputDialog` (dalla Fase 6 anche senza opzioni), `getChoices`, `chooseSingleEntityForEffect`, `chooseEntitiesForEffect` e `order` (dalla Fase 5 l'ordine di tutti gli oggetti, dalla Fase 6 anche un sottoinsieme).
 
 ```json
 { "richiesta": 3, "metodo": "showConfirmDialog", "testo": "…", "titolo": "…", "carta": null,
@@ -64,7 +64,18 @@ Per le scelte puntuali il motore **resta fermo** finché il client risponde. Il 
 
 Un'opzione che è una carta o un giocatore ha anche `rif` (`{"rif": "carta", "id": 33}`). Un'opzione che è un'abilità ha `carta`, l'id della carta da cui viene, se è visibile. Il nome di una carta che il giocatore non può vedere non viene scritto («Carta coperta»).
 
-Con `metodo` `order` si ordinano **tutti** gli oggetti: `min` e `max` sono il loro numero, `predefinite` l'ordine proposto da Forge e la risposta `scelte` è l'elenco degli indici nel nuovo ordine (il primo è quello che Forge mette «in cima»: per le abilità, quella che si risolve per prima). Un elenco incompleto o con ripetizioni fa ripartire la richiesta. Le scelte di un sottoinsieme ordinato (sfiancare, arruolare) restano alla scelta predefinita di Forge.
+Con `metodo` `order` si ordinano **tutti** gli oggetti: `min` e `max` sono il loro numero, `predefinite` l'ordine proposto da Forge e la risposta `scelte` è l'elenco degli indici nel nuovo ordine (il primo è quello che Forge mette «in cima»: per le abilità, quella che si risolve per prima). Un elenco incompleto o con ripetizioni fa ripartire la richiesta.
+
+Dalla Fase 6, con `metodo` `order` e `min`/`max` diversi dal numero delle opzioni si sceglie **un sottoinsieme, in ordine**: carte da mettere in fondo dopo «Profetizza», attaccanti da stremare o arruolare, «scegli fino a N carte» da una zona nascosta. `gruppo` è il nome che Forge dà alle scelte («Carte da mettere sul fondo», «Stremato»), `predefinite` le voci già scelte da Forge; `scelte` sono gli indici scelti, nell'ordine voluto. Il ponte ricava `min` e `max` dagli oggetti che devono restare (come la finestra a due elenchi di Forge: un massimo negativo vuol dire quanti se ne vuole).
+
+```json
+{ "richiesta": 5, "metodo": "order", "testo": "Seleziona le carte da mettere in fondo al tuo grimorio",
+  "gruppo": "Carte da mettere sul fondo", "opzioni": [ … due carte … ], "min": 0, "max": 2, "predefinite": [] }
+```
+
+**Numeri oltre l'elenco** (Fase 6). Per X e simili Forge manda un elenco di numeri consecutivi più una voce di testo, «Altro...» (`getInteger` oltre la soglia). Il ponte aggiunge `"altroNumero": true`: il client può rispondere con un numero dell'elenco, oppure con l'indice di «Altro...» e `numero`, un intero più grande dell'ultimo dell'elenco. Forge chiede poi il numero scritto (`showInputDialog` numerico): il ponte risponde da solo con `numero`, senza un'altra richiesta al client.
+
+**Testo o numero scritto** (Fase 6): `metodo` `showInputDialog` senza `opzioni`, con `numerico` (sì/no) e `iniziale` (il testo proposto da Forge). Il client risponde con `testo`; `null` vuol dire Annulla. Un numero deve essere fatto di sole cifre, altrimenti la richiesta riparte; i limiti sono scritti nel `testo` di Forge e li controlla Forge, che in caso chiede di nuovo.
 
 **`assegnaDanno`**: dividere il danno di un attaccante bloccato da più creature (rischio R2). Se il primo bloccante assorbe tutto il danno, il ponte risponde da sé come l'interfaccia desktop di Forge e il client non riceve nulla.
 
@@ -74,6 +85,17 @@ Con `metodo` `order` si ordinano **tutti** gli oggetti: `min` e `max` sono il lo
 ```
 
 `proposta` ha un numero per bloccante, più uno finale per il difensore quando `difensore` non è null (travolgere): danno letale in ordine, il resto al difensore o all'ultimo bloccante.
+
+**`dividi`** (Fase 6, Issue #36): dividere una quantità tra più voci (`assignGenericAmount`): danni o segnalini «divisi come preferisci» tra i bersagli, scudi di prevenzione, mana di più colori. Le regole sono quelle della finestra di Forge: la somma è esatta, ogni voce ha un `massimo` e, con `almenoUno`, ogni voce riceve almeno 1. Con una voce sola il ponte risponde da sé.
+
+```json
+{ "richiesta": 6, "carta": 33, "etichetta": "danno", "danno": true, "quantita": 3, "almenoUno": true,
+  "voci": [ {"testo": "Sarkhan's Whelp", "rif": {"rif": "carta", "id": 51}, "massimo": 3, "letale": 2},
+            {"testo": "IA 3", "rif": {"rif": "giocatore", "id": 3}, "massimo": 3} ],
+  "proposta": [2, 1] }
+```
+
+`carta` è la carta da cui viene l'effetto; `etichetta` è la parola di Forge (danno, segnalini, mana…); `danno` dice se è danno, e allora `letale` è il danno che basta a distruggere quella creatura. `proposta`: il minimo a ciascuno, il resto in ordine fino al massimo.
 
 ## Schermata «Nuova partita» (Fase 5, dalla 0.4.0-alpha.6)
 
@@ -114,8 +136,11 @@ Stessa busta, senza `n`: `{ "v": 1, "tipo": …, "dati": { … } }`.
 | `comando` | `{"azione": "passaggioAutomatico", "attivo": true}` | `applyYieldUpdate(SetYieldPref(YIELD_AUTO_PASS_NO_ACTIONS))` (dalla 0.3.0-alpha.7): con `true` Forge passa da solo la priorità quando il giocatore non ha niente da giocare; vale solo per questo giocatore e per questa partita. Il client lo manda appena la partita c'è e a ogni cambio dell'interruttore |
 | `risposta` | `{"richiesta": 3, "scelte": [0]}` | risposta a una `richiesta`: indici delle opzioni |
 | `risposta` | `{"richiesta": 4, "danni": [2, 2]}` | risposta ad `assegnaDanno`, nell'ordine di `proposta` |
+| `risposta` | `{"richiesta": 6, "quantita": [1, 2]}` | risposta a `dividi`, nell'ordine di `voci` (Fase 6) |
+| `risposta` | `{"richiesta": 7, "scelte": [10], "numero": 12}` | «Altro...» con il numero, a una `richiesta` con `altroNumero` (Fase 6) |
+| `risposta` | `{"richiesta": 8, "testo": "12"}` | risposta a `showInputDialog` senza opzioni; `"testo": null` = Annulla (Fase 6) |
 
-Il ponte esegue i comandi sul thread dell'interfaccia di Forge (rischio R6). Un comando non valido non fa danni: Forge lo ignora o manda `azioneNonValida`. Una risposta non valida (indici fuori elenco, troppe o troppo poche scelte, danno che non somma o che salta il letale) produce `azioneNonValida` e **la stessa richiesta di nuovo**, con un nuovo numero.
+Il ponte esegue i comandi sul thread dell'interfaccia di Forge (rischio R6). Un comando non valido non fa danni: Forge lo ignora o manda `azioneNonValida`. Una risposta non valida (indici fuori elenco, troppe o troppo poche scelte, danno che non somma o che salta il letale, divisione che non somma o non rispetta minimo e massimo, «Altro...» senza un numero più grande, lettere al posto di un numero) produce `azioneNonValida` e **la stessa richiesta di nuovo**, con un nuovo numero.
 
 ## Oggetti
 

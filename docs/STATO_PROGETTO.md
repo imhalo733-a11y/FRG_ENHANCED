@@ -4,7 +4,7 @@ Fotografia aggiornata al 08/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.5.0-alpha.1** (si gioca: Umano contro IA, 1 contro 1, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
+- Versione: **0.5.0-alpha.2** (si gioca: Umano contro IA, 1 contro 1, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
 - **Lavoro corrente: Fase 6 — Commander a 4** (Issue #40, `docs/PIANO.md` sezione 6). Ordine approvato dal responsabile l'08/12/2026: partita a 4 nel ponte e nella CI (invisibile); un solo mockup da approvare (tavolo a 4, giocatore da attaccare, divisione dei danni della Issue #36, «Nuova partita» con il numero di avversari); codice a blocchi, a partire dalle tre richieste rimaste (Issue #36); prova del responsabile. La Fase 5 è chiusa (Issue #27): versioni da 0.4.0-alpha.1 a 0.4.0-alpha.8.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
@@ -12,6 +12,7 @@ Fotografia aggiornata al 08/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Fatto
 
+- 08/12/2026 — Versione 0.5.0-alpha.2 (Fase 6, Issue #36): le tre scelte che il ponte faceva da solo ora sono del giocatore, con le finestre del mockup approvato (dividere danni o segnalini, scegliere alcune carte in ordine come «Profetizza 2», numeri oltre 9). Nessuna richiesta di Forge resta senza risposta del giocatore, salvo `manipulateCardList`, che il ponte non riceve.
 - 08/12/2026 — Versione 0.5.0-alpha.1 (Fase 6, Issue #40): il ponte gioca Commander a 4 (tu contro tre IA, o quattro IA da spettatore); nella CI una partita fra quattro IA arriva alla fine senza informazioni nascoste. Il client disegna ancora un solo avversario.
 - 08/12/2026 — Versione 0.4.0-alpha.9: apostrofi dei testi italiani di Forge corretti dal ponte (Issue #38), in attesa della correzione di Forge (PR Card-Forge/forge#11913).
 - 08/12/2026 — **Fase 5 chiusa** (Issue #27): il responsabile ha giocato sul suo PC una partita Commander intera, con il mazzo scelto dalla schermata «Nuova partita», fino alla fine, senza aprire Forge. Le tre richieste rare rimaste passano alla Fase 6 (Issue #36).

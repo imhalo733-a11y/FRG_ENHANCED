@@ -7,14 +7,17 @@ import forge.game.GameEntityView;
 import forge.game.card.CardView;
 import forge.game.player.PlayerView;
 import forge.game.spellability.SpellAbilityView;
+import forge.gamemodes.net.ProtocolMethod;
 import forge.gamemodes.net.event.GuiGameEvent;
 import forge.gui.interfaces.IGuiGame;
 import forge.trackable.TrackableObject;
 import forge.util.FSerializableFunction;
+import forge.util.ITranslatable;
+import forge.util.Localizer;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,9 +34,10 @@ import java.util.function.Predicate;
  * Le richieste bloccanti di Forge (Fase 4): il motore si ferma e aspetta una risposta precisa.
  *
  * Ogni richiesta diventa un messaggio «richiesta» con un elenco di opzioni scritte come testo,
- * oppure «assegnaDanno» per il danno da combattimento con più bloccanti. Il client risponde con
- * gli indici delle opzioni (o con i danni); il ponte controlla la risposta, la ritraduce negli
- * oggetti di Forge e sblocca il motore. Una risposta non valida fa ripartire la stessa richiesta.
+ * oppure «assegnaDanno» per il danno da combattimento con più bloccanti, oppure «dividi» per una
+ * quantità da dividere tra più voci (Fase 6). Il client risponde con gli indici delle opzioni (o con
+ * i numeri); il ponte controlla la risposta, la ritraduce negli oggetti di Forge e sblocca il motore.
+ * Una risposta non valida fa ripartire la stessa richiesta.
  *
  * Il client non riceve mai oggetti Java: solo testi, id e numeri (rischio R3 di docs/IGUIGAME.md).
  * Gira sul thread di gioco, che resta fermo finché arriva la risposta.
@@ -50,6 +54,8 @@ final class RichiesteBloccanti {
     private final AtomicInteger nonGestite = new AtomicInteger();
     private final AtomicInteger gestite = new AtomicInteger();
     private volatile boolean chiuso;
+    /** Numero scelto con «Altro...» (oltre l'elenco di Forge): risponde alla domanda che Forge fa subito dopo. */
+    private Integer numeroInSospeso;
 
     /**
      * @param invio         manda un messaggio al client (tipo, dati)
@@ -89,6 +95,9 @@ final class RichiesteBloccanti {
     @SuppressWarnings("unchecked")
     Object rispondi(final GuiGameEvent ev) {
         final Object[] a = ev.getObjects();
+        if (ev.getMethod() != ProtocolMethod.showInputDialog) {
+            numeroInSospeso = null;
+        }
         return switch (ev.getMethod()) {
             case getAbilityToPlay -> {
                 final List<SpellAbilityView> abilita = (List<SpellAbilityView>) a[1];
@@ -131,7 +140,7 @@ final class RichiesteBloccanti {
             case showInputDialog -> {
                 final List<String> voci = (List<String>) a[4];
                 if (voci == null || voci.isEmpty()) {
-                    yield nonGestita(ev, a[3]); // testo libero: Fase 5
+                    yield scrivi((String) a[0], (String) a[1], (String) a[3], Boolean.TRUE.equals(a[5]));
                 }
                 final int predefinita = Math.max(0, voci.indexOf((String) a[3]));
                 final List<Integer> s = scegli("showInputDialog", (String) a[0], (String) a[1], null, opzioni(voci, null),
@@ -152,8 +161,17 @@ final class RichiesteBloccanti {
                         predefinite.add(i);
                     }
                 }
-                final List<Integer> s = scegli("getChoices", (String) a[0], null, null,
-                        opzioni(voci, (FSerializableFunction<Object, String>) a[5]), min, max, predefinite, List.of());
+                final JsonArray opz = opzioni(voci, (FSerializableFunction<Object, String>) a[5]);
+                final List<Integer> s;
+                if (max == 1 && numeriConAltro(voci)) {
+                    // getInteger di Forge oltre la soglia: numeri fino a min+9 e «Altro...». Il client può
+                    // scegliere un numero più grande: il ponte risponde «Altro...» e poi quel numero.
+                    final JsonObject dati = dati("getChoices", (String) a[0], null, null, opz, min, max, predefinite, List.of());
+                    dati.addProperty("altroNumero", true);
+                    s = scegliNumero(dati, voci.size(), min, (Integer) voci.get(voci.size() - 2));
+                } else {
+                    s = scegli("getChoices", (String) a[0], null, null, opz, min, max, predefinite, List.of());
+                }
                 yield s == null ? primi(voci, min) : scelte(voci, s);
             }
             case chooseSingleEntityForEffect -> {
@@ -174,42 +192,34 @@ final class RichiesteBloccanti {
             case assignCombatDamage -> danno((CardView) a[0], (List<CardView>) a[1], (Integer) a[2],
                     (GameEntityView) a[3], (Boolean) a[4]);
             case order -> ordina(ev, a);
-            // Fase 5, più avanti: divisioni generiche, manipolazione di elenchi. Scelta predefinita di Forge.
+            // manipulateCardList arriva solo con un'impostazione di Forge che il ponte non usa
             case manipulateCardList -> {
                 final List<CardView> carte = new ArrayList<>();
                 ((Iterable<CardView>) a[1]).forEach(carte::add);
                 yield nonGestita(ev, carte);
             }
-            case assignGenericAmount -> {
-                final Map<Object, Integer> bersagli = (Map<Object, Integer>) a[1];
-                final Map<Object, Integer> r = new HashMap<>();
-                if (!bersagli.isEmpty()) {
-                    r.put(bersagli.keySet().iterator().next(), (Integer) a[2]);
-                }
-                yield nonGestita(ev, r);
-            }
+            case assignGenericAmount -> dividi((CardView) a[0], (Map<Object, Integer>) a[1], (Integer) a[2],
+                    Boolean.TRUE.equals(a[3]), (String) a[4]);
             default -> nonGestita(ev, null);
         };
     }
 
     /**
-     * Ordinare tutti gli oggetti di un elenco (abilità innescate insieme, carte da mettere in cima al grimorio...).
-     * Forge può mandarli in «sourceChoices» o, se ricorda un ordine già scelto, in «destChoices»: si uniscono.
-     * Il primo dell'elenco è quello che Forge chiama «top» (per le abilità: si risolve per primo).
-     * Le scelte di un sottoinsieme ordinato (remainingObjects diversi da 0, per esempio sfiancare) restano
-     * alla scelta predefinita di Forge.
+     * Ordinare un elenco (Forge «order»). Con «oggetti che restano» a 0 e 0 si ordinano tutti (abilità innescate
+     * insieme, carte da mettere in cima al grimorio...): Forge può mandarli in «sourceChoices» o, se ricorda un
+     * ordine già scelto, in «destChoices»: si uniscono. Il primo dell'elenco è quello che Forge chiama «top»
+     * (per le abilità: si risolve per primo).
+     * Altrimenti (Fase 6, Issue #36) si sceglie un sottoinsieme, in ordine: carte da mettere in fondo dopo
+     * «Profetizza», attaccanti da stremare o arruolare, «scegli fino a N carte» da una zona nascosta.
      */
     @SuppressWarnings("unchecked")
     private Object ordina(final GuiGameEvent ev, final Object[] a) {
-        final List<Object> voci = new ArrayList<>();
-        if (a[4] != null) {
-            voci.addAll((List<Object>) a[4]);
-        }
-        if (a[5] != null) {
-            voci.addAll((List<Object>) a[5]);
-        }
+        final List<Object> sorgente = a[4] == null ? List.of() : (List<Object>) a[4];
+        final List<Object> arrivo = a[5] == null ? List.of() : (List<Object>) a[5];
+        final List<Object> voci = new ArrayList<>(sorgente);
+        voci.addAll(arrivo);
         if ((Integer) a[2] != 0 || (Integer) a[3] != 0) {
-            return nonGestita(ev, new IGuiGame.OrderResult<>(new ArrayList<>((List<Object>) a[4]), false));
+            return sottoinsieme(a, voci, sorgente.size());
         }
         if (voci.size() < 2) {
             return new IGuiGame.OrderResult<>(voci, false);
@@ -222,6 +232,46 @@ final class RichiesteBloccanti {
         final List<Integer> s = scegli("order", testo, (String) a[0], (CardView) a[6], opzioni(voci, null),
                 voci.size(), voci.size(), predefinite, List.of());
         return new IGuiGame.OrderResult<>(s == null ? voci : scelte(voci, s), false);
+    }
+
+    /**
+     * Sottoinsieme ordinato. Le voci già nell'elenco di arrivo di Forge sono proposte come scelte; il client
+     * manda gli indici scelti nell'ordine voluto e Forge riceve quell'elenco (le carte «da mettere in fondo»,
+     * gli attaccanti «stremati»...). «gruppo» è il nome che Forge dà all'elenco delle scelte.
+     */
+    private Object sottoinsieme(final Object[] a, final List<Object> voci, final int inSorgente) {
+        final int[] limiti = sceltePossibili(voci.size(), (Integer) a[2], (Integer) a[3]);
+        if (limiti[1] == 0) {
+            return new IGuiGame.OrderResult<>(new ArrayList<>(), false);
+        }
+        final List<Integer> predefinite = new ArrayList<>();
+        for (int i = inSorgente; i < voci.size(); i++) {
+            predefinite.add(i);
+        }
+        final JsonObject dati = dati("order", (String) a[0], null, (CardView) a[6], opzioni(voci, null),
+                limiti[0], limiti[1], predefinite, List.of());
+        dati.addProperty("gruppo", a[1] == null ? "" : (String) a[1]);
+        final List<Integer> s = attendiScelte(dati, voci.size(), limiti[0], limiti[1]);
+        if (s != null) {
+            return new IGuiGame.OrderResult<>(scelte(voci, s), false);
+        }
+        // Client assente: le scelte già fatte se bastano, altrimenti le prime voci
+        final boolean valide = predefinite.size() >= limiti[0] && predefinite.size() <= limiti[1];
+        return new IGuiGame.OrderResult<>(valide ? scelte(voci, predefinite) : primi(voci, limiti[0]), false);
+    }
+
+    /**
+     * Quante voci si possono scegliere, da «quanti oggetti devono restare» di Forge (DualListBox:
+     * un massimo negativo vuol dire «quanti se ne vuole»).
+     * @return {minimo, massimo} delle voci da scegliere
+     */
+    static int[] sceltePossibili(final int quante, final int restanoMin, final int restanoMax) {
+        if (restanoMax < 0) {
+            return new int[]{0, quante};
+        }
+        final int massimo = Math.max(0, quante - Math.max(0, restanoMin));
+        final int minimo = Math.max(0, quante - restanoMax);
+        return new int[]{Math.min(minimo, massimo), massimo};
     }
 
     private Object nonGestita(final GuiGameEvent ev, final Object predefinita) {
@@ -248,6 +298,14 @@ final class RichiesteBloccanti {
     private List<Integer> scegli(final String metodo, final String testo, final String titolo, final CardView carta,
                                  final JsonArray opzioni, final int min, final int max, final List<Integer> predefinite,
                                  final List<CardView> coinvolte) {
+        final JsonObject dati = dati(metodo, testo, titolo, carta, opzioni, min, max, predefinite, coinvolte);
+        return attendiScelte(dati, opzioni.size(), dati.get("min").getAsInt(), dati.get("max").getAsInt());
+    }
+
+    /** I dati di un messaggio «richiesta». */
+    private static JsonObject dati(final String metodo, final String testo, final String titolo, final CardView carta,
+                                   final JsonArray opzioni, final int min, final int max, final List<Integer> predefinite,
+                                   final List<CardView> coinvolte) {
         final int massimo = Math.min(max, opzioni.size());
         final int minimo = Math.min(min, massimo);
         final JsonObject dati = new JsonObject();
@@ -268,18 +326,110 @@ final class RichiesteBloccanti {
         final JsonArray coinv = new JsonArray();
         coinvolte.forEach(c -> coinv.add(c.getId()));
         dati.add("coinvolte", coinv);
+        return dati;
+    }
+
+    /** Aspetta da 'minimo' a 'massimo' indici distinti su 'quante' opzioni; ripete finché la risposta non è valida. */
+    private List<Integer> attendiScelte(final JsonObject dati, final int quante, final int minimo, final int massimo) {
         while (true) {
             final JsonObject r = attendi("richiesta", dati);
             if (r == null) {
                 return null;
             }
-            final List<Integer> s = indici(r.get("scelte"), opzioni.size());
+            final List<Integer> s = indici(r.get("scelte"), quante);
             if (s != null && s.size() >= minimo && s.size() <= massimo) {
                 gestite.incrementAndGet();
                 return s;
             }
             segnalaErrore.run();
         }
+    }
+
+    // ------------------------------------------------------------ numeri oltre l'elenco e testo libero (Fase 6)
+
+    /**
+     * L'elenco di getInteger di Forge quando il numero può superare la soglia: numeri interi consecutivi,
+     * poi una voce di testo («Altro...», AbstractGuiGame.getInteger).
+     */
+    static boolean numeriConAltro(final List<?> voci) {
+        if (voci.size() < 2 || !(voci.get(voci.size() - 1) instanceof String)) {
+            return false;
+        }
+        for (int i = 0; i < voci.size() - 1; i++) {
+            if (!(voci.get(i) instanceof Integer n) || i > 0 && n != (Integer) voci.get(i - 1) + 1) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Come attendiScelte, ma scegliendo l'ultima voce («Altro...») il client manda anche «numero», più grande
+     * dell'ultimo numero dell'elenco: resta in sospeso per la domanda che Forge fa subito dopo (scrivi).
+     */
+    private List<Integer> scegliNumero(final JsonObject dati, final int quante, final int minimo, final int ultimoNumero) {
+        while (true) {
+            final JsonObject r = attendi("richiesta", dati);
+            if (r == null) {
+                return null;
+            }
+            final List<Integer> s = indici(r.get("scelte"), quante);
+            if (s != null && s.size() >= minimo && s.size() <= 1) {
+                if (s.isEmpty() || s.get(0) < quante - 1) {
+                    gestite.incrementAndGet();
+                    return s;
+                }
+                final Integer n = intero(r.get("numero"));
+                if (n != null && n > ultimoNumero) {
+                    numeroInSospeso = n;
+                    gestite.incrementAndGet();
+                    return s;
+                }
+            }
+            segnalaErrore.run();
+        }
+    }
+
+    /**
+     * Testo o numero scritto (showInputDialog senza voci): in partita è il numero dopo «Altro...». Se il client
+     * lo ha già dato insieme ad «Altro...», si risponde subito. Il client risponde con «testo» (null = Annulla);
+     * un numero deve essere fatto di sole cifre. Senza client si annulla, come la finestra di Forge.
+     */
+    private String scrivi(final String testo, final String titolo, final String iniziale, final boolean numerico) {
+        if (numerico && numeroInSospeso != null) {
+            final String n = String.valueOf(numeroInSospeso);
+            numeroInSospeso = null;
+            return n;
+        }
+        numeroInSospeso = null;
+        final JsonObject dati = dati("showInputDialog", testo, titolo, null, new JsonArray(), 0, 0, List.of(), List.of());
+        dati.addProperty("numerico", numerico);
+        dati.addProperty("iniziale", iniziale == null ? "" : iniziale);
+        while (true) {
+            final JsonObject r = attendi("richiesta", dati);
+            if (r == null) {
+                return null;
+            }
+            final JsonElement t = r.get("testo");
+            if (t == null || t.isJsonNull()) {
+                gestite.incrementAndGet();
+                return null;
+            }
+            final String scritto = t.getAsString().strip();
+            if (!numerico || scritto.matches("[0-9]{1,9}")) {
+                gestite.incrementAndGet();
+                return scritto;
+            }
+            segnalaErrore.run();
+        }
+    }
+
+    private static Integer intero(final JsonElement e) {
+        if (e == null || !e.isJsonPrimitive() || !e.getAsJsonPrimitive().isNumber()) {
+            return null;
+        }
+        final double d = e.getAsDouble();
+        return d == Math.rint(d) && d >= 0 && d <= Integer.MAX_VALUE ? (int) d : null;
     }
 
     /** Indici distinti e nell'intervallo, oppure null se la risposta è malformata. */
@@ -323,6 +473,126 @@ final class RichiesteBloccanti {
         } finally {
             inAttesa.remove(numero);
         }
+    }
+
+    // ------------------------------------------------------------ dividere una quantità (Fase 6, Issue #36)
+
+    /**
+     * Dividere una quantità tra più voci (assignGenericAmount): danni o segnalini «divisi come preferisci» tra
+     * i bersagli, scudi di prevenzione, mana di più colori. Stesse regole della finestra di Forge
+     * (VAssignGenericAmount): la somma è esatta, ogni voce ha un massimo (il valore nella mappa di Forge) e,
+     * con «almenoUno», ogni bersaglio riceve almeno 1. Ogni voce torna a Forge, anche con 0.
+     */
+    private Map<Object, Integer> dividi(final CardView fonte, final Map<Object, Integer> voci, final int quantita,
+                                        final boolean almenoUno, final String etichetta) {
+        final List<Object> chiavi = new ArrayList<>(voci.keySet());
+        final Map<Object, Integer> r = new LinkedHashMap<>();
+        if (chiavi.isEmpty()) {
+            return r;
+        }
+        if (chiavi.size() == 1) {
+            r.put(chiavi.get(0), quantita);
+            return r;
+        }
+        final int[] massimi = new int[chiavi.size()];
+        int somma = 0;
+        for (int i = 0; i < massimi.length; i++) {
+            final Integer m = voci.get(chiavi.get(i));
+            massimi[i] = m == null ? quantita : Math.max(0, Math.min(m, quantita));
+            somma += massimi[i];
+        }
+        if (somma < quantita) {
+            Arrays.fill(massimi, quantita); // massimi impossibili da rispettare: valgono solo somma e minimo
+        }
+        final boolean minimoUno = almenoUno && chiavi.size() <= quantita;
+        final int[] proposta = propostaDivisione(massimi, quantita, minimoUno);
+
+        final JsonObject dati = new JsonObject();
+        if (fonte != null) {
+            dati.addProperty("carta", fonte.getId());
+        } else {
+            dati.add("carta", null);
+        }
+        dati.addProperty("etichetta", etichetta == null ? "" : etichetta);
+        dati.addProperty("danno", eDanno(etichetta));
+        dati.addProperty("quantita", quantita);
+        dati.addProperty("almenoUno", minimoUno);
+        final JsonArray elenco = opzioni(chiavi, null);
+        for (int i = 0; i < chiavi.size(); i++) {
+            final JsonObject o = elenco.get(i).getAsJsonObject();
+            o.addProperty("massimo", massimi[i]);
+            if (chiavi.get(i) instanceof CardView c && visibile.test(c)) {
+                o.addProperty("letale", Math.max(0, c.getLethalDamage()));
+            }
+        }
+        dati.add("voci", elenco);
+        final JsonArray pr = new JsonArray();
+        for (final int x : proposta) pr.add(x);
+        dati.add("proposta", pr);
+
+        int[] scelta = null;
+        while (scelta == null) {
+            final JsonObject risposta = attendi("dividi", dati);
+            if (risposta == null) {
+                scelta = proposta;
+                break;
+            }
+            scelta = divisioneValida(risposta.get("quantita"), massimi, quantita, minimoUno);
+            if (scelta == null) {
+                segnalaErrore.run();
+            } else {
+                gestite.incrementAndGet();
+            }
+        }
+        for (int i = 0; i < chiavi.size(); i++) {
+            r.put(chiavi.get(i), scelta[i]);
+        }
+        return r;
+    }
+
+    /** Se la quantità da dividere è danno (l'etichetta di Forge è «danno»): il client segna il danno letale. */
+    private static boolean eDanno(final String etichetta) {
+        try {
+            return etichetta != null && etichetta.equalsIgnoreCase(Localizer.getInstance().getMessage("lblDamage"));
+        } catch (final RuntimeException e) {
+            return false; // lingue di Forge non caricate (prove del ponte)
+        }
+    }
+
+    /** Il minimo a tutti (1 con «almenoUno»), poi il resto in ordine fino al massimo di ogni voce. */
+    static int[] propostaDivisione(final int[] massimi, final int quantita, final boolean almenoUno) {
+        final int[] p = new int[massimi.length];
+        int resto = quantita;
+        if (almenoUno) {
+            for (int i = 0; i < p.length && resto > 0; i++) {
+                p[i] = 1;
+                resto--;
+            }
+        }
+        for (int i = 0; i < p.length && resto > 0; i++) {
+            final int x = Math.min(resto, Math.max(0, massimi[i] - p[i]));
+            p[i] += x;
+            resto -= x;
+        }
+        return p;
+    }
+
+    /** Controlla una divisione; null se non è valida. */
+    static int[] divisioneValida(final JsonElement e, final int[] massimi, final int quantita, final boolean almenoUno) {
+        if (e == null || !e.isJsonArray() || e.getAsJsonArray().size() != massimi.length) {
+            return null;
+        }
+        final int[] d = new int[massimi.length];
+        int somma = 0;
+        for (int i = 0; i < d.length; i++) {
+            final Integer x = intero(e.getAsJsonArray().get(i));
+            if (x == null || x > massimi[i] || almenoUno && x < 1) {
+                return null;
+            }
+            d[i] = x;
+            somma += x;
+        }
+        return somma == quantita ? d : null;
     }
 
     // ------------------------------------------------------------ danno da combattimento (rischio R2)
@@ -474,6 +744,7 @@ final class RichiesteBloccanti {
         if (v instanceof CardView c) return c.getName();
         if (v instanceof PlayerView p) return p.getName();
         if (v instanceof SpellAbilityView s) return s.getDescription();
+        if (v instanceof ITranslatable t) return t.getTranslatedName(); // per esempio i colori del mana
         if (v instanceof TrackableObject t) return String.valueOf(t);
         return String.valueOf(v);
     }

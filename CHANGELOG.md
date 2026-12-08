@@ -2,6 +2,16 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.5.0-alpha.2 — 08/12/2026
+
+**Fase 6: le tre scelte che il ponte faceva al posto tuo** (Issue #36, secondo blocco; mockup «Le tre scelte che oggi fa il ponte» approvato dal responsabile).
+
+- **Dividere danni o segnalini.** «Infligge 3 danni divisi come preferisci», segnalini da distribuire, scudi di prevenzione, mana di più colori: una finestra con una riga per bersaglio (carta piccola o ritratto, chi la controlla, la vita del giocatore), − e +, quanto resta da assegnare, «letale» quando una creatura ne riceve abbastanza. Conferma si accende solo con una divisione valida. Prima il ponte metteva tutto sul primo bersaglio.
+- **Scegliere alcune carte di un elenco, in ordine.** «Profetizza 2» (quali carte vanno in fondo), stremare o arruolare gli attaccanti, «scegli fino a N carte» dal grimorio, scartare scegliendo da un elenco: due file, «Restano» e il gruppo con il nome di Forge; un clic sposta la carta e il numero dice l'ordine. Prima il ponte sceglieva tutto: con «Profetizza 2» mandava entrambe le carte in fondo senza chiedere.
+- **Numeri oltre 9.** Per X (e per «quante volte») Forge dà un elenco da 0 a 9 più «Altro…»: ora la finestra del numero va oltre 9 con + o scrivendo il numero, e il ponte risponde da solo alla seconda domanda di Forge. Se Forge chiede comunque un numero da scrivere, c'è una finestra con il campo, − e + e Annulla. Prima X si fermava a 9.
+- Le finestre dei numeri hanno − e + rotondi, non più allungati.
+- CI: 11 prove nuove del ponte (divisioni valide e non valide, sottoinsiemi, «Altro…», numero scritto) e controlli delle tre finestre nel client, con le foto. Il pilota sa rispondere anche a queste richieste.
+
 ## 0.5.0-alpha.1 — 08/12/2026
 
 **Fase 6: partita a 4 nel ponte** (Issue #40, primo blocco; ancora invisibile nel client).

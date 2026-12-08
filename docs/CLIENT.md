@@ -150,7 +150,7 @@ Per aggiornare il progetto senza giocare: nella cartella, `git pull` e poi `git 
 
 - Solo 1 contro 1 (Commander a 4 nella Fase 6). Nella schermata «Nuova partita» solo i mazzi Commander precostruiti di Forge e i due mazzi semplici: i tuoi mazzi `.dck` si usano dal ponte con `--mazzo-umano`. Una partita per avvio: per giocarne un'altra si richiude e si riapre `GIOCA.bat` (il menu vero è della Fase 7).
 - Aspetto funzionale: pulsanti, segni e riquadri stanno dove dice il mockup. Le illustrazioni delle carte e i suoni base arrivano prima della Fase 5 (piano grafico approvato il 07/12/2026); la rifinitura alla Fase 7.
-- Tre richieste rare restano alla scelta predefinita di Forge, senza avviso (Issue #36, Fase 6): dividere danni o segnalini tra più bersagli (tutto sul primo), scegliere quali attaccanti sfiancare o arruolare, scrivere un testo libero.
+- Dalla 0.5.0-alpha.2 (Issue #36) anche le ultime tre scelte di Forge hanno la loro finestra: dividere una quantità tra più bersagli, scegliere alcune carte di un elenco in ordine («Profetizza 2», stremare gli attaccanti), numeri oltre 9 e numeri da scrivere.
 - I movimenti non si vedono nella CI: li controlla il conteggio dei movimenti partiti e le foto.
 - Il testo della richiesta di Forge è lungo (priorità, turno, fase, pila) e ripete cose già sul tavolo.
 - Se chiudi il client a metà partita, abbandoni: il ponte si chiude.
