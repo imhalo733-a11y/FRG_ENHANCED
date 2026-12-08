@@ -18,6 +18,7 @@ import forge.player.LobbyPlayerHuman;
 import forge.util.MyRandom;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
@@ -25,9 +26,12 @@ import java.util.Random;
  * Avvio del ponte.
  *
  * Uso: Ponte [--spettatore] [--porta 8765] [--seme N, predefinito a caso] [--veloce] [--attesa-client 600] [--durata-max 14400]
+ *            [--mazzo-umano NOME] [--mazzo-ia NOME[;NOME...]] [--avversari 1-3]
  *
  * Senza opzioni (Fase 4): partita Umano contro IA; l'umano gioca dal client.
  * Con --spettatore (Fasi 2 e 3): partita IA contro IA trasmessa in sola lettura; --veloce la accelera.
+ * Con --avversari 3 (Fase 6): Commander a 4, tu contro tre IA (da spettatore: quattro IA) con mazzi precostruiti;
+ * i mazzi delle IA non indicati con --mazzo-ia sono scelti a caso, diversi fra loro.
  *
  * Passi: prepara Forge senza finestre, apre il WebSocket su localhost, aspetta un client,
  * avvia la partita e la trasmette fino alla fine; poi manda il messaggio «fine» ed esce.
@@ -48,6 +52,7 @@ public final class Ponte {
         long durataMax = -1;
         String mazzoUmano = null;
         String mazzoIa = null;
+        int avversari = 1;
         for (int i = 0; i < args.length; i++) {
             if (args[i].isBlank()) {
                 continue; // AVVIA_PONTE.bat senza opzioni passa un argomento vuoto
@@ -61,6 +66,7 @@ public final class Ponte {
                 case "--durata-max" -> durataMax = Long.parseLong(args[++i]);
                 case "--mazzo-umano" -> mazzoUmano = args[++i];
                 case "--mazzo-ia" -> mazzoIa = args[++i];
+                case "--avversari" -> avversari = Integer.parseInt(args[++i]);
                 default -> {
                     System.err.println("Argomento sconosciuto: " + args[i]);
                     System.exit(2);
@@ -74,10 +80,17 @@ public final class Ponte {
         if (durataMax < 0) {
             durataMax = spettatore ? 3600 : 4 * 3600; // una partita giocata da una persona può durare a lungo
         }
+        if (avversari < 1 || avversari > 3) {
+            System.err.println("--avversari va da 1 a 3: " + avversari);
+            System.exit(2);
+        }
+        final List<String> mazziIa = mazzoIa == null ? List.of() : List.of(mazzoIa.split(";"));
         final Esito esito = spettatore
-                ? trasmettiPartita(porta, seme, veloce, attesaClient, durataMax)
-                : partita(porta, seme, false, attesaClient, durataMax, false, mazzoUmano, mazzoIa,
-                        mazzoUmano == null && mazzoIa == null);
+                ? (avversari > 1
+                        ? trasmettiPartitaCommander(porta, seme, veloce, attesaClient, durataMax, avversari + 1)
+                        : trasmettiPartita(porta, seme, veloce, attesaClient, durataMax))
+                : partita(porta, seme, false, attesaClient, durataMax, false, mazzoUmano, mazziIa,
+                        mazzoUmano == null && mazzoIa == null, avversari);
         System.out.println("[ponte] Esito: " + esito);
         System.exit(esito.finita() ? 0 : 1);
     }
@@ -145,6 +158,16 @@ public final class Ponte {
         return partita(porta, seme, veloce, attesaClient, durataMax, true);
     }
 
+    /**
+     * Fase 6: partita Commander fra {@code giocatori} IA (da 2 a 4) con mazzi precostruiti scelti a caso dal seme,
+     * diversi fra loro, trasmessa in sola lettura.
+     */
+    public static Esito trasmettiPartitaCommander(final int porta, final long seme, final boolean veloce,
+                                                  final long attesaClient, final long durataMax, final int giocatori)
+            throws Exception {
+        return partita(porta, seme, veloce, attesaClient, durataMax, true, null, List.of(), false, giocatori);
+    }
+
     /** Fase 4: Umano contro IA, l'umano gioca dal client. */
     public static Esito giocaPartita(final int porta, final long seme, final long attesaClient, final long durataMax)
             throws Exception {
@@ -158,12 +181,13 @@ public final class Ponte {
      */
     public static Esito giocaPartita(final int porta, final long seme, final long attesaClient, final long durataMax,
                                      final String mazzoUmano, final String mazzoIa) throws Exception {
-        return partita(porta, seme, false, attesaClient, durataMax, false, mazzoUmano, mazzoIa, false);
+        return partita(porta, seme, false, attesaClient, durataMax, false, mazzoUmano,
+                mazzoIa == null ? List.of() : List.of(mazzoIa), false, 1);
     }
 
     private static Esito partita(final int porta, final long seme, final boolean veloce, final long attesaClient,
                                  final long durataMax, final boolean spettatore) throws Exception {
-        return partita(porta, seme, veloce, attesaClient, durataMax, spettatore, null, null, false);
+        return partita(porta, seme, veloce, attesaClient, durataMax, spettatore, null, List.of(), false, 1);
     }
 
     /**
@@ -171,9 +195,15 @@ public final class Ponte {
      * («mazzi») e aspetta la sua «nuovaPartita». È quello che succede avviando il ponte senza --mazzo-umano
      * né --mazzo-ia: il client mostra la schermata «Nuova partita».
      */
+    /**
+     * Con {@code avversari} maggiore di 1 (Fase 6) si gioca a Commander contro più IA: i mazzi delle IA non indicati
+     * in {@code nomiMazziIa} sono precostruiti scelti a caso dal seme. Da spettatore {@code avversari} è il numero
+     * di IA in partita, tutte con mazzi precostruiti a caso.
+     */
     private static Esito partita(final int porta, final long seme, final boolean veloce, final long attesaClient,
                                  final long durataMax, final boolean spettatore, final String nomeMazzoUmano,
-                                 final String nomeMazzoIa, final boolean scelta) throws Exception {
+                                 final List<String> nomiMazziIa, final boolean scelta, final int avversari)
+            throws Exception {
         preparaForge();
         final ServerProtocollo server = new ServerProtocollo(porta);
         server.start();
@@ -188,14 +218,33 @@ public final class Ponte {
             }
             final JsonRemote remote = new JsonRemote(server::invia);
             String mazzoTu = nomeMazzoUmano;
-            String mazzoAvversario = nomeMazzoIa;
+            final List<String> mazziAvversari = new ArrayList<>(nomiMazziIa);
             if (scelta) {
                 final SceltaMazzi.Scelta s = SceltaMazzi.chiedi(server, remote, forgeDir(), durataMax);
                 if (s == null) {
                     return new Esito(false, null, 0, 0, 0);
                 }
                 mazzoTu = s.tu();
-                mazzoAvversario = s.ia();
+                mazziAvversari.clear();
+                if (s.ia() != null) {
+                    mazziAvversari.add(s.ia());
+                }
+            }
+            if (spettatore ? avversari >= 2 : avversari > 1) {
+                // Commander a più giocatori: i mazzi mancanti sono precostruiti a caso, diversi fra loro
+                final int servono = avversari;
+                if (!spettatore && mazzoTu == null) {
+                    mazzoTu = MazziPrecostruiti.aCasoDiversi(MazziPrecostruiti.elenco(forgeDir()), mazziAvversari, 1,
+                            new Random(seme)).get(0);
+                }
+                final List<String> esclusi = new ArrayList<>(mazziAvversari);
+                if (mazzoTu != null) {
+                    esclusi.add(mazzoTu);
+                }
+                if (mazziAvversari.size() < servono) {
+                    mazziAvversari.addAll(MazziPrecostruiti.aCasoDiversi(MazziPrecostruiti.elenco(forgeDir()), esclusi,
+                            servono - mazziAvversari.size(), new Random(seme + 1)));
+                }
             }
             MyRandom.setRandom(new Random(seme));
 
@@ -205,7 +254,17 @@ public final class Ponte {
 
             final GameRules regole = HostedMatch.getDefaultRules(GameType.Constructed);
             regole.setGamesPerMatch(1);
-            if (spettatore) {
+            if (spettatore && mazziAvversari.size() > 1) {
+                final List<RegisteredPlayer> giocatori = new ArrayList<>();
+                for (int i = 0; i < mazziAvversari.size(); i++) {
+                    giocatori.add(RegisteredPlayer.forCommander(caricaMazzo(mazziAvversari.get(i)))
+                            .setPlayer(GamePlayerUtil.createAiPlayer("IA " + (i + 1))));
+                }
+                System.out.println("[ponte] Mazzi: " + String.join(" contro ", mazziAvversari) + " (Commander, spettatore)");
+                final GameRules r = HostedMatch.getDefaultRules(GameType.Commander);
+                r.setGamesPerMatch(1);
+                match.startMatch(r, null, giocatori, (RegisteredPlayer) null, (forge.gui.interfaces.IGuiGame) null);
+            } else if (spettatore) {
                 final List<RegisteredPlayer> giocatori = List.of(
                         new RegisteredPlayer(mazzo("Rosso", "Mountain", "Raging Goblin")).setPlayer(GamePlayerUtil.createAiPlayer("IA Rossa")),
                         new RegisteredPlayer(mazzo("Bianco", "Plains", "Savannah Lions")).setPlayer(GamePlayerUtil.createAiPlayer("IA Bianca")));
@@ -217,8 +276,18 @@ public final class Ponte {
                 // Se il client si chiude a metà partita, il giocatore abbandona: nessuno risponderebbe più a Forge
                 server.suChiusura(() -> abbandona(gui, remote));
                 final Deck du = mazzoTu == null ? mazzoUmano() : caricaMazzo(mazzoTu);
-                final Deck di = mazzoAvversario == null ? mazzoIa() : caricaMazzo(mazzoAvversario);
-                final boolean commander = du.has(DeckSection.Commander) && di.has(DeckSection.Commander);
+                final List<Deck> di = new ArrayList<>();
+                for (final String nome : mazziAvversari) {
+                    di.add(caricaMazzo(nome));
+                }
+                if (di.isEmpty()) {
+                    di.add(mazzoIa());
+                }
+                final boolean commander = du.has(DeckSection.Commander)
+                        && di.stream().allMatch(d -> d.has(DeckSection.Commander));
+                if (di.size() > 1 && !commander) {
+                    throw new IllegalArgumentException("Con più avversari si gioca solo a Commander: servono mazzi con il comandante");
+                }
                 final GameRules r = commander ? HostedMatch.getDefaultRules(GameType.Commander) : regole;
                 r.setGamesPerMatch(1);
                 // Niente elenco iniziale «L'intelligenza artificiale non è in grado di giocare bene queste carte»:
@@ -227,13 +296,18 @@ public final class Ponte {
                 r.setWarnAboutAICards(false);
                 final RegisteredPlayer umano = (commander ? RegisteredPlayer.forCommander(du) : new RegisteredPlayer(du))
                         .setPlayer(new LobbyPlayerHuman("Giocatore"));
-                final RegisteredPlayer ia = (commander ? RegisteredPlayer.forCommander(di) : new RegisteredPlayer(di))
-                        .setPlayer(GamePlayerUtil.createAiPlayer("IA"));
+                final List<RegisteredPlayer> giocatori = new ArrayList<>();
+                giocatori.add(umano);
+                for (int i = 0; i < di.size(); i++) {
+                    // Con un solo avversario resta «IA», come nelle fasi precedenti
+                    giocatori.add((commander ? RegisteredPlayer.forCommander(di.get(i)) : new RegisteredPlayer(di.get(i)))
+                            .setPlayer(GamePlayerUtil.createAiPlayer(di.size() == 1 ? "IA" : "IA " + (i + 1))));
+                }
                 // Il client prepara subito le illustrazioni del tuo mazzo (solo il tuo: lo conosci già)
                 remote.invia("precarica", ImmaginiScryfall.delMazzo(du));
-                System.out.println("[ponte] Mazzi: " + du.getName() + " contro " + di.getName()
-                        + (commander ? " (Commander)" : ""));
-                match.startMatch(r, null, List.of(umano, ia), umano, gui);
+                System.out.println("[ponte] Mazzi: " + du.getName() + " contro "
+                        + String.join(", ", di.stream().map(Deck::getName).toList()) + (commander ? " (Commander)" : ""));
+                match.startMatch(r, null, giocatori, umano, gui);
             }
 
             final long fine = System.currentTimeMillis() + durataMax * 1000;
