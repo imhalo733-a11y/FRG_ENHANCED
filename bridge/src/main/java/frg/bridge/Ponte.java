@@ -120,6 +120,10 @@ public final class Ponte {
             prefs.setPref(FPref.UI_LANGUAGE, "it-IT");
             // Forge indica le carte su cui conviene agire: il client le evidenzia (PIANO, sezione 7)
             prefs.setPref(FPref.UI_SHOW_ACTIONABLE_HIGHLIGHTS, true);
+            // Senza questa, Forge chiede Profetizza e Sorveglia con «manipulateCardList» (la finestra a trascinamento
+            // dell'interfaccia desktop), che il ponte non gestisce: tutte le carte restavano in cima senza chiedere.
+            // Così Forge usa le domande normali (carta per carta, o la scelta delle carte da mettere in fondo).
+            prefs.setPref(FPref.UI_SELECT_FROM_CARD_DISPLAYS, false);
             return null;
         });
         // Apostrofi italiani che Forge perde («Lintelligenza»): copia corretta dei testi (prova del 08/12/2026)
