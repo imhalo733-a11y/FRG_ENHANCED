@@ -324,11 +324,12 @@ func _ready() -> void:
 	add_child(_pulsante_priorita)
 	_aggiorna_pulsante_priorita()
 
-	# Fase 7: abbandonare la partita e tornare al menu, accanto ai Suoni (si vede solo quando giochi tu)
+	# Fase 7: abbandonare la partita e tornare al menu, sotto i Suoni (si vede solo quando giochi tu).
+	# Non più a destra dei Suoni: a 4 giocatori lì c'è il ritratto dell'avversario di fronte.
 	_pulsante_abbandona = Button.new()
 	_pulsante_abbandona.text = "Abbandona"
-	_pulsante_abbandona.position = Vector2(372, 14)
-	_pulsante_abbandona.size = Vector2(110, 26)
+	_pulsante_abbandona.position = Vector2(214, 46)
+	_pulsante_abbandona.size = Vector2(150, 26)
 	_pulsante_abbandona.focus_mode = Control.FOCUS_NONE
 	_pulsante_abbandona.add_theme_font_size_override("font_size", 12)
 	_pulsante_abbandona.tooltip_text = "Ti arrendi e torni al menu"
