@@ -40,6 +40,11 @@ final class ServerProtocollo extends WebSocketServer {
         allaChiusura = r;
     }
 
+    /** Vero se un client è collegato adesso. */
+    boolean haClient() {
+        return !getConnections().isEmpty();
+    }
+
     boolean attendiClient(final long secondi) throws InterruptedException {
         return primoClient.await(secondi, TimeUnit.SECONDS);
     }

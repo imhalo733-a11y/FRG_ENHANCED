@@ -61,6 +61,9 @@ final class SceltaMazzi {
             }
         });
         server.suChiusura(() -> scelta.complete(null));
+        if (!server.haClient()) {
+            scelta.complete(null); // scollegato prima che il ponte se ne accorgesse (fine di una partita, Fase 7)
+        }
         final JsonObject elenco = MazziPrecostruiti.messaggio(voci, SEMPLICE_TU, SEMPLICE_IA);
         elenco.add("utente", editor.elenco().get("mazzi")); // Fase 7: anche i mazzi del giocatore
         remote.invia("mazzi", elenco);

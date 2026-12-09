@@ -2,6 +2,15 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.6.0-alpha.2 — 09/12/2026
+
+**Fase 7: più partite con un solo avvio** (Issue #21, parte 2; parte invisibile, serve al menu del mockup).
+
+- Con la schermata «Nuova partita» il ponte non si chiude più a fine partita: rimanda l'elenco dei mazzi e aspetta la prossima scelta, con un seme nuovo, finché il client resta collegato. Così «Esci» dal tavolo potrà tornare al menu senza rilanciare `GIOCA.bat`.
+- Il comando `abbandona` sblocca prima le richieste in attesa (come la scelta della mano iniziale): prima la resa poteva restare ferma dietro una richiesta senza risposta.
+- Il client di oggi si scollega a fine partita, quindi sul PC non cambia niente finché non arriva il menu.
+- Prova nuova del ponte: due partite di fila con un solo avvio, poi il client chiude e il ponte finisce.
+
 ## 0.6.0-alpha.1 — 09/12/2026
 
 **Fase 7: il ponte dei mazzi** (Issue #22, primo blocco; parte invisibile, senza schermate nuove). Iniziata prima della prova della Fase 6 per scelta del responsabile, senza toccare il tavolo.
