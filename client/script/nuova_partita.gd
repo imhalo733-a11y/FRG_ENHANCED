@@ -1,6 +1,7 @@
 ## Schermata «Nuova partita» (Fase 5, Issue #21 parte 1; mockup approvato l'08/12/2026, tavola
 ## «Fase5NuovaPartita»). La apre il tavolo quando il ponte manda l'elenco dei mazzi («mazzi»): si sceglie
 ## il formato, il proprio mazzo e quello dell'IA (a caso o scelto), poi «Inizia la partita».
+## Fase 6 (mockup «Nuova partita a più giocatori»): da 1 a 3 avversari, ognuno con «A caso» o «Scegli».
 ##
 ## La schermata non apre file e non conosce le regole: manda al ponte i nomi dei mazzi, e il ponte
 ## controlla che siano nell'elenco. Il menu vero arriva in Fase 7.
@@ -38,9 +39,11 @@ var _mazzi: Array = []         # voci «commander» del messaggio, dal più rece
 var _semplici: Dictionary = {}
 var _formato := "commander"
 var _tu := ""                  # nome del mazzo scelto (quello del file)
-var _ia := ""                  # "" = a caso
-var _ia_a_caso := true
+var _avversari := 1
+var _ie: Array = ["", "", ""]          # mazzo scelto per ogni posto delle IA ("" = nessuno)
+var _ie_a_caso: Array = [true, true, true]
 var _scelgo_per := "tu"        # «tu» o «ia»: cosa sceglie un clic nell'elenco
+var _posto := 0                # con «ia»: per quale IA (0 = IA 1)
 var _filtro := ""
 var _colori_filtro := {}
 var _visibili: Array = []      # indici di _mazzi dopo ricerca e colori
@@ -119,22 +122,36 @@ func scegli_mazzo(nome: String) -> void:
 	if _indice(nome) < 0:
 		return
 	if _scelgo_per == "ia":
-		_ia = nome
+		_ie[_posto] = nome
 	else:
 		_tu = nome
 	_aggiorna_elenco()
 	_costruisci_destra()
 
 
-func avversario_a_caso(a_caso: bool) -> void:
-	_ia_a_caso = a_caso
+func avversario_a_caso(a_caso: bool, posto := 0) -> void:
+	_ie_a_caso[posto] = a_caso
+	_posto = posto
 	_scelgo_per = "tu" if a_caso else "ia"
 	_costruisci()
 
 
-func scegli_per(chi: String) -> void:
+func scegli_per(chi: String, posto := 0) -> void:
 	_scelgo_per = chi
+	_posto = posto
 	_costruisci()
+
+
+## Quanti avversari (Fase 6): da 1 a 3. Si sceglie solo per Commander.
+func scegli_avversari(n: int) -> void:
+	_avversari = clampi(n, 1, 3)
+	if _scelgo_per == "ia" and _posto >= _avversari:
+		_scelgo_per = "tu"
+	_costruisci()
+
+
+func avversari() -> int:
+	return _avversari
 
 
 func puo_iniziare() -> bool:
@@ -142,7 +159,12 @@ func puo_iniziare() -> bool:
 		return false
 	if _formato == "semplici":
 		return true
-	return _indice(_tu) >= 0 and (_ia_a_caso or _indice(_ia) >= 0)
+	if _indice(_tu) < 0:
+		return false
+	for k in _avversari:
+		if not _ie_a_caso[k] and _indice(_ie[k]) < 0:
+			return false
+	return true
 
 
 func inizia() -> void:
@@ -153,7 +175,13 @@ func inizia() -> void:
 	var dati := {"formato": _formato, "tu": "", "ia": ""}
 	if _formato == "commander":
 		dati["tu"] = _tu
-		dati["ia"] = "" if _ia_a_caso else _ia
+		dati["ia"] = mazzo_scelto("ia", 0)
+		if _avversari > 1:
+			var ie: Array = []
+			for k in _avversari:
+				ie.append(mazzo_scelto("ia", k))
+			dati["avversari"] = _avversari
+			dati["ie"] = ie
 	_salva_scelte()
 	_costruisci()
 	scelta.emit(dati)
@@ -167,8 +195,8 @@ func nomi_visibili() -> Array:
 	return r
 
 
-func mazzo_scelto(chi: String) -> String:
-	return _tu if chi == "tu" else ("" if _ia_a_caso else _ia)
+func mazzo_scelto(chi: String, posto := 0) -> String:
+	return _tu if chi == "tu" else ("" if _ie_a_caso[posto] else String(_ie[posto]))
 
 
 # ---------------------------------------------------------------- disegno
@@ -206,7 +234,29 @@ func _costruisci() -> void:
 		return
 
 	var x := 1384.0
-	for voce in [["semplici", "Mazzi semplici (prova)"], ["commander", "Commander · 1 contro 1"]]:
+	# Fase 6: quanti avversari (solo Commander), a destra dei formati
+	if _formato == "commander":
+		for n in [3, 2, 1]:
+			var b := _pillola(str(n), _avversari == n, 18)
+			b.size = Vector2(44, 40)
+			var st := b.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
+			st.content_margin_left = 0
+			st.content_margin_right = 0
+			b.add_theme_stylebox_override("normal", st)
+			x -= b.size.x
+			b.position = Vector2(x, 62)
+			x -= 6.0
+			var quanti: int = n
+			b.pressed.connect(func() -> void: scegli_avversari(quanti))
+			_tab["avversari_%d" % n] = b
+			add_child(b)
+		var la := _testo("Avversari", 13, TESTO_CHIARO, true)
+		var largo_la := la.get_minimum_size().x
+		x -= largo_la + 4.0
+		la.position = Vector2(x, 72)
+		add_child(la)
+		x -= 18.0
+	for voce in [["semplici", "Mazzi semplici (prova)"], ["commander", "Commander"]]:
 		var b := _pillola(String(voce[1]), _formato == voce[0], 14)
 		x -= b.size.x
 		b.position = Vector2(x, 62)
@@ -262,7 +312,8 @@ func _costruisci_elenco() -> void:
 	_aggiorna_pallini_filtro()
 	var guida := "I mazzi Commander precostruiti inclusi in Forge, dal più recente. I colori sono lettere finché non arrivano le icone di mana (Fase 7)."
 	if _scelgo_per == "ia":
-		guida = "Stai scegliendo il mazzo dell'avversario: tocca un mazzo nell'elenco."
+		guida = "Stai scegliendo il mazzo dell'avversario: tocca un mazzo nell'elenco." if _avversari == 1 else \
+				"Stai scegliendo il mazzo di IA %d: tocca un mazzo nell'elenco." % (_posto + 1)
 	var g := _testo(guida, 12, AZZURRO if _scelgo_per == "ia" else TESTO_SPENTO)
 	g.position = Vector2(74, 208)
 	g.size = Vector2(680, 40)
@@ -334,7 +385,12 @@ func _riga(i: int) -> Control:
 	var m: Dictionary = _mazzi[i]
 	var nome := String(m.get("nome", ""))
 	var mia := nome == _tu
-	var sua := not _ia_a_caso and nome == _ia
+	var sua := false
+	var di_chi := ""
+	for k in _avversari:
+		if not _ie_a_caso[k] and nome == _ie[k]:
+			sua = true
+			di_chi = "IA" if _avversari == 1 else "IA %d" % (k + 1)
 	var r := Button.new()
 	r.focus_mode = Control.FOCUS_NONE
 	r.size = Vector2(ELENCO.size.x - 14, ALTEZZA_RIGA - 4)
@@ -373,10 +429,10 @@ func _riga(i: int) -> Control:
 	s.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	r.add_child(s)
 	if sua:
-		var ia := _pillola("IA", true, 10)
+		var ia := _pillola(di_chi, true, 10)
 		ia.add_theme_stylebox_override("normal", _stile(AZZURRO, AZZURRO, 9))
-		ia.size = Vector2(30, 18)
-		ia.position = Vector2(r.size.x - 30 - 22.0 * String(m.get("colori", "")).length() - 14, 15)
+		ia.size = Vector2(30 if _avversari == 1 else 40, 18)
+		ia.position = Vector2(r.size.x - ia.size.x - 22.0 * String(m.get("colori", "")).length() - 14, 15)
 		ia.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		r.add_child(ia)
 	_pallini(r, String(m.get("colori", "")), Vector2(r.size.x - 12, 16), 16)
@@ -433,9 +489,10 @@ func _costruisci_destra() -> void:
 		_destra.remove_child(f)
 		f.queue_free()
 	var x := 812.0
-	var lab := _testo("Il tuo mazzo", 13, TESTO_CHIARO, true)
-	lab.position = Vector2(x, 140)
-	_destra.add_child(lab)
+	if _formato != "commander" or _avversari == 1:
+		var lab := _testo("Il tuo mazzo", 13, TESTO_CHIARO, true)
+		lab.position = Vector2(x, 140)
+		_destra.add_child(lab)
 	var y_avversario := 560.0
 	if _formato == "semplici":
 		var t := _testo(String(_semplici.get("tu", "Rosso semplice")), 24, TESTO, true)
@@ -451,6 +508,8 @@ func _costruisci_destra() -> void:
 		var ta := _testo(String(_semplici.get("ia", "Bianco semplice")) + "\n40 carte · Bianco", 14, TESTO_CHIARO)
 		ta.position = Vector2(x, y_avversario + 26)
 		_destra.add_child(ta)
+	elif _avversari > 1:
+		_costruisci_posti()
 	else:
 		var m := _voce(_tu)
 		if m.is_empty():
@@ -489,7 +548,7 @@ func _costruisci_destra() -> void:
 		_destra.add_child(la)
 		var bx := x
 		for voce in [[true, "Mazzo a caso"], [false, "Scegli il mazzo"]]:
-			var b := _pillola(String(voce[1]), _ia_a_caso == voce[0], 14)
+			var b := _pillola(String(voce[1]), _ie_a_caso[0] == voce[0], 14)
 			b.position = Vector2(bx, y_avversario + 26)
 			var a_caso: bool = voce[0]
 			b.pressed.connect(func() -> void: avversario_a_caso(a_caso))
@@ -497,16 +556,16 @@ func _costruisci_destra() -> void:
 			_destra.add_child(b)
 			bx += b.size.x + 8.0
 		var spiega := "A caso: un altro mazzo precostruito, rivelato a inizio partita."
-		if not _ia_a_caso:
-			var mi := _voce(_ia)
+		if not _ie_a_caso[0]:
+			var mi := _voce(String(_ie[0]))
 			spiega = "Tocca il mazzo dell'avversario nell'elenco a sinistra." if mi.is_empty() else \
 					"Avversario: %s (%s) · comandante %s" % [mi.get("titolo", ""), mi.get("set", ""), ", ".join(PackedStringArray(mi.get("comandanti", [])))]
-		var sp := _testo(spiega, 12, TESTO_SPENTO if _ia_a_caso else AZZURRO)
+		var sp := _testo(spiega, 12, TESTO_SPENTO if _ie_a_caso[0] else AZZURRO)
 		sp.position = Vector2(x, y_avversario + 76)
 		sp.size = Vector2(572, 40)
 		sp.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_destra.add_child(sp)
-		if not _ia_a_caso and _scelgo_per == "tu":
+		if not _ie_a_caso[0] and _scelgo_per == "tu":
 			var scegli := _pillola("Scegli nell'elenco", false, 13)
 			scegli.position = Vector2(x, y_avversario + 118)
 			scegli.pressed.connect(func() -> void: scegli_per("ia"))
@@ -519,9 +578,12 @@ func _costruisci_destra() -> void:
 		av.clip_text = true
 		_destra.add_child(av)
 	var regole := "Vita iniziale 40 · regole Commander di Forge" if _formato == "commander" else "Vita iniziale 20 · regole normali"
+	if _formato == "commander" and _avversari > 1:
+		regole = "Vita iniziale 40 · si perde a 21 danni dallo stesso comandante\nChi comincia lo decide Forge. Una partita a %d può durare più di un'ora." % (_avversari + 1)
 	var nota := _testo(regole, 12, TESTO_SPENTO)
-	nota.position = Vector2(812, 822)
-	nota.size = Vector2(1384 - 250 - 16 - 812, 20)
+	nota.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # prima della misura, come per le altre scritte
+	nota.position = Vector2(812, 822 if _avversari == 1 or _formato != "commander" else 796)
+	nota.size = Vector2(1384 - 250 - 16 - 812, 52)
 	_destra.add_child(nota)
 	_inizia = Button.new()
 	_inizia.text = "Inizia la partita"
@@ -539,6 +601,82 @@ func _costruisci_destra() -> void:
 	_inizia.disabled = not puo_iniziare()
 	_inizia.pressed.connect(inizia)
 	_destra.add_child(_inizia)
+
+
+## Fase 6, da 2 avversari in su: i posti al tavolo nell'ordine dei turni, tu e poi le IA,
+## ognuna con «A caso» o «Scegli» (l'elenco a sinistra sceglie per il posto in azzurro).
+func _costruisci_posti() -> void:
+	var x := 812.0
+	var lab := _testo("Al tavolo, nell'ordine dei turni", 13, TESTO_CHIARO, true)
+	lab.position = Vector2(x, 140)
+	_destra.add_child(lab)
+	for k in _avversari + 1:
+		var io := k == 0
+		var posto := k - 1
+		var scelgo := (io and _scelgo_per == "tu") or (not io and _scelgo_per == "ia" and _posto == posto)
+		var riquadro := Panel.new()
+		var bordo := ORO if io else (AZZURRO if scelgo else Color("#3a4a44"))
+		var st := _stile(PANNELLO, bordo, 12)
+		st.set_border_width_all(2 if (io or scelgo) else 1)
+		riquadro.add_theme_stylebox_override("panel", st)
+		riquadro.position = Vector2(x, 170 + k * 86)
+		riquadro.size = Vector2(572, 74)
+		_destra.add_child(riquadro)
+		var ritratto := Panel.new()
+		var sr := _stile(Color("#7a3b3b") if io else Color("#3b4a7a"), ORO if io else TESTO_CHIARO, 24)
+		sr.set_border_width_all(3)
+		ritratto.add_theme_stylebox_override("panel", sr)
+		ritratto.position = Vector2(14, 13)
+		ritratto.size = Vector2(48, 48)
+		riquadro.add_child(ritratto)
+		var sigla := _testo("TU" if io else "I%d" % (posto + 1), 16, TESTO, true)
+		sigla.size = ritratto.size
+		sigla.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sigla.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		ritratto.add_child(sigla)
+		var nome := _testo("Tu" if io else "IA %d" % (posto + 1), 15, TESTO, true)
+		nome.position = Vector2(76, 12)
+		riquadro.add_child(nome)
+		var mazzo := _tu if io else mazzo_scelto("ia", posto)
+		var m := _voce(mazzo)
+		var descrizione := "Mazzo a caso, diverso dagli altri"
+		var colore := TESTO_CHIARO
+		if not m.is_empty():
+			descrizione = "%s · comandante %s" % [m.get("titolo", ""), ", ".join(PackedStringArray(m.get("comandanti", [])))]
+		elif io or not _ie_a_caso[posto]:
+			descrizione = "Tocca un mazzo nell'elenco a sinistra"
+			colore = AZZURRO
+		var d := _testo(descrizione, 13, colore)
+		# Prima clip_text, poi la misura: altrimenti l'etichetta resta larga quanto il testo
+		d.clip_text = true
+		d.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		d.position = Vector2(76, 38)
+		d.size = Vector2(572 - 76 - (110 if io else 190), 20)
+		riquadro.add_child(d)
+		if io:
+			if _scelgo_per == "tu":
+				var dove := _testo("dall'elenco a sinistra", 12, TESTO_SPENTO)
+				dove.position = Vector2(572 - 14 - dove.get_minimum_size().x, 28)
+				riquadro.add_child(dove)
+			else:
+				var cambia := _pillola("Cambia", false, 13)
+				cambia.size.y = 32
+				cambia.position = Vector2(572 - 14 - cambia.size.x, 21)
+				cambia.pressed.connect(func() -> void: scegli_per("tu"))
+				riquadro.add_child(cambia)
+			continue
+		var bx := 572.0 - 14.0
+		for voce in [[false, "Scegli"], [true, "A caso"]]:
+			var a_caso: bool = voce[0]
+			var b := _pillola(String(voce[1]), _ie_a_caso[posto] == a_caso, 13)
+			b.size.y = 32
+			bx -= b.size.x
+			b.position = Vector2(bx, 21)
+			bx -= 8.0
+			var quale: int = posto
+			b.pressed.connect(func() -> void: avversario_a_caso(a_caso, quale))
+			_tab["ia%d_%s" % [posto + 1, "a_caso" if a_caso else "scelto"]] = b
+			riquadro.add_child(b)
 
 
 func _aggiorna_pallini_filtro() -> void:
@@ -663,9 +801,11 @@ func _leggi_scelte() -> void:
 	var tu := String(cfg.get_value("nuova_partita", "tu", ""))
 	if _indice(tu) >= 0:
 		_tu = tu
-	var ia := String(cfg.get_value("nuova_partita", "ia", ""))
-	_ia_a_caso = _indice(ia) < 0
-	_ia = ia if not _ia_a_caso else ""
+	_avversari = clampi(int(cfg.get_value("nuova_partita", "avversari", 1)), 1, 3)
+	for k in 3:
+		var ia := String(cfg.get_value("nuova_partita", "ia" if k == 0 else "ia%d" % (k + 1), ""))
+		_ie_a_caso[k] = _indice(ia) < 0
+		_ie[k] = ia if not _ie_a_caso[k] else ""
 
 
 func _salva_scelte() -> void:
@@ -675,5 +815,7 @@ func _salva_scelte() -> void:
 	cfg.load(FILE_IMPOSTAZIONI)
 	cfg.set_value("nuova_partita", "formato", _formato)
 	cfg.set_value("nuova_partita", "tu", _tu)
-	cfg.set_value("nuova_partita", "ia", "" if _ia_a_caso else _ia)
+	cfg.set_value("nuova_partita", "avversari", _avversari)
+	for k in 3:
+		cfg.set_value("nuova_partita", "ia" if k == 0 else "ia%d" % (k + 1), mazzo_scelto("ia", k))
 	cfg.save(FILE_IMPOSTAZIONI)

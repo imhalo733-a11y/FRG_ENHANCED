@@ -2,6 +2,17 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.5.0-alpha.5 — 09/12/2026
+
+**Fase 6: «Nuova partita» con il numero di avversari** (Issue #40, quinto blocco; mockup «Nuova partita a più giocatori» approvato dal responsabile).
+
+- Accanto a «Commander» (prima «Commander · 1 contro 1») si sceglie **Avversari 1, 2 o 3**. Con 1 la schermata è quella della Fase 5.
+- Con 2 o 3 avversari, a destra ci sono i posti al tavolo nell'ordine dei turni: tu, poi IA 1, IA 2, IA 3. Ogni IA ha «A caso» (un precostruito diverso dal tuo e dagli altri) o «Scegli» (l'elenco a sinistra sceglie il suo mazzo; il posto che stai scegliendo è azzurro, e nell'elenco il mazzo ha l'etichetta «IA 2»).
+- Il ponte controlla la scelta (da 1 a 3 avversari, mazzi dell'elenco) e apre la partita a più giocatori. L'ultima scelta, numero di avversari compreso, resta salvata sul PC.
+- Nel riquadro di fronte, chi ha perso mostra «Eliminato» al posto di mano e grimorio: «(eliminato)» accanto al nome copriva le sue carte.
+- CI: la partita a 4 parte dalla schermata «Nuova partita», come sul PC: Elven Empire per te, IA 1 a caso, Draconic Domination e Planeswalker Party scelti. Tre prove nuove del ponte (tre avversari scelti e a caso, sempre diversi; numero non valido).
+- Dopo questo blocco la Fase 6 è completa nel codice: manca la tua prova sul PC.
+
 ## 0.5.0-alpha.4 — 09/12/2026
 
 **Fase 6: attacchi a più giocatori** (Issue #40, quarto blocco; mockup «Commander a 4: attaccare un giocatore» approvato dal responsabile).

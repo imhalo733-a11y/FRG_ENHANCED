@@ -198,9 +198,11 @@ jobs:
         run: |
           # Il seme non ripete una partita a 4 (vedi docs/PONTE.md): i turni cambiano da una volta all'altra
           # Elven Empire: molte creature economiche, così il pilota attacca in ogni partita (con Arm for Battle a volte mai)
-          (cd bridge && mvn -B -q exec:java -Dexec.args="--seme 7 --avversari 3 --porta 8770 --attesa-client 300 --durata-max 1500 --mazzo-umano 'Elven Empire [KHC] [2021]'" > ../ponte-tavolo4.log 2>&1 &)
-          timeout 1500 "$GODOT" --headless --path client -- --prova --prova-giocatori=4 --indirizzo=ws://127.0.0.1:8770 > godot-tavolo4.log 2>&1 || true
-          grep "\[ponte\] Mazzi\|\[ponte\] Esito" ponte-tavolo4.log || true
+          # Dalla schermata «Nuova partita»: 3 avversari, IA 1 a caso, IA 2 e IA 3 scelte
+          (cd bridge && mvn -B -q exec:java -Dexec.args="--seme 7 --porta 8770 --attesa-client 300 --durata-max 1500" > ../ponte-tavolo4.log 2>&1 &)
+          timeout 1500 "$GODOT" --headless --path client -- --prova --prova-giocatori=4 "--prova-mazzi=Elven Empire [KHC] [2021];;Draconic Domination [C17] [2017];Planeswalker Party [CMM] [2023]" --indirizzo=ws://127.0.0.1:8770 > godot-tavolo4.log 2>&1 || true
+          grep "\[ponte\] Mazzi\|\[ponte\] Esito\|Nuova partita" ponte-tavolo4.log || true
+          grep -q "(a caso: IA 1)" ponte-tavolo4.log
           grep -v "^\[client\] comando" godot-tavolo4.log | tail -n 30
           grep -q "PROVA CLIENT OK" godot-tavolo4.log
           ! grep -E "SCRIPT ERROR|Parse Error|Informazione nascosta" godot-tavolo4.log
@@ -215,8 +217,8 @@ jobs:
           (cd bridge && mvn -B -q exec:java -Dexec.args="--seme 7 --porta 8767 --attesa-client 300 --durata-max 900" > ../ponte-foto.log 2>&1 &)
           timeout 600 xvfb-run -a -s "-screen 0 1440x900x24" "$GODOT" --path client --rendering-driver opengl3 -- --prova "--prova-mazzi=Arm for Battle [CMR] [2020];Arcane Maelstrom [C20] [2020]" --indirizzo=ws://127.0.0.1:8767 --foto="$GITHUB_WORKSPACE/foto" 2>&1 | grep -v "^\[client\] comando" | tail -n 20
           # Dalla Fase 6 anche il tavolo a 4: foto con il nome che inizia per «a4-»
-          (cd bridge && mvn -B -q exec:java -Dexec.args="--seme 7 --avversari 3 --porta 8771 --attesa-client 300 --durata-max 1500 --mazzo-umano 'Elven Empire [KHC] [2021]'" > ../ponte-foto4.log 2>&1 &)
-          timeout 900 xvfb-run -a -s "-screen 0 1440x900x24" "$GODOT" --path client --rendering-driver opengl3 -- --prova --prova-giocatori=4 --indirizzo=ws://127.0.0.1:8771 --foto="$GITHUB_WORKSPACE/foto-a4" 2>&1 | grep -v "^\[client\] comando" | tail -n 5
+          (cd bridge && mvn -B -q exec:java -Dexec.args="--seme 7 --porta 8771 --attesa-client 300 --durata-max 1500" > ../ponte-foto4.log 2>&1 &)
+          timeout 900 xvfb-run -a -s "-screen 0 1440x900x24" "$GODOT" --path client --rendering-driver opengl3 -- --prova --prova-giocatori=4 "--prova-mazzi=Elven Empire [KHC] [2021];;Draconic Domination [C17] [2017];Planeswalker Party [CMM] [2023]" --indirizzo=ws://127.0.0.1:8771 --foto="$GITHUB_WORKSPACE/foto-a4" 2>&1 | grep -v "^\[client\] comando" | tail -n 5
           mkdir -p foto
           for f in foto-a4/*.png; do [ -f "$f" ] && mv "$f" "foto/a4-$(basename "$f")"; done
 

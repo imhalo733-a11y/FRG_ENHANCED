@@ -56,7 +56,7 @@ class SceltaMazziTest {
     void sceltaCommanderValida() {
         final CompletableFuture<SceltaMazzi.Scelta> s = new CompletableFuture<>();
         assertNull(SceltaMazzi.leggi(messaggio("commander", ARM, ARCANE), voci, new Random(1), s));
-        assertEquals(new SceltaMazzi.Scelta(ARM, ARCANE), s.getNow(null));
+        assertEquals(new SceltaMazzi.Scelta(ARM, List.of(ARCANE)), s.getNow(null));
     }
 
     @Test
@@ -65,8 +65,9 @@ class SceltaMazziTest {
             final CompletableFuture<SceltaMazzi.Scelta> s = new CompletableFuture<>();
             assertNull(SceltaMazzi.leggi(messaggio("commander", ARM, ""), voci, new Random(i), s));
             assertEquals(ARM, s.getNow(null).tu());
-            assertNotEquals(ARM, s.getNow(null).ia());
-            assertNotNull(s.getNow(null).ia());
+            assertEquals(1, s.getNow(null).avversari().size());
+            assertNotEquals(ARM, s.getNow(null).avversari().get(0));
+            assertNotNull(s.getNow(null).avversari().get(0));
         }
     }
 
@@ -74,7 +75,35 @@ class SceltaMazziTest {
     void mazziSemplici() {
         final CompletableFuture<SceltaMazzi.Scelta> s = new CompletableFuture<>();
         assertNull(SceltaMazzi.leggi(messaggio("semplici", "", ""), voci, new Random(1), s));
-        assertEquals(new SceltaMazzi.Scelta(null, null), s.getNow(null));
+        assertEquals(new SceltaMazzi.Scelta(null, List.of()), s.getNow(null));
+    }
+
+    @Test
+    void treAvversariSceltiEACaso() {
+        // Fase 6: il posto 2 scelto, gli altri a caso, tutti diversi fra loro e dal tuo
+        for (int i = 0; i < 30; i++) {
+            final CompletableFuture<SceltaMazzi.Scelta> s = new CompletableFuture<>();
+            assertNull(SceltaMazzi.leggi(messaggioAPiu(3, "", ARCANE, ""), voci, new Random(i), s));
+            final List<String> a = s.getNow(null).avversari();
+            assertEquals(3, a.size());
+            assertEquals(ARCANE, a.get(1));
+            assertEquals(4, new java.util.HashSet<>(List.of(ARM, a.get(0), a.get(1), a.get(2))).size(), "mazzi: " + a);
+        }
+        // Meno nomi che avversari: i posti mancanti sono a caso
+        final CompletableFuture<SceltaMazzi.Scelta> s = new CompletableFuture<>();
+        assertNull(SceltaMazzi.leggi(messaggioAPiu(2, ARCANE), voci, new Random(1), s));
+        assertEquals(2, s.getNow(null).avversari().size());
+        assertEquals(ARCANE, s.getNow(null).avversari().get(0));
+    }
+
+    @Test
+    void numeroDiAvversariNonValido() {
+        final CompletableFuture<SceltaMazzi.Scelta> s = new CompletableFuture<>();
+        assertNotNull(SceltaMazzi.leggi(messaggioAPiu(4, "", "", "", ""), voci, new Random(1), s));
+        assertNotNull(SceltaMazzi.leggi(messaggioAPiu(0), voci, new Random(1), s));
+        assertNotNull(SceltaMazzi.leggi(messaggioAPiu(2, "", "", ""), voci, new Random(1), s));
+        assertNotNull(SceltaMazzi.leggi(messaggioAPiu(2, "", "Mazzo inventato"), voci, new Random(1), s));
+        assertFalse(s.isDone());
     }
 
     @Test
@@ -88,6 +117,23 @@ class SceltaMazziTest {
         // Altri messaggi del client (per esempio un comando) si ignorano senza errore
         assertNull(SceltaMazzi.leggi("{\"v\":1,\"tipo\":\"comando\",\"dati\":{}}", voci, new Random(1), s));
         assertFalse(s.isDone());
+    }
+
+    private static String messaggioAPiu(final int avversari, final String... ie) {
+        final JsonObject d = new JsonObject();
+        d.addProperty("formato", "commander");
+        d.addProperty("tu", ARM);
+        d.addProperty("avversari", avversari);
+        final com.google.gson.JsonArray a = new com.google.gson.JsonArray();
+        for (final String nome : ie) {
+            a.add(nome);
+        }
+        d.add("ie", a);
+        final JsonObject m = new JsonObject();
+        m.addProperty("v", 1);
+        m.addProperty("tipo", "nuovaPartita");
+        m.add("dati", d);
+        return m.toString();
     }
 
     private static String messaggio(final String formato, final String tu, final String ia) {

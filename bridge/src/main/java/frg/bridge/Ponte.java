@@ -226,13 +226,13 @@ public final class Ponte {
                 }
                 mazzoTu = s.tu();
                 mazziAvversari.clear();
-                if (s.ia() != null) {
-                    mazziAvversari.add(s.ia());
-                }
+                mazziAvversari.addAll(s.avversari());
             }
-            if (spettatore ? avversari >= 2 : avversari > 1) {
+            // Dalla schermata «Nuova partita» il numero di avversari lo sceglie il giocatore (Fase 6)
+            final int quanti = scelta ? Math.max(1, mazziAvversari.size()) : avversari;
+            if (spettatore ? quanti >= 2 : quanti > 1) {
                 // Commander a più giocatori: i mazzi mancanti sono precostruiti a caso, diversi fra loro
-                final int servono = avversari;
+                final int servono = quanti;
                 if (!spettatore && mazzoTu == null) {
                     mazzoTu = MazziPrecostruiti.aCasoDiversi(MazziPrecostruiti.elenco(forgeDir()), mazziAvversari, 1,
                             new Random(seme)).get(0);
