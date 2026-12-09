@@ -148,8 +148,13 @@ jobs:
           (mvn -B -q exec:java -Dexec.args="--spettatore --avversari 3 --veloce --seme 7 --porta 8769 --attesa-client 300 --durata-max 1800" > ../ponte-a4.log 2>&1 &)
           (
             for i in $(seq 150); do (echo > /dev/tcp/127.0.0.1/8769) 2>/dev/null && break; sleep 2; done
-            mvn -B -q exec:java -Dexec.mainClass=frg.bridge.ClientProva -Dexec.args="ws://127.0.0.1:8769" > ../client-a4.log 2>&1
-            echo $? > ../client-a4.esito
+            # Con «bash -e» un'uscita diversa da 0 chiuderebbe il sottoprocesso prima di scrivere l'esito:
+            # l'if lo scrive sempre, così in fondo si legge il codice vero e non «file mancante»
+            if mvn -B -q exec:java -Dexec.mainClass=frg.bridge.ClientProva -Dexec.args="ws://127.0.0.1:8769" > ../client-a4.log 2>&1; then
+              echo 0 > ../client-a4.esito
+            else
+              echo $? > ../client-a4.esito
+            fi
           ) > /dev/null 2>&1 &
 
       - name: Cache di Godot
@@ -225,7 +230,9 @@ jobs:
         run: |
           for i in $(seq 360); do [ -f client-a4.esito ] && break; sleep 5; done
           grep "\[ponte\] Mazzi\|\[ponte\] Esito" ponte-a4.log || true
-          tail -n 6 client-a4.log
+          tail -n 8 client-a4.log
+          [ -f client-a4.esito ] || { echo "Il client di prova a 4 non è terminato entro 30 minuti"; exit 1; }
+          echo "Codice di uscita del client di prova: $(cat client-a4.esito)"
           test "$(cat client-a4.esito)" = "0"
           grep -q "giocatori 4" client-a4.log
           grep -q "Informazioni nascoste ricevute: 0" client-a4.log
