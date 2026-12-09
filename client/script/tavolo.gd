@@ -162,7 +162,8 @@ var _a_piu := false
 var _giocatori_attesi := 2
 var _difensori_miei: Dictionary = {}  # prova a più giocatori: giocatori attaccati dalle tue creature
 var _anelli_di_attacco := 0  # prova: quante volte si è disegnato l'anello spesso su chi stai attaccando
-var _finestre_carte_fuori := 0  # prova: ridisegni con la finestra delle carte da scegliere fuori dal tavolo
+var _finestre_carte_fuori := 0
+var _turni_visti: Dictionary = {}  # turno di Forge → giocatore di turno, per contare i giri  # prova: ridisegni con la finestra delle carte da scegliere fuori dal tavolo
 var _x_pila := X_PILA
 var _y_pila := Y_PILA
 var _righe_pila_max := RIGHE_PILA
@@ -551,7 +552,7 @@ func _fase_a_piu(giocatori: Array, io: int) -> void:
 	var p := stato.partita()
 	var di_turno := _numero(p.get("PlayerTurn"), -1)
 	var x := 440.0
-	var t := _fisso(_scrivi("TURNO %d" % _numero(p.get("Turn")), Vector2(x, 232), 12, TESTO_SPENTO))
+	var t := _fisso(_scrivi("GIRO %d" % _giro(), Vector2(x, 232), 12, TESTO_SPENTO))
 	x += t.get_minimum_size().x + 8.0
 	var ordine: Array = [io] + _avversari_in_ordine(giocatori, io)
 	for k in ordine.size():
@@ -615,15 +616,9 @@ func _settore(id: int, settore: Dictionary, posti: Array) -> void:
 	fondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_livello.add_child(fondo)
 
-	var g := stato.giocatore(id)
-	var nome := _parola(g.get("Name"), "Giocatore %d" % id)
-	if fuori and lato != "alto":
-		nome += " (eliminato)"
-	var info := "Mano %d · Grimorio %d · Cimitero %d" % [stato.zona(id, "Hand").size(), stato.zona(id, "Library").size(),
-			stato.zona(id, "Graveyard").size()]
-	var esilio := stato.zona(id, "Exile").size()
-	if esilio > 0:
-		info += " · Esilio %d" % esilio
+	# Prova del 09/12/2026: nome e vita uniti in una targa accanto al ritratto; delle altre scritte resta
+	# solo «Mano N»; i danni da comandante compaiono, in rosso, solo quando ci sono.
+	var mano := "Eliminato" if fuori else "Mano %d" % stato.zona(id, "Hand").size()
 	var danni := _testo_danni_subiti(id)
 	# Zona di comando: 100 punti con una carta, fino a 128 se ce ne sono di più; le file si accorciano
 	var in_piu := _largo_comando(id, LARGO_COMANDO_SETTORE) - (28.0 + COMANDO.x)
@@ -631,25 +626,26 @@ func _settore(id: int, settore: Dictionary, posti: Array) -> void:
 	var comando: Vector2
 	var righe: Rect2  # x e larghezza delle file; y delle creature e delle terre
 	if lato == "alto":
+		# Colonna stretta a sinistra (le creature partono a x+136): ritratto, targa, mano, danni
 		ritratto = r.position + Vector2(12, 10)
-		_fisso(_scrivi(nome, r.position + Vector2(64, 22), 14, TESTO_SPENTO if fuori else TESTO))
-		# Colonna stretta (le creature partono a x+136): una riga per mano, grimorio e cimitero (con l'esilio)
-		var colonna := info.replace(" · Grimorio", "\nGrimorio").replace(" · Cimitero", "\nCimitero")
-		if fuori:
-			colonna = "Eliminato"  # nel riquadro di fronte il nome ha poco spazio prima delle carte
-		_fisso(_riquadro(colonna, r.position + Vector2(14, 56), Vector2(118, 56), 11, GRIGIO_CHIARO))
-		_vita_piccola(id, r.position + Vector2(14, 114))
-		_fisso(_riquadro(danni, r.position + Vector2(14, 152), Vector2(118, 56), 11, GRIGIO_CHIARO))
+		_targa(id, r.position + Vector2(14, 62), 118.0, fuori)
+		_fisso(_riquadro(mano, r.position + Vector2(14, 102), Vector2(118, 16), 11, TESTO_SPENTO if fuori else GRIGIO_CHIARO))
+		if danni != "":
+			_fisso(_riquadro(danni, r.position + Vector2(14, 122), Vector2(118, 70), 11, ROSSO))
 		comando = Vector2(r.end.x - 114, r.position.y + 50)
 		righe = Rect2(r.position.x + 136, r.position.y + 112, r.size.x - 262 - in_piu, r.position.y + 12)
 	else:
 		var sinistra := lato == "sinistra"
 		ritratto = Vector2(r.end.x - 58, r.position.y + 10) if sinistra else r.position + Vector2(14, 10)
-		_vita_piccola(id, Vector2(r.end.x - 140, r.position.y + 14) if sinistra else r.position + Vector2(66, 14))
-		var x_testi := r.position.x + 14 if sinistra else r.position.x + 150
-		_fisso(_scrivi(nome, Vector2(x_testi, r.position.y + 10), 14, TESTO_SPENTO if fuori else TESTO))
-		_fisso(_riquadro(info, Vector2(r.position.x + 14, r.position.y + 54), Vector2(r.size.x - 28, 16), 11, GRIGIO_CHIARO))
-		_fisso(_riquadro(danni, Vector2(r.position.x + 14, r.position.y + 72), Vector2(r.size.x - 28, 16), 11, GRIGIO_CHIARO))
+		var largo_targa := 180.0
+		var x_targa := r.end.x - 64 - largo_targa if sinistra else r.position.x + 64
+		_targa(id, Vector2(x_targa, r.position.y + 15), largo_targa, fuori)
+		var sotto := mano + ("  ·  " + danni if danni != "" else "")
+		var riga_mano := _riquadro(sotto, Vector2(r.position.x + 14, r.position.y + 62), Vector2(r.size.x - 28, 34), 11,
+				ROSSO if danni != "" else (TESTO_SPENTO if fuori else GRIGIO_CHIARO))
+		if sinistra:
+			riga_mano.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_fisso(riga_mano)
 		comando = Vector2(r.position.x + 14, r.position.y + 106) if sinistra else Vector2(r.end.x - 114, r.position.y + 106)
 		var x_righe := r.position.x + 124 + in_piu if sinistra else r.position.x + 14
 		righe = Rect2(x_righe, r.position.y + 204, r.size.x - 138 - in_piu, r.position.y + 100)
@@ -671,7 +667,7 @@ func _testo_danni_subiti(id: int) -> String:
 	for colpevole in per:
 		if int(per[colpevole]) > 0:
 			parti.append("%d da %s" % [int(per[colpevole]), _nome_breve(int(colpevole))])
-	return "Danni da comandante subiti: " + (", ".join(parti) if not parti.is_empty() else "0")
+	return "" if parti.is_empty() else "Danni da comandante: " + ", ".join(parti)
 
 
 func _nome_breve(id: int) -> String:
@@ -724,6 +720,37 @@ func _vita_piccola(id: int, dove: Vector2) -> void:
 	_cambio_vita(id, vita_ora, vita, sv)
 
 
+## Targa di un avversario (prova del 09/12/2026): nome a sinistra e vita a destra nello stesso riquadro,
+## così si capisce subito di chi è la vita. Quando la vita cambia, la targa trema come la pillola.
+func _targa(id: int, dove: Vector2, largo: float, fuori: bool) -> void:
+	var targa := Panel.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color("#0f1a14")
+	st.border_color = TESTO_SPENTO if fuori else TESTO
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(17)
+	targa.add_theme_stylebox_override("panel", st)
+	targa.size = Vector2(largo, 34)
+	targa.position = dove
+	targa.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_livello.add_child(targa)
+	var vita_ora := _numero(stato.giocatore(id).get("Life"))
+	var numero := _testo(str(vita_ora), 20, TESTO_SPENTO if fuori else TESTO)
+	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	numero.size = Vector2(52, 34)
+	numero.position = Vector2(largo - 64, 2)
+	targa.add_child(numero)
+	var nome := _testo(_parola(stato.giocatore(id).get("Name"), "Giocatore %d" % id), 13, TESTO_SPENTO if fuori else TESTO)
+	nome.clip_text = true
+	nome.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	nome.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	nome.size = Vector2(largo - 76, 34)
+	nome.position = Vector2(14, 0)
+	targa.add_child(nome)
+	_fisso(targa)
+	_cambio_vita(id, vita_ora, targa, st)
+
+
 ## Le creature degli avversari che attaccano avanzano nell'arena al centro, sopra le tue creature.
 ## Le loro carte attaccate (equipaggiamenti, aure) le seguono.
 func _arena(altri: Array, posti: Array) -> void:
@@ -743,14 +770,10 @@ func _pannello_mio(io: int) -> void:
 	if stato.eliminato(io):
 		chi += " (eliminato)" if not sono_io else " (hai perso)"
 	_fisso(_scrivi(chi, Vector2(24, 404), 14, TESTO_SPENTO if stato.eliminato(io) else TESTO))
-	if stato.e_commander():
-		var righe: Array = []
-		var per := stato.danni_da_comandante_per(io)
-		for g in _avversari_in_ordine(stato.giocatori(), io):
-			righe.append("da %s: %d" % [_parola(stato.giocatore(g).get("Name"), "?"), int(per.get(g, 0))])
-		_fisso(_scrivi("Danni da comandante subiti", Vector2(24, 426), 11, GRIGIO_CHIARO))
-		_fisso(_riquadro(" · ".join(righe) + "\nsi perde a 21 dallo stesso comandante", Vector2(24, 442), Vector2(216, 46), 11,
-				ROSSO if stato.danni_da_comandante(io) > 0 else GRIGIO_CHIARO))
+	# Danni da comandante: solo quando ci sono, in rosso (prova del 09/12/2026)
+	var danni := _testo_danni_subiti(io)
+	if danni != "":
+		_fisso(_riquadro(danni + "\n(si perde a 21 dallo stesso comandante)", Vector2(24, 426), Vector2(290, 52), 12, ROSSO))
 	_ritratto(io, Vector2(330, 400), true, true)
 	_zona_comando(io, Vector2(24, 506))
 	var grimorio := Vector2(150, 520)
@@ -822,10 +845,12 @@ func _ritratto(id: int, dove: Vector2, sono_io: bool, compatto := false) -> void
 	_scrivi(nome, dove + (Vector2(-10, 108) if sono_io else Vector2(96, 14)), 13, TESTO)
 	if stato.e_commander():
 		# Danni da comandante: a 21 dallo stesso comandante si perde. Il tuo valore sta sotto la riserva di mana.
+		# Solo quando ci sono (prova del 09/12/2026), in rosso
 		var danni := stato.danni_da_comandante(id)
 		var dove_danni := Vector2(1270, 690) if sono_io else dove + Vector2(96, 34)
-		_fisso(_scrivi("Danni da comandante", dove_danni, 12, GRIGIO_CHIARO))
-		_fisso(_scrivi("ricevuti: %d di 21" % danni, dove_danni + Vector2(0, 16), 12, ROSSO if danni > 0 else GRIGIO_CHIARO))
+		if danni > 0:
+			_fisso(_scrivi("Danni da comandante", dove_danni, 12, ROSSO))
+			_fisso(_scrivi("ricevuti: %d di 21" % danni, dove_danni + Vector2(0, 16), 12, ROSSO))
 
 
 ## Colori del ritratto: oro con la priorità, azzurro se lo puoi scegliere (e brilla), verde se scelto.
@@ -989,6 +1014,8 @@ func _campo(id: int, y_terre: float, y_altro: float, avanti: float, posti: Array
 		else:
 			altro.append(c)
 	var fila_dietro := _raggruppa(terre)
+	dietro = _raggruppa(dietro)
+	altro = _raggruppa(altro)
 	var stacco := fila_dietro.size() if not dietro.is_empty() and not fila_dietro.is_empty() else -1
 	fila_dietro.append_array(dietro)
 	if spazio.size.x > 0.0:
@@ -1054,13 +1081,18 @@ func _metti_attaccate(posti: Array) -> Array:
 	return r
 
 
-## Terre uguali (stesso nome, stessa posizione tappata o no) in un solo mucchio con il numero.
+## Carte uguali in un solo mucchio con il numero: le terre dalla Fase 4, e dalla prova del 09/12/2026 anche
+## pedine e permanenti uguali (Cibo, Indizio, Tesoro, creature pedina), che a 4 riempivano i riquadri.
+## Uguali vuol dire stesso nome, tappate o no, stessa forza e costituzione, segnalini, danno, debolezza da
+## evocazione, scelte o no in una richiesta in corso; chi attacca, blocca o ha carte attaccate resta da solo.
 ## Restituisce gli id delle carte da mostrare; il numero per ciascuna è in _quante.
-func _raggruppa(terre: Array) -> Array:
+func _raggruppa(carte: Array) -> Array:
 	var gruppi: Dictionary = {}
 	var ordine: Array = []
-	for c in terre:
-		var chiave := "%s|%s" % [_parola(stato.stato_carta(c).get("Name")), str(_tappata(c))]
+	for c in carte:
+		var chiave := _chiave_mucchio(c)
+		if chiave == "":
+			chiave = "sola|%d" % c
 		if not gruppi.has(chiave):
 			gruppi[chiave] = []
 			ordine.append(chiave)
@@ -1068,10 +1100,22 @@ func _raggruppa(terre: Array) -> Array:
 	var r: Array = []
 	for chiave in ordine:
 		var primo: int = gruppi[chiave][0]
-		_quante[primo] = gruppi[chiave].size()
-		_membri[primo] = gruppi[chiave]
+		if gruppi[chiave].size() > 1:
+			_quante[primo] = gruppi[chiave].size()
+			_membri[primo] = gruppi[chiave]
 		r.append(primo)
 	return r
+
+
+## La chiave di un mucchio; vuota per una carta che deve restare da sola.
+func _chiave_mucchio(c: int) -> String:
+	var k := stato.carta(c)
+	var s := stato.stato_carta(c)
+	if k.get("Attacking") == true or k.get("Blocking") == true or _attaccate.has(c) or s.is_empty():
+		return ""
+	return "|".join([_parola(s.get("Name")), str(_tappata(c)), str(s.get("Power")), str(s.get("Toughness")),
+		str(k.get("Counters")), str(k.get("Damage")), str(k.get("Sickness")), str(k.get("Token")),
+		str(stato.in_selezione("scelte", c))])
 
 
 ## Una fila di carte centrata. Una carta tappata è girata e occupa la sua altezza in larghezza.
@@ -1188,11 +1232,42 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2) -> void:
 	_muovi(vista, id)
 
 
+## Il giro della partita (prova del 09/12/2026: «come facciamo già ad essere al turno 11?»). Forge conta un
+## turno per ogni giocatore; un giro finisce quando tutti hanno giocato il loro. Il client ricorda di chi era
+## ogni turno visto: il giro è quante volte è tornato il turno di chi ha cominciato.
+func _giro() -> int:
+	var p := stato.partita()
+	var turno := _numero(p.get("Turn"))
+	var di_turno := _numero(p.get("PlayerTurn"), -1)
+	if turno > 0 and di_turno >= 0 and not _turni_visti.has(turno):
+		_turni_visti[turno] = di_turno
+	var vivi := 0
+	for g in stato.giocatori():
+		if not stato.eliminato(g):
+			vivi += 1
+	return giro_da(_turni_visti, turno, maxi(vivi, 1))
+
+
+## Il giro dato il turno di Forge e i turni visti (numero del turno → giocatore). Se il client non ha visto il
+## primo turno (collegato a partita iniziata) si divide il turno per i giocatori in vita.
+static func giro_da(turni: Dictionary, turno: int, vivi: int) -> int:
+	if turno <= 0:
+		return 0
+	if not turni.has(1):
+		return ceili(turno / float(vivi))
+	var primo: int = turni[1]
+	var giro := 0
+	for t in turni:
+		if int(t) <= turno and int(turni[t]) == primo:
+			giro += 1
+	return maxi(giro, 1)
+
+
 func _fase() -> void:
 	var p := stato.partita()
 	var fase := String(p.get("Phase", "")) if p.get("Phase") != null else ""
 	var di_turno := stato.giocatore(_numero(p.get("PlayerTurn"), -1))
-	var turno := "TURNO %d · %s" % [_numero(p.get("Turn")), _parola(di_turno.get("Name")).to_upper()]
+	var turno := "GIRO %d · %s" % [_giro(), _parola(di_turno.get("Name")).to_upper()]
 	_fisso(_scrivi(turno, Vector2(COLONNA_SINISTRA.x, COLONNA_SINISTRA.y), 13, TESTO_SPENTO))
 	if fase != "":
 		var pillola := Panel.new()
@@ -2492,21 +2567,56 @@ func _unhandled_input(evento: InputEvent) -> void:
 
 
 ## Testo della richiesta e i due pulsanti, in basso a destra vicino alla mano (mockup approvato).
+## Prova del 09/12/2026: il testo sta in un riquadro con un titolo (la carta o chi deve agire), senza i numeri
+## interni delle carte e senza il riepilogo tecnico della priorità.
 func _pannello_azioni() -> void:
 	var lampeggia := Time.get_ticks_msec() < _lampeggio_fino
+	var titolo := ""
 	var testo := ""
 	if _bloccante_scelto >= 0:
+		titolo = "Blocco"
 		testo = "Ora clicca l'attaccante che vuoi bloccare con %s. Clicca di nuovo la tua creatura per annullare." % \
 				_parola(stato.stato_carta(_bloccante_scelto).get("Name"), "la creatura scelta")
 	elif stato.tocca_a_me() or not stato.richiesta.is_empty():
-		testo = testo_forge(_parola(stato.prompt.get("testo")))
+		var d := descrizione_forge(_parola(stato.prompt.get("testo")), stato.pila().size(),
+				_parola(stato.pulsanti.get("ok", {}).get("testo"), "OK"))
+		titolo = d["titolo"]
+		testo = d["corpo"]
+		if titolo == "":
+			var carta := _numero(stato.prompt.get("carta"), -1)
+			titolo = _parola(stato.stato_carta(carta).get("Name")) if carta >= 0 else ""
+		if titolo == "":
+			titolo = "Tocca a te"
 		if stato.scelta_sul_tavolo():
-			testo += "\nLe scelte valide sono in azzurro." 
+			testo += "\nLe scelte valide sono in azzurro."
 	elif not stato.e_finita():
-		testo = "Tocca all'avversario…"
+		titolo = "Attendi"
+		testo = "Tocca all'avversario…" if not _a_piu else "Sta giocando %s…" % _chi_agisce()
+	if titolo == "" and testo == "":
+		return
 	# Tavolo a più giocatori: sotto il riquadro dell'avversario di destra, più largo
-	_riquadro(testo, Vector2(1040, 400) if _a_piu else Vector2(1150, 470), Vector2(380, 150) if _a_piu else Vector2(270, 150),
-			12, ROSSO if lampeggia else TESTO)
+	var dove := Vector2(1040, 400) if _a_piu else Vector2(1150, 470)
+	var misura := Vector2(380, 150) if _a_piu else Vector2(270, 150)
+	var fondo := Panel.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.04, 0.07, 0.06, 0.88)
+	st.border_color = ROSSO if lampeggia else Color(ACCENTO, 0.55)
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(10)
+	fondo.add_theme_stylebox_override("panel", st)
+	fondo.position = dove
+	fondo.size = misura
+	fondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_livello.add_child(fondo)
+	_fisso(fondo)
+	var t := _testo(titolo, 13, ACCENTO)
+	t.clip_text = true
+	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	t.position = dove + Vector2(12, 8)
+	t.size = Vector2(misura.x - 24, 20)
+	_livello.add_child(t)
+	_fisso(t)
+	_riquadro(testo, dove + Vector2(12, 32), Vector2(misura.x - 24, misura.y - 40), 12, ROSSO if lampeggia else TESTO)
 	if not stato.tocca_a_me():
 		return
 	var ok: Dictionary = stato.pulsanti.get("ok", {})
@@ -4307,6 +4417,48 @@ func _verifica_testo_ingrandito(lungo: String) -> Array:
 	return errori
 
 
+## Chi sta agendo adesso (chi ha la priorità, altrimenti di chi è il turno).
+func _chi_agisce() -> String:
+	for g in stato.giocatori():
+		if int(g) != stato.io() and stato.giocatore(int(g)).get("HasPriority") == true:
+			return _parola(stato.giocatore(int(g)).get("Name"), "un avversario")
+	var di_turno := _numero(stato.partita().get("PlayerTurn"), -1)
+	if di_turno >= 0 and di_turno != stato.io():
+		return _parola(stato.giocatore(di_turno).get("Name"), "un avversario")
+	return "un avversario"
+
+
+## Il testo di una richiesta di Forge diviso in titolo e corpo, per il riquadro della descrizione.
+## Toglie i numeri interni delle carte («Poggio Spina Rocciosa (85)») e le righe con il solo trattino;
+## il riepilogo tecnico della priorità («Priorità: … Turno: … Fase: … Pila: …») diventa una frase.
+static func descrizione_forge(t: String, in_pila: int, pulsante_ok: String) -> Dictionary:
+	if t.begins_with("Priorità:"):
+		if in_pila > 0:
+			return {"titolo": "Puoi rispondere",
+				"corpo": "In pila c'è qualcosa che aspetta di risolversi: puoi rispondere con un istantaneo o un'abilità, oppure premere «%s» per lasciarla risolvere." % pulsante_ok}
+		return {"titolo": "Tocca a te",
+			"corpo": "Puoi giocare una carta o attivare un'abilità. Quando hai finito premi «%s» per andare avanti." % pulsante_ok}
+	var senza_numeri := RegEx.create_from_string(" \\(\\d+\\)")
+	var righe: PackedStringArray = []
+	for riga in senza_numeri.sub(testo_forge(t), "", true).split("\n"):
+		var r := riga.strip_edges()
+		if r.begins_with("- "):
+			r = r.substr(2).strip_edges()
+		if r != "" and r != "-":
+			righe.append(r)
+	var titolo := ""
+	# «Nome della carta» da solo sulla prima riga, o «Nome - richiesta»: il nome diventa il titolo
+	if righe.size() > 1 and not righe[0].ends_with(".") and not righe[0].ends_with(":") and righe[0].length() <= 40:
+		titolo = righe[0]
+		righe.remove_at(0)
+	elif righe.size() >= 1 and righe[0].contains(" - "):
+		var pezzi := righe[0].split(" - ", true, 1)
+		if pezzi[0].length() <= 40:
+			titolo = pezzi[0]
+			righe[0] = pezzi[1]
+	return {"titolo": titolo, "corpo": "\n".join(righe)}
+
+
 ## Piccole correzioni ai testi italiani di Forge, che non accorda il numero: «Poni 1 carte» → «Poni 1 carta»
 ## (prova del 08/12/2026).
 static func testo_forge(t: String) -> String:
@@ -4323,6 +4475,24 @@ func _verifica_testi_e_forza() -> Array:
 	for prima in prove:
 		if testo_forge(prima) != prove[prima]:
 			errori.append("testo di Forge corretto male: «%s» diventa «%s»" % [prima, testo_forge(prima)])
+	var descrizioni := {
+		"Poggio Spina Rocciosa (85)\n - \nScegli la carta o le carte da mettere in esilio": ["Poggio Spina Rocciosa", "Scegli la carta o le carte da mettere in esilio"],
+		"Lightning Bolt (12) - Seleziona i bersagli": ["Lightning Bolt", "Seleziona i bersagli"],
+		"Scegli 1 carte da scartare.": ["", "Scegli 1 carta da scartare."]}
+	for prima in descrizioni:
+		var d := descrizione_forge(prima, 0, "OK")
+		if [d["titolo"], d["corpo"]] != descrizioni[prima]:
+			errori.append("descrizione di Forge divisa male: «%s» diventa %s" % [prima.c_escape(), d])
+	# Giri: a 4 con un eliminato (il 3 salta); collegati a partita iniziata, turno diviso i giocatori in vita
+	var visti := {1: 10, 2: 11, 3: 12, 4: 13, 5: 10, 6: 11, 7: 13, 8: 10, 9: 11}
+	for coppia in [[1, 1], [4, 1], [5, 2], [7, 2], [8, 3], [9, 3]]:
+		if giro_da(visti, coppia[0], 3) != coppia[1]:
+			errori.append("giro sbagliato al turno %d: %d invece di %d" % [coppia[0], giro_da(visti, coppia[0], 3), coppia[1]])
+	if giro_da({}, 11, 4) != 3 or giro_da({}, 0, 4) != 0:
+		errori.append("giro sbagliato senza il primo turno")
+	var priorita := descrizione_forge("Priorità: Giocatore\nTurno: 11 (IA 2)\nFase: Mantenimento\nPila: Vuoto", 0, "OK")
+	if String(priorita["corpo"]).contains("Turno") or String(priorita["corpo"]).contains("Pila:"):
+		errori.append("il riepilogo tecnico della priorità resta nella descrizione")
 	var polygoyf := {"Name": "Polygoyf", "Type": "Creature - Lhurgoyf", "Toughness": 1}
 	if not CartaVista.ha_forza(polygoyf) or CartaVista.ha_forza({"Name": "Sol Ring", "Type": "Artifact"}):
 		errori.append("forza e costituzione: creature e non creature divise male")
