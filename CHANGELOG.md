@@ -2,6 +2,20 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.5.0-alpha.7 — 09/12/2026
+
+**Correzioni dalla prima partita a 4 del responsabile** (Issue #40).
+
+- **La partita non si ferma più su Nascondere.** Spinerock Knoll (Nascondere 4) chiede di scegliere fra le prime quattro carte del grimorio: il client non disegnava carte che non stanno sul tavolo, quindi non c'era niente da cliccare e OK e Annulla restavano spenti. Ora le carte da scegliere fuori dal tavolo (grimorio, cimitero, esilio) compaiono in una finestra al centro, «Scegli fra queste carte (dal grimorio)»; si cliccano come sul tavolo. La freccia blu del bersaglio non si aggancia più a posti vecchi di carte che non sono disegnate.
+- **Descrizione in un riquadro.** Il testo che spiega cosa sta succedendo ha un bordo e un titolo (la carta in gioco, o «Tocca a te»). Spariti i numeri interni delle carte («Poggio Spina Rocciosa (85)»), le righe con il solo trattino e il riepilogo tecnico della priorità («Priorità… Turno… Fase… Pila…»), che diventa una frase: cosa puoi fare e quale pulsante premere.
+- **Nome e vita uniti.** Ogni avversario ha una targa con il nome e la vita accanto al ritratto; delle altre scritte resta solo «Mano N». I danni da comandante si vedono solo quando ci sono, in rosso, negli avversari, nel tuo lato e nell'1 contro 1.
+- **Giro al posto del turno di Forge.** Forge conta un turno per ogni giocatore (a 4, il turno 11 è il terzo giro): ora si legge «GIRO N», anche nell'1 contro 1.
+- **Meno carte sovrapposte.** Pedine e permanenti uguali (Cibo, Indizio, Tesoro, creature pedina con la stessa forza) stanno in un mucchio con «×N», come le terre. Chi attacca, blocca, ha segnalini o carte attaccate resta da solo.
+- **A 4 si attacca come si blocca: prima la creatura, poi l'avversario.** Clic sulla tua creatura (contorno azzurro), poi sul ritratto dell'avversario o su un suo planeswalker. Un clic su una creatura che attacca la toglie dall'attacco. Con un solo avversario possibile resta il clic singolo.
+- **Finestre «Ho visto» compatte**: grandi quanto le carte, centrate, con le carte più grandi.
+- «Mazzi semplici»: la descrizione a sinistra non copre più la colonna di destra.
+- CI: il pilota a 4 attacca con i due clic di una persona; la prova controlla che quella creatura attacchi davvero l'avversario scelto. Nuove prove: carte sceglibili sempre disegnate, testi di Forge ripuliti, conto dei giri.
+
 ## 0.5.0-alpha.6 — 09/12/2026
 
 **Correzione della Fase 6: Profetizza e Sorveglia di nuovo chiedono a te** (Issue #40).

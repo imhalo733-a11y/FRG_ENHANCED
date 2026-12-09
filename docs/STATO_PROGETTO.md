@@ -4,7 +4,7 @@ Fotografia aggiornata al 09/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.5.0-alpha.6** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
+- Versione: **0.5.0-alpha.7** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
 - **Lavoro corrente: Fase 6 — Commander a 4** (Issue #40, `docs/PIANO.md` sezione 6). Ordine approvato dal responsabile l'08/12/2026: partita a 4 nel ponte e nella CI (invisibile); un solo mockup da approvare (tavolo a 4, giocatore da attaccare, divisione dei danni della Issue #36, «Nuova partita» con il numero di avversari); codice a blocchi, a partire dalle tre richieste rimaste (Issue #36); prova del responsabile. La Fase 5 è chiusa (Issue #27): versioni da 0.4.0-alpha.1 a 0.4.0-alpha.8.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
@@ -12,6 +12,7 @@ Fotografia aggiornata al 09/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Fatto
 
+- 09/12/2026 — Versione 0.5.0-alpha.7 (Fase 6, Issue #40): correzioni dalla prima partita a 4 del responsabile, fermata al turno 41 da Spinerock Knoll (Nascondere): carte da scegliere fuori dal tavolo in una finestra, descrizione in un riquadro senza numeri interni, targa nome e vita, «Giro N», mucchi di pedine uguali, attacco a 4 «prima la creatura, poi l'avversario», finestre «Ho visto» compatte. Manca una partita a 4 completa del responsabile.
 - 09/12/2026 — Versione 0.5.0-alpha.6 (Fase 6, Issue #40): Profetizza e Sorveglia chiedono di nuovo al giocatore (il ponte spegne la finestra a trascinamento di Forge, che non gestiva).
 - 09/12/2026 — Versione 0.5.0-alpha.5 (Fase 6, Issue #40): la schermata «Nuova partita» sceglie da 1 a 3 avversari, ognuno a caso o scelto; la partita a 4 parte da lì anche nella CI. Fase 6 completa nel codice: manca la prova del responsabile sul PC.
 - 09/12/2026 — Versione 0.5.0-alpha.4 (Fase 6, Issue #40): a 4 scegli chi attaccare toccando il ritratto (anello azzurro spesso su chi attacchi adesso) e blocchi solo chi attacca te. Manca «Nuova partita» con il numero di avversari.

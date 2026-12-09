@@ -341,9 +341,12 @@ func _costruisci_semplici() -> void:
 	_corpo.add_child(t)
 	var d := _testo("Partita di prova della Fase 4: %s contro %s. Solo terre e creature senza abilità, 20 punti vita. Serve a provare il tavolo in pochi minuti." % [
 			_semplici.get("tu", "Rosso semplice"), _semplici.get("ia", "Bianco semplice")], 15, TESTO_CHIARO)
+	# L'a capo va deciso prima della misura, altrimenti la scritta resta lunga una riga e copre la colonna
+	# di destra (prova del 09/12/2026)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.custom_minimum_size = Vector2(640, 0)
 	d.position = Vector2(80, 214)
 	d.size = Vector2(640, 90)
-	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_corpo.add_child(d)
 
 
