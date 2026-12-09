@@ -95,6 +95,7 @@ var _cerca_attiva := false
 var _forma_vista := ""
 ## Mano iniziale (Fase 5): carte grandi al centro prima del primo turno; contatori per la prova
 const MANO_GRANDE := Vector2(120, 168)
+const CARTE_DA_VEDERE_IN_FILA := 6  # carte rivelate: fino a 6 in una fila, nella finestra compatta
 var _mano_iniziale_disegnata := 0
 var _scelte_richiesta: Array = []
 var _danni: Array = []
@@ -174,6 +175,8 @@ var _voli_attivi: Dictionary = {}
 var _volo_fino: Dictionary = {}
 ## Blocco in due clic (tua creatura, poi attaccante): la creatura scelta, -1 se nessuna
 var _bloccante_scelto := -1
+var _attaccante_scelto := -1  # a più giocatori: la creatura cliccata che aspetta l'avversario da attaccare
+var _due_clic_riusciti: Dictionary = {}  # prova: creature del pilota arrivate in attacco con i due clic
 var illustrazioni: Illustrazioni
 var _suoni: Suoni
 var _pulsante_suoni: Button
@@ -519,6 +522,9 @@ func _tavolo_a_piu(giocatori: Array, io: int, transito: Array, iniziale: bool) -
 	_pila(transito)
 	if not _in_dichiarazione_blocchi():
 		_bloccante_scelto = -1
+	if not _attacco_in_due_clic() or not stato.in_selezione("agibili", _attaccante_scelto) \
+			or stato.carta(_attaccante_scelto).get("Attacking") == true:
+		_attaccante_scelto = -1
 	var posti: Array = []
 	_calcola_attaccate(giocatori)
 	for k in mini(altri.size(), settori.size()):
@@ -2326,7 +2332,7 @@ func _input(evento: InputEvent) -> void:
 func _segni(vista: Control, id: int, misura: Vector2) -> void:
 	var c := stato.carta(id)
 	var colore := Color.TRANSPARENT
-	if id == _bloccante_scelto:
+	if id == _bloccante_scelto or id == _attaccante_scelto:
 		colore = AZZURRO
 	elif stato.in_selezione("scelte", id):
 		colore = VERDE_SCELTA
@@ -2391,6 +2397,25 @@ func _comando(dati: Dictionary) -> void:
 func _clic_carta(id: int) -> void:
 	if not stato.richiesta.is_empty():
 		return
+	# A più giocatori si attacca come si blocca (prova del 09/12/2026): prima la creatura, poi l'avversario
+	if _attacco_in_due_clic():
+		var mia := id in stato.zona(stato.io(), "Battlefield") and not CartaVista.e_terra(stato.stato_carta(id))
+		if mia and stato.carta(id).get("Attacking") == true:
+			for comando in _comandi_ritiro(id):
+				_comando(comando)
+			_attaccante_scelto = -1
+			_da_ridisegnare = true
+			return
+		if mia and stato.in_selezione("agibili", id):
+			_attaccante_scelto = -1 if _attaccante_scelto == id else id
+			_da_ridisegnare = true
+			return
+		if _attaccante_scelto >= 0 and _difensori_possibili().any(func(d): return d["rif"] == "carta" and int(d["id"]) == id):
+			_comando({"azione": "carta", "id": id})
+			_comando({"azione": "carta", "id": _attaccante_scelto})
+			_attaccante_scelto = -1
+			_da_ridisegnare = true
+			return
 	# Blocchi con più attaccanti: clic sulla tua creatura, poi sull'attaccante che deve bloccare
 	if _in_dichiarazione_blocchi() and _attaccanti().size() > 1:
 		if id in _attaccanti() and _bloccante_scelto >= 0:
@@ -2549,8 +2574,45 @@ func _verifica_illustrazioni() -> Array:
 
 
 func _clic_giocatore(id: int) -> void:
-	if stato.richiesta.is_empty():
-		_comando({"azione": "giocatore", "id": id})
+	if not stato.richiesta.is_empty():
+		return
+	_comando({"azione": "giocatore", "id": id})
+	# Con una creatura in attesa: l'avversario appena scelto diventa il difensore, poi la creatura attacca lui
+	if _attaccante_scelto >= 0 and _attacco_in_due_clic():
+		_comando({"azione": "carta", "id": _attaccante_scelto})
+		_attaccante_scelto = -1
+		_da_ridisegnare = true
+
+
+## Chi puoi attaccare: gli avversari ancora in gioco e i loro planeswalker e battaglie.
+func _difensori_possibili() -> Array:
+	var r: Array = []
+	for g in stato.giocatori():
+		if g == stato.io() or stato.eliminato(g):
+			continue
+		r.append({"rif": "giocatore", "id": g})
+		for c in stato.zona(g, "Battlefield"):
+			var tipo := _parola(stato.stato_carta(c).get("Type"))
+			if tipo.contains("Planeswalker") or tipo.contains("Battle"):
+				r.append({"rif": "carta", "id": int(c)})
+	return r
+
+
+## A più giocatori, con più di un possibile difensore, l'attacco si dichiara in due clic.
+func _attacco_in_due_clic() -> bool:
+	return _a_piu and _in_dichiarazione_attacchi() and _difensori_possibili().size() > 1
+
+
+## Per togliere una creatura dall'attacco Forge vuole come difensore corrente quello che sta attaccando,
+## poi il clic sulla creatura.
+func _comandi_ritiro(creatura: int) -> Array:
+	for gruppo in _combattimento():
+		if creatura in _ids(gruppo.get("attaccanti")):
+			var d: Variant = gruppo.get("difensore")
+			if d is Dictionary:
+				var rif := "giocatore" if String(d.get("rif", "")) == "giocatore" else "carta"
+				return [{"azione": rif, "id": int(d.get("id", -1))}, {"azione": "carta", "id": creatura}]
+	return [{"azione": "carta", "id": creatura}]
 
 
 func _premi(quale: String) -> void:
@@ -2577,6 +2639,14 @@ func _pannello_azioni() -> void:
 		titolo = "Blocco"
 		testo = "Ora clicca l'attaccante che vuoi bloccare con %s. Clicca di nuovo la tua creatura per annullare." % \
 				_parola(stato.stato_carta(_bloccante_scelto).get("Name"), "la creatura scelta")
+	elif _attaccante_scelto >= 0:
+		titolo = "Attacco"
+		testo = "Ora clicca l'avversario (o il suo planeswalker) da attaccare con %s. Clicca di nuovo la creatura per annullare." % \
+				_parola(stato.stato_carta(_attaccante_scelto).get("Name"), "la creatura scelta")
+	elif _attacco_in_due_clic() and stato.richiesta.is_empty():
+		titolo = "Attacco"
+		testo = "Clicca una tua creatura, poi l'avversario da attaccare. Clicca una creatura che attacca per toglierla. Quando hai finito premi «%s»." % \
+				_parola(stato.pulsanti.get("ok", {}).get("testo"), "OK")
 	elif stato.tocca_a_me() or not stato.richiesta.is_empty():
 		var d := descrizione_forge(_parola(stato.prompt.get("testo")), stato.pila().size(),
 				_parola(stato.pulsanti.get("ok", {}).get("testo"), "OK"))
@@ -2722,6 +2792,12 @@ func _finestra_richiesta() -> void:
 	var bassa := grande and String(r.get("tipo")) == "richiesta" and _forma_richiesta(r) in ["numero", "domanda", "scrivi"]
 	riquadro.position = Vector2(340, 270) if bassa else (Vector2(340, 160) if grande else Vector2(440, 210))
 	riquadro.size = Vector2(760, 360) if bassa else (Vector2(760, 580) if grande else Vector2(560, 440))
+	# Carte solo da vedere («Ho visto»): finestra grande quanto il contenuto, con le carte più grandi
+	# (prova del 09/12/2026: finestra enorme e vuota con le carte piccole in un angolo)
+	if grande and String(r.get("tipo")) == "richiesta" and _forma_richiesta(r) == "rivela" \
+			and r.get("opzioni", []).size() <= CARTE_DA_VEDERE_IN_FILA:
+		riquadro.size = _misura_rivela(r)
+		riquadro.position = (Vector2(LARGHEZZA, 900) - riquadro.size) / 2.0
 	_livello.add_child(riquadro)
 
 	var colonna := VBoxContainer.new()
@@ -2744,6 +2820,19 @@ func _finestra_richiesta() -> void:
 			_contenuto_dividi(r, colonna)
 		_:
 			_contenuto_scelta(r, colonna)
+
+
+## La misura della finestra compatta delle carte da vedere: le carte in una fila, il testo sopra, «Ho visto» sotto.
+func _misura_rivela(r: Dictionary) -> Vector2:
+	var n := maxi(1, r.get("opzioni", []).size())
+	var largo := maxf(n * (MANO_GRANDE.x + 20.0) - 10.0, 420.0)
+	var testo := testo_forge(_parola(r.get("testo")))
+	var alto := 36.0 + 8.0 + (MANO_GRANDE.y + 10.0) + 8.0 + 44.0
+	if testo != "":
+		alto += ThemeDB.fallback_font.get_multiline_string_size(testo, HORIZONTAL_ALIGNMENT_LEFT, largo, 16).y + 14.0
+	if _parola(r.get("titolo")) != "" or r.get("carta") != null:
+		alto += 26.0
+	return Vector2(largo + 48.0, alto)
 
 
 ## Una richiesta di Forge nella finestra al centro (mockup «Finestre di scelta», 08/12/2026).
@@ -3066,26 +3155,29 @@ func _contenuto_carte(r: Dictionary, colonna: VBoxContainer, solo_vedere: bool) 
 			cerca.caret_column = cerca.text.length()
 		cerca.focus_entered.connect(func() -> void: _cerca_attiva = true)
 		cerca.focus_exited.connect(func() -> void: _cerca_attiva = false)
+	var in_fila := solo_vedere and opzioni.size() <= CARTE_DA_VEDERE_IN_FILA
 	var scorri := ScrollContainer.new()
-	scorri.custom_minimum_size = Vector2(colonna.size.x, 318)
+	scorri.custom_minimum_size = Vector2(colonna.size.x, MANO_GRANDE.y + 10.0 if in_fila else 318.0)
 	scorri.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	colonna.add_child(scorri)
 	_griglia_richiesta = GridContainer.new()
-	_griglia_richiesta.columns = 6
+	_griglia_richiesta.columns = maxi(1, opzioni.size()) if in_fila else 6
 	_griglia_richiesta.add_theme_constant_override("h_separation", 10)
 	_griglia_richiesta.add_theme_constant_override("v_separation", 10)
 	scorri.add_child(_griglia_richiesta)
 	for i in opzioni.size():
-		_griglia_richiesta.add_child(_cella_carta(opzioni[i], i, i in _scelte_richiesta, not solo_vedere, massimo))
+		_griglia_richiesta.add_child(_cella_carta(opzioni[i], i, i in _scelte_richiesta, not solo_vedere, massimo,
+				MANO_GRANDE if in_fila else CartaVista.GRANDE))
 	_filtra_carte()
 	if opzioni.size() > 12:
 		colonna.add_child(_testo("%d carte: scorri per vederle tutte." % opzioni.size(), 12, TESTO_SPENTO))
 
 
 ## Una carta della finestra: con l'illustrazione, contorno verde e ✓ se scelta, ingrandita al passaggio del mouse.
-func _cella_carta(opzione: Dictionary, i: int, scelta: bool, cliccabile: bool, massimo: int = 1) -> Control:
+func _cella_carta(opzione: Dictionary, i: int, scelta: bool, cliccabile: bool, massimo: int = 1,
+		misura := CartaVista.GRANDE) -> Control:
 	var cella := Control.new()
-	cella.custom_minimum_size = Vector2(106, 144)
+	cella.custom_minimum_size = misura + Vector2(10, 10)
 	cella.set_meta("indice", i)
 	var rif: Dictionary = opzione.get("rif", {})
 	var id := int(rif.get("id", -1))
@@ -3095,7 +3187,7 @@ func _cella_carta(opzione: Dictionary, i: int, scelta: bool, cliccabile: bool, m
 		cella.set_meta("nome", _parola(stato.giocatore(id).get("Name")))
 	else:
 		var s := stato.stato_carta(id)
-		vista = CartaVista.dorso(CartaVista.GRANDE) if s.is_empty() else CartaVista.fronte(s, false, CartaVista.GRANDE)
+		vista = CartaVista.dorso(misura) if s.is_empty() else CartaVista.fronte(s, false, misura)
 		cella.set_meta("nome", _parola(s.get("Name"), _parola(opzione.get("testo"))))
 		if not s.is_empty():
 			cella.mouse_entered.connect(_mostra_dettaglio.bind(id))
@@ -3700,6 +3792,10 @@ func _guida_pilota(delta: float) -> void:
 			_comando({"azione": "giocatore", "id": int(azione["id"])})
 		"attaccaConTutti":
 			_comando({"azione": "attaccaConTutti"})
+		"attaccoInDueClic":
+			# Gli stessi due clic di una persona: la creatura, poi il ritratto dell'avversario
+			_clic_carta(int(azione["carta"]))
+			_clic_giocatore(int(azione["giocatore"]))
 		"risposta":
 			_rispondi(azione["scelte"])
 		"danno":
@@ -3742,6 +3838,9 @@ func _osserva() -> void:
 		if not att.is_empty() and _numero(stato.carta(att[0]).get("Controller"), -1) == io and d is Dictionary \
 				and String(d.get("rif", "")) == "giocatore":
 			_difensori_miei[int(d.get("id", -1))] = true
+			for a in att:
+				if int(_pilota.due_clic.get(a, -2)) == int(d.get("id", -1)):
+					_due_clic_riusciti[a] = true
 
 
 # ---------------------------------------------------------------- dettaglio al passaggio del mouse
@@ -4163,6 +4262,8 @@ func _verifica_attacchi_a_piu() -> Array:
 	var chiesti: Dictionary = _pilota.difensori_chiesti
 	if _pilota.conteggi["attacchi"] > 0 and _anelli_di_attacco == 0:
 		errori.append("dichiarando gli attacchi non si è mai visto l'anello su chi stai attaccando")
+	if not _pilota.due_clic.is_empty() and _due_clic_riusciti.is_empty():
+		errori.append("attacco in due clic (creatura, poi avversario) mai riuscito: provate %s" % str(_pilota.due_clic))
 	if chiesti.is_empty():
 		return errori
 	var accettati := false
