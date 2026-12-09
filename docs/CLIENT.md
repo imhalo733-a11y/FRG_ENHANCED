@@ -108,6 +108,7 @@ Con più di un avversario `tavolo.gd` cambia disposizione (funzione `_tavolo_a_p
 - **Centro**: «TURNO N» con l'ordine dei turni a pillole (chi è di turno in oro, chi ha perso spento), la fase «di» chi gioca, la pila (tre righe), e sotto lo spazio dove avanzano le creature avversarie che attaccano, con la freccia verso il loro bersaglio.
 - **Il tuo lato**: a sinistra nome, danni da comandante subiti da ciascun avversario, ritratto con la vita, zona di comando, grimorio, cimitero, esilio; al centro le tue creature grandi, sotto terre e artefatti piccoli, poi la mano.
 - La richiesta di Forge, i pulsanti e la riserva di mana stanno a destra, sotto il riquadro dell'avversario di destra.
+- **Attacchi** (0.5.0-alpha.4): mentre dichiari gli attaccanti, l'avversario che stai attaccando ha l'anello azzurro spesso (è quello che Forge mette nelle «scelte» della selezione), gli altri l'anello sottile; un clic sul ritratto manda `giocatore` e Forge cambia avversario. **Blocchi**: contano solo i gruppi del combattimento il cui `difensore` sei tu o un tuo planeswalker (`_contro_di_me`); gli altri attaccanti hanno il velo.
 
 La prova `--prova-giocatori=4` controlla che la partita abbia davvero quattro giocatori, oltre ai controlli di sempre.
 
@@ -159,7 +160,7 @@ Per aggiornare il progetto senza giocare: nella cartella, `git pull` e poi `git 
 
 ## Limiti noti
 
-- Il tavolo a 4 è disegnato (0.5.0-alpha.3), ma la schermata «Nuova partita» apre ancora solo l'1 contro 1: a 4 si gioca avviando il ponte con `--avversari 3`. Mancano la scelta dell'avversario da attaccare e il blocco solo di chi attacca te (prossimo blocco). Nella schermata «Nuova partita» solo i mazzi Commander precostruiti di Forge e i due mazzi semplici: i tuoi mazzi `.dck` si usano dal ponte con `--mazzo-umano`. Una partita per avvio: per giocarne un'altra si richiude e si riapre `GIOCA.bat` (il menu vero è della Fase 7).
+- Il tavolo a 4 è disegnato (0.5.0-alpha.3), ma la schermata «Nuova partita» apre ancora solo l'1 contro 1: a 4 si gioca avviando il ponte con `--avversari 3`. La scelta dell'avversario da attaccare e il blocco di chi attacca te ci sono dalla 0.5.0-alpha.4. Nella schermata «Nuova partita» solo i mazzi Commander precostruiti di Forge e i due mazzi semplici: i tuoi mazzi `.dck` si usano dal ponte con `--mazzo-umano`. Una partita per avvio: per giocarne un'altra si richiude e si riapre `GIOCA.bat` (il menu vero è della Fase 7).
 - Aspetto funzionale: pulsanti, segni e riquadri stanno dove dice il mockup. Le illustrazioni delle carte e i suoni base arrivano prima della Fase 5 (piano grafico approvato il 07/12/2026); la rifinitura alla Fase 7.
 - Dalla 0.5.0-alpha.2 (Issue #36) anche le ultime tre scelte di Forge hanno la loro finestra: dividere una quantità tra più bersagli, scegliere alcune carte di un elenco in ordine («Profetizza 2», stremare gli attaccanti), numeri oltre 9 e numeri da scrivere.
 - I movimenti non si vedono nella CI: li controlla il conteggio dei movimenti partiti e le foto.

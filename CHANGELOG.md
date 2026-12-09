@@ -2,9 +2,20 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.5.0-alpha.4 — 09/12/2026
+
+**Fase 6: attacchi a più giocatori** (Issue #40, quarto blocco; mockup «Commander a 4: attaccare un giocatore» approvato dal responsabile).
+
+- **Scegli chi attacchi.** Mentre dichiari gli attacchi, l'avversario che stai attaccando adesso ha l'anello azzurro spesso; gli altri, che puoi scegliere, l'anello sottile. Tocchi il ritratto di un altro avversario (o un suo planeswalker) e le creature che tocchi dopo attaccano lui. All'inizio è il primo avversario, come in Forge. Alpha Strike (pulsante di Forge) attacca con tutto l'avversario scelto.
+- Ogni attaccante ha la sua freccia verso il giocatore che attacca, anche durante i blocchi.
+- **Blocchi.** Puoi bloccare solo chi attacca te o un tuo planeswalker: gli altri attaccanti hanno il velo e il clic «tua creatura → attaccante» vale solo per quelli che puoi bloccare.
+- L'1 contro 1 resta com'era.
+- Pilota della CI: a più giocatori, prima di attaccare tocca il ritratto di un avversario diverso da quello proposto, a rotazione.
+- CI: la partita a 4 controlla che Forge accetti l'avversario scelto, che il combattimento mostri l'attacco verso di lui e che l'anello si veda; nuova foto «attacco-scelta-avversario».
+
 ## 0.5.0-alpha.3 — 09/12/2026
 
-**Fase 6: il tavolo a 4** (Issue #40, terzo blocco; mockup «Tavolo a 4» approvato dal responsabile).
+**Fase 6: il tavolo a 4** (Issue #40, terzo blocco; mockup «Commander a 4: tavolo e chi attacca chi» approvato dal responsabile).
 
 - Con più di un avversario il client disegna il tavolo del mockup: un riquadro per avversario (a sinistra, di fronte, a destra, nell'ordine in cui giocano dopo di te), con ritratto, vita, nome, carte in mano, grimorio, cimitero, esilio, danni da comandante subiti da ciascuno, zona di comando e le sue carte in campo in piccolo (64×90). Il riquadro di chi è di turno ha il bordo oro.
 - Al centro: «TURNO N» con l'ordine dei turni (chi è di turno in oro) e la fase con il nome di chi gioca. La pila sta accanto, al massimo tre righe visibili.
