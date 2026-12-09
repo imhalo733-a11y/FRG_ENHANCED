@@ -2,6 +2,15 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.6.0-alpha.5 — 09/12/2026
+
+**Fase 7: pile di carte e simboli di mana a icone** (Issue #26; mockup «Pile e mana» approvato dal responsabile il 09/12/2026, con le icone nostre).
+
+- Grimorio, cimitero ed esilio non sono più due numeri: il grimorio è un mazzetto di dorsi, cimitero ed esilio mostrano in cima l'ultima carta arrivata, scoperta (l'esilio un po' trasparente). Il numero grande sta in alto a destra della pila: dorato, grigio per l'esilio. Nel tavolo 1 contro 1 per tutti e due i giocatori, nel tavolo a 4 per il tuo lato (gli avversari restano con i numeri, il riquadro è piccolo).
+- Clic su cimitero o esilio: si apre la fila delle carte, dalla più recente (fino a 16, poi «… altre N»); il mouse su una carta la ingrandisce; un clic fuori la chiude.
+- I costi sono icone nostre: sole (bianco), goccia (blu), luna (nero), fiamma (rosso), foglia (verde), rombo (incolore); numeri e X in un tondo grigio; ibridi a metà e metà; phyrexiani con un trattino. Sulle carte, nella carta ingrandita, nella riserva di mana e nell'editor dei mazzi. Nessun simbolo delle carte vere (PIANO §8).
+- CI: con due carte nel tuo cimitero il client apre la fila e controlla che le carte ci siano (foto `cimitero-fila.png`).
+
 ## 0.6.0-alpha.4 — 09/12/2026
 
 **Fase 7: «I miei mazzi» e l'editor dei mazzi** (Issue #22; mockup «I miei mazzi» ed «Editor» approvati dal responsabile il 09/12/2026).
