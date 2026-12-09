@@ -8,6 +8,8 @@
 ##   anche il comandante dalla zona di comando (Commander);
 ## - paga il mana con il pulsante principale (pagamento automatico di Forge);
 ## - attacca con tutto un turno sì e uno no, così nel turno dell'IA ha creature per bloccare;
+##   a più giocatori attacca ogni volta, e prima sceglie un avversario diverso da quello proposto
+##   da Forge, a rotazione, toccandone il ritratto;
 ## - nel turno dell'IA blocca con la prima creatura che Forge propone; se Forge non accetta il blocco
 ##   (l'attaccante ha volare, minaccia...) prova con le altre, al massimo tre;
 ## - alle richieste risponde con la scelta predefinita.
@@ -20,6 +22,11 @@ var _blocco_nel_turno := -1
 var _provate_in_blocco: Array = []
 var _blocco_contato := false
 var _turni_di_attacco := 0
+var _cambio_nel_turno := -1
+## A più giocatori: gli avversari che il pilota ha chiesto di attaccare, e quelli davvero scelti
+## in Forge quando ha attaccato (per i controlli di fine partita del tavolo).
+var difensori_chiesti: Dictionary = {}
+var difensori_attaccati: Dictionary = {}
 var _provate: Dictionary = {}
 
 ## Quante volte ha fatto ciascuna cosa, per i controlli di fine partita.
@@ -63,6 +70,17 @@ func decidi(stato: StatoPartita) -> Dictionary:
 	# A più giocatori attacca ogni volta: i tuoi turni sono un quarto e le creature arrivano tardi,
 	# e la prova deve vedere almeno un attacco (il turno senza attacco lo copre già l'1 contro 1).
 	if mio_turno and fase == "COMBAT_DECLARE_ATTACKERS" and _attacco_nel_turno != turno and _input_di_attacco(stato):
+		var a_piu := stato.giocatori().size() > 2
+		if a_piu and _cambio_nel_turno != turno:
+			_cambio_nel_turno = turno
+			var bersaglio := _altro_difensore(stato)
+			if bersaglio >= 0:
+				difensori_chiesti[bersaglio] = true
+				return {"azione": "giocatore", "id": bersaglio}
+		if a_piu:
+			for g in stato.giocatori():
+				if stato.giocatore_in_selezione("scelte", int(g)):
+					difensori_attaccati[int(g)] = true
 		_attacco_nel_turno = turno
 		_turni_di_attacco += 1
 		if _turni_di_attacco % 2 == 0 or stato.giocatori().size() > 2:
@@ -116,6 +134,17 @@ func _input_di_attacco(stato: StatoPartita) -> bool:
 		if carta.get("Zone") == "Battlefield" and int(carta.get("Controller", -1)) == stato.io():
 			return true
 	return false
+
+
+## Un avversario ancora in gioco diverso da quello che Forge propone adesso, a rotazione; -1 se non c'è.
+func _altro_difensore(stato: StatoPartita) -> int:
+	var altri: Array = []
+	for g in stato.giocatori():
+		if int(g) != stato.io() and not stato.eliminato(int(g)) and not stato.giocatore_in_selezione("scelte", int(g)):
+			altri.append(int(g))
+	if altri.is_empty():
+		return -1
+	return altri[_turni_di_attacco % altri.size()]
 
 
 ## Una delle creature provate in blocco è fra i bloccanti (previsti o dichiarati) del combattimento.

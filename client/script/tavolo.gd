@@ -160,6 +160,8 @@ const ARENA := Rect2(440, 386, 330, 94)
 const LARGO_COMANDO_SETTORE := 128.0
 var _a_piu := false
 var _giocatori_attesi := 2
+var _difensori_miei: Dictionary = {}  # prova a più giocatori: giocatori attaccati dalle tue creature
+var _anelli_di_attacco := 0  # prova: quante volte si è disegnato l'anello spesso su chi stai attaccando
 var _x_pila := X_PILA
 var _y_pila := Y_PILA
 var _righe_pila_max := RIGHE_PILA
@@ -831,6 +833,19 @@ func _stile_ritratto(id: int, sono_io: bool, raggio: int) -> StyleBoxFlat:
 			# Giocatore che puoi scegliere: brilla come le carte valide
 			s.shadow_color = Color(AZZURRO, 0.6)
 			s.shadow_size = 14
+	elif _a_piu and _in_dichiarazione_attacchi() and not sono_io and not stato.eliminato(id):
+		# Tavolo a più giocatori, mentre dichiari gli attacchi: l'anello azzurro spesso dice chi stai
+		# attaccando adesso (all'inizio il primo avversario, come in Forge), quello sottile chi puoi scegliere
+		s.border_color = AZZURRO
+		if stato.giocatore_in_selezione("scelte", id):
+			_anelli_di_attacco += 1
+			s.set_border_width_all(5)
+			s.shadow_color = Color(AZZURRO, 0.55)
+			s.shadow_size = 12
+		else:
+			s.set_border_width_all(2)
+		s.set_corner_radius_all(raggio)
+		return s
 	elif stato.giocatore_in_selezione("scelte", id):
 		s.border_color = VERDE_SCELTA
 	s.set_border_width_all(3)
@@ -1689,6 +1704,10 @@ func _mano_iniziale(io: int) -> void:
 ## Fase 5, bersagli: durante una scelta sul tavolo le carte in campo che non puoi scegliere
 ## hanno la cornice velata (le terre no, come nel mockup). Le scelte valide brillano in azzurro.
 func _spenta(id: int, s: Dictionary) -> bool:
+	# A più giocatori, mentre blocchi: gli attaccanti che vanno verso un altro giocatore non si possono bloccare
+	if _a_piu and stato.carta(id).get("Attacking") == true and _in_dichiarazione_blocchi() \
+			and _numero(stato.carta(id).get("Controller"), -1) != stato.io() and not (id in _attaccanti()):
+		return true
 	if not stato.scelta_sul_tavolo() or CartaVista.e_terra(s):
 		return false
 	if _parola(stato.carta(id).get("Zone")) != "Battlefield":
@@ -2234,17 +2253,38 @@ func _clic_carta(id: int) -> void:
 func _in_dichiarazione_blocchi() -> bool:
 	if _parola(stato.partita().get("Phase")) != "COMBAT_DECLARE_BLOCKERS" or not stato.tocca_a_me():
 		return false
-	for gruppo in _combattimento():
-		var d: Variant = gruppo.get("difensore")
-		if d is Dictionary and String(d.get("rif", "")) == "giocatore" and int(d.get("id", -1)) == stato.io():
+	return not _attaccanti().is_empty()
+
+
+## Stai dichiarando gli attacchi: è il tuo turno, la sottofase giusta, e Forge ti indica creature in campo.
+func _in_dichiarazione_attacchi() -> bool:
+	if stato.miei.is_empty() or _parola(stato.partita().get("Phase")) != "COMBAT_DECLARE_ATTACKERS" \
+			or _numero(stato.partita().get("PlayerTurn"), -1) != stato.io() or not stato.tocca_a_me():
+		return false
+	for c in stato.selezione.get("agibili", []):
+		var carta := stato.carta(int(c))
+		if carta.get("Zone") == "Battlefield" and _numero(carta.get("Controller"), -1) == stato.io():
 			return true
 	return false
 
 
+## Il gruppo attacca te o un tuo planeswalker (a più giocatori puoi bloccare solo questi).
+func _contro_di_me(gruppo: Dictionary) -> bool:
+	var d: Variant = gruppo.get("difensore")
+	if not d is Dictionary:
+		return false
+	var id := int(d.get("id", -1))
+	if String(d.get("rif", "")) == "giocatore":
+		return id == stato.io()
+	return _numero(stato.carta(id).get("Controller"), -1) == stato.io()
+
+
+## Gli attaccanti che puoi bloccare: quelli che attaccano te o un tuo planeswalker.
 func _attaccanti() -> Array:
 	var r: Array = []
 	for gruppo in _combattimento():
-		r.append_array(_ids(gruppo.get("attaccanti")))
+		if _contro_di_me(gruppo):
+			r.append_array(_ids(gruppo.get("attaccanti")))
 	return r
 
 
@@ -3442,6 +3482,12 @@ func _guida_pilota(delta: float) -> void:
 		attesa = 1.2
 		if _quiete > 0.6:
 			_foto_una("scelta-sul-tavolo.png")
+	# ...e, a più giocatori, la dichiarazione degli attacchi dopo che il pilota ha scelto chi attaccare
+	if _cartella_foto != "" and _a_piu and not _foto_animazioni.has("attacco-scelta-avversario.png") \
+			and _in_dichiarazione_attacchi() and _scelto_dal_pilota():
+		attesa = 1.2
+		if _quiete > 0.6:
+			_foto_una("attacco-scelta-avversario.png")
 	if _quiete < attesa or _versione_agita == stato.versione_richieste:
 		return
 	_versione_agita = stato.versione_richieste
@@ -3492,6 +3538,13 @@ func _osserva() -> void:
 			_visto["attacco_mio"] = true
 		if carta.get("Blocking") == true:
 			_visto["blocco_mio"] = true
+	# A più giocatori: chi attaccano le tue creature, secondo il combattimento che arriva dal ponte
+	for gruppo in _combattimento():
+		var att := _ids(gruppo.get("attaccanti"))
+		var d: Variant = gruppo.get("difensore")
+		if not att.is_empty() and _numero(stato.carta(att[0]).get("Controller"), -1) == io and d is Dictionary \
+				and String(d.get("rif", "")) == "giocatore":
+			_difensori_miei[int(d.get("id", -1))] = true
 
 
 # ---------------------------------------------------------------- dettaglio al passaggio del mouse
@@ -3899,12 +3952,43 @@ func _scatta(nome: String) -> void:
 	print("Foto salvata: " + percorso)
 
 
+func _scelto_dal_pilota() -> bool:
+	for g in _pilota.difensori_chiesti:
+		if stato.giocatore_in_selezione("scelte", int(g)):
+			return true
+	return false
+
+
+## Tavolo a più giocatori: il pilota ha scelto chi attaccare toccando un ritratto; Forge deve averlo
+## accettato, il combattimento deve mostrare l'attacco verso quel giocatore e gli anelli devono essersi visti.
+func _verifica_attacchi_a_piu() -> Array:
+	var errori: Array = []
+	var chiesti: Dictionary = _pilota.difensori_chiesti
+	if _pilota.conteggi["attacchi"] > 0 and _anelli_di_attacco == 0:
+		errori.append("dichiarando gli attacchi non si è mai visto l'anello su chi stai attaccando")
+	if chiesti.is_empty():
+		return errori
+	var accettati := false
+	var visti := false
+	for g in chiesti:
+		accettati = accettati or _pilota.difensori_attaccati.has(g)
+		visti = visti or _difensori_miei.has(g)
+	if not accettati:
+		errori.append("Forge non ha mai accettato l'avversario scelto toccando il ritratto (chiesti %s)" % str(chiesti.keys()))
+	elif not visti:
+		errori.append("nessun attacco verso l'avversario scelto nel combattimento (chiesti %s, visti %s)" % [
+				str(chiesti.keys()), str(_difensori_miei.keys())])
+	return errori
+
+
 ## Controlli di fine partita per la CI: stato coerente, nessuna carta nascosta con il nome, disegno riuscito.
 func _concludi_prova() -> void:
 	var errori: Array = []
 	var giocatori := stato.giocatori()
 	if giocatori.size() != _giocatori_attesi:
 		errori.append("giocatori attesi %d, trovati %d" % [_giocatori_attesi, giocatori.size()])
+	if _giocatori_attesi > 2:
+		errori.append_array(_verifica_attacchi_a_piu())
 	if not stato.fine.get("finita", false):
 		errori.append("il ponte dice che la partita non è finita")
 	if stato.buchi_nella_numerazione != 0:
