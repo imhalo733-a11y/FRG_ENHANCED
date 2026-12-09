@@ -4,7 +4,7 @@ Fotografia aggiornata al 09/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.6.0-alpha.2** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
+- Versione: **0.6.0-alpha.3** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
 - **Fase 7 avviata in anticipo (09/12/2026, scelta del responsabile):** mentre si aspetta la sua prova della Fase 6, si lavora alle parti della Fase 7 che non toccano il tavolo (menu iniziale ed editor dei mazzi, Issue #21 e #22). Le correzioni che usciranno dalla prova della Fase 6 hanno la precedenza.
 - **Lavoro corrente: Fase 6 — Commander a 4** (Issue #40, `docs/PIANO.md` sezione 6). Ordine approvato dal responsabile l'08/12/2026: partita a 4 nel ponte e nella CI (invisibile); un solo mockup da approvare (tavolo a 4, giocatore da attaccare, divisione dei danni della Issue #36, «Nuova partita» con il numero di avversari); codice a blocchi, a partire dalle tre richieste rimaste (Issue #36); prova del responsabile. La Fase 5 è chiusa (Issue #27): versioni da 0.4.0-alpha.1 a 0.4.0-alpha.8.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
@@ -13,6 +13,7 @@ Fotografia aggiornata al 09/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Fatto
 
+- 09/12/2026 — Versione 0.6.0-alpha.3 (Fase 7, Issue #21): menu iniziale del mockup approvato, «Gioca di nuovo», «Abbandona» e «Torna al menu»; in «Nuova partita» anche i tuoi mazzi.
 - 09/12/2026 — Versione 0.6.0-alpha.2 (Fase 7, Issue #21): con «Nuova partita» il ponte gioca più partite con un solo avvio; `abbandona` non resta più bloccato dietro una richiesta. Sul PC non cambia niente finché non arriva il menu.
 - 09/12/2026 — Versione 0.6.0-alpha.1 (Fase 7, Issue #22, primo blocco): il ponte elenca, apre, cerca, controlla e salva i mazzi Commander con la logica e la cartella dell'editor di Forge. Nessuna schermata nuova: aspettano il mockup.
 - 09/12/2026 — Versione 0.5.0-alpha.5 (Fase 6, Issue #40): la schermata «Nuova partita» sceglie da 1 a 3 avversari, ognuno a caso o scelto; la partita a 4 parte da lì anche nella CI. Fase 6 completa nel codice: manca la prova del responsabile sul PC.

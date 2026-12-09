@@ -74,6 +74,13 @@ const PASSO_ATTACCATA := 22.0
 const STACCO_FILA := 24.0
 ## Schermata «Nuova partita» (Fase 5, Issue #21 parte 1): c'è finché la partita non parte
 var _nuova_partita: NuovaPartita = null
+## Fase 7, menu iniziale (Issue #21 parte 2): c'è prima di «Nuova partita»; _dati_mazzi è l'ultimo elenco del ponte
+var _menu: Menu = null
+var _dati_mazzi := {}
+var _menu_provato := false
+## Dopo «Abbandona»: a fine partita si torna subito al menu
+var _torna_al_menu := false
+var _pulsante_abbandona: Button
 var _prova_mazzi := ""
 var _menu_visto := false
 var _errori_menu: Array = []
@@ -311,6 +318,18 @@ func _ready() -> void:
 	add_child(_pulsante_priorita)
 	_aggiorna_pulsante_priorita()
 
+	# Fase 7: abbandonare la partita e tornare al menu, accanto ai Suoni (si vede solo quando giochi tu)
+	_pulsante_abbandona = Button.new()
+	_pulsante_abbandona.text = "Abbandona"
+	_pulsante_abbandona.position = Vector2(372, 14)
+	_pulsante_abbandona.size = Vector2(110, 26)
+	_pulsante_abbandona.focus_mode = Control.FOCUS_NONE
+	_pulsante_abbandona.add_theme_font_size_override("font_size", 12)
+	_pulsante_abbandona.tooltip_text = "Ti arrendi e torni al menu"
+	_pulsante_abbandona.visible = false
+	_pulsante_abbandona.pressed.connect(_chiedi_abbandono)
+	add_child(_pulsante_abbandona)
+
 	_stato_rete = _testo("", 11, TESTO_SPENTO)
 	_stato_rete.position = Vector2(16, 876)
 	add_child(_stato_rete)
@@ -355,7 +374,11 @@ func _su_messaggio(m: Dictionary) -> void:
 		if (_parola(d.get("testo")) + " " + _parola(d.get("titolo"))).contains("giocare bene queste carte"):
 			_errori_menu.append("arrivato l'elenco delle carte che l'IA non sa giocare: «%s»" % _parola(d.get("titolo")))
 	if String(m.get("tipo", "")) == "mazzi":
-		_apri_nuova_partita(m.get("dati", {}))
+		# A fine partita il ponte rimanda subito l'elenco: si resta sul tavolo finché non torni al menu
+		if stato.e_finita() and not _prova:
+			return
+		_dati_mazzi = m.get("dati", {})
+		_apri_menu()
 		return
 	if String(m.get("tipo", "")) == "precarica":
 		_precarica_ricevute = (m.get("dati", {}).get("illustrazioni", []) as Array).size()
@@ -369,6 +392,14 @@ func _su_messaggio(m: Dictionary) -> void:
 			_nuova_partita = null
 		elif String(m.get("tipo", "")) == "messaggio":
 			_nuova_partita.avvisa(_parola(m.get("dati", {}).get("testo")))
+	if _menu != null:
+		if stato.giocatori().size() >= 2:
+			_menu.queue_free()
+			_menu = null
+		elif String(m.get("tipo", "")) == "messaggio":
+			_menu.avvisa(_parola(m.get("dati", {}).get("testo")))
+	if _pulsante_abbandona != null:
+		_pulsante_abbandona.visible = not stato.miei.is_empty() and stato.giocatori().size() >= 2 and not stato.e_finita()
 	# Appena la partita c'è e il client gioca, il ponte riceve la scelta sulla priorità
 	if not _priorita_inviata and not stato.miei.is_empty() and stato.giocatori().size() >= 2:
 		_invia_priorita()
@@ -388,7 +419,14 @@ func _su_messaggio(m: Dictionary) -> void:
 			if _prova and String(stato.prompt.get("testo", "")).begins_with("Priorità:"):
 				_fermate["utili" if not stato.selezione.get("agibili", []).is_empty() else "inutili"] += 1
 	if String(m.get("tipo", "")) == "fine":
-		_connessione.chiudi()
+		if _prova:
+			_connessione.chiudi()
+		else:
+			# Fase 7: il ponte resta acceso per un'altra partita. Si salva l'esito per il menu.
+			_salva_esito()
+			if _torna_al_menu:
+				get_tree().reload_current_scene()
+				return
 		_ridisegna()
 		if _cartella_foto != "":
 			await _scatta("tavolo-fine-partita.png")
@@ -1382,6 +1420,16 @@ func _annuncia_fine() -> void:
 	var t := _scrivi(testo, Vector2(0, 400), 48, ACCENTO)
 	t.size = Vector2(LARGHEZZA, 60)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if not _prova and not stato.miei.is_empty():
+		# Fase 7: il ponte aspetta un'altra partita; ricaricando la scena il client torna al menu da capo
+		var torna := Button.new()
+		torna.text = "Torna al menu"
+		torna.focus_mode = Control.FOCUS_NONE
+		torna.add_theme_font_size_override("font_size", 18)
+		torna.position = Vector2(620, 496)
+		torna.size = Vector2(200, 48)
+		torna.pressed.connect(func() -> void: get_tree().reload_current_scene())
+		_livello.add_child(torna)
 
 
 # ---------------------------------------------------------------- leggibilità: frecce e movimenti (Issue #13)
@@ -4105,6 +4153,102 @@ func _concludi_prova() -> void:
 		get_tree().quit(1)
 
 
+# ---------------------------------------------------------------- menu iniziale (Fase 7)
+
+func _apri_menu() -> void:
+	if _nuova_partita != null:
+		_nuova_partita.queue_free()
+		_nuova_partita = null
+	if _menu != null:
+		_menu.queue_free()
+	_menu = Menu.new()
+	_menu.illustrazioni = illustrazioni
+	_menu.ricorda = not _prova
+	_menu.valori_impostazioni = _valori_impostazioni()
+	_menu.gioca.connect(func() -> void: _apri_nuova_partita(_dati_mazzi))
+	_menu.gioca_di_nuovo.connect(func(d: Dictionary) -> void:
+		if not _connessione.invia("nuovaPartita", d):
+			_menu.avvisa("Ponte non collegato: riavvia con GIOCA.bat")
+		else:
+			_menu.avvisa("Preparo la partita…"))
+	_menu.mazzi.connect(func() -> void:
+		_menu.avvisa("«I miei mazzi» arriva con il prossimo aggiornamento: intanto i mazzi si fanno con l'editor di Forge."))
+	_menu.impostazione.connect(func(quale: String) -> void:
+		match quale:
+			"animazioni":
+				Movimenti.prossima()
+				_aggiorna_pulsante_animazioni()
+			"suoni":
+				Suoni.prossima()
+				_pulsante_suoni.text = "Suoni: " + Suoni.NOMI[Suoni.scelta]
+			"priorita":
+				priorita_automatica = not priorita_automatica
+				_salva_priorita()
+				_aggiorna_pulsante_priorita()
+		_menu.valori_impostazioni = _valori_impostazioni())
+	add_child(_menu)
+	if _prova:
+		# Il pilota passa dal menu come una persona: «Gioca» apre «Nuova partita»
+		_menu_provato = _menu.has_node("voce_gioca") and not _menu.ha_ultima()
+		if not _menu_provato:
+			_errori_menu.append("menu iniziale: manca «Gioca» o c'è un'ultima partita nella prova")
+		await get_tree().create_timer(0.2).timeout
+		if _cartella_foto != "":
+			await _scatta("menu-iniziale.png")
+			_menu.apri_impostazioni(true)
+			await _scatta("menu-impostazioni.png")
+			_menu.apri_impostazioni(false)
+		_menu.gioca.emit()
+
+
+func _valori_impostazioni() -> Dictionary:
+	return {
+		"animazioni": String(Movimenti.NOMI[Movimenti.scelta]),
+		"suoni": String(Suoni.NOMI[Suoni.scelta]),
+		"priorita": "Automatica" if priorita_automatica else "Completa",
+	}
+
+
+func _chiedi_abbandono() -> void:
+	var d := ConfirmationDialog.new()
+	d.title = "Abbandona"
+	d.dialog_text = "Ti arrendi e torni al menu?"
+	d.ok_button_text = "Abbandona"
+	d.cancel_button_text = "Continua a giocare"
+	d.confirmed.connect(func() -> void:
+		_torna_al_menu = true
+		_comando({"azione": "abbandona"}))
+	add_child(d)
+	d.popup_centered()
+
+
+## Per il menu: com'è andata, dal punto di vista del giocatore.
+func _salva_esito() -> void:
+	if stato.miei.is_empty():
+		return
+	var vincitore := String(stato.fine.get("vincitore", ""))
+	var mio := String(stato.giocatore(stato.io()).get("Name", ""))
+	Menu.salva_esito(vincitore != "" and vincitore == mio, _numero(stato.partita().get("Turn")))
+
+
+## Dopo «Inizia la partita»: la scelta, con titolo, comandante, colori e illustrazione per il menu.
+func _ricorda_scelta(d: Dictionary) -> void:
+	if _prova:
+		return
+	var nome := String(d.get("tu", ""))
+	var voce := {}
+	var elenco: Array = _dati_mazzi.get("utente", []) if String(d.get("origineTu", "")) == "utente" else _dati_mazzi.get("commander", [])
+	for v in elenco:
+		if String(v.get("nome", "")) == nome:
+			voce = v
+	if String(d.get("formato", "")) == "semplici":
+		Menu.salva_scelta(d, String(_dati_mazzi.get("semplici", {}).get("tu", "Mazzi semplici")), "", "R", "")
+	else:
+		var titolo := String(voce.get("titolo", nome))
+		Menu.salva_scelta(d, titolo, ", ".join(PackedStringArray(voce.get("comandanti", []))), String(voce.get("colori", "")),
+			String(voce.get("comandante", {}).get("Scryfall", "")))
+
+
 # ---------------------------------------------------------------- schermata «Nuova partita»
 
 func _apri_nuova_partita(dati: Dictionary) -> void:
@@ -4116,7 +4260,10 @@ func _apri_nuova_partita(dati: Dictionary) -> void:
 	_nuova_partita.ricorda = not _prova
 	_nuova_partita.scelta.connect(func(d: Dictionary) -> void:
 		if not _connessione.invia("nuovaPartita", d):
-			_nuova_partita.avvisa("Ponte non collegato: riavvia con GIOCA.bat"))
+			_nuova_partita.avvisa("Ponte non collegato: riavvia con GIOCA.bat")
+		else:
+			_ricorda_scelta(d))
+	_nuova_partita.indietro.connect(_apri_menu)
 	add_child(_nuova_partita)
 	_nuova_partita.carica(dati)
 	if _prova:

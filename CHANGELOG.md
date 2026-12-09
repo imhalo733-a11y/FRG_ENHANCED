@@ -2,6 +2,17 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.6.0-alpha.3 — 09/12/2026
+
+**Fase 7: il menu iniziale** (Issue #21, parte 2; mockup «Menu iniziale» approvato dal responsabile il 09/12/2026).
+
+- `GIOCA.bat` apre il menu: Gioca, I miei mazzi, Impostazioni (animazioni, suoni, priorità), Esci, con i tasti Invio, M, I, Esc.
+- A destra l'ultima partita, con l'illustrazione del comandante e il risultato: **Gioca di nuovo** riparte con la stessa scelta in un clic.
+- Durante la partita **Abbandona** (con conferma) ti arrende e torna al menu; a fine partita **Torna al menu**. Non serve più richiudere e rilanciare `GIOCA.bat` fra una partita e l'altra.
+- «Nuova partita»: «‹ Menu» per tornare indietro e, in cima all'elenco, i tuoi mazzi Commander fatti con l'editor di Forge («Tuo mazzo»). Le IA giocano sempre i precostruiti.
+- «I miei mazzi» per ora dice che arriva con il prossimo aggiornamento.
+- CI: il pilota passa dal menu prima di «Nuova partita»; due foto nuove, menu e impostazioni.
+
 ## 0.6.0-alpha.2 — 09/12/2026
 
 **Fase 7: più partite con un solo avvio** (Issue #21, parte 2; parte invisibile, serve al menu del mockup).
