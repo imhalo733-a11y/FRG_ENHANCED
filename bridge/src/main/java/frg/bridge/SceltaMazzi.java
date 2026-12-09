@@ -11,8 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 /**
  * Schermata «Nuova partita» (Fase 5, Issue #21 parte 1), lato ponte: manda al client l'elenco dei mazzi
@@ -27,6 +25,9 @@ final class SceltaMazzi {
     record Scelta(String tu, List<String> avversari) { }
 
     static final int AVVERSARI_MAX = 3;
+
+    /** Quanto il ponte aspetta che un client scollegato torni, prima della scelta dei mazzi (Fase 7). */
+    static final int RICOLLEGAMENTO_SECONDI = 20;
 
     static final String SEMPLICE_TU = "Rosso semplice";
     static final String SEMPLICE_IA = "Bianco semplice";
@@ -60,26 +61,37 @@ final class SceltaMazzi {
                 remote.invia("messaggio", m);
             }
         });
-        server.suChiusura(() -> scelta.complete(null));
-        if (!server.haClient()) {
-            scelta.complete(null); // scollegato prima che il ponte se ne accorgesse (fine di una partita, Fase 7)
-        }
-        final JsonObject elenco = MazziPrecostruiti.messaggio(voci, SEMPLICE_TU, SEMPLICE_IA);
-        elenco.add("utente", editor.elenco().get("mazzi")); // Fase 7: anche i mazzi del giocatore
-        remote.invia("mazzi", elenco);
+        server.suChiusura(() -> { });
+        // Fase 7: il client può chiudersi e riaprirsi (per esempio tornando al menu a fine partita). Il ponte
+        // aspetta un po' che torni e gli rimanda l'elenco; se non torna, si chiude.
+        int collegamenti = -1;
+        long sparitoDa = -1;
+        final long limite = System.currentTimeMillis() + attesaMax * 1000;
         try {
-            final Scelta s = scelta.get(attesaMax, TimeUnit.SECONDS);
-            if (s == null) {
-                System.err.println("[ponte] Il client si è scollegato prima di scegliere i mazzi");
+            while (System.currentTimeMillis() < limite) {
+                if (scelta.isDone()) {
+                    return scelta.getNow(null);
+                }
+                if (server.haClient()) {
+                    sparitoDa = -1;
+                    if (server.collegamenti() != collegamenti) {
+                        collegamenti = server.collegamenti();
+                        final JsonObject elenco = MazziPrecostruiti.messaggio(voci, SEMPLICE_TU, SEMPLICE_IA);
+                        elenco.add("utente", editor.elenco().get("mazzi")); // Fase 7: anche i mazzi del giocatore
+                        remote.invia("mazzi", elenco);
+                    }
+                } else if (sparitoDa < 0) {
+                    sparitoDa = System.currentTimeMillis();
+                } else if (System.currentTimeMillis() - sparitoDa > RICOLLEGAMENTO_SECONDI * 1000L) {
+                    System.err.println("[ponte] Il client si è scollegato prima di scegliere i mazzi");
+                    return null;
+                }
+                Thread.sleep(100);
             }
-            return s;
-        } catch (final TimeoutException e) {
             System.err.println("[ponte] Nessuna scelta dei mazzi entro " + attesaMax + " secondi");
             return null;
-        } catch (final java.util.concurrent.ExecutionException e) {
-            return null;
         } finally {
-            server.suChiusura(() -> { });
+            server.suMessaggio(m -> System.out.println("[ponte] Messaggio dal client ignorato: " + m));
         }
     }
 

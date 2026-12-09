@@ -34,6 +34,8 @@ class PiuPartiteTest {
         final CountDownLatch dueFini = new CountDownLatch(2);
         private volatile boolean arreso;
         private final int partiteDaGiocare;
+        /** Chiude il collegamento appena finisce una partita, come il client che torna al menu ricaricandosi. */
+        volatile boolean chiudiAllaFine;
 
         Arrendevole(final URI uri, final int partite) {
             super(uri);
@@ -74,6 +76,9 @@ class PiuPartiteTest {
                 case "fine" -> {
                     fini.incrementAndGet();
                     dueFini.countDown();
+                    if (chiudiAllaFine) {
+                        close();
+                    }
                 }
                 default -> { }
             }
@@ -116,5 +121,48 @@ class PiuPartiteTest {
         } finally {
             ex.shutdownNow();
         }
+    }
+
+    @Test
+    @Timeout(value = 8, unit = TimeUnit.MINUTES)
+    void ilClientSiRicollegaFraUnaPartitaELAltra() throws Exception {
+        final int porta;
+        try (ServerSocket s = new ServerSocket(0)) {
+            porta = s.getLocalPort();
+        }
+        final ExecutorService ex = Executors.newSingleThreadExecutor();
+        try {
+            final Future<Ponte.Esito> esitoFuturo = ex.submit(() -> Ponte.giocaConScelta(porta, 7, 300, 300));
+            final Arrendevole primo = collega(porta, 1);
+            primo.chiudiAllaFine = true;
+            final long limite = System.currentTimeMillis() + 240_000;
+            while (primo.fini.get() < 1 && System.currentTimeMillis() < limite) {
+                Thread.sleep(200);
+            }
+            assertEquals(1, primo.fini.get(), "la prima partita finisce");
+            Thread.sleep(1500); // il client si ricarica
+            final Arrendevole secondo = collega(porta, 1);
+            while (secondo.mazzi.get() < 2 && System.currentTimeMillis() < limite) {
+                Thread.sleep(200);
+            }
+            assertEquals(1, secondo.fini.get(), "il client ricollegato riceve l'elenco e gioca un'altra partita");
+            assertEquals(2, secondo.mazzi.get(), "un elenco al ricollegamento e uno dopo la sua partita");
+            final Ponte.Esito esito = esitoFuturo.get(2, TimeUnit.MINUTES);
+            assertTrue(esito.finita(), "l'ultima partita è finita: " + esito);
+        } finally {
+            ex.shutdownNow();
+        }
+    }
+
+    private static Arrendevole collega(final int porta, final int partite) throws Exception {
+        final long limite = System.currentTimeMillis() + 300_000;
+        while (System.currentTimeMillis() < limite) {
+            final Arrendevole c = new Arrendevole(URI.create("ws://127.0.0.1:" + porta), partite);
+            if (c.connectBlocking(5, TimeUnit.SECONDS)) {
+                return c;
+            }
+            Thread.sleep(1000);
+        }
+        throw new AssertionError("il client non si collega al ponte");
     }
 }

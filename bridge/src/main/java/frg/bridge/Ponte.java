@@ -241,7 +241,7 @@ public final class Ponte {
                     // Il client si è scollegato (o non ha scelto) prima di una nuova partita
                     return ultimo != null ? ultimo : new Esito(false, null, 0, 0, 0);
                 }
-                if (!scelta || !server.haClient()) {
+                if (!scelta) {
                     return esito;
                 }
                 ultimo = esito;
