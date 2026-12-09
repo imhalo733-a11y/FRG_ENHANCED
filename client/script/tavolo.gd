@@ -162,6 +162,7 @@ var _a_piu := false
 var _giocatori_attesi := 2
 var _difensori_miei: Dictionary = {}  # prova a più giocatori: giocatori attaccati dalle tue creature
 var _anelli_di_attacco := 0  # prova: quante volte si è disegnato l'anello spesso su chi stai attaccando
+var _finestre_carte_fuori := 0  # prova: ridisegni con la finestra delle carte da scegliere fuori dal tavolo
 var _x_pila := X_PILA
 var _y_pila := Y_PILA
 var _righe_pila_max := RIGHE_PILA
@@ -438,6 +439,9 @@ func _ridisegna() -> void:
 	else:
 		_tavolo_uno_contro_uno(giocatori, io, avversario, transito, iniziale)
 
+	# Carte da scegliere che non stanno sul tavolo (grimorio, cimitero, esilio): per esempio le quattro
+	# carte di Nascondere. Prova del 09/12/2026: senza questa finestra la partita restava ferma.
+	_finestra_carte_fuori()
 	_frecce()
 	_movimenti_di_zona(giocatori, transito)
 
@@ -1740,7 +1744,7 @@ func _mira_su(punto: Vector2) -> Dictionary:
 	var a := Vector2.INF
 	for x in stato.selezione.get("carte", []):
 		var c := int(x)
-		if c != sorgente and _dove.has(c) and _rettangolo(c).has_point(punto):
+		if c != sorgente and _disegnata(c) and _rettangolo(c).has_point(punto):
 			a = _centro_carta(c)
 	for x in stato.selezione.get("bersagli", []):
 		if x is Dictionary and String(x.get("rif", "")) == "giocatore" and _centri_giocatore.has(int(x.get("id", -1))):
@@ -1758,6 +1762,77 @@ func _mira_su(punto: Vector2) -> Dictionary:
 	return {"da": da, "a": a}
 
 
+## La carta è disegnata in questo ridisegno, da sola o dentro un mucchio di terre uguali.
+## _dove ricorda anche i posti vecchi: da solo non basta (la freccia blu puntava nel vuoto).
+func _disegnata(id: int) -> bool:
+	if _viste.has(id):
+		return _dove.has(id)
+	for primo in _membri:
+		if id in _membri[primo]:
+			return _dove.has(id)
+	return false
+
+
+## Le carte sceglibili (o già scelte) che il tavolo non mostra.
+func _carte_fuori() -> Array:
+	var r: Array = []
+	if not stato.scelta_sul_tavolo():
+		return r
+	for chiave in ["carte", "scelte"]:
+		for x in stato.selezione.get(chiave, []):
+			var id := -1
+			if typeof(x) == TYPE_DICTIONARY:
+				if String(x.get("rif", "")) == "carta":
+					id = int(x.get("id", -1))
+			else:
+				id = int(x)
+			if id >= 0 and not r.has(id) and not _disegnata(id) and id != _numero(stato.prompt.get("carta"), -1):
+				r.append(id)
+	return r
+
+
+## Finestra al centro con le carte da scegliere che non sono sul tavolo: un clic le sceglie come
+## sul tavolo (contorno verde quando sono scelte), poi OK.
+func _finestra_carte_fuori() -> void:
+	var carte := _carte_fuori()
+	if carte.is_empty():
+		return
+	var per_riga := mini(carte.size(), 6)
+	var righe := ceili(carte.size() / float(per_riga))
+	var misura := CartaVista.GRANDE
+	var largo := per_riga * (misura.x + 12.0) - 12.0 + 48.0
+	var alto := righe * (misura.y + 12.0) - 12.0 + 72.0
+	var centro := Vector2(730, 470) if _a_piu else Vector2(720, 430)
+	var dove := centro - Vector2(largo, alto) / 2.0
+	var fondo := Panel.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.05, 0.08, 0.07, 0.96)
+	st.border_color = ACCENTO
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(14)
+	fondo.add_theme_stylebox_override("panel", st)
+	fondo.position = dove
+	fondo.size = Vector2(largo, alto)
+	fondo.mouse_filter = Control.MOUSE_FILTER_STOP
+	_livello.add_child(fondo)
+	var zone := {}
+	for c in carte:
+		zone[_nome_zona(_parola(stato.carta(c).get("Zone")))] = true
+	var titolo := "Scegli fra queste carte" + (" (%s)" % ", ".join(PackedStringArray(zone.keys())) if not zone.is_empty() else "")
+	_scrivi(titolo, dove + Vector2(24, 16), 15, TESTO)
+	for i in carte.size():
+		var riga := i / per_riga
+		var col := i % per_riga
+		_metti_carta(carte[i], dove + Vector2(24 + col * (misura.x + 12.0), 48 + riga * (misura.y + 12.0)), misura)
+	if _prova:
+		_finestre_carte_fuori += 1
+
+
+func _nome_zona(zona: String) -> String:
+	return {"Library": "dal grimorio", "Graveyard": "dal cimitero", "Exile": "dall'esilio", "Hand": "dalla mano",
+		"Command": "dalla zona di comando", "Stack": "dalla pila"}.get(zona, "")
+
+
 ## Il rettangolo occupato da una carta disegnata (una carta tappata è girata attorno al centro).
 func _rettangolo(id: int) -> Rect2:
 	var d: Dictionary = _dove[id]
@@ -1773,6 +1848,11 @@ func _controlla_segni_scelta() -> void:
 	var scelta := stato.scelta_sul_tavolo()
 	if scelta:
 		_scelte_tavolo_disegnate += 1
+		for x in stato.selezione.get("carte", []):
+			var c := int(x.get("id", -1)) if typeof(x) == TYPE_DICTIONARY else int(x)
+			if c >= 0 and not _disegnata(c) and c != _numero(stato.prompt.get("carta"), -1) \
+					and not _segni_sbagliati.has("invisibile"):
+				_segni_sbagliati["invisibile"] = "carta %d sceglibile ma non disegnata (zona %s)" % [c, stato.carta(c).get("Zone")]
 	for id in _viste:
 		var vista: Control = _viste[id]
 		if not is_instance_valid(vista) or stato.stato_carta(id).is_empty():
@@ -3490,6 +3570,11 @@ func _guida_pilota(delta: float) -> void:
 		attesa = 1.2
 		if _quiete > 0.6:
 			_foto_una("attacco-scelta-avversario.png")
+	# ...e la finestra delle carte da scegliere fuori dal tavolo (Nascondere, scava)
+	if _cartella_foto != "" and not _foto_animazioni.has("carte-fuori.png") and not _carte_fuori().is_empty():
+		attesa = 1.2
+		if _quiete > 0.6:
+			_foto_una("carte-fuori.png")
 	if _quiete < attesa or _versione_agita == stato.versione_richieste:
 		return
 	_versione_agita = stato.versione_richieste
@@ -4088,6 +4173,7 @@ func _concludi_prova() -> void:
 		riepilogo += ", pagamenti con la carta nella pila %d" % _pagamenti[true]
 		riepilogo += ", priorità %s %s" % ["automatica" if priorita_automatica else "completa", str(_fermate)]
 		riepilogo += ", pila più lunga vista %d, ridisegni con scelta sul tavolo %d" % [_pila_piena_vista, _scelte_tavolo_disegnate]
+		riepilogo += ", finestre carte fuori dal tavolo %d" % _finestre_carte_fuori
 		riepilogo += ", carte attaccate disegnate %d, pedine con illustrazione %d su %d, illustrazioni da preparare %d (usate %d su %d)" % [_attaccate_disegnate, _pedine_viste.values().count(true), _pedine_viste.size(), _precarica_ricevute, _mie_con_percorso.values().count(true), _mie_con_percorso.size()]
 		riepilogo += ", mano iniziale disegnata %d" % _mano_iniziale_disegnata
 		if stato.e_commander():
