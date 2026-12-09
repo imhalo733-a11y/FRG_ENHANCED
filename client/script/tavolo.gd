@@ -1,4 +1,5 @@
-## Tavolo 1 contro 1 secondo docs/MOCKUP_TAVOLO.md: guarda (Fase 3) e gioca (Fase 4).
+## Tavolo secondo docs/MOCKUP_TAVOLO.md: guarda (Fase 3) e gioca (Fase 4), 1 contro 1 e, dalla Fase 6,
+## Commander fino a 4 giocatori.
 ##
 ## Il tavolo non conosce le regole: mostra ciò che il motore chiede (prompt, pulsanti, carte
 ## giocabili) e gli manda i clic. È il motore a decidere se un clic è valido.
@@ -9,6 +10,7 @@
 ##                                     se il client controlla un giocatore, gioca il pilota automatico
 ##   --animazioni=normali|veloci|spente  velocità delle animazioni per questa partita (non viene salvata)
 ##   --prova-mazzi=semplici|MAZZO;MAZZO_IA  con --prova: cosa sceglie il pilota nella schermata «Nuova partita»
+##   --prova-giocatori=4               con --prova: quanti giocatori deve avere la partita (predefinito 2)
 extends Control
 
 const FASI := {
@@ -148,6 +150,20 @@ var _foto_animazioni := {}
 var _pila_vista_ms := {}
 ## Il giocatore disegnato in basso (io, o il primo giocatore da spettatore)
 var _basso := -1
+## Fase 6: tavolo a più giocatori (mockup «Commander a 4: tavolo e chi attacca chi»)
+const MEDIA := Vector2(64, 90)  # carte degli avversari quando sono più di uno
+const SETTORI_3 := [{"r": Rect2(12, 84, 404, 300), "lato": "sinistra"}, {"r": Rect2(436, 8, 568, 212), "lato": "alto"},
+	{"r": Rect2(1024, 84, 404, 300), "lato": "destra"}]
+const SETTORI_2 := [{"r": Rect2(12, 84, 404, 300), "lato": "sinistra"}, {"r": Rect2(1024, 84, 404, 300), "lato": "destra"}]
+## Arena: dove avanzano le creature degli avversari che attaccano (al centro, sopra le tue creature)
+const ARENA := Rect2(440, 386, 330, 94)
+const LARGO_COMANDO_SETTORE := 128.0
+var _a_piu := false
+var _giocatori_attesi := 2
+var _x_pila := X_PILA
+var _y_pila := Y_PILA
+var _righe_pila_max := RIGHE_PILA
+var _posti_mucchi: Dictionary = {}  # giocatore → zona → punto, per i movimenti (tavolo a più giocatori)
 var _dove_prima: Dictionary = {}
 ## Per ogni carta che sta volando: quante copie volano ancora e quando finisce l'ultima (ms)
 var _voli_attivi: Dictionary = {}
@@ -202,6 +218,8 @@ func _ready() -> void:
 			Illustrazioni.attive = false
 		elif a.begins_with("--prova-mazzi="):
 			_prova_mazzi = a.trim_prefix("--prova-mazzi=")
+		elif a.begins_with("--prova-giocatori="):
+			_giocatori_attesi = clampi(int(a.trim_prefix("--prova-giocatori=")), 2, 4)
 		elif a.begins_with("--priorita="):
 			priorita_automatica = a.trim_prefix("--priorita=") != "completa"
 	# Nelle prove della CI niente download, salvo per le foto della revisione grafica
@@ -403,46 +421,20 @@ func _ridisegna() -> void:
 	var io: int = int(stato.miei[0]) if not stato.miei.is_empty() else giocatori[0]
 	var avversario: int = giocatori[1] if giocatori[0] == io else giocatori[0]
 	_basso = io
-
-	# Avversario, in alto. Righe dall'alto: mano coperta, ritratto, terre, creature
-	_mano(avversario, 0.0, -40.0, false)
-	_ritratto(avversario, Vector2(680, 46), false)
-	_mucchi(avversario, Vector2(1100, 60))
-	_zona_comando(avversario, Vector2(930, 24))
-
-	# Centro: fase in corso e pila. Le carte in lancio (tolte dalla mano ma non ancora
-	# risolte, anche mentre paghi il mana) si vedono nella pila, non spariscono.
+	_a_piu = giocatori.size() > 2
+	_x_pila = 780.0 if _a_piu else X_PILA
+	_y_pila = 232.0 if _a_piu else Y_PILA
+	_righe_pila_max = 3 if _a_piu else RIGHE_PILA
+	_posti_mucchi.clear()
+	var iniziale := _in_mano_iniziale()
+	# Le carte in lancio (tolte dalla mano ma non ancora risolte, anche mentre paghi il mana)
+	# si vedono nella pila, non spariscono.
 	var transito := _in_transito(giocatori)
 	_controlla_pagamento(giocatori, transito)
-	_fase()
-	_pila(transito)
-	if not _in_dichiarazione_blocchi():
-		_bloccante_scelto = -1
-
-	# Campi: prima si decidono i posti (gli attaccanti avanzano, i bloccanti vanno davanti
-	# all'attaccante che bloccano), poi si disegnano. Avversario in alto, io in basso.
-	var posti: Array = []
-	_calcola_attaccate(giocatori)
-	_campo(avversario, 152.0, 294.0, 28.0, posti)
-	_campo(io, 616.0, 474.0, -28.0, posti)
-	_bloccanti_davanti(posti)
-	posti = _metti_attaccate(posti)
-	if _prova:
-		# Le file del campo restano fra la zona di comando e la pila (x ≤ 1180, dove comincia la pila)
-		for p in posti:
-			var destra: float = p[1].x + CartaVista.GRANDE.x + (19.0 if _tappata(p[0]) else 0.0)
-			if destra > 1180.0 and _attaccate.get(p[0], []).is_empty() and not _ospite.has(p[0]):
-				_scritte_sbagliate["fila fuori"] = "una carta in campo esce dalla sua fila: arriva a x %d" % destra
-	for p in posti:
-		_metti_carta(p[0], p[1], p[2])
-	_suoni_tappate(giocatori)
-
-	_mucchi(io, Vector2(60, 630))
-	_zona_comando(io, Vector2(260, 600))
-	_ritratto(io, Vector2(1180, 640), true)
-	var iniziale := _in_mano_iniziale()
-	if not iniziale:
-		_mano(io, 0.0, 762.0, true)
+	if _a_piu:
+		_tavolo_a_piu(giocatori, io, transito, iniziale)
+	else:
+		_tavolo_uno_contro_uno(giocatori, io, avversario, transito, iniziale)
 
 	_frecce()
 	_movimenti_di_zona(giocatori, transito)
@@ -469,24 +461,319 @@ func _ridisegna() -> void:
 		_scatta("tavolo-meta-partita.png")
 
 
-func _ritratto(id: int, dove: Vector2, sono_io: bool) -> void:
+## Il tavolo 1 contro 1 (Fasi 4 e 5): avversario in alto, tu in basso.
+func _tavolo_uno_contro_uno(giocatori: Array, io: int, avversario: int, transito: Array, iniziale: bool) -> void:
+	# Avversario, in alto. Righe dall'alto: mano coperta, ritratto, terre, creature
+	_mano(avversario, 0.0, -40.0, false)
+	_ritratto(avversario, Vector2(680, 46), false)
+	_mucchi(avversario, Vector2(1100, 60))
+	_zona_comando(avversario, Vector2(930, 24))
+
+	# Centro: fase in corso e pila
+	_fase()
+	_pila(transito)
+	if not _in_dichiarazione_blocchi():
+		_bloccante_scelto = -1
+
+	# Campi: prima si decidono i posti (gli attaccanti avanzano, i bloccanti vanno davanti
+	# all'attaccante che bloccano), poi si disegnano. Avversario in alto, io in basso.
+	var posti: Array = []
+	_calcola_attaccate(giocatori)
+	_campo(avversario, 152.0, 294.0, 28.0, posti)
+	_campo(io, 616.0, 474.0, -28.0, posti)
+	_bloccanti_davanti(posti)
+	posti = _metti_attaccate(posti)
+	if _prova:
+		# Le file del campo restano fra la zona di comando e la pila (x ≤ 1180, dove comincia la pila)
+		for p in posti:
+			var destra: float = p[1].x + CartaVista.GRANDE.x + (19.0 if _tappata(p[0]) else 0.0)
+			if destra > 1180.0 and _attaccate.get(p[0], []).is_empty() and not _ospite.has(p[0]):
+				_scritte_sbagliate["fila fuori"] = "una carta in campo esce dalla sua fila: arriva a x %d" % destra
+	for p in posti:
+		_metti_carta(p[0], p[1], p[2])
+	_suoni_tappate(giocatori)
+
+	_mucchi(io, Vector2(60, 630))
+	_zona_comando(io, Vector2(260, 600))
+	_ritratto(io, Vector2(1180, 640), true)
+	if not iniziale:
+		_mano(io, 0.0, 762.0, true)
+
+
+
+## Fase 6, il tavolo a più giocatori (mockup «Commander a 4: tavolo e chi attacca chi», approvato l'08/12/2026).
+## Ogni avversario ha il suo riquadro (a sinistra, in alto, a destra, nell'ordine dei turni dopo di te) con
+## carte più piccole; al centro l'ordine dei turni, la fase, la pila e le creature avversarie che attaccano;
+## in basso il tuo campo grande come prima, con a sinistra vita, danni da comandante e zona di comando.
+func _tavolo_a_piu(giocatori: Array, io: int, transito: Array, iniziale: bool) -> void:
+	var altri := _avversari_in_ordine(giocatori, io)
+	var settori: Array = SETTORI_3 if altri.size() >= 3 else SETTORI_2
+	_fase_a_piu(giocatori, io)
+	_pila(transito)
+	if not _in_dichiarazione_blocchi():
+		_bloccante_scelto = -1
+	var posti: Array = []
+	_calcola_attaccate(giocatori)
+	for k in mini(altri.size(), settori.size()):
+		_settore(altri[k], settori[k], posti)
+	_arena(altri, posti)
+	# Le tue creature grandi; terre, artefatti e incantesimi piccoli come quelli degli avversari, sopra la mano
+	_campo(io, 640.0, 486.0, -28.0, posti, Rect2(440, 0, 580, 0), CartaVista.GRANDE, false, MEDIA)
+	_bloccanti_davanti(posti, io)
+	posti = _metti_attaccate(posti)
+	for p in posti:
+		_metti_carta(p[0], p[1], p[2])
+	_suoni_tappate(giocatori)
+	_pannello_mio(io)
+	if not iniziale:
+		_mano_mia_a_piu(io)
+
+
+## Gli avversari nell'ordine in cui giocano dopo di te.
+func _avversari_in_ordine(giocatori: Array, io: int) -> Array:
+	var i := giocatori.find(io)
+	var r: Array = []
+	for k in range(1, giocatori.size()):
+		r.append(giocatori[(maxi(i, 0) + k) % giocatori.size()])
+	if i < 0:
+		r = giocatori.slice(1)
+	return r
+
+
+## Al centro: «TURNO N» con l'ordine dei turni (chi è di turno in oro) e la pillola della fase.
+func _fase_a_piu(giocatori: Array, io: int) -> void:
+	var p := stato.partita()
+	var di_turno := _numero(p.get("PlayerTurn"), -1)
+	var x := 440.0
+	var t := _fisso(_scrivi("TURNO %d" % _numero(p.get("Turn")), Vector2(x, 232), 12, TESTO_SPENTO))
+	x += t.get_minimum_size().x + 8.0
+	var ordine: Array = [io] + _avversari_in_ordine(giocatori, io)
+	for k in ordine.size():
+		var g: int = ordine[k]
+		var nome := "Tu" if g == io and not stato.miei.is_empty() else _parola(stato.giocatore(g).get("Name"), "?")
+		# Chi ha perso resta nell'ordine, spento: il suo turno viene saltato
+		var fuori := stato.eliminato(g)
+		var chip := _scrivi(nome, Vector2(x, 230), 11, Color("#1b1b1f") if g == di_turno else (TESTO_SPENTO if fuori else GRIGIO_CHIARO))
+		var st := StyleBoxFlat.new()
+		st.bg_color = ACCENTO if g == di_turno else Color.TRANSPARENT
+		st.border_color = ACCENTO if g == di_turno else (Color("#33384a") if fuori else Color("#5f6b8a"))
+		st.set_border_width_all(1)
+		st.set_corner_radius_all(9)
+		st.content_margin_left = 7
+		st.content_margin_right = 7
+		chip.add_theme_stylebox_override("normal", st)
+		_fisso(chip)
+		x += chip.get_minimum_size().x + 4.0
+		if k < ordine.size() - 1:
+			x += _fisso(_scrivi("›", Vector2(x, 230), 12, TESTO_SPENTO)).get_minimum_size().x + 4.0
+	var fase := String(p.get("Phase", "")) if p.get("Phase") != null else ""
+	if fase == "":
+		return
+	var pillola := Panel.new()
+	var s := StyleBoxFlat.new()
+	s.bg_color = ACCENTO
+	s.set_corner_radius_all(14)
+	pillola.add_theme_stylebox_override("panel", s)
+	pillola.position = Vector2(440, 256)
+	pillola.size = Vector2(320, 30)
+	pillola.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_livello.add_child(pillola)
+	var testo := FASI.get(fase, fase) as String
+	if di_turno != io:
+		testo = "%s di %s" % [testo, _parola(stato.giocatore(di_turno).get("Name"))]
+	var l := _testo(testo, 13, Color("#1b1b1f"))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.size = pillola.size
+	l.position = Vector2(0, 5)
+	l.clip_text = true
+	pillola.add_child(l)
+	_fisso(pillola)
+
+
+## Il riquadro di un avversario: intestazione (ritratto verso il centro, vita, nome, carte in mano, grimorio,
+## cimitero, danni da comandante subiti), zona di comando sul lato esterno, creature e terre in piccolo.
+func _settore(id: int, settore: Dictionary, posti: Array) -> void:
+	var r: Rect2 = settore["r"]
+	var lato: String = settore["lato"]
+	var di_turno := _numero(stato.partita().get("PlayerTurn"), -1) == id
+	var fuori := stato.eliminato(id)
+	var fondo := Panel.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.02, 0.03, 0.03, 0.75) if fuori else Color(0.06, 0.1, 0.08, 0.55)
+	st.border_color = ACCENTO if di_turno else Color("#3a4a44")
+	st.set_border_width_all(2 if di_turno else 1)
+	st.set_corner_radius_all(14)
+	fondo.add_theme_stylebox_override("panel", st)
+	fondo.position = r.position
+	fondo.size = r.size
+	fondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_livello.add_child(fondo)
+
+	var g := stato.giocatore(id)
+	var nome := _parola(g.get("Name"), "Giocatore %d" % id)
+	if fuori:
+		nome += " (eliminato)"
+	var info := "Mano %d · Grimorio %d · Cimitero %d" % [stato.zona(id, "Hand").size(), stato.zona(id, "Library").size(),
+			stato.zona(id, "Graveyard").size()]
+	var esilio := stato.zona(id, "Exile").size()
+	if esilio > 0:
+		info += " · Esilio %d" % esilio
+	var danni := _testo_danni_subiti(id)
+	# Zona di comando: 100 punti con una carta, fino a 128 se ce ne sono di più; le file si accorciano
+	var in_piu := _largo_comando(id, LARGO_COMANDO_SETTORE) - (28.0 + COMANDO.x)
+	var ritratto: Vector2
+	var comando: Vector2
+	var righe: Rect2  # x e larghezza delle file; y delle creature e delle terre
+	if lato == "alto":
+		ritratto = r.position + Vector2(12, 10)
+		_fisso(_scrivi(nome, r.position + Vector2(64, 22), 14, TESTO_SPENTO if fuori else TESTO))
+		# Colonna stretta (le creature partono a x+136): una riga per mano, grimorio e cimitero (con l'esilio)
+		var colonna := info.replace(" · Grimorio", "\nGrimorio").replace(" · Cimitero", "\nCimitero")
+		_fisso(_riquadro(colonna, r.position + Vector2(14, 56), Vector2(118, 56), 11, GRIGIO_CHIARO))
+		_vita_piccola(id, r.position + Vector2(14, 114))
+		_fisso(_riquadro(danni, r.position + Vector2(14, 152), Vector2(118, 56), 11, GRIGIO_CHIARO))
+		comando = Vector2(r.end.x - 114, r.position.y + 50)
+		righe = Rect2(r.position.x + 136, r.position.y + 112, r.size.x - 262 - in_piu, r.position.y + 12)
+	else:
+		var sinistra := lato == "sinistra"
+		ritratto = Vector2(r.end.x - 58, r.position.y + 10) if sinistra else r.position + Vector2(14, 10)
+		_vita_piccola(id, Vector2(r.end.x - 140, r.position.y + 14) if sinistra else r.position + Vector2(66, 14))
+		var x_testi := r.position.x + 14 if sinistra else r.position.x + 150
+		_fisso(_scrivi(nome, Vector2(x_testi, r.position.y + 10), 14, TESTO_SPENTO if fuori else TESTO))
+		_fisso(_riquadro(info, Vector2(r.position.x + 14, r.position.y + 54), Vector2(r.size.x - 28, 16), 11, GRIGIO_CHIARO))
+		_fisso(_riquadro(danni, Vector2(r.position.x + 14, r.position.y + 72), Vector2(r.size.x - 28, 16), 11, GRIGIO_CHIARO))
+		comando = Vector2(r.position.x + 14, r.position.y + 106) if sinistra else Vector2(r.end.x - 114, r.position.y + 106)
+		var x_righe := r.position.x + 124 + in_piu if sinistra else r.position.x + 14
+		righe = Rect2(x_righe, r.position.y + 204, r.size.x - 138 - in_piu, r.position.y + 100)
+	_ritratto_piccolo(id, ritratto)
+	_zona_comando(id, comando, LARGO_COMANDO_SETTORE, lato != "sinistra")
+	var centro := ritratto + Vector2(22, 22)
+	_posti_mucchi[id] = {"Library": centro, "Graveyard": centro, "Exile": centro, "Hand": centro,
+		"Command": comando + Vector2(14, 6)}
+	# righe.position.y = fila delle terre, righe.size.y = fila delle creature (vedi _campo)
+	_campo(id, righe.position.y, righe.size.y, 0.0, posti, Rect2(righe.position.x, 0, righe.size.x, 0), MEDIA, true)
+
+
+## «Danni da comandante subiti: 4 da IA 2» (solo i comandanti che hanno fatto danno).
+func _testo_danni_subiti(id: int) -> String:
+	if not stato.e_commander():
+		return ""
+	var parti: Array = []
+	var per := stato.danni_da_comandante_per(id)
+	for colpevole in per:
+		if int(per[colpevole]) > 0:
+			parti.append("%d da %s" % [int(per[colpevole]), _nome_breve(int(colpevole))])
+	return "Danni da comandante subiti: " + (", ".join(parti) if not parti.is_empty() else "0")
+
+
+func _nome_breve(id: int) -> String:
+	if id == stato.io() and not stato.miei.is_empty():
+		return "te"
+	return _parola(stato.giocatore(id).get("Name"), "?")
+
+
+## Ritratto piccolo (44) di un avversario: cliccabile come quello grande, con gli stessi colori.
+func _ritratto_piccolo(id: int, dove: Vector2) -> void:
+	var tondo := Panel.new()
+	tondo.add_theme_stylebox_override("panel", _stile_ritratto(id, false, 22))
+	tondo.size = Vector2(44, 44)
+	tondo.position = dove
+	_centri_giocatore[id] = dove + Vector2(22, 22)
+	if stato.miei.is_empty():
+		tondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	else:
+		tondo.mouse_filter = Control.MOUSE_FILTER_STOP
+		tondo.gui_input.connect(_su_clic.bind(_clic_giocatore.bind(id)))
+	_livello.add_child(tondo)
+	var nome := _parola(stato.giocatore(id).get("Name"), "?")
+	var sigla := _testo("I" + nome.substr(3, 1) if nome.begins_with("IA ") else nome.left(2).to_upper(), 15, TESTO)
+	sigla.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sigla.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	sigla.size = tondo.size
+	tondo.add_child(sigla)
+	_segno_danno_in_arrivo(id, dove + Vector2(28, -10))
+
+
+## Pillola della vita, piccola (70×34), con lo stesso effetto quando la vita cambia.
+func _vita_piccola(id: int, dove: Vector2) -> void:
+	var vita := Panel.new()
+	var sv := StyleBoxFlat.new()
+	sv.bg_color = Color("#0f1a14")
+	sv.border_color = TESTO
+	sv.set_border_width_all(2)
+	sv.set_corner_radius_all(17)
+	vita.add_theme_stylebox_override("panel", sv)
+	vita.size = Vector2(70, 34)
+	vita.position = dove
+	vita.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_livello.add_child(vita)
+	var vita_ora := _numero(stato.giocatore(id).get("Life"))
+	var numero := _testo(str(vita_ora), 20, TESTO)
+	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	numero.size = vita.size
+	numero.position = Vector2(0, 2)
+	vita.add_child(numero)
+	_cambio_vita(id, vita_ora, vita, sv)
+
+
+## Le creature degli avversari che attaccano avanzano nell'arena al centro, sopra le tue creature.
+## Le loro carte attaccate (equipaggiamenti, aure) le seguono.
+func _arena(altri: Array, posti: Array) -> void:
+	var attaccanti: Array = []
+	for g in altri:
+		for c in stato.zona(g, "Battlefield"):
+			if stato.carta(c).get("Attacking") == true and not _ospite.has(c):
+				attaccanti.append(c)
+	_fila(attaccanti, ARENA.position.y, ARENA.position.x, ARENA.size.x, 0.0, posti, -1, MEDIA, true)
+
+
+## Il tuo lato, a sinistra in basso: nome, danni da comandante subiti da ogni avversario, vita, ritratto,
+## zona di comando, grimorio, cimitero ed esilio.
+func _pannello_mio(io: int) -> void:
+	var sono_io := not stato.miei.is_empty()
+	var chi := "Tu" if sono_io else _parola(stato.giocatore(io).get("Name"), "?")
+	if stato.eliminato(io):
+		chi += " (eliminato)" if not sono_io else " (hai perso)"
+	_fisso(_scrivi(chi, Vector2(24, 404), 14, TESTO_SPENTO if stato.eliminato(io) else TESTO))
+	if stato.e_commander():
+		var righe: Array = []
+		var per := stato.danni_da_comandante_per(io)
+		for g in _avversari_in_ordine(stato.giocatori(), io):
+			righe.append("da %s: %d" % [_parola(stato.giocatore(g).get("Name"), "?"), int(per.get(g, 0))])
+		_fisso(_scrivi("Danni da comandante subiti", Vector2(24, 426), 11, GRIGIO_CHIARO))
+		_fisso(_riquadro(" · ".join(righe) + "\nsi perde a 21 dallo stesso comandante", Vector2(24, 442), Vector2(216, 46), 11,
+				ROSSO if stato.danni_da_comandante(io) > 0 else GRIGIO_CHIARO))
+	_ritratto(io, Vector2(330, 400), true, true)
+	_zona_comando(io, Vector2(24, 506))
+	var grimorio := Vector2(150, 520)
+	var cimitero := Vector2(240, 520)
+	var esilio := Vector2(150, 570)
+	_scrivi("Grimorio\n%d" % stato.zona(io, "Library").size(), grimorio, 12, TESTO)
+	_scrivi("Cimitero\n%d" % stato.zona(io, "Graveyard").size(), cimitero, 12, TESTO)
+	if not stato.zona(io, "Exile").is_empty():
+		_scrivi("Esilio\n%d" % stato.zona(io, "Exile").size(), esilio, 12, TESTO)
+	_posti_mucchi[io] = {"Library": grimorio, "Graveyard": cimitero, "Exile": esilio, "Command": Vector2(38, 512),
+		"Hand": Vector2(600, 760)}
+
+
+## La tua mano, grande, sotto le terre: da x 440 fino al pulsante OK, compressa se non ci sta.
+func _mano_mia_a_piu(io: int) -> void:
+	var carte := stato.zona(io, "Hand")
+	var misura := CartaVista.GRANDE
+	var passo: float = minf(misura.x + 6.0, (720.0 - misura.x) / maxf(1.0, carte.size() - 1))
+	var x := 440.0
+	for c in carte:
+		_metti_carta(c, Vector2(x, 762), misura)
+		x += passo
+
+
+## Ritratto con la vita sotto. «compatto» (tavolo a più giocatori): senza nome né danni da comandante,
+## che stanno nel pannello accanto.
+func _ritratto(id: int, dove: Vector2, sono_io: bool, compatto := false) -> void:
 	var g := stato.giocatore(id)
 	var nome := _parola(g.get("Name"), "Giocatore %d" % id)
 	var tondo := Panel.new()
-	var s := StyleBoxFlat.new()
-	s.bg_color = Color("#7a3b3b") if sono_io else Color("#3b4a7a")
-	s.border_color = ACCENTO if g.get("HasPriority") == true else Color("#c9cfdd")
-	if stato.giocatore_in_selezione("bersagli", id):
-		s.border_color = AZZURRO
-		if stato.scelta_sul_tavolo():
-			# Giocatore che puoi scegliere: brilla come le carte valide
-			s.shadow_color = Color(AZZURRO, 0.6)
-			s.shadow_size = 14
-	elif stato.giocatore_in_selezione("scelte", id):
-		s.border_color = VERDE_SCELTA
-	s.set_border_width_all(3)
-	s.set_corner_radius_all(40)
-	tondo.add_theme_stylebox_override("panel", s)
+	tondo.add_theme_stylebox_override("panel", _stile_ritratto(id, sono_io, 40))
 	tondo.size = Vector2(80, 80)
 	tondo.position = dove
 	# Centro di ritratto e vita insieme: le frecce si fermano prima, senza coprire il numero della vita
@@ -519,22 +806,9 @@ func _ritratto(id: int, dove: Vector2, sono_io: bool) -> void:
 	numero.position = Vector2(0, 2)
 	vita.add_child(numero)
 	_cambio_vita(id, _numero(g.get("Life")), vita, sv)
-	var in_arrivo := _danno_in_arrivo(id)
-	if in_arrivo > 0:
-		var segno := Panel.new()
-		var ss := StyleBoxFlat.new()
-		ss.bg_color = ROSSO
-		ss.set_corner_radius_all(12)
-		segno.add_theme_stylebox_override("panel", ss)
-		segno.size = Vector2(44, 24)
-		segno.position = dove + Vector2(62, -10)
-		segno.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		segno.tooltip_text = "Danno in arrivo"
-		var t := _testo("−%d" % in_arrivo, 15, Color.WHITE)
-		t.size = segno.size
-		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		segno.add_child(t)
-		_livello.add_child(segno)
+	_segno_danno_in_arrivo(id, dove + Vector2(62, -10))
+	if compatto:
+		return
 
 	# L'avversario ha il nome accanto al ritratto: sotto ci sono già le sue terre
 	_scrivi(nome, dove + (Vector2(-10, 108) if sono_io else Vector2(96, 14)), 13, TESTO)
@@ -544,6 +818,44 @@ func _ritratto(id: int, dove: Vector2, sono_io: bool) -> void:
 		var dove_danni := Vector2(1270, 690) if sono_io else dove + Vector2(96, 34)
 		_fisso(_scrivi("Danni da comandante", dove_danni, 12, GRIGIO_CHIARO))
 		_fisso(_scrivi("ricevuti: %d di 21" % danni, dove_danni + Vector2(0, 16), 12, ROSSO if danni > 0 else GRIGIO_CHIARO))
+
+
+## Colori del ritratto: oro con la priorità, azzurro se lo puoi scegliere (e brilla), verde se scelto.
+func _stile_ritratto(id: int, sono_io: bool, raggio: int) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color("#7a3b3b") if sono_io else Color("#3b4a7a")
+	s.border_color = ACCENTO if stato.giocatore(id).get("HasPriority") == true else Color("#c9cfdd")
+	if stato.giocatore_in_selezione("bersagli", id):
+		s.border_color = AZZURRO
+		if stato.scelta_sul_tavolo():
+			# Giocatore che puoi scegliere: brilla come le carte valide
+			s.shadow_color = Color(AZZURRO, 0.6)
+			s.shadow_size = 14
+	elif stato.giocatore_in_selezione("scelte", id):
+		s.border_color = VERDE_SCELTA
+	s.set_border_width_all(3)
+	s.set_corner_radius_all(raggio)
+	return s
+
+
+## «−N» rosso sopra il ritratto: il danno da combattimento in arrivo a quel giocatore.
+func _segno_danno_in_arrivo(id: int, dove: Vector2) -> void:
+	var in_arrivo := _danno_in_arrivo(id)
+	if in_arrivo > 0:
+		var segno := Panel.new()
+		var ss := StyleBoxFlat.new()
+		ss.bg_color = ROSSO
+		ss.set_corner_radius_all(12)
+		segno.add_theme_stylebox_override("panel", ss)
+		segno.size = Vector2(44, 24)
+		segno.position = dove
+		segno.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		segno.tooltip_text = "Danno in arrivo"
+		var t := _testo("−%d" % in_arrivo, 15, Color.WHITE)
+		t.size = segno.size
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		segno.add_child(t)
+		_livello.add_child(segno)
 
 
 func _mucchi(id: int, dove: Vector2) -> void:
@@ -556,12 +868,20 @@ func _mucchi(id: int, dove: Vector2) -> void:
 
 ## Zona di comando (Commander): riquadro dorato con il comandante e la tassa sotto.
 ## Clic sul comandante: lo lanci, come una carta in mano. Vuota quando il comandante è in campo.
-func _zona_comando(id: int, dove: Vector2) -> void:
+func _zona_comando(id: int, dove: Vector2, largo_max := 0.0, verso_sinistra := false) -> void:
 	var carte := stato.zona(id, "Command")
 	var comandanti := stato.comandanti(id)
 	if carte.is_empty() and comandanti.is_empty():
 		return
 	var posti: int = maxi(1, carte.size())
+	# Nei riquadri degli avversari lo spazio è poco: più carte (emblemi, due comandanti) si sovrappongono,
+	# e la zona cresce verso l'interno del riquadro invece di uscirne
+	var largo := _largo_comando(id, largo_max)
+	var passo := COMANDO.x + 8.0
+	if posti > 1 and largo < 28.0 + posti * COMANDO.x + (posti - 1) * 8.0:
+		passo = (largo - 28.0 - COMANDO.x) / (posti - 1)
+	if verso_sinistra:
+		dove.x -= largo - (28.0 + COMANDO.x)
 	var riquadro := Panel.new()
 	var st := StyleBoxFlat.new()
 	st.bg_color = Color(ORO, 0.08)
@@ -570,7 +890,7 @@ func _zona_comando(id: int, dove: Vector2) -> void:
 	st.set_corner_radius_all(10)
 	riquadro.add_theme_stylebox_override("panel", st)
 	riquadro.position = dove
-	riquadro.size = Vector2(28 + posti * COMANDO.x + (posti - 1) * 8, 124)
+	riquadro.size = Vector2(largo, 124)
 	riquadro.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_livello.add_child(riquadro)
 	var titolo := _scrivi("Comando", dove + Vector2(8, -10), 11, ORO)
@@ -585,12 +905,19 @@ func _zona_comando(id: int, dove: Vector2) -> void:
 		vuota.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_tassa(id, comandanti[0], dove + Vector2(14, 6 + COMANDO.y))
 	for i in carte.size():
-		var posto := dove + Vector2(14 + i * (COMANDO.x + 8), 6)
+		var posto := dove + Vector2(14 + i * passo, 6)
 		_metti_carta(carte[i], posto, COMANDO)
 		if carte[i] in comandanti:
 			_tassa(id, carte[i], posto + Vector2(0, COMANDO.y))
 	if _prova:
 		_comando_visto[id] = true
+
+
+## Larghezza della zona di comando: una carta ogni COMANDO.x + 8, al massimo «largo_max» se dato.
+func _largo_comando(id: int, largo_max := 0.0) -> float:
+	var posti: int = maxi(1, stato.zona(id, "Command").size())
+	var largo := 28.0 + posti * COMANDO.x + (posti - 1) * 8.0
+	return minf(largo, largo_max) if largo_max > 0.0 else largo
 
 
 ## Pillola dorata «Tassa +N» sotto il comandante, larga quanto la carta.
@@ -621,12 +948,17 @@ func _tassa(id: int, carta: int, dove: Vector2) -> void:
 ## Righe come in Arena (prova del responsabile del 08/12/2026): davanti le creature (e gli altri
 ## permanenti che combattono, come i planeswalker); dietro le terre e, dopo uno stacco, artefatti e
 ## incantesimi che non sono creature. Equipaggiamenti e aure attaccati a una carta stanno dietro di lei.
-func _campo(id: int, y_terre: float, y_altro: float, avanti: float, posti: Array) -> void:
+## Tavolo a più giocatori: «spazio» dà x e larghezza delle file, «misura» la grandezza delle carte, «fermi»
+## lascia fuori le creature che attaccano (vanno nell'arena al centro).
+func _campo(id: int, y_terre: float, y_altro: float, avanti: float, posti: Array, spazio := Rect2(),
+		misura := CartaVista.GRANDE, fermi := false, misura_terre := Vector2.ZERO) -> void:
 	var terre: Array = []
 	var dietro: Array = []
 	var altro: Array = []
 	for c in stato.zona(id, "Battlefield"):
 		if _ospite.has(c):
+			continue
+		if fermi and stato.carta(c).get("Attacking") == true:
 			continue
 		var s := stato.stato_carta(c)
 		if CartaVista.e_terra(s):
@@ -638,6 +970,11 @@ func _campo(id: int, y_terre: float, y_altro: float, avanti: float, posti: Array
 	var fila_dietro := _raggruppa(terre)
 	var stacco := fila_dietro.size() if not dietro.is_empty() and not fila_dietro.is_empty() else -1
 	fila_dietro.append_array(dietro)
+	if spazio.size.x > 0.0:
+		_fila(fila_dietro, y_terre, spazio.position.x, spazio.size.x, avanti, posti, stacco,
+				misura_terre if misura_terre != Vector2.ZERO else misura, true)
+		_fila(altro, y_altro, spazio.position.x, spazio.size.x, avanti, posti, -1, misura, true)
+		return
 	_fila(fila_dietro, y_terre, 380.0, 760.0, avanti, posti, stacco)
 	_fila(altro, y_altro, 330.0, 780.0, avanti, posti)
 
@@ -685,10 +1022,12 @@ func _metti_attaccate(posti: Array) -> Array:
 		for k in range(_attaccate.get(ospite, []).size() - 1, -1, -1):
 			var c: int = _attaccate[ospite][k]
 			var tappato := _tappata(ospite)
-			var x_posto: float = p[1].x - ((CartaVista.GRANDE.y - CartaVista.GRANDE.x) / 2.0 if tappato else 0.0)
-			var largo: float = CartaVista.GRANDE.y if tappato else CartaVista.GRANDE.x
-			var dove := Vector2(x_posto + largo + PASSO_ATTACCATA * (k + 1) - CartaVista.GRANDE.x, p[1].y)
-			r.append([c, dove, CartaVista.GRANDE])
+			var m: Vector2 = p[2]
+			var passo := PASSO_ATTACCATA * m.x / CartaVista.GRANDE.x
+			var x_posto: float = p[1].x - ((m.y - m.x) / 2.0 if tappato else 0.0)
+			var largo: float = m.y if tappato else m.x
+			var dove := Vector2(x_posto + largo + passo * (k + 1) - m.x, p[1].y)
+			r.append([c, dove, m])
 			_attaccate_disegnate += 1
 		r.append(p)
 	return r
@@ -716,37 +1055,40 @@ func _raggruppa(terre: Array) -> Array:
 
 ## Una fila di carte centrata. Una carta tappata è girata e occupa la sua altezza in larghezza.
 ## Se le carte non ci stanno, la fila si comprime in proporzione e le carte si sovrappongono.
-func _fila(carte: Array, y: float, x_min: float, larghezza_max: float, avanti: float, posti: Array, stacco: int = -1) -> void:
+## «misura» e «a_sinistra» per il tavolo a più giocatori: carte più piccole, file allineate a sinistra nel riquadro.
+func _fila(carte: Array, y: float, x_min: float, larghezza_max: float, avanti: float, posti: Array, stacco: int = -1,
+		misura := CartaVista.GRANDE, a_sinistra := false) -> void:
 	if carte.is_empty():
 		return
 	var spazi: Array = []
 	var totale := 0.0
+	var scarto := 10.0 if misura.x >= CartaVista.GRANDE.x else 6.0
 	for i in carte.size():
 		var c: int = carte[i]
-		var w := CartaVista.GRANDE.y if _tappata(c) else CartaVista.GRANDE.x
+		var w := misura.y if _tappata(c) else misura.x
 		# Spazio in più per le carte attaccate che spuntano a destra, e lo stacco fra terre e artefatti
-		w += PASSO_ATTACCATA * _attaccate.get(c, []).size()
+		w += PASSO_ATTACCATA * misura.x / CartaVista.GRANDE.x * _attaccate.get(c, []).size()
 		if i == stacco - 1:
-			w += STACCO_FILA
-		spazi.append(w + 10.0)
-		totale += w + 10.0
-	totale -= 10.0
+			w += STACCO_FILA * misura.x / CartaVista.GRANDE.x
+		spazi.append(w + scarto)
+		totale += w + scarto
+	totale -= scarto
 	# Compressa, la fila accorcia i passi fra le carte ma l'ultima resta intera: è lei che deve
 	# finire dentro larghezza_max (prima la fila sforava sulla pila e sul testo della richiesta)
-	var ultima: float = spazi[-1] - 10.0
+	var ultima: float = spazi[-1] - scarto
 	var scala: float = 1.0 if totale <= larghezza_max else maxf(0.05, (larghezza_max - ultima) / maxf(1.0, totale - ultima))
 	var occupata: float = totale if scala >= 1.0 else larghezza_max
-	var x: float = max(x_min, (LARGHEZZA - occupata) / 2.0)
+	var x: float = x_min if a_sinistra else max(x_min, (LARGHEZZA - occupata) / 2.0)
 	for i in carte.size():
 		var c: int = carte[i]
 		var dove := Vector2(x, y)
 		if _tappata(c):
 			# La rotazione avviene attorno al centro: si sposta per farla stare nel suo spazio
-			dove += Vector2((CartaVista.GRANDE.y - CartaVista.GRANDE.x) / 2.0, 0)
+			dove += Vector2((misura.y - misura.x) / 2.0, 0)
 		if stato.carta(c).get("Attacking") == true or stato.carta(c).get("Blocking") == true:
 			# Una carta dritta è più alta di una tappata: avanza meno, per non coprire la fase in corso
 			dove.y += avanti if _tappata(c) else avanti / 4.0
-		posti.append([c, dove, CartaVista.GRANDE])
+		posti.append([c, dove, misura])
 		x += spazi[i] * scala
 
 
@@ -904,16 +1246,16 @@ func _cosa_fa(o: Dictionary) -> String:
 ## «vere»: le carte in lancio sono quelle del tavolo (servono ai movimenti); nella prova finta no.
 func _disegna_pila(righe: Array, vere: bool) -> int:
 	var titolo := "PILA · si risolve dall'alto" if righe.size() > 1 else "PILA"
-	_fisso(_scrivi(titolo, Vector2(X_PILA, Y_PILA), 12, TESTO_SPENTO))
+	_fisso(_scrivi(titolo, Vector2(_x_pila, _y_pila), 12, TESTO_SPENTO))
 	if righe.is_empty():
-		_fisso(_scrivi("Vuota", Vector2(X_PILA, Y_PILA + 22), 12, TESTO_SPENTO))
+		_fisso(_scrivi("Vuota", Vector2(_x_pila, _y_pila + 22), 12, TESTO_SPENTO))
 		return 0
-	var quante: int = righe.size() if righe.size() <= RIGHE_PILA else RIGHE_PILA - 1
+	var quante: int = righe.size() if righe.size() <= _righe_pila_max else _righe_pila_max - 1
 	for i in quante:
-		_riga_pila(righe[i], i, Vector2(X_PILA, Y_PILA + 22 + i * PASSO_PILA), vere)
+		_riga_pila(righe[i], i, Vector2(_x_pila, _y_pila + 22 + i * PASSO_PILA), vere)
 	if righe.size() > quante:
 		_fisso(_scrivi("…e altri %d sotto" % (righe.size() - quante),
-				Vector2(X_PILA, Y_PILA + 22 + quante * PASSO_PILA), 12, TESTO_SPENTO))
+				Vector2(_x_pila, _y_pila + 22 + quante * PASSO_PILA), 12, TESTO_SPENTO))
 	return quante
 
 
@@ -1112,7 +1454,9 @@ func _centro_carta(id: int) -> Vector2:
 
 ## Ogni bloccante si mette davanti all'attaccante che blocca; più bloccanti si aprono a ventaglio.
 ## La rotazione avviene attorno al centro, quindi due carte con lo stesso «dove» hanno lo stesso centro.
-func _bloccanti_davanti(posti: Array) -> void:
+## Con «solo_di» (tavolo a più giocatori) si spostano solo i bloccanti di quel giocatore: quelli degli
+## avversari restano nel loro riquadro e la freccia del blocco dice chi bloccano.
+func _bloccanti_davanti(posti: Array, solo_di := -1) -> void:
 	var indice := {}
 	for i in posti.size():
 		indice[int(posti[i][0])] = i
@@ -1123,6 +1467,8 @@ func _bloccanti_davanti(posti: Array) -> void:
 		var a: Array = posti[indice[attaccanti[0]]]
 		var bloccanti := _bloccanti_di(gruppo)
 		for k in bloccanti.size():
+			if solo_di >= 0 and _numero(stato.carta(bloccanti[k]).get("Controller"), -1) != solo_di:
+				continue
 			if indice.has(bloccanti[k]):
 				var p: Array = posti[indice[bloccanti[k]]]
 				p[1] = Vector2(a[1].x + (k - (bloccanti.size() - 1) / 2.0) * 44.0, p[1].y)
@@ -1383,7 +1729,7 @@ func _mira_su(punto: Vector2) -> Dictionary:
 	if a == Vector2.INF:
 		return {}
 	# Parte dalla riga della pila della magia (bordo sinistro), o dalla carta che ha l'abilità
-	var da := Vector2(X_PILA, Y_PILA + 22 + RIGA_PILA.y / 2)
+	var da := Vector2(_x_pila, _y_pila + 22 + RIGA_PILA.y / 2)
 	if _righe_pila_dove.has(sorgente):
 		da = _righe_pila_dove[sorgente]
 	elif _dove.has(sorgente):
@@ -1617,7 +1963,8 @@ func _controlla_scritte() -> void:
 			_scritte_sbagliate["fuori"] = "«%s» esce dallo schermo: %s" % [nome, str(r)]
 		for carta in carte:
 			if r.grow(-1).intersects(carta[1]) and not _scritte_sbagliate.has("sopra"):
-				_scritte_sbagliate["sopra"] = "«%s» copre la carta %d: %s su %s" % [nome, carta[0], str(r), str(carta[1])]
+				_scritte_sbagliate["sopra"] = "«%s» copre la carta %d (zona %s, di %s): %s su %s" % [nome, carta[0],
+						str(stato.carta(carta[0]).get("Zone")), str(stato.carta(carta[0]).get("Controller")), str(r), str(carta[1])]
 
 
 ## Prova: durante il pagamento la carta lanciata deve essere nella pila, non sparita.
@@ -1691,6 +2038,8 @@ func _posto_prima(c: int, zona: String, chi: int) -> Vector2:
 
 
 func _posto_mucchio(chi: int, zona: String) -> Vector2:
+	if _posti_mucchi.has(chi) and _posti_mucchi[chi].has(zona):
+		return _posti_mucchi[chi][zona]
 	var basso := chi == _basso
 	match zona:
 		"Library":
@@ -2033,7 +2382,9 @@ func _pannello_azioni() -> void:
 			testo += "\nLe scelte valide sono in azzurro." 
 	elif not stato.e_finita():
 		testo = "Tocca all'avversario…"
-	_riquadro(testo, Vector2(1150, 470), Vector2(270, 150), 12, ROSSO if lampeggia else TESTO)
+	# Tavolo a più giocatori: sotto il riquadro dell'avversario di destra, più largo
+	_riquadro(testo, Vector2(1040, 400) if _a_piu else Vector2(1150, 470), Vector2(380, 150) if _a_piu else Vector2(270, 150),
+			12, ROSSO if lampeggia else TESTO)
 	if not stato.tocca_a_me():
 		return
 	var ok: Dictionary = stato.pulsanti.get("ok", {})
@@ -2084,9 +2435,9 @@ func _pulsante(testo: String, dove: Vector2, misura: Vector2, taglia: int, attiv
 ## Mana nella riserva, accanto al ritratto: un clic lo usa per pagare.
 func _riserva_mana(id: int) -> void:
 	var riserva := stato.riserva_mana(id)
-	var x := 1270.0
+	var x := 1040.0 if _a_piu else 1270.0
 	for colore in riserva:
-		var b := _pulsante("%s ×%d" % [colore, riserva[colore]], Vector2(x, 650), Vector2(60, 26), 12,
+		var b := _pulsante("%s ×%d" % [colore, riserva[colore]], Vector2(x, 700 if _a_piu else 650), Vector2(60, 26), 12,
 				stato.tocca_a_me(), false, _comando.bind({"azione": "mana", "colore": colore}))
 		b.tooltip_text = "Usa questo mana dalla riserva"
 		x += 66.0
@@ -2096,7 +2447,10 @@ func _riserva_mana(id: int) -> void:
 func _avviso() -> void:
 	if Time.get_ticks_msec() > _avviso_fino or _ultimo_avviso == "":
 		return
-	_riquadro(_ultimo_avviso, COLONNA_SINISTRA + Vector2(0, 64), Vector2(250, 76), 13, TESTO)
+	if _a_piu:
+		_riquadro(_ultimo_avviso, Vector2(440, 296), Vector2(320, 76), 13, TESTO)
+	else:
+		_riquadro(_ultimo_avviso, COLONNA_SINISTRA + Vector2(0, 64), Vector2(250, 76), 13, TESTO)
 
 
 ## Riquadro per le richieste bloccanti: scelte da un elenco, sì/no, divisione del danno.
@@ -3482,18 +3836,18 @@ func _verifica_pila() -> Array:
 	var prima := _righe_pila_disegnate
 	var scritte_prima := _scritte.size()
 	var quante := _disegna_pila(righe, false)
-	if quante != RIGHE_PILA - 1 or _righe_pila_disegnate - prima != RIGHE_PILA - 1:
-		errori.append("pila con 6 oggetti: righe disegnate %d invece di %d" % [quante, RIGHE_PILA - 1])
+	if quante != _righe_pila_max - 1 or _righe_pila_disegnate - prima != _righe_pila_max - 1:
+		errori.append("pila con 6 oggetti: righe disegnate %d invece di %d" % [quante, _righe_pila_max - 1])
 	var altri := false
 	for k in range(scritte_prima, _scritte.size()):
 		var c: Control = _scritte[k]
-		if c is Label and (c as Label).text == "…e altri 3 sotto":
+		if c is Label and (c as Label).text == "…e altri %d sotto" % (6 - (_righe_pila_max - 1)):
 			altri = true
 		if c.position.y + c.size.y > 466.0 or c.position.x + c.size.x > LARGHEZZA:
 			errori.append("pila: «%s» esce dal suo spazio: %s" % [(c as Label).text if c is Label else "?", str(Rect2(c.position, c.size))])
 			break
 	if not altri:
-		errori.append("pila con 6 oggetti: manca «…e altri 3 sotto»")
+		errori.append("pila con 6 oggetti: manca «…e altri %d sotto»" % (6 - (_righe_pila_max - 1)))
 	if _cartella_foto != "":
 		_da_ridisegnare = false
 		await _scatta("pila-piena.png")
@@ -3549,8 +3903,8 @@ func _scatta(nome: String) -> void:
 func _concludi_prova() -> void:
 	var errori: Array = []
 	var giocatori := stato.giocatori()
-	if giocatori.size() != 2:
-		errori.append("giocatori attesi 2, trovati %d" % giocatori.size())
+	if giocatori.size() != _giocatori_attesi:
+		errori.append("giocatori attesi %d, trovati %d" % [_giocatori_attesi, giocatori.size()])
 	if not stato.fine.get("finita", false):
 		errori.append("il ponte dice che la partita non è finita")
 	if stato.buchi_nella_numerazione != 0:

@@ -8,7 +8,8 @@
 ##   anche il comandante dalla zona di comando (Commander);
 ## - paga il mana con il pulsante principale (pagamento automatico di Forge);
 ## - attacca con tutto un turno sì e uno no, così nel turno dell'IA ha creature per bloccare;
-## - nel turno dell'IA blocca con la prima creatura che Forge propone;
+## - nel turno dell'IA blocca con la prima creatura che Forge propone; se Forge non accetta il blocco
+##   (l'attaccante ha volare, minaccia...) prova con le altre, al massimo tre;
 ## - alle richieste risponde con la scelta predefinita.
 class_name PilotaAutomatico
 extends RefCounted
@@ -16,6 +17,8 @@ extends RefCounted
 var _terra_nel_turno := -1
 var _attacco_nel_turno := -1
 var _blocco_nel_turno := -1
+var _provate_in_blocco: Array = []
+var _blocco_contato := false
 var _turni_di_attacco := 0
 var _provate: Dictionary = {}
 
@@ -56,20 +59,32 @@ func decidi(stato: StatoPartita) -> Dictionary:
 					conteggi["comandante"] += 1
 				return {"azione": "carta", "id": c}
 
-	# Dichiarazione degli attaccanti: una volta per turno, attacca con tutto un turno sì e uno no
+	# Dichiarazione degli attaccanti: una volta per turno, attacca con tutto un turno sì e uno no.
+	# A più giocatori attacca ogni volta: i tuoi turni sono un quarto e le creature arrivano tardi,
+	# e la prova deve vedere almeno un attacco (il turno senza attacco lo copre già l'1 contro 1).
 	if mio_turno and fase == "COMBAT_DECLARE_ATTACKERS" and _attacco_nel_turno != turno and _input_di_attacco(stato):
 		_attacco_nel_turno = turno
 		_turni_di_attacco += 1
-		if _turni_di_attacco % 2 == 0:
+		if _turni_di_attacco % 2 == 0 or stato.giocatori().size() > 2:
 			conteggi["attacchi"] += 1
 			return {"azione": "attaccaConTutti"}
 
-	if not mio_turno and fase == "COMBAT_DECLARE_BLOCKERS" and _blocco_nel_turno != turno:
-		for c in agibili:
-			if int(stato.carta(int(c)).get("Controller", -1)) == io:
-				_blocco_nel_turno = turno
+	# Blocco: un clic sulla tua creatura la mette davanti all'attaccante che Forge ha già scelto.
+	# Il blocco conta solo quando il motore lo accetta (la creatura compare fra i bloccanti previsti).
+	if not mio_turno and fase == "COMBAT_DECLARE_BLOCKERS":
+		if _blocco_nel_turno != turno:
+			_blocco_nel_turno = turno
+			_provate_in_blocco = []
+			_blocco_contato = false
+		if _blocca_gia(stato):
+			if not _blocco_contato:
+				_blocco_contato = true
 				conteggi["blocchi"] += 1
-				return {"azione": "carta", "id": int(c)}
+		elif _provate_in_blocco.size() < 3:
+			for c in agibili:
+				if int(stato.carta(int(c)).get("Controller", -1)) == io and not _provate_in_blocco.has(int(c)):
+					_provate_in_blocco.append(int(c))
+					return {"azione": "carta", "id": int(c)}
 
 	# Scelte sul tavolo che OK non chiude (bersagli, carte da sacrificare...): il primo elemento
 	# selezionabile non ancora scelto, carta o giocatore. Forge accetta solo quelli validi.
@@ -100,6 +115,21 @@ func _input_di_attacco(stato: StatoPartita) -> bool:
 		var carta := stato.carta(int(c))
 		if carta.get("Zone") == "Battlefield" and int(carta.get("Controller", -1)) == stato.io():
 			return true
+	return false
+
+
+## Una delle creature provate in blocco è fra i bloccanti (previsti o dichiarati) del combattimento.
+func _blocca_gia(stato: StatoPartita) -> bool:
+	var combattimento: Variant = stato.partita().get("CombatView")
+	if not combattimento is Array:
+		return false
+	for gruppo in combattimento:
+		for chiave in ["bloccanti", "bloccantiPrevisti"]:
+			var v: Variant = gruppo.get(chiave)
+			if v is Array:
+				for x in v:
+					if _provate_in_blocco.has(int(x)):
+						return true
 	return false
 
 
