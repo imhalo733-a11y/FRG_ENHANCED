@@ -4440,8 +4440,10 @@ func _prova_nuova_partita() -> void:
 	if not arm in np.nomi_visibili():
 		_errori_menu.append("ricerca «arm for»: manca %s (%s)" % [arm, str(np.nomi_visibili())])
 	np.cerca("wyleth")
-	var con_wyleth := [arm] if _mazzo_prova == "" else [NuovaPartita.UTENTE + _mazzo_prova, arm]
-	if np.nomi_visibili() != con_wyleth:
+	# I mazzi dell'utente (per esempio «Prova FRG» salvato da una prova precedente sullo stesso PC) non contano:
+	# fra i precostruiti con Wyleth c'è solo Arm for Battle
+	var precostruiti_wyleth := np.nomi_visibili().filter(func(n: String) -> bool: return not n.begins_with(NuovaPartita.UTENTE))
+	if precostruiti_wyleth != [arm] or (_mazzo_prova != "" and not NuovaPartita.UTENTE + _mazzo_prova in np.nomi_visibili()):
 		_errori_menu.append("ricerca per comandante «wyleth»: %s" % str(np.nomi_visibili()))
 	np.cerca("")
 	np.scambia_colore("R")
