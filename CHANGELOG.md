@@ -2,6 +2,21 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.5.0-alpha.3 — 09/12/2026
+
+**Fase 6: il tavolo a 4** (Issue #40, terzo blocco; mockup «Tavolo a 4» approvato dal responsabile).
+
+- Con più di un avversario il client disegna il tavolo del mockup: un riquadro per avversario (a sinistra, di fronte, a destra, nell'ordine in cui giocano dopo di te), con ritratto, vita, nome, carte in mano, grimorio, cimitero, esilio, danni da comandante subiti da ciascuno, zona di comando e le sue carte in campo in piccolo (64×90). Il riquadro di chi è di turno ha il bordo oro.
+- Al centro: «TURNO N» con l'ordine dei turni (chi è di turno in oro) e la fase con il nome di chi gioca. La pila sta accanto, al massimo tre righe visibili.
+- Le creature avversarie che attaccano avanzano in uno spazio al centro, con la freccia verso chi attaccano.
+- Il tuo lato: a sinistra nome, danni da comandante subiti da ogni avversario (si perde a 21 dallo stesso), ritratto con la vita, zona di comando, grimorio e cimitero; le tue creature grandi, terre e artefatti in piccolo, la mano sotto.
+- Chi ha perso resta al suo posto, spento, con «(eliminato)»: a più giocatori la partita continua.
+- Più carte nella zona di comando di un avversario (emblemi, due comandanti) si sovrappongono dentro il suo riquadro invece di uscirne.
+- L'1 contro 1 resta com'era.
+- Pilota della CI: a più giocatori attacca ogni volta che può; in blocco, se Forge non accetta la prima creatura (l'attaccante vola, ha minaccia…), prova le altre, e il blocco conta solo se Forge lo accetta.
+- CI: una partita Commander a 4 (tu con Elven Empire, giocato dal pilota, contro tre IA) arriva alla fine con tutti i controlli del client (scritte che non coprono carte, attacco, pila, zona di comando…); se il client cambia, anche le foto del tavolo a 4 («a4-…»).
+- Non ancora: scegliere quale avversario attaccare e bloccare solo chi attacca te (prossimo blocco); «Nuova partita» con il numero di avversari (blocco dopo). Fino ad allora il tavolo a 4 si vede solo avviando il ponte con `--avversari 3`.
+
 ## 0.5.0-alpha.2 — 08/12/2026
 
 **Fase 6: le tre scelte che il ponte faceva al posto tuo** (Issue #36, secondo blocco; mockup «Le tre scelte che oggi fa il ponte» approvato dal responsabile).

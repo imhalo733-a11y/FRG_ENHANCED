@@ -100,6 +100,17 @@ Mockup «Suoni base» approvato il 07/12/2026. Sei gesti hanno un suono breve: p
 
 Il pulsante **Suoni** in alto a sinistra, accanto ad Animazioni, passa tra *Normali*, *Bassi* (metà volume) e *Spenti*; la scelta resta salvata sul PC. I file sono in `client/suoni/`, tutti di Kenney con licenza CC0: fonti e impronte in `client/suoni/FONTI.md`.
 
+## Tavolo a 4 (Fase 6)
+
+Con più di un avversario `tavolo.gd` cambia disposizione (funzione `_tavolo_a_piu`; l'1 contro 1 resta in `_tavolo_uno_contro_uno`, invariato):
+
+- **Avversari**: un riquadro ciascuno, nell'ordine in cui giocano dopo di te: a sinistra, di fronte, a destra (con due avversari, a sinistra e a destra). Dentro: ritratto piccolo (cliccabile come quello grande), vita, nome, carte in mano, grimorio, cimitero, esilio, danni da comandante subiti e da chi, zona di comando, creature e poi terre in carte piccole (64×90, `MEDIA`). Il riquadro di chi è di turno ha il bordo oro; chi ha perso è spento, con «(eliminato)».
+- **Centro**: «TURNO N» con l'ordine dei turni a pillole (chi è di turno in oro, chi ha perso spento), la fase «di» chi gioca, la pila (tre righe), e sotto lo spazio dove avanzano le creature avversarie che attaccano, con la freccia verso il loro bersaglio.
+- **Il tuo lato**: a sinistra nome, danni da comandante subiti da ciascun avversario, ritratto con la vita, zona di comando, grimorio, cimitero, esilio; al centro le tue creature grandi, sotto terre e artefatti piccoli, poi la mano.
+- La richiesta di Forge, i pulsanti e la riserva di mana stanno a destra, sotto il riquadro dell'avversario di destra.
+
+La prova `--prova-giocatori=4` controlla che la partita abbia davvero quattro giocatori, oltre ai controlli di sempre.
+
 ## Prova automatica (CI)
 
 La CI scarica Godot 4.7.1 e fa quattro cose:
@@ -148,7 +159,7 @@ Per aggiornare il progetto senza giocare: nella cartella, `git pull` e poi `git 
 
 ## Limiti noti
 
-- Solo 1 contro 1 (Commander a 4 nella Fase 6). Nella schermata «Nuova partita» solo i mazzi Commander precostruiti di Forge e i due mazzi semplici: i tuoi mazzi `.dck` si usano dal ponte con `--mazzo-umano`. Una partita per avvio: per giocarne un'altra si richiude e si riapre `GIOCA.bat` (il menu vero è della Fase 7).
+- Il tavolo a 4 è disegnato (0.5.0-alpha.3), ma la schermata «Nuova partita» apre ancora solo l'1 contro 1: a 4 si gioca avviando il ponte con `--avversari 3`. Mancano la scelta dell'avversario da attaccare e il blocco solo di chi attacca te (prossimo blocco). Nella schermata «Nuova partita» solo i mazzi Commander precostruiti di Forge e i due mazzi semplici: i tuoi mazzi `.dck` si usano dal ponte con `--mazzo-umano`. Una partita per avvio: per giocarne un'altra si richiude e si riapre `GIOCA.bat` (il menu vero è della Fase 7).
 - Aspetto funzionale: pulsanti, segni e riquadri stanno dove dice il mockup. Le illustrazioni delle carte e i suoni base arrivano prima della Fase 5 (piano grafico approvato il 07/12/2026); la rifinitura alla Fase 7.
 - Dalla 0.5.0-alpha.2 (Issue #36) anche le ultime tre scelte di Forge hanno la loro finestra: dividere una quantità tra più bersagli, scegliere alcune carte di un elenco in ordine («Profetizza 2», stremare gli attaccanti), numeri oltre 9 e numeri da scrivere.
 - I movimenti non si vedono nella CI: li controlla il conteggio dei movimenti partiti e le foto.

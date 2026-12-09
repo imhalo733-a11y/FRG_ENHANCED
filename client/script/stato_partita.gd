@@ -328,6 +328,25 @@ func danni_da_comandante(id_giocatore: int) -> int:
 	return r
 
 
+## Danni da comandante subiti da un giocatore, per avversario (chi possiede il comandante): il più alto
+## di ciascuno, perché si perde a 21 dallo stesso comandante. Le chiavi di Forge sono gli id dei comandanti.
+## Il giocatore ha perso: a più giocatori la partita continua senza di lui.
+func eliminato(id_giocatore: int) -> bool:
+	return giocatore(id_giocatore).get("HasLost") == true
+
+
+func danni_da_comandante_per(id_giocatore: int) -> Dictionary:
+	var m: Variant = giocatore(id_giocatore).get("CommanderDamage")
+	var r := {}
+	if m is Dictionary:
+		for k in m:
+			if m[k] == null:
+				continue
+			var chi := int(carta(int(k)).get("Owner", -1))
+			r[chi] = maxi(int(r.get(chi, 0)), int(m[k]))
+	return r
+
+
 func _valore_mappa(m: Variant, chiave: int) -> int:
 	if m is Dictionary and m.get(str(chiave)) != null:
 		return int(m[str(chiave)])
