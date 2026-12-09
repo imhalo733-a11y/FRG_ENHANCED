@@ -2,6 +2,13 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.5.0-alpha.6 — 09/12/2026
+
+**Correzione della Fase 6: Profetizza e Sorveglia di nuovo chiedono a te** (Issue #40).
+
+- Con il grimorio pieno Forge chiedeva Profetizza e Sorveglia con la finestra a trascinamento della sua interfaccia desktop (`manipulateCardList`), che il ponte non gestisce: le carte restavano tutte in cima senza chiederti niente. Il ponte ora spegne quella preferenza di Forge (solo in memoria) e Forge usa le domande che il client sa mostrare: carta per carta, o quali carte mettere in fondo.
+- Trovato dalla CI: in una partita a 4 un'IA a caso ha fatto profetizzare il pilota e il client ha segnalato la richiesta non gestita. Nuova prova del ponte che controlla la preferenza.
+
 ## 0.5.0-alpha.5 — 09/12/2026
 
 **Fase 6: «Nuova partita» con il numero di avversari** (Issue #40, quinto blocco; mockup «Nuova partita a più giocatori» approvato dal responsabile).
