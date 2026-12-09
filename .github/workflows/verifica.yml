@@ -30,7 +30,9 @@ jobs:
   verifica:
     name: Verifica
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 45 minuti (prima 30): la partita a 4 IA in sottofondo non ripete i turni con lo stesso seme e a volte arriva
+    # oltre il turno 100 (circa 28 minuti sul runner); con la prova dell'editor (Fase 7) il resto dura di più
+    timeout-minutes: 45
     steps:
       - name: Checkout con submodule di Forge
         uses: actions/checkout@v4
