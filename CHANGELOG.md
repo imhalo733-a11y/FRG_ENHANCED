@@ -51,6 +51,13 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - «Nuova partita»: il messaggio `mazzi` porta anche i tuoi mazzi e `nuovaPartita` accetta `"origineTu": "utente"`. Il client li mostrerà con le schermate nuove, dopo il mockup.
 - Sette prove nuove del ponte (in una cartella temporanea, mai nei mazzi veri).
 
+## 0.5.0-alpha.8 — 09/12/2026
+
+**Correzione urgente: la partita a 4 restava bloccata all'avvio** (Issue #40).
+
+- Quando vinci il lancio della moneta in una partita con più di due giocatori, Forge chiede chi deve iniziare «toccando il ritratto». I ritratti però stavano sotto la finestra di inizio partita, che blocca i clic: né i ritratti né OK funzionavano. Ora i giocatori sono pulsanti dentro la finestra («Tu», «IA 1»…): ne scegli uno e premi OK. Nella CI il pilota sceglie senza clic, per questo non si era visto; la prova ora disegna la scelta con dati finti e controlla i pulsanti.
+- «1, hai vinto il lancio della moneta» al posto del tuo nome: la traduzione italiana di Forge usa «%s» dove l'inglese usa «{0}», e Forge non lo riempie. Il ponte, che già corregge gli apostrofi dei testi italiani, ora corregge anche questi segnaposti (solo nella sua copia dei testi; `forge/` non si tocca). Nuove prove del ponte.
+
 ## 0.5.0-alpha.7 — 09/12/2026
 
 **Correzioni dalla prima partita a 4 del responsabile** (Issue #40).

@@ -25,6 +25,23 @@ class TestiItalianiTest {
     }
 
     @Test
+    void segnapostiAllItalianaDiventanoGraffe() {
+        final java.util.Map<String, String> en = java.util.Map.of("a", "{0}, you have won the coin toss.",
+                "b", "Select %s", "c", "{0} and {1}");
+        assertEquals("a={0}, hai vinto il lancio della moneta.",
+                TestiItaliani.segnaposti("a= %s, hai vinto il lancio della moneta.", en));
+        assertEquals("b=Seleziona %s", TestiItaliani.segnaposti("b=Seleziona %s", en)); // l'inglese non usa {0}
+        assertEquals("c={0} e {1}", TestiItaliani.segnaposti("c=%s e %s", en));
+        assertEquals("c={1} e {0}", TestiItaliani.segnaposti("c={1} e {0}", en));
+    }
+
+    @Test
+    void forgeScriveIlNomeDiChiVinceLaMoneta() {
+        assertEquals("Dani, hai vinto il lancio della moneta.",
+                Localizer.getInstance().getMessage("lblYouHaveWonTheCoinToss", "Dani"));
+    }
+
+    @Test
     void forgeMostraGliApostrofiEINomi() {
         final Localizer l = Localizer.getInstance();
         assertTrue(l.getMessage("lblAICantPlayCards").startsWith("L'intelligenza artificiale"),
