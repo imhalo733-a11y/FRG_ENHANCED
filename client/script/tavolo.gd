@@ -164,6 +164,7 @@ var _giocatori_attesi := 2
 var _difensori_miei: Dictionary = {}  # prova a più giocatori: giocatori attaccati dalle tue creature
 var _anelli_di_attacco := 0  # prova: quante volte si è disegnato l'anello spesso su chi stai attaccando
 var _finestre_carte_fuori := 0
+var _in_finestra: Dictionary = {}  # carte disegnate nella finestra delle carte fuori dal tavolo, sopra a tutto
 var _turni_visti: Dictionary = {}  # turno di Forge → giocatore di turno, per contare i giri  # prova: ridisegni con la finestra delle carte da scegliere fuori dal tavolo
 var _x_pila := X_PILA
 var _y_pila := Y_PILA
@@ -1876,9 +1877,17 @@ func _carte_fuori() -> Array:
 ## Finestra al centro con le carte da scegliere che non sono sul tavolo: un clic le sceglie come
 ## sul tavolo (contorno verde quando sono scelte), poi OK.
 func _finestra_carte_fuori() -> void:
+	_in_finestra.clear()
 	var carte := _carte_fuori()
 	if carte.is_empty():
 		return
+	# Il tavolo si scurisce sotto la finestra ma resta cliccabile (una scelta può mescolare carte del tavolo
+	# e carte fuori); descrizione e pulsanti si disegnano dopo, sopra il velo.
+	var velo := ColorRect.new()
+	velo.color = Color(0, 0, 0, 0.45)
+	velo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	velo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_livello.add_child(velo)
 	# A più giocatori al massimo 5 per fila: la finestra resta fra il tuo lato e la descrizione a destra (x 1040)
 	var per_riga := mini(carte.size(), 5 if _a_piu else 6)
 	var righe := ceili(carte.size() / float(per_riga))
@@ -1907,6 +1916,7 @@ func _finestra_carte_fuori() -> void:
 		var riga := i / per_riga
 		var col := i % per_riga
 		_metti_carta(carte[i], dove + Vector2(24 + col * (misura.x + 12.0), 48 + riga * (misura.y + 12.0)), misura)
+		_in_finestra[carte[i]] = true
 	if _prova:
 		_finestre_carte_fuori += 1
 
@@ -2131,7 +2141,9 @@ func _controlla_scritte() -> void:
 	var schermo := Rect2(0, 0, LARGHEZZA, ALTEZZA)
 	var carte: Array = []
 	for id in _viste:
-		if not _dove.has(id):
+		# Le carte della finestra delle carte fuori dal tavolo stanno sopra il tavolo scurito: le scritte sotto
+		# la finestra non le coprono
+		if not _dove.has(id) or _in_finestra.has(id):
 			continue
 		var d: Dictionary = _dove[id]
 		var misura: Vector2 = d["misura"]
