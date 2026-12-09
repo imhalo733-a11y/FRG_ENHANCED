@@ -29,6 +29,7 @@ Valgono per qualunque assistente IA (Claude, Codex o altri) e per le persone.
 - Non conosce le regole: mostra solo lo stato e le opzioni valide ricevute dal ponte.
 - Ogni schermata nuova parte da un mockup in `docs/` approvato dal responsabile.
 - Seguire i principi di design di `docs/PIANO.md`, sezione 7.
+- Colori, caratteri, misure, stati e durate seguono `docs/STILE_GRAFICO.md`: nelle schermate solo i token di `Stile`, mai valori scritti a mano.
 
 ## Legale
 - Repository GPL-3.0: ogni file nuovo è sotto la stessa licenza.
