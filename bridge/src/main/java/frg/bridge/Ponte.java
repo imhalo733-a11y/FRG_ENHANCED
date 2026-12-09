@@ -111,7 +111,8 @@ public final class Ponte {
                     + " (impostare -Dfrg.forge.dir oppure inizializzare il submodule)");
         }
         GuiBase.setInterface(new HeadlessGuiBase(assets.getPath() + File.separator, () -> SEGNAPOSTO.get()));
-        // Preferenze solo in memoria: il ponte non salva nulla nella cartella utente di Forge
+        // Preferenze solo in memoria: il ponte non salva preferenze nella cartella utente di Forge (solo i mazzi
+        // dell'editor, Fase 7, nella cartella dei mazzi Commander di Forge)
         FModel.initialize(null, prefs -> {
             prefs.setPref(FPref.ENFORCE_DECK_LEGALITY, false);
             prefs.setPref(FPref.UI_RECORD_REPLAYS, false);
@@ -376,6 +377,14 @@ public final class Ponte {
 
     /** Un file .dck, oppure il nome di un mazzo Commander precostruito incluso in Forge. */
     static Deck caricaMazzo(final String nome) {
+        if (nome.startsWith(SceltaMazzi.UTENTE)) {
+            // Fase 7: un mazzo del giocatore, dalla stessa cartella dell'editor di Forge
+            final Deck d = new EditorMazzi(EditorMazzi.archivio(), forgeDir()).mazzo(nome.substring(SceltaMazzi.UTENTE.length()));
+            if (d == null || d.getMain().isEmpty()) {
+                throw new IllegalArgumentException("Mazzo vuoto o non trovato: " + nome);
+            }
+            return d;
+        }
         File f = new File(nome);
         if (!f.isFile()) {
             f = new File(forgeDir(), MazziPrecostruiti.CARTELLA + "/" + nome + ".dck");

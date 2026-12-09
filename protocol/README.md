@@ -121,6 +121,27 @@ Dopo la scelta, prima della partita, il ponte manda **`precarica`** con `illustr
 
 Un nome che non è nell'elenco, o un formato sconosciuto, non apre niente: il ponte manda `messaggio` con `errore: true` e aspetta un'altra scelta. Se il client si scollega prima di scegliere, il ponte si chiude senza partita.
 
+## Editor dei mazzi (Fase 7, Issue #22)
+
+Mentre aspetta la scelta della schermata «Nuova partita», il ponte risponde anche ai messaggi dell'editor dei mazzi. La logica è tutta di Forge: i mazzi del giocatore sono quelli dell'editor Commander di Forge (stessa cartella, `decks/commander` nella cartella utente di Forge), la ricerca usa il filtro di testo dell'editor di Forge, la legalità è quella di Forge con le frasi tradotte in italiano. Il client manda nomi di carte e quantità; non decide mai cosa è legale.
+
+Dalla 0.6.0-alpha.1 (Fase 7) anche `mazzi` ha il campo **`utente`**: i mazzi del giocatore, nella stessa forma di `mazziUtente`. Per giocare con uno di questi, `nuovaPartita` porta `"origineTu": "utente"` accanto a `tu`.
+
+| `tipo` dal client | `dati` | Risposta del ponte |
+| --- | --- | --- |
+| `mazziUtente` | `{}` | `mazziUtente`: `{"mazzi": [{"nome", "comandanti": ["…"], "colori": "RW", "carte": 100, "problema"?, "comandante": {carta}}]}` in ordine di nome |
+| `apriMazzo` | `{"nome", "origine": "utente" \| "precostruito"}` | `mazzo` (forma sotto). Un precostruito si apre come copia da modificare: `nome` diventa il titolo senza set e anno |
+| `cercaCarte` | `{"testo", "tipo", "costo", "comandanti": ["…"], "soloComandanti", "pagina"}`, tutti facoltativi | `carte`: `{"totale", "pagina", "perPagina": 60, "carte": [{carta, "set"}]}` |
+| `verificaMazzo` | un mazzo (forma sotto) | `verifica`: come `mazzo`, senza salvare |
+| `salvaMazzo` | un mazzo, più `"vecchioNome"` (per rinominare) e `"sovrascrivi"` | `mazzoSalvato`: come `mazzo` |
+| `eliminaMazzo` | `{"nome"}` | `mazzoEliminato`: `{"nome"}` |
+
+- **Ricerca.** `testo` segue la sintassi della ricerca dell'editor di Forge (parole su nome, tipo e testo; `and`, `or`, `not`, virgolette). `tipo` è una parola del tipo inglese di Forge (`Creature`, `Land`…). `costo` è il valore di mana, 7 vuol dire 7 o più; le terre non hanno costo. Con `comandanti` restano solo le carte ammesse con quei comandanti (identità di colore e lista delle carte bandite, come l'editor Commander di Forge); con `soloComandanti` solo le carte che possono essere comandante. Una stampa per nome, in ordine alfabetico, 60 per pagina da `pagina` 0.
+- **Mazzo inviato dal client:** `{"nome", "comandanti": ["Nome"] o [{"nome", "set"}], "carte": [{"nome", "set"?, "quantita"}]}`. Al massimo due comandanti; una carta che Forge non conosce, o una quantità fuori da 1-250, è rifiutata.
+- **Mazzo inviato dal ponte** (`mazzo`, `verifica`, `mazzoSalvato`): `{"nome", "origine", "comandanti": [{carta}], "carte": [{"carta": {carta}, "set", "quantita"}], "totale", "colori", "problema"?, "statistiche": {"curva": [8 numeri, costo 0…7+ senza terre], "tipi": {"Creature": n, …, "Land": n}, "simboli": {"W": n, "U": n, "B": n, "R": n, "G": n}}}`. `carta` ha le chiavi dello stato carta (come `comandante` in `mazzi`). `problema` manca se il mazzo è legale per Forge; altrimenti è una frase italiana, con le carte colpevoli una per riga.
+- **Salvataggio.** Un mazzo non legale si salva comunque, come in Forge. Un nome già usato si sovrascrive solo con `sovrascrivi` (o se è lo stesso di `vecchioNome`): senza, il ponte risponde `messaggio` con `errore` ed `esiste: true`. Il nome diventa il nome del file: da 1 a 60 caratteri, senza `\ / : * ? " < > |` e senza punto iniziale.
+- **Errori.** Ogni richiesta sbagliata riceve `messaggio` con `errore: true` e `titolo: "Mazzi"`; il ponte resta in attesa.
+
 ## Messaggi dal client al ponte (Fase 4)
 
 Stessa busta, senza `n`: `{ "v": 1, "tipo": …, "dati": { … } }`.
