@@ -115,7 +115,7 @@ Quando il ponte parte senza mazzi (`GIOCA.bat`), appena il client si collega man
 
 | `tipo` | `dati` |
 | --- | --- |
-| `nuovaPartita` | `{"formato": "commander", "tu": "<nome>", "ia": "<nome>"}`: `ia` vuoto = un altro mazzo a caso, diverso dal tuo. Con `"formato": "semplici"` i nomi non contano |
+| `nuovaPartita` | `{"formato": "commander", "tu": "<nome>", "ia": "<nome>"}`: `ia` vuoto = un altro mazzo a caso, diverso dal tuo. Con `"formato": "semplici"` i nomi non contano. Dalla 0.5.0-alpha.5 (Fase 6) anche `"avversari": 1-3` e `"ie": ["<nome>", "", …]`, un nome per posto delle IA nell'ordine dei turni (vuoto = a caso, diverso dal tuo, dagli scelti e dagli altri a caso); con `ie` il campo `ia` non conta. Più nomi che avversari, o avversari fuori da 1-3: scelta rifiutata |
 
 Dopo la scelta, prima della partita, il ponte manda **`precarica`** con `illustrazioni`: i percorsi Scryfall (stessa forma della proprietà `Scryfall`) delle carte del tuo mazzo, senza doppioni e senza id di carte. Il client li scarica in anticipo; non dice niente del mazzo dell'avversario.
 

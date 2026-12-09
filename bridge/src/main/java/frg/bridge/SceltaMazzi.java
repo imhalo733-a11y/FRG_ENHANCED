@@ -3,7 +3,11 @@ package frg.bridge;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.CompletableFuture;
@@ -16,8 +20,13 @@ import java.util.concurrent.TimeoutException;
  */
 final class SceltaMazzi {
 
-    /** I due mazzi della partita; null e null = i mazzi semplici della Fase 4. */
-    record Scelta(String tu, String ia) { }
+    /**
+     * I mazzi della partita: il tuo e uno per avversario (da 1 a 3, Fase 6), nell'ordine dei posti.
+     * Null e nessun avversario = i mazzi semplici della Fase 4.
+     */
+    record Scelta(String tu, List<String> avversari) { }
+
+    static final int AVVERSARI_MAX = 3;
 
     static final String SEMPLICE_TU = "Rosso semplice";
     static final String SEMPLICE_IA = "Bianco semplice";
@@ -81,7 +90,7 @@ final class SceltaMazzi {
         final String formato = testo(d, "formato");
         if ("semplici".equals(formato)) {
             System.out.println("[ponte] Nuova partita: mazzi semplici");
-            scelta.complete(new Scelta(null, null));
+            scelta.complete(new Scelta(null, List.of()));
             return null;
         }
         if (!"commander".equals(formato)) {
@@ -91,18 +100,67 @@ final class SceltaMazzi {
         if (!presente(voci, tu)) {
             return "mazzo sconosciuto «" + tu + "»";
         }
-        String ia = testo(d, "ia");
-        if (ia.isEmpty()) {
-            ia = MazziPrecostruiti.aCaso(voci, tu, caso);
-            if (ia == null) {
-                return "non c'è un altro mazzo per l'avversario";
-            }
-        } else if (!presente(voci, ia)) {
-            return "mazzo sconosciuto «" + ia + "»";
+        // Fase 6: «avversari» (1-3) e «ie», un nome per posto ("" = a caso). Senza, un avversario con «ia».
+        final int quanti = d.has("avversari") && d.get("avversari").isJsonPrimitive() ? intero(d.get("avversari")) : 1;
+        if (quanti < 1 || quanti > AVVERSARI_MAX) {
+            return "avversari da 1 a " + AVVERSARI_MAX + ", non " + quanti;
         }
-        System.out.println("[ponte] Nuova partita: " + tu + " contro " + ia + (testo(d, "ia").isEmpty() ? " (a caso)" : ""));
-        scelta.complete(new Scelta(tu, ia));
+        final List<String> richiesti = new ArrayList<>();
+        if (d.has("ie") && d.get("ie").isJsonArray()) {
+            final JsonArray ie = d.getAsJsonArray("ie");
+            if (ie.size() > quanti) {
+                return "più mazzi che avversari";
+            }
+            for (final JsonElement e : ie) {
+                richiesti.add(e.isJsonPrimitive() ? e.getAsString() : "");
+            }
+        } else {
+            richiesti.add(testo(d, "ia"));
+        }
+        while (richiesti.size() < quanti) {
+            richiesti.add("");
+        }
+        final List<String> esclusi = new ArrayList<>(List.of(tu));
+        for (final String nome : richiesti) {
+            if (!nome.isEmpty()) {
+                if (!presente(voci, nome)) {
+                    return "mazzo sconosciuto «" + nome + "»";
+                }
+                esclusi.add(nome);
+            }
+        }
+        // I posti «a caso»: precostruiti diversi dal tuo, da quelli scelti e fra loro
+        final List<String> aCaso = new ArrayList<>();
+        final List<String> avversari = new ArrayList<>();
+        final List<String> postiACaso = new ArrayList<>();
+        for (int i = 0; i < richiesti.size(); i++) {
+            if (richiesti.get(i).isEmpty()) {
+                postiACaso.add(quanti == 1 ? "IA" : "IA " + (i + 1));
+            }
+        }
+        if (!postiACaso.isEmpty()) {
+            try {
+                aCaso.addAll(MazziPrecostruiti.aCasoDiversi(voci, esclusi, postiACaso.size(), caso));
+            } catch (final IllegalStateException e) {
+                return "non ci sono abbastanza altri mazzi per gli avversari";
+            }
+        }
+        int k = 0;
+        for (final String nome : richiesti) {
+            avversari.add(nome.isEmpty() ? aCaso.get(k++) : nome);
+        }
+        System.out.println("[ponte] Nuova partita: " + tu + " contro " + String.join(", ", avversari)
+                + (postiACaso.isEmpty() ? "" : quanti == 1 ? " (a caso)" : " (a caso: " + String.join(", ", postiACaso) + ")"));
+        scelta.complete(new Scelta(tu, avversari));
         return null;
+    }
+
+    private static int intero(final JsonElement e) {
+        try {
+            return e.getAsInt();
+        } catch (final RuntimeException x) {
+            return -1;
+        }
     }
 
     private static String testo(final JsonObject d, final String chiave) {

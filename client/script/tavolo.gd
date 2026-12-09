@@ -613,7 +613,7 @@ func _settore(id: int, settore: Dictionary, posti: Array) -> void:
 
 	var g := stato.giocatore(id)
 	var nome := _parola(g.get("Name"), "Giocatore %d" % id)
-	if fuori:
+	if fuori and lato != "alto":
 		nome += " (eliminato)"
 	var info := "Mano %d · Grimorio %d · Cimitero %d" % [stato.zona(id, "Hand").size(), stato.zona(id, "Library").size(),
 			stato.zona(id, "Graveyard").size()]
@@ -631,6 +631,8 @@ func _settore(id: int, settore: Dictionary, posti: Array) -> void:
 		_fisso(_scrivi(nome, r.position + Vector2(64, 22), 14, TESTO_SPENTO if fuori else TESTO))
 		# Colonna stretta (le creature partono a x+136): una riga per mano, grimorio e cimitero (con l'esilio)
 		var colonna := info.replace(" · Grimorio", "\nGrimorio").replace(" · Cimitero", "\nCimitero")
+		if fuori:
+			colonna = "Eliminato"  # nel riquadro di fronte il nome ha poco spazio prima delle carte
 		_fisso(_riquadro(colonna, r.position + Vector2(14, 56), Vector2(118, 56), 11, GRIGIO_CHIARO))
 		_vita_piccola(id, r.position + Vector2(14, 114))
 		_fisso(_riquadro(danni, r.position + Vector2(14, 152), Vector2(118, 56), 11, GRIGIO_CHIARO))
@@ -4148,13 +4150,22 @@ func _prova_nuova_partita() -> void:
 	if _prova_mazzi == "" or _prova_mazzi == "semplici":
 		np.scegli_formato("semplici")
 	else:
+		# «tu;IA 1;IA 2;IA 3»: un nome vuoto lascia quel posto a caso. Gli avversari sono --prova-giocatori meno uno.
 		var nomi := _prova_mazzi.split(";")
+		if _giocatori_attesi > 2:
+			np.scegli_avversari(_giocatori_attesi - 1)
+			if np.avversari() != _giocatori_attesi - 1:
+				_errori_menu.append("avversari: %d invece di %d" % [np.avversari(), _giocatori_attesi - 1])
 		np.scegli_mazzo(nomi[0])
-		if nomi.size() > 1:
-			np.avversario_a_caso(false)
-			np.scegli_mazzo(nomi[1])
-		if np.mazzo_scelto("tu") != nomi[0] or (nomi.size() > 1 and np.mazzo_scelto("ia") != nomi[1]):
-			_errori_menu.append("scelta dei mazzi: tu «%s», IA «%s»" % [np.mazzo_scelto("tu"), np.mazzo_scelto("ia")])
+		for k in range(1, mini(nomi.size(), np.avversari() + 1)):
+			if nomi[k] != "":
+				np.avversario_a_caso(false, k - 1)
+				np.scegli_mazzo(nomi[k])
+		if np.mazzo_scelto("tu") != nomi[0]:
+			_errori_menu.append("scelta dei mazzi: tu «%s»" % np.mazzo_scelto("tu"))
+		for k in range(1, mini(nomi.size(), np.avversari() + 1)):
+			if np.mazzo_scelto("ia", k - 1) != nomi[k]:
+				_errori_menu.append("scelta dei mazzi: IA %d «%s» invece di «%s»" % [k, np.mazzo_scelto("ia", k - 1), nomi[k]])
 	if not np.puo_iniziare():
 		_errori_menu.append("«Inizia la partita» spento dopo la scelta")
 	if _cartella_foto != "":
