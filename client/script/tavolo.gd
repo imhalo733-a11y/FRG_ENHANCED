@@ -2021,10 +2021,11 @@ func _verifica_mira() -> Array:
 		lunghezza += linea[i - 1].distance_to(linea[i])
 	if tratti.size() < int(lunghezza / 24.0) or (tratti[-1] as PackedVector2Array)[-1] != linea[linea.size() - 1]:
 		errori.append("tratteggio della freccia sbagliato: %d tratti su %d punti di linea" % [tratti.size(), int(lunghezza)])
-	# Una carta in campo come scelta valida e la pila vuota: la freccia parte dalla prima riga della pila
+	# Una carta in campo come scelta valida e la pila vuota: la freccia parte dalla prima riga della pila.
+	# Solo carte disegnate adesso: _dove ricorda anche posti vecchi (dalla 0.5.0-alpha.7 la freccia li ignora)
 	var carta := -1
 	for c in _dove:
-		if _parola(stato.carta(c).get("Zone")) == "Battlefield":
+		if _parola(stato.carta(c).get("Zone")) == "Battlefield" and _disegnata(c):
 			carta = c
 			break
 	if carta < 0:
