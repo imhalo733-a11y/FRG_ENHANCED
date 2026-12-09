@@ -27,6 +27,7 @@ var _cambio_nel_turno := -1
 ## in Forge quando ha attaccato (per i controlli di fine partita del tavolo).
 var difensori_chiesti: Dictionary = {}
 var difensori_attaccati: Dictionary = {}
+var due_clic: Dictionary = {}  # creatura → avversario, attacchi dichiarati in due clic (prima la creatura)
 var _provate: Dictionary = {}
 
 ## Quante volte ha fatto ciascuna cosa, per i controlli di fine partita.
@@ -35,6 +36,7 @@ var conteggi := {"terre": 0, "magie": 0, "attacchi": 0, "blocchi": 0, "richieste
 
 ## Restituisce l'azione da fare ora, oppure {} se non c'è nulla da fare.
 ## Forme: {"azione": "carta", "id"}, {"azione": "ok"}, {"azione": "annulla"}, {"azione": "attaccaConTutti"},
+## {"azione": "attaccoInDueClic", "carta", "giocatore"} (a più giocatori),
 ##        {"azione": "risposta", "scelte": [...]}, {"azione": "danno", "danni": [...]},
 ##        {"azione": "dividi", "quantita": [...]}, {"azione": "scrivi", "testo": "..."}
 func decidi(stato: StatoPartita) -> Dictionary:
@@ -76,6 +78,11 @@ func decidi(stato: StatoPartita) -> Dictionary:
 			var bersaglio := _altro_difensore(stato)
 			if bersaglio >= 0:
 				difensori_chiesti[bersaglio] = true
+				# Come una persona: una creatura, poi il ritratto; le altre attaccano lo stesso avversario
+				var creatura := _creatura_libera(stato)
+				if creatura >= 0:
+					due_clic[creatura] = bersaglio
+					return {"azione": "attaccoInDueClic", "carta": creatura, "giocatore": bersaglio}
 				return {"azione": "giocatore", "id": bersaglio}
 		if a_piu:
 			for g in stato.giocatori():
@@ -134,6 +141,16 @@ func _input_di_attacco(stato: StatoPartita) -> bool:
 		if carta.get("Zone") == "Battlefield" and int(carta.get("Controller", -1)) == stato.io():
 			return true
 	return false
+
+
+## Una tua creatura che può attaccare e non attacca ancora; -1 se non c'è.
+func _creatura_libera(stato: StatoPartita) -> int:
+	for c in stato.selezione.get("agibili", []):
+		var carta := stato.carta(int(c))
+		if carta.get("Zone") == "Battlefield" and int(carta.get("Controller", -1)) == stato.io() \
+				and carta.get("Attacking") != true:
+			return int(c)
+	return -1
 
 
 ## Un avversario ancora in gioco diverso da quello che Forge propone adesso, a rotazione; -1 se non c'è.
