@@ -123,6 +123,8 @@ Ogni fase ha un criterio di riuscita verificabile. Non si passa alla successiva 
    - *Riuscita:* il responsabile gioca sul suo PC una partita Commander a 4 contro tre IA fino alla fine e in ogni momento sa di chi è il turno, la vita e i danni da comandante di ognuno, chi attacca chi e cosa c'è in pila, senza aprire Forge (criterio precisato l'08/12/2026; prima: «leggibile senza aiuti»).
    - *Ordine approvato l'08/12/2026 (Issue #40):* partita a 4 nel ponte e nella CI, invisibile; un solo mockup (tavolo a 4, giocatore da attaccare, divisione dei danni, «Nuova partita» con il numero di avversari); codice a blocchi; prova del responsabile.
 7. **Rifinitura.** Animazioni, effetti, suoni, schermate fuori dalla partita (menu iniziale, Issue #21 parte 2; veste grafica dell'editor di mazzi di Forge, Issue #22), installer.
+   - *Riuscita:* il responsabile apre il gioco e, dal menu, crea o modifica un mazzo Commander, lo salva e ci gioca, senza aprire Forge; grimorio e cimitero si vedono come pile e i costi con le icone di mana nostre, leggibili (criterio approvato il 09/12/2026).
+   - *Avviata il 09/12/2026, prima della prova della Fase 6, per scelta del responsabile:* ponte dei mazzi, più partite per avvio, menu, «I miei mazzi» ed editor, pile e icone di mana (PR #47-#51), da unire dopo le correzioni della Fase 6.
 8. **Online.** Gioco in rete tra amici.
 
 ## 7. Principi di design dell'interfaccia
