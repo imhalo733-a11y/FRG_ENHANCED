@@ -2,6 +2,16 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.6.0-alpha.4 — 09/12/2026
+
+**Fase 7: «I miei mazzi» e l'editor dei mazzi** (Issue #22; mockup «I miei mazzi» ed «Editor» approvati dal responsabile il 09/12/2026).
+
+- Dal menu, **I miei mazzi** (tasto M): i tuoi mazzi Commander a tessere, con comandante, colori e «pronto» o il problema in breve. A destra il mazzo scelto con la curva di mana e i tipi; **Gioca con questo mazzo** apre «Nuova partita» con il mazzo già scelto; poi Modifica (anche doppio clic), Duplica, Elimina (con conferma). In alto la ricerca, **Copia un precostruito** (uno dei 184 di Forge, come copia tua) e **Nuovo mazzo**.
+- **Editor**: a sinistra il catalogo con la ricerca di Forge, i filtri per tipo e costo e le pagine da 60; clic aggiunge una copia, Maiusc+clic 10 terre base, tasto destro toglie, tenendo premuto la carta si ingrandisce; il numero dorato dice quante copie hai già. A destra il mazzo diviso per tipo, con − e +, il comandante in evidenza («Cambia»: il catalogo mostra solo chi può essere comandante), il conteggio su 100 e la curva. In alto il nome, «Annulla modifiche» e **Salva** (anche Ctrl+S); la fascia sotto dice se Forge accetta il mazzo, altrimenti il problema in italiano, e le carte fuori dai colori diventano rosse. Un mazzo non pronto si salva lo stesso, come in Forge; uscire con modifiche non salvate chiede conferma.
+- Tutto passa dal ponte: ricerca, legalità e salvataggio sono di Forge, i mazzi sono nella stessa cartella dell'editor di Forge.
+- Il ponte manda anche il set dei comandanti, così un mazzo salvato di nuovo tiene la stessa stampa.
+- CI: nella partita Commander il pilota prima passa da «I miei mazzi»: copia Arm for Battle, prova ricerca, togli e annulla, scelta del comandante, la salva come «Prova FRG» e gioca la partita con quella copia. Due foto nuove: editor e «I miei mazzi».
+
 ## 0.6.0-alpha.3 — 09/12/2026
 
 **Fase 7: il menu iniziale** (Issue #21, parte 2; mockup «Menu iniziale» approvato dal responsabile il 09/12/2026).
@@ -10,7 +20,7 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - A destra l'ultima partita, con l'illustrazione del comandante e il risultato: **Gioca di nuovo** riparte con la stessa scelta in un clic.
 - Durante la partita **Abbandona** (con conferma) ti arrende e torna al menu; a fine partita **Torna al menu**. Non serve più richiudere e rilanciare `GIOCA.bat` fra una partita e l'altra.
 - «Nuova partita»: «‹ Menu» per tornare indietro e, in cima all'elenco, i tuoi mazzi Commander fatti con l'editor di Forge («Tuo mazzo»). Le IA giocano sempre i precostruiti.
-- «I miei mazzi» per ora dice che arriva con il prossimo aggiornamento.
+- «I miei mazzi» per ora dice che arriva con il prossimo aggiornamento (arriva con la 0.6.0-alpha.4).
 - CI: il pilota passa dal menu prima di «Nuova partita»; due foto nuove, menu e impostazioni.
 
 ## 0.6.0-alpha.2 — 09/12/2026

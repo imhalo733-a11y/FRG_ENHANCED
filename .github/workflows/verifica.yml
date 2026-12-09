@@ -184,12 +184,16 @@ jobs:
       - name: Client - partita Commander con due mazzi precostruiti di Forge, giocata dal pilota (Fase 5)
         if: steps.cosa.outputs.modo == 'completa'
         run: |
-          # I mazzi si scelgono nella schermata «Nuova partita», come sul PC
+          # I mazzi si scelgono nella schermata «Nuova partita», come sul PC. Con --prova-editor (Fase 7) il pilota
+          # prima passa da «I miei mazzi»: copia Arm for Battle, prova ricerca, togli/annulla e comandante, la salva
+          # come «Prova FRG» e gioca con quella copia (stesse carte, quindi la stessa partita di prima)
           (cd bridge && mvn -B -q exec:java -Dexec.args="--seme 7 --porta 8768 --attesa-client 300 --durata-max 900" > ../ponte-commander.log 2>&1 &)
-          timeout 900 "$GODOT" --headless --path client -- --prova "--prova-mazzi=Arm for Battle [CMR] [2020];Arcane Maelstrom [C20] [2020]" --indirizzo=ws://127.0.0.1:8768 > godot-commander.log 2>&1 || true
+          timeout 900 "$GODOT" --headless --path client -- --prova --prova-editor "--prova-mazzi=Arm for Battle [CMR] [2020];Arcane Maelstrom [C20] [2020]" --indirizzo=ws://127.0.0.1:8768 > godot-commander.log 2>&1 || true
           grep "\[ponte\] Mazzi" ponte-commander.log
           grep -v "^\[client\] comando" godot-commander.log | tail -n 30
           grep -q "(Commander)" ponte-commander.log
+          grep -q "Nuova partita: utente:Prova FRG" ponte-commander.log
+          grep -q "prova editor: «Prova FRG» copiato, cambiato, salvato" godot-commander.log
           grep -q "PROVA CLIENT OK" godot-commander.log
           ! grep -E "SCRIPT ERROR|Parse Error|Informazione nascosta" godot-commander.log
 
@@ -215,7 +219,7 @@ jobs:
           sudo apt-get install -y -qq xvfb > /dev/null
           # Dalla Fase 5 le foto si fanno con la partita Commander: zona di comando e pila piena
           (cd bridge && mvn -B -q exec:java -Dexec.args="--seme 7 --porta 8767 --attesa-client 300 --durata-max 900" > ../ponte-foto.log 2>&1 &)
-          timeout 600 xvfb-run -a -s "-screen 0 1440x900x24" "$GODOT" --path client --rendering-driver opengl3 -- --prova "--prova-mazzi=Arm for Battle [CMR] [2020];Arcane Maelstrom [C20] [2020]" --indirizzo=ws://127.0.0.1:8767 --foto="$GITHUB_WORKSPACE/foto" 2>&1 | grep -v "^\[client\] comando" | tail -n 20
+          timeout 600 xvfb-run -a -s "-screen 0 1440x900x24" "$GODOT" --path client --rendering-driver opengl3 -- --prova --prova-editor "--prova-mazzi=Arm for Battle [CMR] [2020];Arcane Maelstrom [C20] [2020]" --indirizzo=ws://127.0.0.1:8767 --foto="$GITHUB_WORKSPACE/foto" 2>&1 | grep -v "^\[client\] comando" | tail -n 20
           # Dalla Fase 6 anche il tavolo a 4: foto con il nome che inizia per «a4-»
           (cd bridge && mvn -B -q exec:java -Dexec.args="--seme 7 --porta 8771 --attesa-client 300 --durata-max 1500" > ../ponte-foto4.log 2>&1 &)
           timeout 900 xvfb-run -a -s "-screen 0 1440x900x24" "$GODOT" --path client --rendering-driver opengl3 -- --prova --prova-giocatori=4 "--prova-mazzi=Elven Empire [KHC] [2021];;Draconic Domination [C17] [2017];Planeswalker Party [CMM] [2023]" --indirizzo=ws://127.0.0.1:8771 --foto="$GITHUB_WORKSPACE/foto-a4" 2>&1 | grep -v "^\[client\] comando" | tail -n 5

@@ -173,7 +173,10 @@ final class EditorMazzi {
         final JsonArray comandanti = new JsonArray();
         if (d.has(DeckSection.Commander)) {
             for (final Map.Entry<PaperCard, Integer> e : d.get(DeckSection.Commander)) {
-                comandanti.add(MazziPrecostruiti.carta(e.getKey()));
+                final JsonObject c = MazziPrecostruiti.carta(e.getKey());
+                // Il set serve al client per salvare di nuovo la stessa stampa
+                c.addProperty("set", e.getKey().getEdition());
+                comandanti.add(c);
             }
         }
         r.add("comandanti", comandanti);
