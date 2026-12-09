@@ -55,6 +55,8 @@ Da spettatore entrambe le mani sono coperte: il ponte non manda le carte che nes
 | Rispondere a una domanda di Forge | Riquadro al centro: clic sull'opzione; se se ne scelgono più d'una, **Conferma** |
 | Dividere il danno tra più bloccanti | Riquadro con − e + per ogni creatura; **Conferma** quando «Da assegnare» è 0 |
 
+Segnalini (dalla 0.5.0-alpha.9): una pillola dorata per tipo in alto a sinistra sull'illustrazione («Oro 2», «+1/+1 3», «Fedeltà 4»; `testi_segnalini`, nomi italiani in `NOMI_SEGNALINI`, gli altri col nome inglese di Forge). Arrivano nella proprietà `Counters` della carta.
+
 Segni sul tavolo: **oro** = puoi agire su questa carta; **azzurro** = selezionabile o bersaglio valido; **verde** = già scelta; contorno **rosso** = attacca, **azzurro** = blocca. Se un clic non è valido, il testo della richiesta lampeggia in rosso.
 
 ## Frecce e movimenti (Issue #13)
