@@ -288,6 +288,7 @@ Stack: Godot 4.7, GDScript, renderer Compatibility, Windows. Licenza del progett
 | [Card Framework](https://github.com/chun92/card-framework) (Godot 4) | MIT | mani, pile, trascinamento di carte | **Solo da leggere** per idee: adottarlo vorrebbe dire riscrivere il client |
 | Duelyst (codice e grafica rilasciati liberamente nel 2023) | dichiarati liberi, da verificare nel repository | studio di tempi e sequenze degli effetti | **Solo da studiare**: la sua pixel art sarebbe la prima incoerenza dello stile |
 | Formato token W3C ([Design Tokens 2025.10](https://www.designtokens.org/tr/2025.10/)) | W3C CG | token in JSON condivisi fra canvas e codice | **Non ora**: utile solo se un giorno i mockup leggono i token in automatico |
+| Skill [frontend-design](https://github.com/anthropics/skills/tree/main/skills/frontend-design) (Anthropic) | Apache 2.0 | elenca i segni tipici della grafica generata da IA e obbliga a partire dal mondo del soggetto | **Si usa quando riprende lo stile**: valgono i principi, non il CSS, perché è scritta per il web |
 | Mana font (simboli di mana) | OFL, ma ridisegna simboli Wizards | — | **Escluso** (PIANO §8; scelta del 09/12/2026) |
 
 ## 12. Rischi
