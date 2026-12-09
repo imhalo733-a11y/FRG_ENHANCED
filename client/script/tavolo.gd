@@ -646,12 +646,12 @@ func _settore(id: int, settore: Dictionary, posti: Array) -> void:
 		var largo_targa := 180.0
 		var x_targa := r.end.x - 64 - largo_targa if sinistra else r.position.x + 64
 		_targa(id, Vector2(x_targa, r.position.y + 15), largo_targa, fuori)
-		var sotto := mano + ("  ·  " + danni if danni != "" else "")
-		var riga_mano := _riquadro(sotto, Vector2(r.position.x + 14, r.position.y + 62), Vector2(r.size.x - 28, 34), 11,
-				ROSSO if danni != "" else (TESTO_SPENTO if fuori else GRIGIO_CHIARO))
+		var riga_mano := _riquadro(mano, Vector2(r.position.x + 14, r.position.y + 56), Vector2(r.size.x - 28, 16), 11,
+				TESTO_SPENTO if fuori else GRIGIO_CHIARO)
+		var riga_danni := _riquadro(danni, Vector2(r.position.x + 14, r.position.y + 74), Vector2(r.size.x - 28, 16), 11, ROSSO)
 		if sinistra:
 			riga_mano.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		_fisso(riga_mano)
+			riga_danni.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		comando = Vector2(r.position.x + 14, r.position.y + 106) if sinistra else Vector2(r.end.x - 114, r.position.y + 106)
 		var x_righe := r.position.x + 124 + in_piu if sinistra else r.position.x + 14
 		righe = Rect2(x_righe, r.position.y + 204, r.size.x - 138 - in_piu, r.position.y + 100)
@@ -1857,7 +1857,8 @@ func _disegnata(id: int) -> bool:
 ## Le carte sceglibili (o già scelte) che il tavolo non mostra.
 func _carte_fuori() -> Array:
 	var r: Array = []
-	if not stato.scelta_sul_tavolo():
+	# Con una finestra di richiesta aperta la scelta è lì, non sul tavolo
+	if not stato.scelta_sul_tavolo() or not stato.richiesta.is_empty():
 		return r
 	for chiave in ["carte", "scelte"]:
 		for x in stato.selezione.get(chiave, []):
@@ -1878,12 +1879,13 @@ func _finestra_carte_fuori() -> void:
 	var carte := _carte_fuori()
 	if carte.is_empty():
 		return
-	var per_riga := mini(carte.size(), 6)
+	# A più giocatori al massimo 5 per fila: la finestra resta fra il tuo lato e la descrizione a destra (x 1040)
+	var per_riga := mini(carte.size(), 5 if _a_piu else 6)
 	var righe := ceili(carte.size() / float(per_riga))
 	var misura := CartaVista.GRANDE
 	var largo := per_riga * (misura.x + 12.0) - 12.0 + 48.0
 	var alto := righe * (misura.y + 12.0) - 12.0 + 72.0
-	var centro := Vector2(730, 470) if _a_piu else Vector2(720, 430)
+	var centro := Vector2(735, 470) if _a_piu else Vector2(720, 430)
 	var dove := centro - Vector2(largo, alto) / 2.0
 	var fondo := Panel.new()
 	var st := StyleBoxFlat.new()
@@ -2647,7 +2649,10 @@ func _pannello_azioni() -> void:
 		titolo = "Attacco"
 		testo = "Clicca una tua creatura, poi l'avversario da attaccare. Clicca una creatura che attacca per toglierla. Quando hai finito premi «%s»." % \
 				_parola(stato.pulsanti.get("ok", {}).get("testo"), "OK")
-	elif stato.tocca_a_me() or not stato.richiesta.is_empty():
+	elif not stato.richiesta.is_empty():
+		titolo = "Tocca a te"
+		testo = "Rispondi nella finestra al centro."
+	elif stato.tocca_a_me():
 		var d := descrizione_forge(_parola(stato.prompt.get("testo")), stato.pila().size(),
 				_parola(stato.pulsanti.get("ok", {}).get("testo"), "OK"))
 		titolo = d["titolo"]
@@ -4384,7 +4389,8 @@ func _concludi_prova() -> void:
 		riepilogo += ", pagamenti con la carta nella pila %d" % _pagamenti[true]
 		riepilogo += ", priorità %s %s" % ["automatica" if priorita_automatica else "completa", str(_fermate)]
 		riepilogo += ", pila più lunga vista %d, ridisegni con scelta sul tavolo %d" % [_pila_piena_vista, _scelte_tavolo_disegnate]
-		riepilogo += ", finestre carte fuori dal tavolo %d" % _finestre_carte_fuori
+		riepilogo += ", finestre carte fuori dal tavolo %d, attacchi in due clic %d su %d" % [_finestre_carte_fuori,
+				_due_clic_riusciti.size(), _pilota.due_clic.size()]
 		riepilogo += ", carte attaccate disegnate %d, pedine con illustrazione %d su %d, illustrazioni da preparare %d (usate %d su %d)" % [_attaccate_disegnate, _pedine_viste.values().count(true), _pedine_viste.size(), _precarica_ricevute, _mie_con_percorso.values().count(true), _mie_con_percorso.size()]
 		riepilogo += ", mano iniziale disegnata %d" % _mano_iniziale_disegnata
 		if stato.e_commander():
