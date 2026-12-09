@@ -164,6 +164,7 @@ var _giocatori_attesi := 2
 var _difensori_miei: Dictionary = {}  # prova a più giocatori: giocatori attaccati dalle tue creature
 var _anelli_di_attacco := 0  # prova: quante volte si è disegnato l'anello spesso su chi stai attaccando
 var _finestre_carte_fuori := 0
+var _pulsanti_giocatori_iniziali: Array = []  # prova: i pulsanti «chi inizia» disegnati nella finestra iniziale
 var _in_finestra: Dictionary = {}  # carte disegnate nella finestra delle carte fuori dal tavolo, sopra a tutto
 var _turni_visti: Dictionary = {}  # turno di Forge → giocatore di turno, per contare i giri  # prova: ridisegni con la finestra delle carte da scegliere fuori dal tavolo
 var _x_pila := X_PILA
@@ -1761,12 +1762,21 @@ func _mano_iniziale(io: int) -> void:
 	riquadro.size = Vector2(1140, 520)
 	riquadro.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_livello.add_child(riquadro)
-	var testo := _testo(testo_forge(_parola(stato.prompt.get("testo"))), 16, TESTO)
+	# Chi inizia la partita (a più di due giocatori, se vinci il lancio della moneta): Forge chiede di toccare
+	# un ritratto, ma i ritratti stanno sotto questa finestra. Prova del 09/12/2026: partita bloccata all'avvio.
+	# I giocatori diventano pulsanti dentro la finestra.
+	var chi_inizia := _giocatori_da_scegliere()
+	var parole := testo_forge(_parola(stato.prompt.get("testo")))
+	if not chi_inizia.is_empty():
+		parole = parole.replace("(Clicca sul ritratto)", "Scegli qui sotto, poi premi OK.")
+	var testo := _testo(parole, 16, TESTO)
 	testo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	testo.position = riquadro.position + Vector2(28, 20)
 	testo.size = Vector2(riquadro.size.x - 56, 90)
 	testo.clip_text = true
 	_livello.add_child(testo)
+	if not chi_inizia.is_empty():
+		_pulsanti_chi_inizia(chi_inizia, io)
 	# La mano: grande; le carte scelte (da mettere in fondo) si abbassano e hanno il contorno verde
 	var carte := stato.zona(io, "Hand")
 	var passo: float = min(MANO_GRANDE.x + 12.0, (riquadro.size.x - 80.0 - MANO_GRANDE.x) / max(1, carte.size() - 1))
@@ -1787,6 +1797,35 @@ func _mano_iniziale(io: int) -> void:
 				bool(ok.get("attivo", false)), true, _premi.bind("ok"))
 	if _prova:
 		_mano_iniziale_disegnata += 1
+
+
+## I giocatori che la richiesta di Forge chiede di toccare (bersagli «giocatore» della selezione).
+func _giocatori_da_scegliere() -> Array:
+	var r: Array = []
+	for b in stato.selezione.get("bersagli", []):
+		if typeof(b) == TYPE_DICTIONARY and String(b.get("rif", "")) == "giocatore":
+			r.append(int(b.get("id", -1)))
+	return r
+
+
+## Un pulsante per giocatore, in fila al centro della finestra iniziale; quello scelto ha il bordo verde.
+func _pulsanti_chi_inizia(giocatori: Array, io: int) -> void:
+	var largo := 220.0
+	var totale := giocatori.size() * (largo + 16.0) - 16.0
+	var x := (LARGHEZZA - totale) / 2.0
+	for g in giocatori:
+		var nome := "Tu" if g == io and not stato.miei.is_empty() else _parola(stato.giocatore(g).get("Name"), "?")
+		var scelto := stato.giocatore_in_selezione("scelte", g)
+		var b := _pulsante(nome, Vector2(x, 330), Vector2(largo, 64), 20, true, scelto, _clic_giocatore.bind(g))
+		if scelto:
+			var st := b.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
+			if st != null:
+				st.border_color = VERDE_SCELTA
+				st.set_border_width_all(4)
+				b.add_theme_stylebox_override("normal", st)
+		b.set_meta("giocatore", g)
+		_pulsanti_giocatori_iniziali.append(b)
+		x += largo + 16.0
 
 
 ## Fase 5, bersagli: durante una scelta sul tavolo le carte in campo che non puoi scegliere
@@ -1998,6 +2037,28 @@ func _verifica_mano_iniziale() -> Array:
 		errori.append("mano iniziale: la carta scelta per il fondo non è abbassata (%s contro %s)" % [scelta["pos"], prima["pos"]])
 	if _cartella_foto != "":
 		await _scatta("mano-iniziale.png")
+	# Chi inizia la partita (a più giocatori): i giocatori sono pulsanti cliccabili dentro la finestra
+	giocatore["Hand"] = []
+	var bersagli: Array = []
+	for g in stato.giocatori():
+		bersagli.append({"rif": "giocatore", "id": g})
+	stato.selezione = {"bersagli": bersagli, "scelte": [bersagli[-1]]}
+	stato.prompt = {"testo": "Giocatore, hai vinto il lancio della moneta.\n\nChi vuoi che inizi la partita? (Clicca sul ritratto)"}
+	stato.pulsanti = {"ok": {"testo": "OK", "attivo": true}, "annulla": {"testo": "Annulla", "attivo": false}}
+	_pulsanti_giocatori_iniziali.clear()
+	_ridisegna()
+	_mano_iniziale(io)
+	_da_ridisegnare = false
+	if _pulsanti_giocatori_iniziali.size() != bersagli.size():
+		errori.append("chi inizia: %d pulsanti per %d giocatori" % [_pulsanti_giocatori_iniziali.size(), bersagli.size()])
+	for b in _pulsanti_giocatori_iniziali:
+		var pulsante: Button = b
+		if pulsante.disabled or pulsante.text == "" or not pulsante.is_inside_tree():
+			errori.append("chi inizia: pulsante «%s» non cliccabile" % pulsante.text)
+		if not Rect2(150, 170, 1140, 520).encloses(Rect2(pulsante.position, pulsante.size)):
+			errori.append("chi inizia: pulsante «%s» fuori dalla finestra" % pulsante.text)
+	if _cartella_foto != "":
+		await _scatta("chi-inizia.png")
 	giocatore["Hand"] = mano_vera
 	stato.selezione = selezione_vera
 	stato.prompt = prompt_vero
