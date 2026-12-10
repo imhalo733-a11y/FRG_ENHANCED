@@ -80,15 +80,13 @@ static func fronte(stato: Dictionary, tappata: bool, misura: Vector2 = GRANDE) -
 	p.clip_contents = true
 	dentro.add_child(p)
 
-	var costo := costo_breve(stato.get("ManaCost"))
+	# Costo con le nostre icone di mana (Fase 7, Issue #26): a questa misura si leggono soprattutto dal colore
 	var spazio_costo := 0.0
-	if costo != "":
-		var c := _etichetta(costo, 9, true)
-		c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		c.position = Vector2(5, 2)
-		c.size = Vector2(BASE.x - 10, 15)
-		p.add_child(c)
-		spazio_costo = _larghezza(costo, 9) + 4.0
+	var icone := Mana.icone(stato.get("ManaCost"), 11.0, 50.0)
+	if icone.size.x > 0.0:
+		icone.position = Vector2(BASE.x - 4 - icone.size.x, 3 + (11.0 - icone.size.y) / 2.0)
+		p.add_child(icone)
+		spazio_costo = icone.size.x + 3.0
 	var nome := _etichetta("", 10, true)
 	_adatta(nome, _testo_di(stato.get("Name"), "?"), BASE.x - 10 - spazio_costo, 10, 8)
 	nome.position = Vector2(5, 2)
@@ -167,19 +165,16 @@ static func dettaglio(stato: Dictionary) -> Control:
 	p.add_theme_stylebox_override("panel", _stile(colore_di(stato), BORDO, 12))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.clip_contents = true
-	var costo := costo_breve(stato.get("ManaCost"))
-	var spazio := DETTAGLIO.x - 20 - (_larghezza(costo, 15) + 8.0 if costo != "" else 0.0)
+	var icone := Mana.icone(stato.get("ManaCost"), 18.0, 120.0)
+	var spazio := DETTAGLIO.x - 20 - (icone.size.x + 8.0 if icone.size.x > 0.0 else 0.0)
 	var nome := _etichetta("", 16, true)
 	_adatta(nome, _testo_di(stato.get("Name"), "?"), spazio, 16, 12)
 	nome.position = Vector2(10, 5)
 	nome.size = Vector2(spazio, 24)
 	p.add_child(nome)
-	if costo != "":
-		var c := _etichetta(costo, 15, true)
-		c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		c.position = Vector2(10, 6)
-		c.size = Vector2(DETTAGLIO.x - 20, 24)
-		p.add_child(c)
+	if icone.size.x > 0.0:
+		icone.position = Vector2(DETTAGLIO.x - 10 - icone.size.x, 8 + (18.0 - icone.size.y) / 2.0)
+		p.add_child(icone)
 	# Testo intero (prova del 08/12/2026): Forge separa i paragrafi con righe vuote («\r\n\r\n»), che qui
 	# diventano un solo a capo. Se il testo è lungo, l'illustrazione si accorcia e poi il carattere rimpicciolisce.
 	var regole := testo_regole(stato)

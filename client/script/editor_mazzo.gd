@@ -788,8 +788,11 @@ func _aggiorna_destra() -> void:
 		_destra.add_child(nome)
 		if not c.is_empty():
 			var colori := String(_verifica.get("colori", "")) if not _verifica.is_empty() else ""
-			var sotto := Ui.testo("%s · identità %s" % [CartaVista.costo_breve(c.get("ManaCost")), Ui.nomi_colori(colori)], 12, Ui.TESTO_SPENTO)
-			sotto.position = Vector2(102, y + 42)
+			var icone := Mana.icone(c.get("ManaCost"), 13.0)
+			icone.position = Vector2(102, y + 44)
+			_destra.add_child(icone)
+			var sotto := Ui.testo("identità " + Ui.nomi_colori(colori), 12, Ui.TESTO_SPENTO)
+			sotto.position = Vector2(102 + icone.size.x + (6 if icone.size.x > 0 else 0), y + 42)
 			_destra.add_child(sotto)
 		if k == 0:
 			var cambia := Ui.pillola("Annulla" if _scegli_comandante and not _comandanti.is_empty() else "Cambia", "", 12, 30)
@@ -872,10 +875,8 @@ func _riga(v: Dictionary, fuori: bool) -> Control:
 	n.size = Vector2(230, 20)
 	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	r.add_child(n)
-	var costo := Ui.testo(CartaVista.costo_breve(carta.get("ManaCost")), 12, Ui.TESTO_SPENTO)
-	costo.position = Vector2(274, 4)
-	costo.size = Vector2(46, 20)
-	costo.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var costo := Mana.icone(carta.get("ManaCost"), 14.0, 52.0)
+	costo.position = Vector2(322 - costo.size.x, 6 + (14.0 - costo.size.y) / 2.0)
 	r.add_child(costo)
 	var meno := Ui.tondo("−", 22)
 	meno.position = Vector2(330, 2)

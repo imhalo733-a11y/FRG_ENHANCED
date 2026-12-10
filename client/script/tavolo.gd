@@ -188,6 +188,9 @@ var _turni_visti: Dictionary = {}  # turno di Forge → giocatore di turno, per 
 var _x_pila := X_PILA
 var _y_pila := Y_PILA
 var _righe_pila_max := RIGHE_PILA
+## Fila aperta con un clic su cimitero o esilio (Fase 7): {"id": giocatore, "zona": "Graveyard"|"Exile"}.
+var _fila_aperta := {}
+var _fila_provata := false
 var _posti_mucchi: Dictionary = {}  # giocatore → zona → punto, per i movimenti (tavolo a più giocatori)
 var _dove_prima: Dictionary = {}
 ## Per ogni carta che sta volando: quante copie volano ancora e quando finisce l'ultima (ms)
@@ -522,12 +525,16 @@ func _ridisegna() -> void:
 		_pannello_azioni()
 		_riserva_mana(io)
 	_avviso()
+	_disegna_fila()
 	if not stato.richiesta.is_empty() and not stato.e_finita():
 		_finestra_richiesta()
 
 	if _prova:
 		_controlla_scritte()
 		_controlla_segni_scelta()
+		if not _fila_provata and not stato.miei.is_empty() and stato.zona(io, "Graveyard").size() >= 2 and stato.richiesta.is_empty():
+			_fila_provata = true
+			_prova_fila(io)
 	if stato.e_finita():
 		_annuncia_fine()
 	elif _cartella_foto != "" and not _foto_meta_fatta and _numero(stato.partita().get("Turn")) >= 6 \
@@ -848,13 +855,13 @@ func _pannello_mio(io: int) -> void:
 		_fisso(_riquadro(danni + "\n(si perde a 21 dallo stesso comandante)", Vector2(24, 426), Vector2(290, 52), 12, ROSSO))
 	_ritratto(io, Vector2(330, 400), true, true)
 	_zona_comando(io, Vector2(24, 506))
-	var grimorio := Vector2(150, 520)
-	var cimitero := Vector2(240, 520)
-	var esilio := Vector2(150, 570)
-	_scrivi("Grimorio\n%d" % stato.zona(io, "Library").size(), grimorio, 12, TESTO)
-	_scrivi("Cimitero\n%d" % stato.zona(io, "Graveyard").size(), cimitero, 12, TESTO)
-	if not stato.zona(io, "Exile").is_empty():
-		_scrivi("Esilio\n%d" % stato.zona(io, "Exile").size(), esilio, 12, TESTO)
+	var grimorio := Vector2(150, 518)
+	var cimitero := Vector2(214, 518)
+	var esilio := Vector2(278, 518)
+	var piccole := Vector2(50, 70)
+	_mucchio(io, "Library", grimorio, piccole)
+	_mucchio(io, "Graveyard", cimitero, piccole)
+	_mucchio(io, "Exile", esilio, piccole)
 	_posti_mucchi[io] = {"Library": grimorio, "Graveyard": cimitero, "Exile": esilio, "Command": Vector2(38, 512),
 		"Hand": Vector2(600, 760)}
 
@@ -976,12 +983,173 @@ func _segno_danno_in_arrivo(id: int, dove: Vector2) -> void:
 		_livello.add_child(segno)
 
 
-func _mucchi(id: int, dove: Vector2) -> void:
-	_scrivi("Grimorio\n%d" % stato.zona(id, "Library").size(), dove, 12, TESTO)
-	_scrivi("Cimitero\n%d" % stato.zona(id, "Graveyard").size(), dove + Vector2(100, 0), 12, TESTO)
-	var esilio := stato.zona(id, "Exile").size()
-	if esilio > 0:
-		_scrivi("Esilio\n%d" % esilio, _posto_mucchio(id, "Exile"), 12, TESTO)
+func _mucchi(id: int, _dove: Vector2) -> void:
+	for zona in ["Library", "Graveyard", "Exile"]:
+		_mucchio(id, zona, _posto_mucchio(id, zona), MISURA_MUCCHIO)
+
+
+# ---------------------------------------------------------------- pile di grimorio, cimitero ed esilio (Fase 7, Issue #26)
+
+const MISURA_MUCCHIO := Vector2(56, 78)
+const NOMI_MUCCHI := {"Library": "Grimorio", "Graveyard": "Cimitero", "Exile": "Esilio"}
+
+
+## Una pila come nel mockup «Pile e mana»: il grimorio sono dorsi uno sull'altro; cimitero ed esilio mostrano
+## in cima l'ultima carta arrivata, scoperta. Il numero dorato (grigio per l'esilio) conta le carte.
+## Un clic su cimitero o esilio apre la fila delle carte, dalla più recente.
+func _mucchio(id: int, zona: String, dove: Vector2, misura: Vector2) -> void:
+	var carte := stato.zona(id, zona)
+	var n := carte.size()
+	if zona == "Exile" and n == 0:
+		return
+	if n == 0:
+		var vuoto := Panel.new()
+		var sv := StyleBoxFlat.new()
+		sv.bg_color = Color(0, 0, 0, 0.12)
+		sv.border_color = Color("#3a4a44")
+		sv.set_border_width_all(1)
+		sv.set_corner_radius_all(6)
+		vuoto.add_theme_stylebox_override("panel", sv)
+		vuoto.position = dove
+		vuoto.size = misura
+		vuoto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_livello.add_child(vuoto)
+	elif zona == "Library":
+		for k in range(mini(n, 3) - 1, -1, -1):
+			var d := CartaVista.dorso(misura)
+			d.position = dove + Vector2(2.5 * k, 2.5 * k)
+			_livello.add_child(d)
+	else:
+		# Sotto, una o due carte storte; in cima l'ultima arrivata
+		var angoli := [-8.0, -3.0]
+		var sotto := mini(n - 1, 2)
+		for k in sotto:
+			var c: int = carte[n - 1 - sotto + k]
+			var v := _vista_mucchio(c, misura)
+			v.position = dove + Vector2(-6 + 3 * k, 2)
+			v.pivot_offset = misura / 2.0
+			v.rotation_degrees = angoli[k + 2 - sotto]
+			_livello.add_child(v)
+		var cima := _vista_mucchio(carte[n - 1], misura)
+		cima.position = dove
+		if zona == "Exile":
+			cima.modulate = Color(1, 1, 1, 0.75)
+		var c_cima: int = carte[n - 1]
+		cima.mouse_filter = Control.MOUSE_FILTER_STOP
+		cima.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		cima.tooltip_text = "%s: %d. Clic per vederle tutte" % [NOMI_MUCCHI[zona], n]
+		cima.mouse_entered.connect(_mostra_dettaglio.bind(c_cima))
+		cima.mouse_exited.connect(_nascondi_dettaglio)
+		cima.gui_input.connect(_su_clic.bind(_apri_fila.bind(id, zona)))
+		_livello.add_child(cima)
+	# Il numero, grande, in alto a destra
+	var conto := Panel.new()
+	var sc := StyleBoxFlat.new()
+	sc.bg_color = ACCENTO if zona != "Exile" else GRIGIO_CHIARO
+	sc.set_corner_radius_all(11)
+	conto.add_theme_stylebox_override("panel", sc)
+	var testo := str(n)
+	conto.size = Vector2(maxf(24.0, 12.0 + testo.length() * 8.0), 22)
+	conto.position = dove + Vector2(misura.x - conto.size.x / 2.0 - 4, -9)
+	conto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var t := _testo(testo, 13, Color("#1b1b1f"))
+	t.size = conto.size
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	conto.add_child(t)
+	_livello.add_child(conto)
+	var nome := _scrivi(NOMI_MUCCHI[zona], dove + Vector2(0, misura.y + 2), 11, GRIGIO_CHIARO)
+	nome.size = Vector2(misura.x + 12, 14)
+
+
+## Prova (Fase 7): con almeno due carte nel tuo cimitero la fila si apre, mostra le carte e si richiude.
+func _prova_fila(io: int) -> void:
+	_apri_fila(io, "Graveyard")
+	await get_tree().create_timer(0.25).timeout
+	var viste := 0
+	for f in _livello.get_children():
+		if f is Panel and f.get_child_count() > 1 and f.get_child(0) is Label \
+				and String((f.get_child(0) as Label).text).begins_with("Cimitero tuo"):
+			viste = f.get_child_count() - 1
+	if viste < 2:
+		_errori_menu.append("fila del cimitero: %d carte disegnate su %d" % [viste, stato.zona(io, "Graveyard").size()])
+	if _cartella_foto != "":
+		await _scatta("cimitero-fila.png")
+	_fila_aperta = {}
+	_da_ridisegnare = true
+	print("[client] fila del cimitero: %d carte" % viste)
+
+
+func _vista_mucchio(c: int, misura: Vector2) -> Control:
+	var s := stato.stato_carta(c)
+	var v: Control = CartaVista.dorso(misura) if s.is_empty() else CartaVista.fronte(s, false, misura)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return v
+
+
+func _apri_fila(id: int, zona: String) -> void:
+	if _fila_aperta.get("id", -1) == id and String(_fila_aperta.get("zona", "")) == zona:
+		_fila_aperta = {}
+	else:
+		_fila_aperta = {"id": id, "zona": zona}
+	_da_ridisegnare = true
+
+
+## La fila aperta: le carte dalla più recente, in un riquadro vicino alla pila. Clic fuori (o Esc) la chiude.
+func _disegna_fila() -> void:
+	if _fila_aperta.is_empty():
+		return
+	var id := int(_fila_aperta["id"])
+	var zona := String(_fila_aperta["zona"])
+	var carte := stato.zona(id, zona)
+	if carte.is_empty() or not stato.giocatori().has(id):
+		_fila_aperta = {}
+		return
+	carte.reverse()
+	var misura := CartaVista.PICCOLA
+	var massime := 16
+	var quante := mini(carte.size(), massime)
+	var di := "tuo" if id == _basso and not stato.miei.is_empty() else "di " + _parola(stato.giocatore(id).get("Name"), "?")
+	var intestazione := "%s %s · %d carte, dalla più recente" % [NOMI_MUCCHI[zona], di, carte.size()]
+	var larga := maxf(24.0 + quante * (misura.x + 6.0) + (90.0 if carte.size() > massime else 0.0),
+		Ui.larghezza(intestazione, 12) + 28.0)
+	var alta := misura.y + 48.0
+	var pila := _posto_mucchio(id, zona)
+	var x := clampf(pila.x - 12.0, 8.0, LARGHEZZA - larga - 8.0)
+	var y := pila.y - alta - 12.0 if pila.y > 450.0 else pila.y + MISURA_MUCCHIO.y + 22.0
+	var chiudi := Control.new()
+	chiudi.size = Vector2(LARGHEZZA, 900)
+	chiudi.mouse_filter = Control.MOUSE_FILTER_STOP
+	chiudi.gui_input.connect(_su_clic.bind(func() -> void:
+		_fila_aperta = {}
+		_da_ridisegnare = true))
+	_livello.add_child(chiudi)
+	var fondo := Panel.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color("#1d2a22")
+	st.border_color = ACCENTO
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(10)
+	fondo.add_theme_stylebox_override("panel", st)
+	fondo.position = Vector2(x, y)
+	fondo.size = Vector2(larga, alta)
+	fondo.mouse_filter = Control.MOUSE_FILTER_STOP
+	_livello.add_child(fondo)
+	var titolo := _testo(intestazione, 12, GRIGIO_CHIARO)
+	titolo.position = Vector2(12, 8)
+	fondo.add_child(titolo)
+	for k in quante:
+		var c: int = carte[k]
+		var v := _vista_mucchio(c, misura)
+		v.position = Vector2(12 + k * (misura.x + 6.0), 34)
+		v.mouse_filter = Control.MOUSE_FILTER_STOP
+		v.mouse_entered.connect(_mostra_dettaglio.bind(c))
+		v.mouse_exited.connect(_nascondi_dettaglio)
+		fondo.add_child(v)
+	if carte.size() > massime:
+		var altre := _testo("… altre %d" % (carte.size() - massime), 12, GRIGIO_CHIARO)
+		altre.position = Vector2(20 + quante * (misura.x + 6.0), 34 + misura.y / 2.0 - 8)
+		fondo.add_child(altre)
 
 
 ## Zona di comando (Commander): riquadro dorato con il comandante e la tassa sotto.
@@ -2454,13 +2622,13 @@ func _posto_mucchio(chi: int, zona: String) -> Vector2:
 		return _posti_mucchi[chi][zona]
 	var basso := chi == _basso
 	match zona:
+		# Pile di 56×78 (Fase 7): le tue in fila prima della zona di comando, quelle dell'avversario in alto a destra
 		"Library":
-			return Vector2(60, 630) if basso else Vector2(1100, 60)
+			return Vector2(48, 630) if basso else Vector2(1100, 50)
 		"Graveyard":
-			return Vector2(160, 630) if basso else Vector2(1200, 60)
+			return Vector2(122, 630) if basso else Vector2(1180, 50)
 		"Exile":
-			# Il tuo esilio sta sotto il grimorio: accanto c'è la zona di comando
-			return Vector2(60, 680) if basso else Vector2(1300, 60)
+			return Vector2(196, 630) if basso else Vector2(1260, 50)
 		"Command":
 			return Vector2(274, 606) if basso else Vector2(944, 30)
 		"Hand":
@@ -2972,9 +3140,13 @@ func _riserva_mana(id: int) -> void:
 	var riserva := stato.riserva_mana(id)
 	var x := 1040.0 if _a_piu else 1270.0
 	for colore in riserva:
-		var b := _pulsante("%s ×%d" % [colore, riserva[colore]], Vector2(x, 700 if _a_piu else 650), Vector2(60, 26), 12,
+		var b := _pulsante("     ×%d" % riserva[colore], Vector2(x, 700 if _a_piu else 650), Vector2(60, 26), 12,
 				stato.tocca_a_me(), false, _comando.bind({"azione": "mana", "colore": colore}))
-		b.tooltip_text = "Usa questo mana dalla riserva"
+		b.tooltip_text = "Usa questo mana %s dalla riserva" % Mana.NOMI.get(colore, colore)
+		# Il simbolo nostro al posto della lettera (Fase 7, Issue #26)
+		var icona := Mana.icone("{%s}" % colore, 18.0)
+		icona.position = Vector2(8, 4)
+		b.add_child(icona)
 		x += 66.0
 
 

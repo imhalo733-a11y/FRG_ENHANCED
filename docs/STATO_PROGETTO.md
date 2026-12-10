@@ -4,7 +4,7 @@ Fotografia aggiornata al 09/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.6.0-alpha.4** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
+- Versione: **0.6.0-alpha.5** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
 - **Lavoro corrente: Fase 7 — Rifinitura** (`docs/PIANO.md` sezione 6): menu iniziale (Issue #21 parte 2), veste grafica dell'editor di mazzi (Issue #22), pile e icone di mana (Issue #26), stile grafico unico (Issue #54). La Fase 6 è chiusa (Issue #40): versioni da 0.5.0-alpha.1 a 0.5.0-alpha.9.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
@@ -12,6 +12,7 @@ Fotografia aggiornata al 09/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Fatto
 
+- 09/12/2026 — Versione 0.6.0-alpha.5 (Fase 7, Issue #26): pile di grimorio, cimitero ed esilio con la fila al clic; costi di mana con le nostre icone.
 - 09/12/2026 — Versione 0.6.0-alpha.4 (Fase 7, Issue #22): «I miei mazzi» ed editor dei mazzi in Godot, come i mockup approvati; in CI il pilota copia un precostruito, lo cambia, lo salva e ci gioca.
 - 09/12/2026 — Versione 0.6.0-alpha.3 (Fase 7, Issue #21): menu iniziale del mockup approvato, «Gioca di nuovo», «Abbandona» e «Torna al menu»; in «Nuova partita» anche i tuoi mazzi.
 - 09/12/2026 — Versione 0.6.0-alpha.2 (Fase 7, Issue #21): con «Nuova partita» il ponte gioca più partite con un solo avvio; `abbandona` non resta più bloccato dietro una richiesta. Sul PC non cambia niente finché non arriva il menu.
