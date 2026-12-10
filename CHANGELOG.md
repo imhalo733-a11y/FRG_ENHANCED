@@ -2,6 +2,13 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.6.0-alpha.6 — 10/12/2026
+
+**Fase 7: finestra di inizio partita su misura** (Issue #54).
+
+- La finestra del lancio della moneta era grande quanto quella della mano iniziale (1140×520) e restava quasi vuota: ora è grande quanto serve. Per la sola domanda («Preferisci iniziare o pescare?») è larga 560 e alta quanto testo e pulsanti; con la mano iniziale resta larga, con i giocatori da scegliere (a 4) si allarga per i pulsanti. Resta centrata dove era.
+- I colori del client stanno tutti in `client/script/stile.gd` e `client/script/mana.gd` (PR #62, senza cambi visibili); la CI rifiuta colori scritti a mano altrove.
+
 ## 0.6.0-alpha.5 — 09/12/2026
 
 **Fase 7: pile di carte e simboli di mana a icone** (Issue #26; mockup «Pile e mana» approvato dal responsabile il 09/12/2026, con le icone nostre).
