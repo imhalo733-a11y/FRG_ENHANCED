@@ -95,6 +95,31 @@ const NERO := Color(0, 0, 0)
 const BIANCO := Color(1, 1, 1)
 
 
+# --- «Tavolo di casa» (docs/STILE_GRAFICO.md, sezione 3): i materiali e i loro significati ---
+# Le schermate passano a questi colori una alla volta (Fase 8); quelli sopra spariscono quando
+# nessuna schermata li usa più.
+const LEGNO := Color("#4a3424")  ## il tavolo di noce sotto tutto
+const LEGNO_CHIARO := Color("#5c4330")  ## tavole un po' più chiare (con trasparenza)
+const LEGNO_SCURO := Color("#38261a")  ## tavole un po' più scure (con trasparenza)
+const LEGNO_VENA := Color("#2c1d12")  ## venature (con trasparenza)
+const LEGNO_FUGA := Color("#24170e")  ## fessura fra due tavole
+const TAPPETINO := Color("#2b333a")  ## neoprene di ogni giocatore, finestre, pannelli
+const TAPPETINO_SOPRA := Color("#36404a")  ## pulsante sul tappetino con il mouse sopra
+const CUCITURA := Color("#b9a57c")  ## bordo cucito dei tappetini
+const FOGLIO := Color("#f1ead8")  ## segnapunti, cartoncino della richiesta, nastro
+const FOGLIO_RIGA := Color("#b8c7d9")  ## righe azzurre del blocchetto
+const FOGLIO_MARGINE := Color("#d9534f")  ## margine rosso del blocchetto
+const FOGLIO_BUCO := Color("#3a2a1d")  ## fori della spirale in cima al segnapunti
+const MATITA := Color("#2f2e2c")  ## scritte sul foglio e sopra l'evidenziatore
+const MATITA_TENUE := Color("#6b665c")  ## scritte secondarie sul foglio (4,8:1)
+const CHIARO := Color("#efe8d8")  ## testo sul tappetino e sul legno
+const SPENTO := Color("#bdb5a3")  ## dettagli e disabilitato sul tappetino
+const EVIDENZIATORE := Color("#ffe14d")  ## AZIONE: ciò che puoi fare adesso, turno attivo
+const ROSA := Color("#ff5fa2")  ## BERSAGLIO: cerchio a pennarello, scelta in corso
+const PENNA_ROSSA := Color("#c62f2a")  ## PERICOLO sul foglio: danni, attacchi
+const PENNA_ROSSA_CHIARA := Color("#ff8f80")  ## PERICOLO sul tappetino: Abbandona, errori
+const OMBRA := Color("#120a05")  ## ombre dure degli oggetti sul tavolo (con trasparenza)
+
 # --- Caratteri (client/caratteri, licenza OFL: vedi FONTI.md) ---
 # Source Sans 3 per tutta l'interfaccia; Kalam solo dove al tavolo si scriverebbe a mano
 # (segnapunti e nastro dei turni). CARATTERE diventa il carattere di tutta la finestra con applica().
@@ -117,6 +142,10 @@ const NUMERO := 40  ## vita e numeri da leggere da lontano
 const RAGGIO_CARTA := 5
 const RAGGIO := 8  ## pulsanti, campi, riquadri piccoli
 const RAGGIO_TAPPETINO := 22  ## tappetini dei giocatori e finestre
+const RAGGIO_ZONA := 12  ## tappetini piccoli (zona di comando)
+## Angoli del tratto di evidenziatore (pulsante principale): diversi fra loro, come un tratto a mano.
+## In ordine: in alto a sinistra, in alto a destra, in basso a destra, in basso a sinistra.
+const ANGOLI_EVIDENZIATORE := [3, 8, 9, 4]
 
 
 ## Da chiamare una volta all'avvio (tavolo.gd, _ready): il tema unico vale per ogni controllo della finestra
@@ -134,4 +163,29 @@ static func tema() -> Theme:
 	t.default_font = CARATTERE
 	for tipo in ["Button", "OptionButton", "CheckBox", "CheckButton"]:
 		t.set_font("font", tipo, CARATTERE_FORTE)
+	# Pulsanti senza stile proprio (impostazioni del tavolo): un pezzo di tappetino con il bordo cucito
+	var normale := StyleBoxFlat.new()
+	normale.bg_color = TAPPETINO
+	normale.border_color = Color(CUCITURA, 0.7)
+	normale.set_border_width_all(1)
+	normale.set_corner_radius_all(RAGGIO)
+	normale.content_margin_left = 10
+	normale.content_margin_right = 10
+	var sopra := normale.duplicate()
+	sopra.bg_color = TAPPETINO_SOPRA
+	sopra.border_color = CUCITURA
+	t.set_stylebox("normal", "Button", normale)
+	t.set_stylebox("hover", "Button", sopra)
+	t.set_stylebox("pressed", "Button", sopra)
+	t.set_stylebox("hover_pressed", "Button", sopra)
+	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	for n in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		t.set_color(n, "Button", CHIARO)
+	t.set_color("font_disabled_color", "Button", SPENTO)
+	t.set_color("font_color", "TooltipLabel", MATITA)
+	var suggerimento := StyleBoxFlat.new()
+	suggerimento.bg_color = FOGLIO
+	suggerimento.set_corner_radius_all(2)
+	suggerimento.set_content_margin_all(8)
+	t.set_stylebox("panel", "TooltipPanel", suggerimento)
 	return t
