@@ -158,6 +158,7 @@ var _membri: Dictionary = {}
 var _in_volo: Dictionary = {}
 ## id carta -> {fino (ms, 0 = finché non agisci), colore}: alone dell'ultima carta giocata
 var _alone: Dictionary = {}
+var _vita_vecchia := {}  ## vita prima dell'ultimo cambio: sul segnapunti si vede barrata
 var _vita_prima: Dictionary = {}
 var _scossa_fino: Dictionary = {}
 var _centri_giocatore: Dictionary = {}
@@ -277,20 +278,9 @@ func _ready() -> void:
 	add_child(illustrazioni)
 	CartaVista.illustrazioni = illustrazioni
 
-	var sfondo := ColorRect.new()
-	sfondo.color = SFONDO
-	sfondo.set_anchors_preset(Control.PRESET_FULL_RECT)
-	sfondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(sfondo)
-	var centro := Panel.new()
-	var s := StyleBoxFlat.new()
-	s.bg_color = SFONDO_CENTRO
-	s.set_corner_radius_all(400)
-	centro.add_theme_stylebox_override("panel", s)
-	centro.position = Vector2(220, 160)
-	centro.size = Vector2(1000, 600)
-	centro.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(centro)
+	# Fase 8, stile «Tavolo di casa»: sotto tutto il legno del tavolo; i tappetini dei giocatori si
+	# disegnano con il tavolo (dipendono da quanti si gioca)
+	add_child(Casa.legno())
 
 	_livello = Control.new()
 	_livello.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -589,6 +579,12 @@ func _ridisegna() -> void:
 
 ## Il tavolo 1 contro 1 (Fasi 4 e 5): avversario in alto, tu in basso.
 func _tavolo_uno_contro_uno(giocatori: Array, io: int, avversario: int, transito: Array, iniziale: bool) -> void:
+	# Fase 8: un tappetino cucito per giocatore sotto il suo campo; la cucitura è gialla per chi ha il turno
+	var di_turno := _numero(stato.partita().get("PlayerTurn"), -1)
+	_livello.add_child(Casa.tappetino(Rect2(330, 140, 836, 306),
+			Stile.EVIDENZIATORE if di_turno == avversario else Stile.CUCITURA))
+	_livello.add_child(Casa.tappetino(Rect2(330, 458, 836, 300),
+			Stile.EVIDENZIATORE if di_turno == io else Stile.CUCITURA))
 	# Avversario, in alto. Righe dall'alto: mano coperta, ritratto, terre, creature
 	_mano(avversario, 0.0, -40.0, false)
 	_ritratto(avversario, Vector2(680, 46), false)
@@ -620,7 +616,7 @@ func _tavolo_uno_contro_uno(giocatori: Array, io: int, avversario: int, transito
 	_suoni_tappate(giocatori)
 
 	_mucchi(io, Vector2(60, 630))
-	_zona_comando(io, Vector2(260, 600))
+	_zona_comando(io, Vector2(214, 600))
 	_ritratto(io, Vector2(1180, 640), true)
 	if not iniziale:
 		_mano(io, 0.0, 762.0, true)
@@ -926,62 +922,118 @@ func _mano_mia_a_piu(io: int) -> void:
 		x += passo
 
 
-## Ritratto con la vita sotto. «compatto» (tavolo a più giocatori): senza nome né danni da comandante,
-## che stanno nel pannello accanto.
+## Segnapunti del giocatore (Fase 8, «Tavolo di casa»): un foglietto a righe con la spirale, il nome in alto,
+## la vita attuale grande scritta a pennarello e quella di prima barrata sopra. Con la priorità c'è un tratto
+## di evidenziatore dietro; se lo puoi scegliere (bersaglio, avversario da attaccare) è cerchiato in rosa.
+## «compatto» (tavolo a più giocatori): senza nome né danni da comandante accanto, che stanno nel pannello.
 func _ritratto(id: int, dove: Vector2, sono_io: bool, compatto := false) -> void:
 	var g := stato.giocatore(id)
 	var nome := _parola(g.get("Name"), "Giocatore %d" % id)
-	var tondo := Panel.new()
-	tondo.add_theme_stylebox_override("panel", _stile_ritratto(id, sono_io, 40))
-	tondo.size = Vector2(80, 80)
-	tondo.position = dove
-	# Centro di ritratto e vita insieme: le frecce si fermano prima, senza coprire il numero della vita
+	var segno := _segno_giocatore(id, sono_io)
+	var misura := Vector2(88, 108)
+	var angolo := dove + Vector2(-4, -2)
+	if segno["priorita"]:
+		var tratto := Casa.evidenziatore(misura)
+		tratto.position = angolo
+		_livello.add_child(tratto)
+	var foglio := Casa.foglio(Rect2(angolo, misura), true, 16.0)
+	# Centro del foglietto: le frecce si fermano lì, senza coprire il numero della vita
 	_centri_giocatore[id] = dove + Vector2(40, 63)
-	if stato.miei.is_empty():
-		tondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	else:
-		# Clic sul ritratto: il giocatore come bersaglio o come difensore da attaccare
-		tondo.mouse_filter = Control.MOUSE_FILTER_STOP
-		tondo.gui_input.connect(_su_clic.bind(_clic_giocatore.bind(id)))
-	_livello.add_child(tondo)
-	var iniziali := _testo(nome.left(2).to_upper(), 26, TESTO)
-	iniziali.position = Vector2(20, 18)
-	tondo.add_child(iniziali)
+	if not stato.miei.is_empty():
+		# Clic sul segnapunti: il giocatore come bersaglio o come difensore da attaccare
+		foglio.mouse_filter = Control.MOUSE_FILTER_STOP
+		foglio.gui_input.connect(_su_clic.bind(_clic_giocatore.bind(id)))
+	_livello.add_child(foglio)
+	var testa := _testo(nome, Stile.TESTO_XS, Stile.MATITA_TENUE)
+	testa.add_theme_font_override("font", Stile.CARATTERE_FORTE)
+	testa.clip_text = true
+	testa.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	testa.position = Vector2(20, 12)
+	testa.size = Vector2(misura.x - 24, 16)
+	foglio.add_child(testa)
 
+	# «vita»: il riquadro del numero, che trema quando si perde vita (_cambio_vita)
 	var vita := Panel.new()
 	var sv := StyleBoxFlat.new()
-	sv.bg_color = Stile.PANNELLO
-	sv.border_color = TESTO
-	sv.set_border_width_all(3)
-	sv.set_corner_radius_all(20)
+	sv.bg_color = Color.TRANSPARENT
 	vita.add_theme_stylebox_override("panel", sv)
-	vita.size = Vector2(76, 42)
-	vita.position = dove + Vector2(2, 62)
+	vita.size = Vector2(misura.x - 16, 62)
+	vita.position = Vector2(16, 42)
 	vita.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_livello.add_child(vita)
+	foglio.add_child(vita)
 	var fuori := stato.eliminato(id)  # niente vita negativa per chi è fuori (prova del 10/12/2026)
-	var numero := _testo("Eliminato" if fuori else str(_numero(g.get("Life"))), 13 if fuori else 26,
-			TESTO_SPENTO if fuori else TESTO)
-	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	numero.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	numero.size = Vector2(76, 38)
-	numero.position = Vector2(0, 2)
-	vita.add_child(numero)
-	_cambio_vita(id, _numero(g.get("Life")), vita, sv)
+	var vita_ora := _numero(g.get("Life"))
+	_cambio_vita(id, vita_ora, vita, sv)
+	var scossa := Time.get_ticks_msec() < int(_scossa_fino.get(id, 0))
+	if fuori:
+		var via := _testo("Eliminato", Stile.TESTO_S, Stile.MATITA_TENUE)
+		via.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		via.size = Vector2(vita.size.x, 40)
+		via.position = Vector2(0, 14)
+		vita.add_child(via)
+		var barra := ColorRect.new()
+		barra.color = Stile.PENNA_ROSSA
+		barra.size = Vector2(misura.x * 1.1, 3)
+		barra.position = Vector2(-4, misura.y / 2.0)
+		barra.pivot_offset = barra.size / 2.0
+		barra.rotation = deg_to_rad(-38)
+		barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		foglio.add_child(barra)
+	else:
+		if _vita_vecchia.has(id) and int(_vita_vecchia[id]) != vita_ora:
+			var vecchia := _testo(str(_vita_vecchia[id]), Stile.TESTO_M, Stile.MATITA_TENUE)
+			vecchia.add_theme_font_override("font", Stile.CARATTERE_PENNA_LEGGERO)
+			vecchia.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			vecchia.size = Vector2(vita.size.x, 18)
+			vecchia.position = Vector2(16, 24)
+			foglio.add_child(vecchia)
+			var riga := ColorRect.new()
+			riga.color = Stile.MATITA
+			riga.size = Vector2(28, 2)
+			riga.position = Vector2(16 + vita.size.x / 2.0 - 14, 34)
+			riga.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			foglio.add_child(riga)
+		var numero := _testo(str(vita_ora), Stile.NUMERO, Stile.PENNA_ROSSA if scossa else Stile.MATITA)
+		numero.add_theme_font_override("font", Stile.CARATTERE_PENNA)
+		numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		numero.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		numero.size = vita.size
+		vita.add_child(numero)
+	if segno["cerchio"]:
+		var c := Casa.cerchio(misura, Stile.ROSA, segno["spunta"])
+		c.position = angolo
+		_livello.add_child(c)
 	_segno_danno_in_arrivo(id, dove + Vector2(62, -10))
 	if compatto:
 		return
 
-	# L'avversario ha il nome accanto al ritratto: sotto ci sono già le sue terre
-	_scrivi(nome, dove + (Vector2(-10, 108) if sono_io else Vector2(96, 14)), 13, TESTO)
+	# L'avversario ha il nome accanto al segnapunti: sotto ci sono già le sue terre
+	_scrivi(nome, dove + (Vector2(-10, 110) if sono_io else Vector2(96, 14)), Stile.TESTO_S, Stile.CHIARO)
 	if stato.e_commander():
 		# Danni da comandante: a 21 dallo stesso comandante si perde. Il tuo valore sta sotto la riserva di mana.
 		# Solo quando ci sono (prova del 09/12/2026), in rosso
 		var danni := stato.danni_da_comandante(id)
 		var dove_danni := Vector2(1270, 690) if sono_io else dove + Vector2(96, 34)
 		if danni > 0:
-			_fisso(_scrivi("Danni da comandante", dove_danni, 12, ROSSO))
-			_fisso(_scrivi("ricevuti: %d di 21" % danni, dove_danni + Vector2(0, 16), 12, ROSSO))
+			_fisso(_scrivi("Danni da comandante", dove_danni, Stile.TESTO_XS, Stile.PENNA_ROSSA_CHIARA))
+			_fisso(_scrivi("ricevuti: %d di 21" % danni, dove_danni + Vector2(0, 16), Stile.TESTO_XS, Stile.PENNA_ROSSA_CHIARA))
+
+
+## Che segno ha il segnapunti: evidenziato con la priorità, cerchiato se lo puoi scegliere, con la spunta
+## se è scelto o, a più giocatori mentre dichiari gli attacchi, se è quello che stai attaccando adesso.
+func _segno_giocatore(id: int, sono_io: bool) -> Dictionary:
+	var segno := {"priorita": stato.giocatore(id).get("HasPriority") == true, "cerchio": false, "spunta": false}
+	if stato.giocatore_in_selezione("bersagli", id):
+		segno["cerchio"] = true
+	elif _a_piu and _in_dichiarazione_attacchi() and not sono_io and not stato.eliminato(id):
+		segno["cerchio"] = true
+		if stato.giocatore_in_selezione("scelte", id):
+			_anelli_di_attacco += 1
+			segno["spunta"] = true
+	elif stato.giocatore_in_selezione("scelte", id):
+		segno["cerchio"] = true
+		segno["spunta"] = true
+	return segno
 
 
 ## Colori del ritratto: oro con la priorità, azzurro se lo puoi scegliere (e brilla), verde se scelto.
@@ -1057,10 +1109,10 @@ func _mucchio(id: int, zona: String, dove: Vector2, misura: Vector2) -> void:
 	if n == 0:
 		var vuoto := Panel.new()
 		var sv := StyleBoxFlat.new()
-		sv.bg_color = Color(Stile.NERO, 0.12)
-		sv.border_color = Stile.BORDO_RIQUADRO
+		sv.bg_color = Color(Stile.OMBRA, 0.25)
+		sv.border_color = Color(Stile.CUCITURA, 0.5)
 		sv.set_border_width_all(1)
-		sv.set_corner_radius_all(6)
+		sv.set_corner_radius_all(Stile.RAGGIO_CARTA)
 		vuoto.add_theme_stylebox_override("panel", sv)
 		vuoto.position = dove
 		vuoto.size = misura
@@ -1094,23 +1146,27 @@ func _mucchio(id: int, zona: String, dove: Vector2, misura: Vector2) -> void:
 		cima.mouse_exited.connect(_nascondi_dettaglio)
 		cima.gui_input.connect(_su_clic.bind(_apri_fila.bind(id, zona)))
 		_livello.add_child(cima)
-	# Il numero, grande, in alto a destra
+	# Il numero, in alto a destra, su un'etichetta di carta (Fase 8: il giallo vuol dire solo «puoi agire»)
 	var conto := Panel.new()
 	var sc := StyleBoxFlat.new()
-	sc.bg_color = ACCENTO if zona != "Exile" else GRIGIO_CHIARO
-	sc.set_corner_radius_all(11)
+	sc.bg_color = Stile.FOGLIO if zona != "Exile" else Stile.SPENTO
+	sc.set_corner_radius_all(Stile.RAGGIO_CARTA)
+	sc.shadow_color = Color(Stile.OMBRA, 0.5)
+	sc.shadow_offset = Vector2(1, 2)
+	sc.shadow_size = 1
 	conto.add_theme_stylebox_override("panel", sc)
 	var testo := str(n)
 	conto.size = Vector2(maxf(24.0, 12.0 + testo.length() * 8.0), 22)
 	conto.position = dove + Vector2(misura.x - conto.size.x / 2.0 - 4, -9)
 	conto.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var t := _testo(testo, 13, Stile.INCHIOSTRO)
+	var t := _testo(testo, Stile.TESTO_S, Stile.MATITA)
+	t.add_theme_font_override("font", Stile.CARATTERE_FORTE)
 	t.size = conto.size
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	conto.add_child(t)
 	_livello.add_child(conto)
-	var nome := _scrivi(NOMI_MUCCHI[zona], dove + Vector2(0, misura.y + 2), 11, GRIGIO_CHIARO)
+	var nome := _scrivi(NOMI_MUCCHI[zona], dove + Vector2(0, misura.y + 2), Stile.TESTO_XS, Stile.CHIARO)
 	nome.size = Vector2(misura.x + 12, 14)
 
 
@@ -1220,20 +1276,11 @@ func _zona_comando(id: int, dove: Vector2, largo_max := 0.0, verso_sinistra := f
 		passo = (largo - 28.0 - COMANDO.x) / (posti - 1)
 	if verso_sinistra:
 		dove.x -= largo - (28.0 + COMANDO.x)
-	var riquadro := Panel.new()
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(ORO, 0.08)
-	st.border_color = ORO
-	st.set_border_width_all(2)
-	st.set_corner_radius_all(10)
-	riquadro.add_theme_stylebox_override("panel", st)
-	riquadro.position = dove
-	riquadro.size = Vector2(largo, 124)
-	riquadro.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_livello.add_child(riquadro)
-	var titolo := _scrivi("Comando", dove + Vector2(8, -10), 11, ORO)
+	# Fase 8: un piccolo tappetino cucito, come la tasca del comandante su un tappetino vero
+	_livello.add_child(Casa.tappetino(Rect2(dove, Vector2(largo, 124)), Stile.CUCITURA, Stile.RAGGIO_ZONA))
+	var titolo := _scrivi("Comando", dove + Vector2(10, -10), Stile.TESTO_XS, Stile.CUCITURA)
 	var fondo := StyleBoxFlat.new()
-	fondo.bg_color = SFONDO
+	fondo.bg_color = Stile.TAPPETINO
 	fondo.content_margin_left = 5
 	fondo.content_margin_right = 5
 	titolo.add_theme_stylebox_override("normal", fondo)
@@ -1469,7 +1516,7 @@ func _mano(id: int, _x: float, y: float, sono_io: bool) -> void:
 		var quante := "1 carta" if carte.size() == 1 else "%d carte" % carte.size()
 		# Accanto alla zona di comando dell'avversario (x 930-1030), se c'è
 		var x_mano := LARGHEZZA / 2 + (320.0 if not stato.comandanti(id).is_empty() else 300.0)
-		_scrivi("Mano: " + quante, Vector2(x_mano, 12), 12, TESTO_SPENTO)
+		_scrivi("Mano: " + quante, Vector2(x_mano, 12), Stile.TESTO_S, Stile.CHIARO)
 
 
 func _metti_carta(id: int, dove: Vector2, misura: Vector2) -> void:
@@ -1561,24 +1608,13 @@ func _fase() -> void:
 	var p := stato.partita()
 	var fase := String(p.get("Phase", "")) if p.get("Phase") != null else ""
 	var di_turno := stato.giocatore(_numero(p.get("PlayerTurn"), -1))
-	var turno := "GIRO %d · %s" % [_giro(), _parola(di_turno.get("Name")).to_upper()]
-	_fisso(_scrivi(turno, Vector2(COLONNA_SINISTRA.x, COLONNA_SINISTRA.y), 13, TESTO_SPENTO))
+	var turno := "Giro %d, tocca a %s" % [_giro(), _parola(di_turno.get("Name"))]
+	_fisso(_scrivi(turno, Vector2(COLONNA_SINISTRA.x, COLONNA_SINISTRA.y), Stile.TESTO_S, Stile.CHIARO))
 	if fase != "":
-		var pillola := Panel.new()
-		var s := StyleBoxFlat.new()
-		s.bg_color = ACCENTO
-		s.set_corner_radius_all(14)
-		pillola.add_theme_stylebox_override("panel", s)
-		pillola.position = COLONNA_SINISTRA + Vector2(0, 22)
-		pillola.size = Vector2(240, 30)
-		pillola.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_livello.add_child(pillola)
-		var t := _testo(FASI.get(fase, fase), 14, Stile.INCHIOSTRO)
-		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		t.size = Vector2(240, 30)
-		t.position = Vector2(0, 4)
-		pillola.add_child(t)
-		_fisso(pillola)
+		# Fase 8: la fase è scritta a mano su un pezzo di nastro di carta attaccato al tavolo
+		var nastro := Casa.nastro(Rect2(COLONNA_SINISTRA + Vector2(0, 22), Vector2(240, 34)), FASI.get(fase, fase))
+		_livello.add_child(nastro)
+		_fisso(nastro)
 
 
 ## Pila leggibile (mockup Fase 5): una riga per oggetto, dall'alto, cioè nell'ordine in cui si risolve.
@@ -1951,6 +1987,7 @@ func _metti_alone(vista: Control, id: int, misura: Vector2) -> void:
 func _cambio_vita(id: int, vita_ora: int, pannello: Panel, stile: StyleBoxFlat) -> void:
 	var ora := Time.get_ticks_msec()
 	if _vita_prima.has(id) and int(_vita_prima[id]) != vita_ora:
+		_vita_vecchia[id] = int(_vita_prima[id])
 		var differenza := vita_ora - int(_vita_prima[id])
 		_numero_volante(id, differenza)
 		if differenza < 0:
@@ -2830,54 +2867,41 @@ func _input(evento: InputEvent) -> void:
 ## Contorni sulla carta: giocabile (oro), selezionabile o bersaglio (azzurro), già scelta (verde),
 ## in attacco (rosso) o in blocco (azzurro). Sono figli della carta, quindi ruotano con lei se è tappata.
 func _segni(vista: Control, id: int, misura: Vector2) -> void:
+	# Fase 8, «Tavolo di casa»: ogni stato ha un segno fatto a mano (docs/STILE_GRAFICO.md, sezione 6).
+	# Giocabile: tratto di evidenziatore giallo dietro la carta. Sceglibile (bersaglio, carta da scegliere):
+	# cerchio a pennarello rosa. Scelta: cerchio con la spunta. Attacca: sottolineatura a penna rossa.
+	# Chi blocca lo dice la sua freccia.
 	var c := stato.carta(id)
-	var colore := Color.TRANSPARENT
-	if id in _bloccanti_scelti or id in _attaccanti_scelti:
-		colore = AZZURRO
-	elif stato.in_selezione("scelte", id):
-		colore = VERDE_SCELTA
+	var segno := ""
+	if id in _bloccanti_scelti or id in _attaccanti_scelti or stato.in_selezione("scelte", id):
+		segno = "scelta"
 	elif stato.in_selezione("carte", id) or stato.in_selezione("bersagli", id):
-		colore = AZZURRO
+		segno = "sceglibile"
 	elif stato.in_selezione("agibili", id):
-		colore = ACCENTO
-	# Chi attacca e chi blocca lo dicono le frecce (Issue #13): qui resta solo il contorno
-	if c.get("Attacking") == true:
-		if colore == Color.TRANSPARENT:
-			colore = ROSSO
-	elif c.get("Blocking") == true:
-		if colore == Color.TRANSPARENT:
-			colore = AZZURRO
-	if colore != Color.TRANSPARENT:
-		var bordo := Panel.new()
-		var st := StyleBoxFlat.new()
-		st.bg_color = Color.TRANSPARENT
-		st.border_color = colore
-		st.set_border_width_all(4)
-		st.set_corner_radius_all(9)
-		st.expand_margin_left = 3
-		st.expand_margin_right = 3
-		st.expand_margin_top = 3
-		st.expand_margin_bottom = 3
-		if colore == AZZURRO and stato.scelta_sul_tavolo() and \
-				(stato.in_selezione("carte", id) or stato.in_selezione("bersagli", id)):
-			# Scelta valida (bersaglio, carta da sacrificare...): brilla in azzurro attorno alla carta.
-			# L'alone sta dietro la carta (primo figlio), così non tinge mai cornice e illustrazione.
-			var alone := Panel.new()
-			alone.name = "Valida"
-			var sa := StyleBoxFlat.new()
-			sa.bg_color = AZZURRO
-			sa.set_corner_radius_all(9)
-			sa.shadow_color = Color(AZZURRO, 0.6)
-			sa.shadow_size = 14
-			alone.add_theme_stylebox_override("panel", sa)
-			alone.size = misura
-			alone.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			vista.add_child(alone)
-			vista.move_child(alone, 0)
-		bordo.add_theme_stylebox_override("panel", st)
-		bordo.size = misura
-		bordo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		vista.add_child(bordo)
+		segno = "giocabile"
+	elif c.get("Attacking") == true:
+		segno = "attacca"
+	match segno:
+		"giocabile":
+			# Dietro la carta (primo figlio), così non copre mai cornice e illustrazione
+			var tratto := Casa.evidenziatore(misura)
+			vista.add_child(tratto)
+			vista.move_child(tratto, 0)
+		"sceglibile", "scelta":
+			var cerchio := Casa.cerchio(misura, Stile.ROSA, segno == "scelta")
+			if segno == "sceglibile" and stato.scelta_sul_tavolo():
+				# Scelta valida sul tavolo (bersaglio, carta da sacrificare...): la prova la cerca per nome
+				cerchio.name = "Valida"
+			vista.add_child(cerchio)
+		"attacca":
+			var riga := Casa.sottolineatura(misura)
+			if not is_zero_approx(vista.rotation):
+				# Carta tappata: la riga resta orizzontale sotto la carta girata
+				riga.size = Vector2(misura.y, misura.x)
+				riga.position = (misura - riga.size) / 2.0
+				riga.pivot_offset = riga.size / 2.0
+				riga.rotation = -vista.rotation
+			vista.add_child(riga)
 
 
 func _su_clic(evento: InputEvent, azione: Callable) -> void:
@@ -3303,7 +3327,7 @@ func _pannello_azioni() -> void:
 		if titolo == "":
 			titolo = "Tocca a te"
 		if stato.scelta_sul_tavolo():
-			testo += "\nLe scelte valide sono in azzurro."
+			testo += "\nLe scelte valide sono cerchiate in rosa."
 	elif not stato.e_finita():
 		titolo = "Attendi"
 		testo = "Tocca all'avversario…" if not _a_piu else "Sta giocando %s…" % _chi_agisce()
@@ -3312,26 +3336,22 @@ func _pannello_azioni() -> void:
 	# Tavolo a più giocatori: sotto il riquadro dell'avversario di destra, più largo
 	var dove := Vector2(1040, 400) if _a_piu else Vector2(1150, 470)
 	var misura := Vector2(380, 150) if _a_piu else Vector2(270, 150)
-	var fondo := Panel.new()
-	var st := StyleBoxFlat.new()
-	st.bg_color = Stile.AVVISO_FONDO
-	st.border_color = ROSSO if lampeggia else Color(ACCENTO, 0.55)
-	st.set_border_width_all(1)
-	st.set_corner_radius_all(10)
-	fondo.add_theme_stylebox_override("panel", st)
-	fondo.position = dove
-	fondo.size = misura
-	fondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Fase 8: un cartoncino a righe, come un appunto lasciato sul tavolo
+	var fondo := Casa.foglio(Rect2(dove, misura), false, 20.0)
 	_livello.add_child(fondo)
 	_fisso(fondo)
-	var t := _testo(titolo, 13, ACCENTO)
+	var t := _testo(titolo, Stile.TESTO_M, Stile.PENNA_ROSSA if lampeggia else Stile.MATITA)
+	t.add_theme_font_override("font", Stile.CARATTERE_FORTE)
 	t.clip_text = true
 	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	t.position = dove + Vector2(12, 8)
-	t.size = Vector2(misura.x - 24, 20)
+	t.position = dove + Vector2(22, 6)
+	t.size = Vector2(misura.x - 30, 20)
 	_livello.add_child(t)
 	_fisso(t)
-	_riquadro(testo, dove + Vector2(12, 32), Vector2(misura.x - 24, misura.y - 40), 12, ROSSO if lampeggia else TESTO)
+	var righe := _riquadro(testo, dove + Vector2(22, 30), Vector2(misura.x - 30, misura.y - 36), Stile.TESTO_S,
+			Stile.PENNA_ROSSA if lampeggia else Stile.MATITA)
+	# Le righe del testo cadono sulle righe del cartoncino (una ogni 20 punti)
+	righe.add_theme_constant_override("line_spacing", int(20.0 - Stile.CARATTERE.get_height(Stile.TESTO_S)))
 	if not stato.tocca_a_me():
 		return
 	var ok: Dictionary = stato.pulsanti.get("ok", {})
@@ -3354,17 +3374,25 @@ func _pulsante(testo: String, dove: Vector2, misura: Vector2, taglia: int, attiv
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", taglia)
 	var st := StyleBoxFlat.new()
-	st.set_corner_radius_all(int(misura.y / 2))
 	if principale:
-		st.bg_color = ACCENTO
-		b.add_theme_color_override("font_color", Stile.INCHIOSTRO)
-		b.add_theme_color_override("font_hover_color", Stile.INCHIOSTRO)
-		b.add_theme_color_override("font_pressed_color", Stile.INCHIOSTRO)
+		# Fase 8: il pulsante principale è un tratto di evidenziatore, un po' storto
+		st.bg_color = Stile.EVIDENZIATORE
+		st.corner_radius_top_left = Stile.ANGOLI_EVIDENZIATORE[0]
+		st.corner_radius_top_right = Stile.ANGOLI_EVIDENZIATORE[1]
+		st.corner_radius_bottom_right = Stile.ANGOLI_EVIDENZIATORE[2]
+		st.corner_radius_bottom_left = Stile.ANGOLI_EVIDENZIATORE[3]
+		b.pivot_offset = misura / 2.0
+		b.rotation = deg_to_rad(-1.0)
+		b.add_theme_color_override("font_color", Stile.MATITA)
+		b.add_theme_color_override("font_hover_color", Stile.MATITA)
+		b.add_theme_color_override("font_pressed_color", Stile.MATITA)
 	else:
-		st.bg_color = Color(Stile.NERO, 0.25)
-		st.border_color = TESTO_SPENTO
+		st.set_corner_radius_all(Stile.RAGGIO)
+		st.bg_color = Stile.TAPPETINO
+		st.border_color = Stile.CUCITURA
 		st.set_border_width_all(1)
-		b.add_theme_color_override("font_color", TESTO)
+		b.add_theme_color_override("font_color", Stile.CHIARO)
+		b.add_theme_color_override("font_hover_color", Stile.CHIARO)
 	var sopra := st.duplicate()
 	sopra.bg_color = st.bg_color.lightened(0.15)
 	var spento := st.duplicate()
