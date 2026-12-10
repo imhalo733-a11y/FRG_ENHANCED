@@ -41,6 +41,7 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - Un nome già usato non si sovrascrive senza conferma; i nomi che diventerebbero altri file sono rifiutati.
 - «Nuova partita»: il messaggio `mazzi` porta anche i tuoi mazzi e `nuovaPartita` accetta `"origineTu": "utente"`. Il client li mostrerà con le schermate nuove, dopo il mockup.
 - Sette prove nuove del ponte (in una cartella temporanea, mai nei mazzi veri).
+- CI: il client di prova del ponte non si ferma più su un valore nullo di Forge (per esempio il nome di una carta a faccia in giù); prima la partita a 4 IA della CI falliva a caso con «JsonNull».
 
 ## 0.5.0-alpha.9 — 09/12/2026
 
