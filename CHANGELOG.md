@@ -2,6 +2,14 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.3 — 10/12/2026
+
+**Correzione bloccante dalla seconda prova della Fase 7: il comandante morto torna nella zona di comando.**
+
+- Il ponte avviava le partite Commander con il tipo di partita giusto ma senza la «variante Commander applicata», che Forge usa per due regole: la domanda «vuoi rimettere il comandante nella zona di comando?» quando finisce nel cimitero o in esilio, e la sconfitta con 21 danni da un comandante. Senza, il comandante morto restava nel cimitero e non si poteva più lanciare. Ora le partite Commander (anche quelle fra IA) usano `Ponte.regoleCommander()`, con la variante applicata come fa la schermata delle varianti di Forge.
+- La domanda, che Forge scrive solo in inglese, nel riquadro «Tocca a te» è in italiano: «Il tuo comandante è finito nel cimitero o in esilio. Vuoi rimetterlo nella zona di comando?», con i pulsanti Sì e No.
+- Nuova prova `ComandanteZonaComandoTest`: in una partita Commander vera il comandante del giocatore viene distrutto, la domanda arriva al client, il client risponde Sì e il comandante torna nella zona di comando.
+
 ## 0.7.0-alpha.2 — 10/12/2026
 
 **Correzione dalla prova della Fase 7: la carta grande per ogni effetto, non solo nelle finestre** (precisazione del responsabile del 10/12/2026: «vale per tutte le carte che fanno qualcosa che serve sapere»).

@@ -307,9 +307,7 @@ public final class Ponte {
                         .setPlayer(GamePlayerUtil.createAiPlayer("IA " + (i + 1))));
             }
             System.out.println("[ponte] Mazzi: " + String.join(" contro ", mazziAvversari) + " (Commander, spettatore)");
-            final GameRules r = HostedMatch.getDefaultRules(GameType.Commander);
-            r.setGamesPerMatch(1);
-            match.startMatch(r, null, giocatori, (RegisteredPlayer) null, (forge.gui.interfaces.IGuiGame) null);
+            match.startMatch(regoleCommander(), null, giocatori, (RegisteredPlayer) null, (forge.gui.interfaces.IGuiGame) null);
         } else if (spettatore) {
             final List<RegisteredPlayer> giocatori = List.of(
                     new RegisteredPlayer(mazzo("Rosso", "Mountain", "Raging Goblin")).setPlayer(GamePlayerUtil.createAiPlayer("IA Rossa")),
@@ -334,8 +332,7 @@ public final class Ponte {
             if (di.size() > 1 && !commander) {
                 throw new IllegalArgumentException("Con più avversari si gioca solo a Commander: servono mazzi con il comandante");
             }
-            final GameRules r = commander ? HostedMatch.getDefaultRules(GameType.Commander) : regole;
-            r.setGamesPerMatch(1);
+            final GameRules r = commander ? regoleCommander() : regole;
             // Niente elenco iniziale «L'intelligenza artificiale non è in grado di giocare bene queste carte»:
             // mostrava in anticipo carte del grimorio dell'avversario (nel client coperte) e non è una mossa
             // della partita. Prova del responsabile del 08/12/2026.
@@ -381,6 +378,19 @@ public final class Ponte {
         }
         return new Esito(finita, finita ? gv.getWinningPlayerName() : null, gv == null ? 0 : gv.getTurn(),
                 remote.getRichiesteSenzaRisposta(), remote.getRichiesteGestite());
+    }
+
+    /**
+     * Regole di una partita Commander. Il tipo di partita da solo non basta: Forge applica le regole del
+     * Commander (comandante che torna nella zona di comando, 21 danni da comandante) solo se Commander è anche
+     * fra le «varianti applicate», come fa la sua schermata delle varianti. Senza, il comandante morto restava nel
+     * cimitero senza domanda (seconda prova di Dani della Fase 7, 10/12/2026).
+     */
+    static GameRules regoleCommander() {
+        final GameRules r = HostedMatch.getDefaultRules(GameType.Commander);
+        r.addAppliedVariant(GameType.Commander);
+        r.setGamesPerMatch(1);
+        return r;
     }
 
     /** Il client si è scollegato durante una partita con l'umano: si abbandona, e la partita finisce. */
