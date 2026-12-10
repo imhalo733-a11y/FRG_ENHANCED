@@ -97,11 +97,13 @@ const BIANCO := Color(1, 1, 1)
 
 # --- Caratteri (client/caratteri, licenza OFL: vedi FONTI.md) ---
 # Source Sans 3 per tutta l'interfaccia; Kalam solo dove al tavolo si scriverebbe a mano
-# (segnapunti e nastro dei turni). Il carattere predefinito del progetto è CARATTERE (project.godot).
-const CARATTERE := preload("res://caratteri/SourceSans3-Regular.ttf")
-const CARATTERE_FORTE := preload("res://caratteri/SourceSans3-Semibold.ttf")  ## pulsanti, nomi, «grassetto»
-const CARATTERE_PENNA := preload("res://caratteri/Kalam-Bold.ttf")  ## numeri del segnapunti
-const CARATTERE_PENNA_LEGGERO := preload("res://caratteri/Kalam-Regular.ttf")  ## nastro dei turni
+# (segnapunti e nastro dei turni). CARATTERE diventa il carattere di tutta la finestra con applica().
+# Si caricano all'avvio del gioco e non nelle impostazioni del progetto: alla prima importazione (CI, primo
+# avvio di GIOCA.bat) i file non sono ancora importati e Godot darebbe errore.
+static var CARATTERE: Font = load("res://caratteri/SourceSans3-Regular.ttf")
+static var CARATTERE_FORTE: Font = load("res://caratteri/SourceSans3-Semibold.ttf")  ## pulsanti, nomi, «grassetto»
+static var CARATTERE_PENNA: Font = load("res://caratteri/Kalam-Bold.ttf")  ## numeri del segnapunti
+static var CARATTERE_PENNA_LEGGERO: Font = load("res://caratteri/Kalam-Regular.ttf")  ## nastro dei turni
 
 # --- Taglie dei caratteri: sei, non di più (docs/STILE_GRAFICO.md, sezione 5.1) ---
 const TESTO_XS := 11  ## didascalie, illustratore
@@ -117,9 +119,16 @@ const RAGGIO := 8  ## pulsanti, campi, riquadri piccoli
 const RAGGIO_TAPPETINO := 22  ## tappetini dei giocatori e finestre
 
 
-## Tema unico dell'interfaccia, applicato una volta alla finestra (tavolo.gd, _ready): ogni controllo
-## nuovo nasce con i caratteri giusti senza impostarli a mano. Le schermate che non sono ancora passate
-## allo stile «Tavolo di casa» impostano ancora colori e taglie pezzo per pezzo.
+## Da chiamare una volta all'avvio (tavolo.gd, _ready): il tema unico vale per ogni controllo della finestra
+## e CARATTERE anche per le scritte disegnate a mano (draw_string) e per le misure dei testi.
+static func applica(finestra: Window) -> void:
+	ThemeDB.fallback_font = CARATTERE
+	finestra.theme = tema()
+
+
+## Tema unico dell'interfaccia: ogni controllo nuovo nasce con i caratteri giusti senza impostarli a mano.
+## Le schermate che non sono ancora passate allo stile «Tavolo di casa» impostano ancora colori e taglie
+## pezzo per pezzo.
 static func tema() -> Theme:
 	var t := Theme.new()
 	t.default_font = CARATTERE

@@ -271,7 +271,7 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless" and _cartella_foto == "":
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)
 	# Caratteri e tema unico dello stile (docs/STILE_GRAFICO.md): valgono per ogni schermata della finestra
-	get_tree().root.theme = Stile.tema()
+	Stile.applica(get_tree().root)
 	illustrazioni = Illustrazioni.new()
 	illustrazioni.pronta.connect(func(_p: String) -> void: _da_ridisegnare = true)
 	add_child(illustrazioni)
