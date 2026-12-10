@@ -2,6 +2,17 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.6.0-alpha.1 — 09/12/2026
+
+**Fase 7: il ponte dei mazzi** (Issue #22, primo blocco; parte invisibile, senza schermate nuove). Iniziata prima della prova della Fase 6 per scelta del responsabile, senza toccare il tavolo.
+
+- Il ponte risponde ai messaggi dell'editor dei mazzi prima della partita: elenco dei tuoi mazzi Commander, apertura (anche di un precostruito, come copia da modificare), ricerca delle carte, controllo della legalità, salvataggio, cambio di nome ed eliminazione. Forma dei messaggi in `protocol/README.md`, sezione «Editor dei mazzi».
+- Tutta la logica è di Forge: i mazzi stanno nella stessa cartella dell'editor Commander di Forge (un mazzo salvato qui si apre anche in Forge e viceversa); la ricerca usa il filtro dell'editor di Forge e, con i comandanti, solo le carte ammesse con loro; la legalità è quella di Forge, con le frasi tradotte in italiano. Chi ha il testo cercato nel nome viene prima.
+- Un nome già usato non si sovrascrive senza conferma; i nomi che diventerebbero altri file sono rifiutati.
+- «Nuova partita»: il messaggio `mazzi` porta anche i tuoi mazzi e `nuovaPartita` accetta `"origineTu": "utente"`. Il client li mostrerà con le schermate nuove, dopo il mockup.
+- Sette prove nuove del ponte (in una cartella temporanea, mai nei mazzi veri).
+- CI: il client di prova del ponte non si ferma più su un valore nullo di Forge (per esempio il nome di una carta a faccia in giù); prima la partita a 4 IA della CI falliva a caso con «JsonNull».
+
 ## 0.5.0-alpha.9 — 09/12/2026
 
 **Segnalini sulle carte e chiusura della Fase 6** (Issue #40).

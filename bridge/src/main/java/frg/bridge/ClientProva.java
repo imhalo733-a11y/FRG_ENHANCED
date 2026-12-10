@@ -116,7 +116,11 @@ public final class ClientProva extends WebSocketClient {
             gestisci(JsonParser.parseString(testo).getAsJsonObject());
         } catch (final RuntimeException e) {
             if (r.erroreFormato == null) {
-                r.erroreFormato = e + " in: " + testo.substring(0, Math.min(300, testo.length()));
+                // Dove si è fermato (prima riga del ponte nello stack), perché il messaggio da solo non lo dice
+                final String dove = java.util.Arrays.stream(e.getStackTrace())
+                        .filter(f -> f.getClassName().startsWith("frg.")).findFirst()
+                        .map(f -> f.getMethodName() + ":" + f.getLineNumber()).orElse("?");
+                r.erroreFormato = e + " (" + dove + ") in: " + testo.substring(0, Math.min(300, testo.length()));
             }
         }
     }
@@ -173,8 +177,8 @@ public final class ClientProva extends WebSocketClient {
             final JsonObject p = o.getAsJsonObject("proprieta");
             switch (tipo) {
                 case "partita" -> {
-                    if (p.has("Turn")) {
-                        r.ultimoTurno = p.get("Turn").getAsInt();
+                    if (intero(p, "Turn") != null) {
+                        r.ultimoTurno = intero(p, "Turn");
                         scrivi("--- Turno " + r.ultimoTurno + " ---");
                     }
                     if (p.has("Phase") && !p.get("Phase").isJsonNull()) {
@@ -182,20 +186,22 @@ public final class ClientProva extends WebSocketClient {
                     }
                 }
                 case "giocatore" -> {
-                    if (p.has("Name")) {
-                        nomeGiocatore.put(id, p.get("Name").getAsString());
+                    if (testo(p, "Name") != null) {
+                        nomeGiocatore.put(id, testo(p, "Name"));
                         r.giocatori = nomeGiocatore.size();
                     }
                     for (final String elenco : ELENCHI_ZONA) {
                         if (p.has(elenco) && p.get(elenco).isJsonArray()) {
                             for (final JsonElement c : p.getAsJsonArray(elenco)) {
-                                zonaDaGiocatore.put(c.getAsInt(), elenco);
+                                if (!c.isJsonNull()) {
+                                    zonaDaGiocatore.put(c.getAsInt(), elenco);
+                                }
                             }
                         }
                     }
-                    if (p.has("Life")) {
-                        r.vite.put(id, p.get("Life").getAsInt());
-                        scrivi("Vita di " + nomeGiocatore.getOrDefault(id, "giocatore " + id) + ": " + p.get("Life").getAsInt());
+                    if (intero(p, "Life") != null) {
+                        r.vite.put(id, intero(p, "Life"));
+                        scrivi("Vita di " + nomeGiocatore.getOrDefault(id, "giocatore " + id) + ": " + intero(p, "Life"));
                     }
                 }
                 case "carta" -> {
@@ -206,11 +212,11 @@ public final class ClientProva extends WebSocketClient {
                     if (p.has("Nascosta")) {
                         r.carteNascosteRicevute++;
                     }
-                    if (nascosta && (p.has("Name") || p.has("OracleName"))) {
+                    if (nascosta && (testo(p, "Name") != null || testo(p, "OracleName") != null)) {
                         fuga("carta " + id + " in " + zonaCarta.get(id) + " con il nome");
-                    } else if (p.has("Name") && zonaCarta.get(id) != null) {
+                    } else if (testo(p, "Name") != null && zonaCarta.get(id) != null) {
                         r.carteInCampoConNome++;
-                        scrivi(zonaCarta.get(id) + ": " + p.get("Name").getAsString() + " (" + id + ")");
+                        scrivi(zonaCarta.get(id) + ": " + testo(p, "Name") + " (" + id + ")");
                     }
                 }
                 case "statoCarta" -> {
@@ -218,11 +224,11 @@ public final class ClientProva extends WebSocketClient {
                     if (ZONE_NASCOSTE.contains(zonaCarta.get(idCarta))) {
                         fuga("stato della carta " + idCarta + " in " + zonaCarta.get(idCarta));
                     }
-                    if (p.has("Scryfall")) {
-                        final String percorso = p.get("Scryfall").getAsString();
+                    if (testo(p, "Scryfall") != null) {
+                        final String percorso = testo(p, "Scryfall");
                         if (PERCORSO_SCRYFALL.matcher(percorso).matches()) {
                             r.illustrazioni++;
-                            if (p.has("Artista") && !p.get("Artista").getAsString().isBlank()) {
+                            if (testo(p, "Artista") != null && !testo(p, "Artista").isBlank()) {
                                 r.illustratori++;
                             }
                         } else {
@@ -280,5 +286,17 @@ public final class ClientProva extends WebSocketClient {
         if (r.erroreFormato == null) {
             r.erroreFormato = "Errore di connessione: " + ex;
         }
+    }
+
+    /** Il testo di una proprietà, o null se manca o è nulla: il ponte manda anche i valori nulli di Forge
+     *  (per esempio il nome di una carta girata a faccia in giù) e getAsString() su un nullo lancia un'eccezione. */
+    private static Integer intero(final JsonObject p, final String chiave) {
+        final JsonElement v = p.get(chiave);
+        return v == null || v.isJsonNull() ? null : v.getAsInt();
+    }
+
+    private static String testo(final JsonObject p, final String chiave) {
+        final JsonElement v = p.get(chiave);
+        return v == null || v.isJsonNull() ? null : v.getAsString();
     }
 }
