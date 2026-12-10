@@ -4,6 +4,7 @@ import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 /** Preferenze di Forge che il ponte imposta in memoria. */
@@ -18,5 +19,12 @@ class PreferenzePonteTest {
     void profetizzaSenzaLaFinestraDelDesktop() {
         Ponte.preparaForge();
         assertFalse(FModel.getPreferences().getPrefBoolean(FPref.UI_SELECT_FROM_CARD_DISPLAYS));
+    }
+
+    /** Seconda prova della Fase 7: le carte hanno sempre il nome originale, anche nei messaggi di Forge. */
+    @Test
+    void nomiDelleCarteInOriginale() {
+        Ponte.preparaForge();
+        assertEquals("Lathliss, Dragon Queen", forge.util.CardTranslation.getTranslatedName("Lathliss, Dragon Queen"));
     }
 }
