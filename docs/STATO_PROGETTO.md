@@ -72,6 +72,8 @@ Fotografia aggiornata al 10/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Decisioni operative
 
+- 10/12/2026 — Il responsabile ha deciso l'ordine delle ultime fasi: Fase 8 veste grafica «Tavolo di casa» (Issue #68, piano approvato), Fase 9 online con il pacchetto installabile. La Fase 8 parte dopo la prova e la chiusura della Fase 7.
+
 - 06/12/2026 — Il responsabile ha deciso: **prima tutte le parti difficili, poi la grafica**. Illustrazioni delle carte e rifinitura visiva restano alla Fase 7; nelle Fasi 4-6 l'aspetto delle parti nuove è funzionale, dentro il layout del mockup approvato.
 
 - 06/12/2026 — Dopo la prima partita il responsabile ha deciso di anticipare a prima della Fase 5 le frecce di combattimento e le animazioni di gioco (tappare, giocare una carta, carte giocate dall'IA), con un mockup da approvare (Issue #13). Illustrazioni e audio restano alla Fase 7.
