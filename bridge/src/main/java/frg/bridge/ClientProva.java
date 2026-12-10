@@ -182,8 +182,8 @@ public final class ClientProva extends WebSocketClient {
                     }
                 }
                 case "giocatore" -> {
-                    if (p.has("Name")) {
-                        nomeGiocatore.put(id, p.get("Name").getAsString());
+                    if (testo(p, "Name") != null) {
+                        nomeGiocatore.put(id, testo(p, "Name"));
                         r.giocatori = nomeGiocatore.size();
                     }
                     for (final String elenco : ELENCHI_ZONA) {
@@ -206,11 +206,11 @@ public final class ClientProva extends WebSocketClient {
                     if (p.has("Nascosta")) {
                         r.carteNascosteRicevute++;
                     }
-                    if (nascosta && (p.has("Name") || p.has("OracleName"))) {
+                    if (nascosta && (testo(p, "Name") != null || testo(p, "OracleName") != null)) {
                         fuga("carta " + id + " in " + zonaCarta.get(id) + " con il nome");
-                    } else if (p.has("Name") && zonaCarta.get(id) != null) {
+                    } else if (testo(p, "Name") != null && zonaCarta.get(id) != null) {
                         r.carteInCampoConNome++;
-                        scrivi(zonaCarta.get(id) + ": " + p.get("Name").getAsString() + " (" + id + ")");
+                        scrivi(zonaCarta.get(id) + ": " + testo(p, "Name") + " (" + id + ")");
                     }
                 }
                 case "statoCarta" -> {
@@ -218,11 +218,11 @@ public final class ClientProva extends WebSocketClient {
                     if (ZONE_NASCOSTE.contains(zonaCarta.get(idCarta))) {
                         fuga("stato della carta " + idCarta + " in " + zonaCarta.get(idCarta));
                     }
-                    if (p.has("Scryfall")) {
-                        final String percorso = p.get("Scryfall").getAsString();
+                    if (testo(p, "Scryfall") != null) {
+                        final String percorso = testo(p, "Scryfall");
                         if (PERCORSO_SCRYFALL.matcher(percorso).matches()) {
                             r.illustrazioni++;
-                            if (p.has("Artista") && !p.get("Artista").getAsString().isBlank()) {
+                            if (testo(p, "Artista") != null && !testo(p, "Artista").isBlank()) {
                                 r.illustratori++;
                             }
                         } else {
@@ -280,5 +280,12 @@ public final class ClientProva extends WebSocketClient {
         if (r.erroreFormato == null) {
             r.erroreFormato = "Errore di connessione: " + ex;
         }
+    }
+
+    /** Il testo di una proprietà, o null se manca o è nulla: il ponte manda anche i valori nulli di Forge
+     *  (per esempio il nome di una carta girata a faccia in giù) e getAsString() su un nullo lancia un'eccezione. */
+    private static String testo(final JsonObject p, final String chiave) {
+        final JsonElement v = p.get(chiave);
+        return v == null || v.isJsonNull() ? null : v.getAsString();
     }
 }
