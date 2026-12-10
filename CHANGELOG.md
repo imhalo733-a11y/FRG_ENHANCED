@@ -2,6 +2,15 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.5 — 10/12/2026
+
+**Fase 8: il tavolo a 4 nello stile «Tavolo di casa»** (Issue #68).
+
+- Ogni avversario ha il suo **tappetino cucito** (cucitura gialla nel suo turno, spento se è fuori); anche il tuo lato ha due tappetini, uno per vita e pile e uno per il campo.
+- **Nome e vita degli avversari su una striscia del segnapunti**, vita a pennarello; il bollino del ritratto è di carta: giallo con la priorità, anello rosa se lo puoi scegliere, rosa spesso se è quello che stai attaccando.
+- **Ordine dei turni**: chi ha il turno è evidenziato in giallo, niente più maiuscole; la fase su un nastro di carta.
+- L'ultima carta giocata (tua o dell'IA) ha un contorno pieno invece del bagliore al neon.
+
 ## 0.7.0-alpha.4 — 10/12/2026
 
 **Correzione bloccante dalla seconda prova della Fase 7: il comandante morto torna nella zona di comando.**
