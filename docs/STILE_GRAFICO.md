@@ -2,7 +2,7 @@
 
 Regole per disegnare l'interfaccia in modo coerente, dal menu al tavolo. Vale per ogni schermata nuova e per ogni modifica grafica. Issue di riferimento: #54.
 
-> **Stato:** bozza. La direzione di stile (sezione 3) è **da scegliere** dal responsabile sul canvas «FRG_ENHANCED — Tre direzioni di stile». Finché non è scelta, i valori delle sezioni 4-5 sono proposte; la struttura dei token e le regole valgono già.
+> **Stato:** direzione scelta dal responsabile il 10/12/2026: **«Tavolo di casa»** (sezione 3), con i caratteri «Penna a feltro» (Kalam + Source Sans 3). Si applica nella Fase 8 (Issue #68). Le tavole approvate sono sul canvas «FRG_ENHANCED — Stile: tre mondi», tavole CasaTavolo, CasaPezzi e CasaCaratteri.
 
 ## 1. La regola d'oro
 
@@ -30,7 +30,7 @@ Il client costruisce tutta l'interfaccia da codice GDScript (nessuna scena diseg
 
 ### 2.1 Tre livelli di token
 
-1. **Primitivi** — la tavolozza grezza: `GRAFITE_900`, `AMBRA_400`… Solo `stile.gd` li usa.
+1. **Primitivi** — la tavolozza grezza: `NOCE`, `NEOPRENE`, `EVIDENZIATORE`… Solo `stile.gd` li usa.
 2. **Semantici** — il significato: `FONDO_TAVOLO`, `TESTO`, `AZIONE`, `BERSAGLIO`, `PERICOLO`. **Le schermate usano solo questi.** Cambiare direzione di stile = cambiare a quale primitivo punta ciascun semantico, senza toccare le schermate.
 3. **Componenti** — i pezzi già pronti: `Stile.pulsante_azione()`, `Stile.pannello()`, `Stile.anello_bersaglio()`. Oggi `Ui` (in `ui.gd`) fa già in parte questo lavoro: diventa la base, non si butta.
 
@@ -38,42 +38,44 @@ Il client costruisce tutta l'interfaccia da codice GDScript (nessuna scena diseg
 
 ### 2.2 Il file `client/script/stile.gd`
 
-Forma prevista dopo la scelta della direzione (valori della direzione B come esempio). Oggi `stile.gd` usa ancora i nomi del passo 1 (`SFONDO_TAVOLO`, `ORO`…): diventeranno questi nomi semantici con il passo 2.
+Forma prevista alla fine della Fase 8, con i valori di «Tavolo di casa». Oggi `stile.gd` usa ancora i nomi del passo 1 (`SFONDO_TAVOLO`, `ORO`…): cambiano nome e valore schermata per schermata, con una PR per blocco.
 
 ```gdscript
 ## Unica fonte dello stile grafico (docs/STILE_GRAFICO.md). Le schermate usano solo i nomi semantici.
 class_name Stile
 extends RefCounted
 
-# --- Colori semantici ---
-const FONDO_TAVOLO := Color("#17181b")
-const FONDO_PANNELLO := Color("#1f2125")
-const FONDO_RIALZATO := Color("#2a2d33")
-const BORDO := Color("#3a3e46")
-const TESTO := Color("#f1efe9")
-const TESTO_SECONDARIO := Color("#b0aea6")
-const TESTO_SPENTO := Color("#97958e")
-const AZIONE := Color("#f0a92e")      # ciò che puoi fare adesso; turno attivo
-const SU_AZIONE := Color("#17181b")   # testo sopra AZIONE
-const BERSAGLIO := Color("#5cc8e0")   # bersagli validi, scelta in corso
-const PERICOLO := Color("#f2735e")    # attacchi, danni, Abbandona
-const SUCCESSO := Color("#7cc48a")    # mazzo pronto, scelta confermata
+# --- Materiali del tavolo ---
+const LEGNO := Color("#4a3424")       # il tavolo di noce sotto tutto
+const TAPPETINO := Color("#2b333a")   # neoprene di ogni giocatore, finestre, pannelli
+const CUCITURA := Color("#b9a57c")    # bordo cucito dei tappetini
+const FOGLIO := Color("#f1ead8")      # segnapunti, cartoncini delle richieste
+const MATITA := Color("#2f2e2c")      # scritte sul foglio
 
-# --- Caratteri: sei taglie, non di più ---
-const TESTO_XS := 11   # didascalie, illustratore
-const TESTO_S := 13    # testo normale
-const TESTO_M := 15    # pulsanti, testo importante
-const TESTO_L := 18    # titoletti dei pannelli
-const TESTO_XL := 24   # titoli delle schermate
-const NUMERO := 40     # vita e numeri da leggere da lontano
+# --- Significati ---
+const TESTO := Color("#efe8d8")
+const TESTO_SPENTO := Color("#bdb5a3")
+const AZIONE := Color("#ffe14d")      # evidenziatore: ciò che puoi fare adesso
+const BERSAGLIO := Color("#ff5fa2")   # cerchio rosa: bersagli validi, scelta in corso
+const PERICOLO := Color("#c62f2a")    # penna rossa sul foglio: danni, attacchi
+const PERICOLO_CHIARO := Color("#ff8f80")  # lo stesso sul tappetino scuro
+const SUCCESSO := Color("#9ccf8f")    # mazzo pronto, scelta confermata
 
-# --- Spazi (multipli di 4), raggi, bordi ---
-const SPAZIO := [0, 4, 8, 12, 16, 24, 32, 48]
-const RAGGIO_PICCOLO := 4
+# --- Caratteri ---
+const CARATTERE := preload("res://caratteri/SourceSans3-Regular.ttf")
+const CARATTERE_FORTE := preload("res://caratteri/SourceSans3-Semibold.ttf")
+const CARATTERE_PENNA := preload("res://caratteri/Kalam-Bold.ttf")  # solo segnapunti e nastro dei turni
+const TESTO_XS := 11
+const TESTO_S := 13
+const TESTO_M := 15
+const TESTO_L := 18
+const TESTO_XL := 24
+const NUMERO := 40
+
+# --- Forme ---
+const RAGGIO_TAPPETINO := 22
+const RAGGIO_CARTA := 5
 const RAGGIO := 8
-const BORDO_SOTTILE := 1
-const BORDO_STATO := 2
-const ANELLO := 3
 
 # --- Movimento (secondi) ---
 const RAPIDO := 0.12
@@ -84,9 +86,9 @@ const LENTO := 0.40
 ## Tema Godot costruito dai token, applicato una volta alla radice dell'interfaccia.
 static func tema() -> Theme:
 	var t := Theme.new()
+	t.default_font = CARATTERE
 	t.default_font_size = TESTO_S
 	t.set_color("font_color", "Label", TESTO)
-	t.set_color("font_color", "Button", TESTO)
 	# ... stilebox di Button, Panel, LineEdit; varianti «PulsanteAzione», «PulsantePericolo»
 	return t
 ```
@@ -104,65 +106,63 @@ Stesso trattamento, più avanti, per le taglie di carattere scritte come numero 
 
 ### 2.4 Caratteri inclusi nel client
 
-Oggi il client usa il carattere di riserva di Godot, che non ha grassetto. Si includono in `client/caratteri/` due famiglie con licenza **SIL OFL 1.1** (compatibile con la distribuzione insieme a codice GPL; la licenza va copiata accanto ai file, come `client/suoni/FONTI.md` per i suoni):
+Due famiglie con licenza **SIL OFL 1.1** in `client/caratteri/`, con la licenza e la fonte accanto ai file (come `client/suoni/FONTI.md`). Scelte dal responsabile il 10/12/2026 («Penna a feltro»):
 
-- una per titoli e numeri, con cifre a larghezza fissa (la vita non deve «ballare» quando cambia);
-- una per il testo, molto leggibile a 11-13 px.
+- **Source Sans 3** (Adobe) per tutta l'interfaccia: nomi, pulsanti, finestre, testo delle carte. Ha un vero semigrassetto e un vero grassetto, quindi sparisce il grassetto simulato con il contorno di `Ui.testo`.
+- **Kalam** (Indian Type Foundry) **solo** dove nella realtà si scriverebbe a mano: i numeri del segnapunti (vita, danni da comandante) e il nastro dei turni. Mai nei pulsanti, mai nei testi lunghi: è la cosa che dà il carattere, e funziona solo se resta rara.
 
-Le famiglie esatte dipendono dalla direzione scelta (sezione 3). Si usa `FontVariation` per pesi e varianti, non file duplicati.
+Scartati: Shantell Sans e Atkinson Hyperlegible Next («un po' bambinesco», 10/12/2026).
 
-## 3. Direzioni di stile (da scegliere)
+## 3. Direzione: «Tavolo di casa»
 
-Tre direzioni originali, mostrate con gli stessi pezzi (giocatore, fase, pulsanti, carta con bersaglio, icone di mana) sul canvas «FRG_ENHANCED — Tre direzioni di stile». Nessuna copia l'aspetto di prodotti Wizards of the Coast o di altri giochi.
+**L'idea.** Una partita Commander vera si gioca su un tavolo di casa: ognuno ha il suo tappetino di neoprene con il bordo cucito, la vita si segna a penna su un blocchetto, chi deve agire lo si capisce perché tutti guardano lui. L'interfaccia è quel tavolo visto dall'alto: non un'app con un tema «fantasy», ma oggetti che chiunque abbia giocato al tavolo riconosce.
 
-| | A · Feltro e ottone | B · Grafite | C · Atlante notturno |
-| --- | --- | --- | --- |
-| Idea | Evoluzione di oggi: panno verde, ottone, carta crema | Grafite neutra, avorio, un solo colore d'azione (ambra) | Notte indaco, linee sottili oro pallido, ornamenti da carta stellare |
-| Caratteri | Alegreya Sans SC / Alegreya Sans | Barlow Semi Condensed / Inter | Marcellus / Source Sans 3 |
-| Angoli | morbidi (12) | netti (8) | quasi vivi (4) |
-| Costo per arrivarci | basso | medio | alto |
-| Punto forte | continuità, aria «da tavolo di casa» | le illustrazioni Scryfall risaltano tutte; massima leggibilità | atmosfera; si lega a sole e luna delle icone di mana |
-| Rischio principale | il verde del panno compete con il mana verde e con il verde «pronto» | fredda, «da app», se mancano gli effetti | fondo vicino al mana blu; ornamenti che si moltiplicano; «fantasy generico» |
+Scelta dal responsabile il 10/12/2026 fra tre mondi (I Tavolo di casa, II Astrolabio, III Cartone fustellato): «mi piacciono i tappetini, come se giocassimo davvero». Le direzioni A/B/C del 09/12 sono state scartate perché erano tre tavolozze sullo stesso schema, senza un mondo.
 
-**Raccomandazione: B · Grafite.** Le ragioni, in ordine di peso:
+**I materiali** (e niente altro):
 
-1. **Le illustrazioni sono di centinaia di artisti diversi** e non si possono ricolorare né scurire (condizioni di Scryfall). Un'interfaccia neutra le ospita tutte; una con un colore forte (verde, indaco) litiga con metà di esse.
-2. **I cinque colori del mana devono restare inconfondibili.** Un fondo verde o blu ne «mangia» uno.
-3. **Un solo colore d'azione** rende vero il principio del PIANO §7 «il tavolo spiega cosa si può fare»: se è ambra, puoi agire; nient'altro è ambra.
-4. L'atmosfera che B non ha di suo arriverà dagli effetti (sezione 8), che lavorano meglio su un fondo neutro.
+| Materiale | Dove | Token |
+| --- | --- | --- |
+| Legno di noce, venatura leggera | sotto tutto: tavolo, sfondo di menu e schermate | `LEGNO` |
+| Neoprene scuro con cucitura tratteggiata | lo spazio di ogni giocatore; finestre e pannelli | `TAPPETINO`, `CUCITURA` |
+| Foglio a righe del blocchetto | segnapunti, cartoncino della richiesta in corso | `FOGLIO`, `MATITA` |
+| Evidenziatore giallo | ciò che puoi fare adesso (carte giocabili, pulsante OK) | `AZIONE` |
+| Pennarello rosa | bersagli: un cerchio fatto a mano attorno alla carta o al giocatore | `BERSAGLIO` |
+| Penna rossa | danni e attacchi: numeri cancellati e riscritti, sottolineatura | `PERICOLO` |
+| Nastro di carta | ordine dei turni, attaccato sul bordo del tavolo | `FOGLIO`, `CARATTERE_PENNA` |
 
-Cosa perdi scegliendo B: il calore del tavolo da gioco di A e il carattere di C. Se il calore conta più della neutralità, A rivista (verde molto desaturato, quasi grigio) è il compromesso; C la sconsiglio come prima scelta per un progetto personale, perché è quella che chiede più rifinitura per non sembrare dilettantesca.
+**L'elemento che si ricorda: il segnapunti.** Ogni giocatore ha un foglietto a righe con il margine rosso: la vita attuale grande, scritta in Kalam; quelle vecchie barrate sopra; sotto, i danni da comandante come stanghette («danni da IA 2: ||||»). Quando la vita cambia, il numero vecchio si barra e il nuovo si scrive (0,4 s). È l'unico punto «audace» dello stile: tutto il resto è quieto.
 
-Dopo la scelta: si cancellano da questa sezione le due direzioni scartate e si riportano in sezione 4 solo i valori di quella scelta.
+**Cosa non cambia:** layout del tavolo, misure delle carte, cornice delle carte (approvata il 07/12), icone e colori del mana.
+
+**Cosa si evita** (i segni tipici della grafica generata, vedi la skill in sezione 11): texture fotografiche pesanti, ombre morbide grigie uguali dappertutto, etichette in MAIUSCOLO, carte-pannello tutte uguali, un solo colore acido su fondo nero.
 
 ## 4. Colori
 
 ### 4.1 Token semantici
 
-Valori proposti per ogni direzione. Tutti i testi sono verificati per un contrasto di almeno **4,5:1** sul pannello rialzato (il fondo più chiaro dove compaiono), come chiedono le linee WCAG per il testo normale.
+Contrasto verificato (WCAG, testo normale almeno **4,5:1**) sul fondo dove il colore compare davvero.
 
-| Token | Uso | A | B | C |
-| --- | --- | --- | --- | --- |
-| `FONDO_TAVOLO` | sfondo del tavolo e delle schermate | `#15231b` | `#17181b` | `#121527` |
-| `FONDO_PANNELLO` | riquadri dei giocatori, finestre | `#0f1913` | `#1f2125` | `#191d35` |
-| `FONDO_RIALZATO` | elementi sopra un pannello, righe scelte | `#1e3127` | `#2a2d33` | `#232847` |
-| `BORDO` | contorni normali | `#2f4539` | `#3a3e46` | `#3a416e` |
-| `TESTO` | testo principale | `#eef0f6` | `#f1efe9` | `#ece8dc` |
-| `TESTO_SECONDARIO` | dettagli | `#a9b2c6` | `#b0aea6` | `#a3a6c2` |
-| `TESTO_SPENTO` | disabilitato, eliminati | `#9199b2` | `#97958e` | `#9094b2` |
-| `AZIONE` | puoi agire; turno attivo; pulsante principale | `#e8b04a` | `#f0a92e` | `#e6c66e` |
-| `SU_AZIONE` | testo sopra `AZIONE` | `#1b1b1f` | `#17181b` | `#121527` |
-| `BERSAGLIO` | bersagli validi, giocatore da attaccare | `#7fd3ff` | `#5cc8e0` | `#8fd6c8` |
-| `PERICOLO` | attacco, danno, Abbandona, errore | `#f06c55` | `#f2735e` | `#e3735e` |
-| `SUCCESSO` | pronto, confermato | `#7ee08a` | `#7cc48a` | `#9fd49a` |
+| Token | Valore | Uso | Contrasto |
+| --- | --- | --- | --- |
+| `LEGNO` | `#4a3424` | sfondo del tavolo e delle schermate | — |
+| `TAPPETINO` | `#2b333a` | spazio di ogni giocatore, finestre, pannelli | — |
+| `CUCITURA` | `#b9a57c` | bordo tratteggiato dei tappetini, contorni secondari | 5,3 su tappetino |
+| `FOGLIO` | `#f1ead8` | segnapunti, cartoncino della richiesta, nastro | — |
+| `MATITA` | `#2f2e2c` | scritte sul foglio e sopra l'evidenziatore | 11,3 su foglio; 10,4 su giallo |
+| `TESTO` | `#efe8d8` | testo principale sul tappetino e sul legno | 10,5 su tappetino; 9,5 su legno |
+| `TESTO_SPENTO` | `#bdb5a3` | dettagli, disabilitato, eliminati | 6,3 su tappetino; 5,7 su legno |
+| `AZIONE` | `#ffe14d` | evidenziatore: puoi agire, pulsante principale, turno attivo | 9,9 su tappetino |
+| `BERSAGLIO` | `#ff5fa2` | cerchio rosa: bersagli validi, scelta in corso | 4,5 su tappetino (solo segni, non testo sul legno) |
+| `PERICOLO` | `#c62f2a` | penna rossa sul foglio: danni, attacchi | 4,6 su foglio |
+| `PERICOLO_CHIARO` | `#ff8f80` | lo stesso sul tappetino: Abbandona, errori | 5,8 su tappetino |
+| `SUCCESSO` | `#9ccf8f` | pronto, confermato | 7,2 su tappetino |
 
-Regola: **un significato, un colore.** `AZIONE` non si usa per decorare; `PERICOLO` non si usa per «evidenziare». Se serve un significato nuovo, si aggiunge un token con il suo nome, qui e in `stile.gd`, nella stessa PR.
+Regola: **un significato, un colore.** Il giallo dell'evidenziatore vuol dire solo «puoi agire»: non si usa per decorare. Se serve un significato nuovo, si aggiunge un token con il suo nome, qui e in `stile.gd`, nella stessa PR.
 
-### 4.2 Mana: uguale in tutte le direzioni
+### 4.2 Mana: non cambia
 
-Le icone di mana approvate il 09/12/2026 (sole, goccia, luna, fiamma, foglia, rombo) e i loro colori **non cambiano con la direzione**: sono informazione di gioco, non decorazione. Stanno in `mana.gd` (l'altro file ammesso dal controllo CI); `Ui.PALLINI` e `CartaVista.COLORI` li leggono da lì (PR #62).
-
-Le tinte di cornice delle carte (`CartaVista.COLORI`) derivano dagli stessi colori, schiarite.
+Le icone di mana approvate il 09/12/2026 (sole, goccia, luna, fiamma, foglia, rombo) e i loro colori **non cambiano con lo stile**: sono informazione di gioco, non decorazione. Stanno in `mana.gd` (l'altro file ammesso dal controllo CI); `Ui.PALLINI` e `CartaVista.COLORI` li leggono da lì (PR #62).
 
 ### 4.3 Daltonismo
 
@@ -182,9 +182,9 @@ Multipli di 4: 4, 8, 12, 16, 24, 32, 48. Dentro un pannello 16; fra pannelli 24;
 
 ### 5.3 Angoli, bordi, ombre
 
-- Due raggi più la pillola: `RAGGIO_PICCOLO` (chip, carte), `RAGGIO` (pannelli, pulsanti), pillola (fasi, filtri). Valori secondo direzione.
-- Bordi: 1 px normale; 2 px per uno stato (giocabile, scelto); anello di 3 px per il bersaglio.
-- Ombre: al massimo due livelli (in campo / sollevata). Una carta trascinata o ingrandita è sollevata; nient'altro.
+- Raggi: `RAGGIO_TAPPETINO` 22 (tappetini e finestre: il neoprene ha angoli molto arrotondati), `RAGGIO` 8 (pulsanti, campi), `RAGGIO_CARTA` 5. Il pulsante «evidenziato» ha angoli leggermente diversi fra loro (3, 8, 4, 9) e una rotazione di −1°: è un tratto di evidenziatore, non un rettangolo perfetto.
+- Bordi: cucitura tratteggiata da 2 px, rientrata di 7 px dal bordo del tappetino; 2 px pieni per le carte.
+- Ombre: **dure**, senza sfocatura, spostate in basso (oggetti appoggiati su un tavolo illuminato dall'alto): tappetino `0, 4` px, carta `2, 3` px. Mai l'ombra grigia sfumata uguale dappertutto.
 
 ### 5.4 Carte
 
@@ -203,16 +203,17 @@ Ogni misura nuova mantiene la proporzione **5:7 (0,716)**, quella delle carte ve
 
 | Stato | Segno visivo | Colore |
 | --- | --- | --- |
-| Giocabile adesso | bordo 2 px | `AZIONE` |
-| Bersaglio valido | anello 3 px all'esterno | `BERSAGLIO` |
-| Scelto (in una scelta multipla) | anello 3 px + segno ✓ | `BERSAGLIO` |
-| Attaccante | freccia (già esistente) + spostamento verso il centro | `PERICOLO` |
+| Giocabile adesso | tratto di evidenziatore dietro la carta (leggermente storto) | `AZIONE` |
+| Bersaglio valido | ellisse disegnata a mano attorno alla carta o al ritratto | `BERSAGLIO` |
+| Scelto (in una scelta multipla) | ellisse + segno di spunta | `BERSAGLIO` |
+| Attaccante | sottolineatura a penna + spostamento di 12 px verso il centro + freccia | `PERICOLO` |
 | Bloccante | freccia verso l'attaccante | `BERSAGLIO` |
 | Tappata | rotazione di 90°, **senza scurire l'illustrazione** | — |
-| Disabilitato | testo e bordo `TESTO_SPENTO`, nessun fondo | `TESTO_SPENTO` |
-| Hai la priorità / turno attivo | anello del ritratto | `AZIONE` |
-| Giocatore eliminato | riquadro a opacità 40%, nome barrato | `TESTO_SPENTO` |
-| Al passaggio del mouse | fondo `FONDO_RIALZATO`, nessun cambio di misura | — |
+| Disabilitato | testo `TESTO_SPENTO`, nessun fondo | `TESTO_SPENTO` |
+| Turno attivo / hai la priorità | il tuo nome sul nastro dei turni è sottolineato; tappetino con cucitura gialla | `AZIONE` |
+| Vita cambiata | numero vecchio barrato, nuovo scritto sotto (0,4 s) | `PERICOLO` se scende |
+| Giocatore eliminato | segnapunti barrato in diagonale, tappetino spento | `TESTO_SPENTO` |
+| Al passaggio del mouse | carta sollevata di 4 px con ombra più lunga, nessun cambio di misura | — |
 
 Un elemento può avere due stati insieme (giocabile e bersaglio): vince quello della richiesta in corso, cioè il bersaglio.
 
@@ -246,15 +247,17 @@ Strumenti già in Godot, senza librerie: `Tween` per i movimenti, `CPUParticles2
    - testo almeno 11 px e contrasto almeno 4,5:1;
    - nessuna illustrazione scurita, ricolorata o coperta.
 
-### Piano di migrazione (dopo l'unione delle PR della Fase 7)
+### Piano di migrazione (Fase 8, Issue #68)
 
 Ordine scelto per non confondere un difetto con un cambio di stile:
 
-1. **Riordino senza cambi visibili.** Fatto per i colori con la PR #62 (`stile.gd`, `mana.gd`, controllo CI). Restano: unificare i quasi-doppioni, `Theme` alla radice, taglie e raggi come token. Le foto della CI devono restare uguali a occhio.
-2. **Cambio di direzione.** Si cambiano solo i valori in `stile.gd` e si aggiungono i caratteri. Una PR, una prova del responsabile.
-3. **Rifinitura** schermata per schermata, con le regole della sezione 6.
+1. **Riordino senza cambi visibili.** Fatto per i colori con la PR #62 (`stile.gd`, `mana.gd`, controllo CI).
+2. **Fondamenta:** caratteri OFL in `client/caratteri/`, `Theme` alla radice, taglie e raggi in `stile.gd`, controllo CI anche per le taglie.
+3. **Schermata pilota:** tavolo 1 contro 1 in «Tavolo di casa», foto vera.
+4. **Le altre schermate a blocchi** (tavolo a 4, finestre di scelta, menu e mazzi), una PR per blocco con foto prima e dopo, così si può tornare indietro schermata per schermata.
+5. Pila leggibile; poi animazioni ed effetti da un elenco chiuso (sezione 8).
 
-Partire dal punto 2 senza il punto 1 significa ritoccare 74 colori sparsi a mano: è esattamente il modo in cui l'incoerenza è nata.
+Partire dal punto 3 senza il punto 2 significa ritoccare numeri sparsi a mano: è esattamente il modo in cui l'incoerenza è nata.
 
 ## 10. Giochi da guardare come riferimento
 
@@ -302,3 +305,5 @@ Stack: Godot 4.7, GDScript, renderer Compatibility, Windows. Licenza del progett
 | Scegliere lo stile guardando solo un pannello | Sorprese sul tavolo a 4 pieno | Prima del cambio definitivo: una foto CI del tavolo a 4 nella direzione scelta |
 | Effetti che diventano la priorità | Interfaccia bella ma incompleta | Effetti in una fase propria, dopo la prova del nuovo stile |
 | Caratteri o icone senza licenza chiara | Problemi di distribuzione | Solo OFL, MIT, ISC, CC0; fonte annotata accanto ai file |
+| «Tavolo di casa» che scivola nel kitsch (legno fotografico, cuciture ovunque, scritte a mano dappertutto) | Effetto finto, peggio di oggi | Legno disegnato da codice e appena accennato; Kalam solo sul segnapunti e sul nastro; un solo elemento audace |
+| Il legno caldo che litiga con le illustrazioni | Carte meno leggibili | Le carte stanno sempre sul tappetino scuro, mai direttamente sul legno |
