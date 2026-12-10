@@ -1,20 +1,20 @@
 ## Pezzi comuni delle schermate della Fase 7 («I miei mazzi» ed editor): colori, testi, pulsanti.
-## Stessi colori e forme del menu e di «Nuova partita», approvati con i mockup.
+## Fase 8: gli stessi nomi puntano ai materiali di «Tavolo di casa» (legno, tappetino, cucitura, evidenziatore).
 class_name Ui
 extends RefCounted
 
-const SFONDO := Stile.SFONDO
-const PANNELLO := Stile.PANNELLO
-const PANNELLO_CHIARO := Stile.PANNELLO_CHIARO
-const BORDO := Stile.BORDO
-const BORDO_SPENTO := Stile.BORDO_SPENTO
-const ORO := Stile.ORO
-const ORO_SCURO := Stile.ORO_SCURO
-const TESTO := Stile.TESTO
-const TESTO_CHIARO := Stile.TESTO_CHIARO
-const TESTO_GRIGIO := Stile.TESTO_GRIGIO
-const TESTO_SPENTO := Stile.TESTO_SPENTO
-const INCHIOSTRO := Stile.INCHIOSTRO
+const SFONDO := Stile.LEGNO
+const PANNELLO := Stile.TAPPETINO
+const PANNELLO_CHIARO := Stile.TAPPETINO_SOPRA
+const BORDO := Stile.CUCITURA
+const BORDO_SPENTO := Stile.CUCITURA
+const ORO := Stile.EVIDENZIATORE
+const ORO_SCURO := Stile.EVIDENZIATORE
+const TESTO := Stile.CHIARO
+const TESTO_CHIARO := Stile.CHIARO
+const TESTO_GRIGIO := Stile.SPENTO
+const TESTO_SPENTO := Stile.SPENTO
+const INCHIOSTRO := Stile.MATITA
 const VERDE_TESTO := Stile.VERDE_TESTO
 const VERDE_FONDO := Stile.VERDE_FONDO
 const AMBRA_TESTO := Stile.AMBRA_TESTO

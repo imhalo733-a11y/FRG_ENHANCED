@@ -13,16 +13,16 @@ signal scelta(dati: Dictionary)
 ## Fase 7: «‹ Menu» in alto a sinistra torna al menu iniziale.
 signal indietro
 
-const SFONDO := Stile.SFONDO
-const PANNELLO := Stile.PANNELLO
-const RIGA_SCELTA := Stile.RIGA_SCELTA
-const ORO := Stile.ORO
-const BORDO_SPENTO := Stile.BORDO_SPENTO
-const TESTO := Stile.TESTO
-const TESTO_CHIARO := Stile.TESTO_CHIARO
-const TESTO_SPENTO := Stile.TESTO_SPENTO
-const AZZURRO := Stile.AZZURRO_TENUE
-const INCHIOSTRO := Stile.INCHIOSTRO
+const SFONDO := Stile.LEGNO
+const PANNELLO := Stile.TAPPETINO
+const RIGA_SCELTA := Stile.TAPPETINO_SOPRA
+const ORO := Stile.EVIDENZIATORE
+const BORDO_SPENTO := Stile.CUCITURA
+const TESTO := Stile.CHIARO
+const TESTO_CHIARO := Stile.CHIARO
+const TESTO_SPENTO := Stile.SPENTO
+const AZZURRO := Stile.ROSA
+const INCHIOSTRO := Stile.MATITA
 ## Colori dei pallini, come nel mockup (lettere finché non arrivano le icone di mana, Fase 7)
 const PALLINI := Mana.PALLINI
 const NOMI_COLORI := {"W": "Bianco", "U": "Blu", "B": "Nero", "R": "Rosso", "G": "Verde", "C": "Incolore"}
@@ -230,6 +230,10 @@ func _costruisci() -> void:
 	fondo.color = SFONDO
 	fondo.size = size
 	add_child(fondo)
+	# Fase 8: il legno del tavolo di casa, come sotto la partita
+	var legno := Casa.legno()
+	legno.size = size
+	add_child(legno)
 
 	var titolo := _testo("Nuova partita", 40, TESTO, true)
 	titolo.position = Vector2(56, 30)
@@ -593,7 +597,7 @@ func _costruisci_destra() -> void:
 			var mi := _voce(String(_ie[0]))
 			spiega = "Tocca il mazzo dell'avversario nell'elenco a sinistra." if mi.is_empty() else \
 					"Avversario: %s (%s) · comandante %s" % [mi.get("titolo", ""), mi.get("set", ""), ", ".join(PackedStringArray(mi.get("comandanti", [])))]
-		var sp := _testo(spiega, 12, TESTO_SPENTO if _ie_a_caso[0] else AZZURRO)
+		var sp := _testo(spiega, 12, TESTO_SPENTO if _ie_a_caso[0] else TESTO)
 		sp.position = Vector2(x, y_avversario + 76)
 		sp.size = Vector2(572, 40)
 		sp.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
