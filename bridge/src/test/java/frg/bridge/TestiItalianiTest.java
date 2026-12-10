@@ -52,4 +52,23 @@ class TestiItalianiTest {
         // L'inglese, lingua di riserva di Forge, resta com'era
         assertEquals("AI can't play these cards well", l.getEnglishMessage("lblAICantPlayCards"));
     }
+
+    @Test
+    void testiRimastiInIngleseSonoInItaliano() {
+        // Prova del 10/12/2026: il riquadro «Tocca a te» mostrava la spiegazione in inglese
+        final String t = Localizer.getInstance().getMessage("lblWhyAttackSick", "Reggente Squarciatuono");
+        assertTrue(t.startsWith("Reggente Squarciatuono non può attaccare"), t);
+        assertTrue(Localizer.getInstance().getMessage("lblWhyAttackTapped", "Orso").contains("è tappata"));
+        // Una chiave che l'italiano di Forge non ha proprio
+        assertEquals("Vuoi concludere la fase di combattimento?",
+                Localizer.getInstance().getMessage("lblDoYouWantEndCombat"));
+    }
+
+    @Test
+    void possessivoSenzaApostrofoEsse() {
+        // «Stai guardando le carte in grimorio di IA 2's» (prova del 10/12/2026)
+        final String t = Localizer.getInstance().getMessage("lblLookCardInPlayerZone",
+                forge.util.Lang.getInstance().getPossesive("IA 2"), "grimorio");
+        assertEquals("Stai guardando le carte in grimorio di IA 2", t);
+    }
 }

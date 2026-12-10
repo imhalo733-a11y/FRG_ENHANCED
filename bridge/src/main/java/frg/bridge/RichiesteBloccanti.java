@@ -3,6 +3,7 @@ package frg.bridge;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import forge.card.MagicColor;
 import forge.game.GameEntityView;
 import forge.game.card.CardView;
 import forge.game.player.PlayerView;
@@ -62,11 +63,27 @@ final class RichiesteBloccanti {
      * @param visibile      se il client può conoscere una carta (per non scriverne il nome nelle opzioni)
      * @param segnalaErrore avvisa il client che la risposta non era valida
      */
+    private volatile java.util.function.Supplier<CardView> fonte = () -> null;
+
     RichiesteBloccanti(final BiConsumer<String, JsonObject> invio, final Predicate<CardView> visibile,
                        final Runnable segnalaErrore) {
         this.invio = invio;
         this.visibile = visibile;
         this.segnalaErrore = segnalaErrore;
+    }
+
+    /** Chi sa dire quale carta si sta risolvendo adesso (il ponte la prende dalla pila di Forge). */
+    void collegaFonte(final java.util.function.Supplier<CardView> fonte) {
+        this.fonte = fonte == null ? () -> null : fonte;
+    }
+
+    private CardView fonteSicura() {
+        try {
+            final CardView c = fonte.get();
+            return c != null && visibile.test(c) ? c : null;
+        } catch (final RuntimeException e) {
+            return null; // senza la carta la finestra funziona lo stesso
+        }
     }
 
     int getNonGestite() {
@@ -228,7 +245,7 @@ final class RichiesteBloccanti {
         for (int i = 0; i < voci.size(); i++) {
             predefinite.add(i);
         }
-        final String testo = (a[1] == null ? "" : a[1] + ": ") + "il primo a sinistra";
+        final String testo = (a[1] == null ? "" : a[1] + ": ") + "la prima in alto";
         final List<Integer> s = scegli("order", testo, (String) a[0], (CardView) a[6], opzioni(voci, null),
                 voci.size(), voci.size(), predefinite, List.of());
         return new IGuiGame.OrderResult<>(s == null ? voci : scelte(voci, s), false);
@@ -457,6 +474,14 @@ final class RichiesteBloccanti {
         final int numero = contatore.incrementAndGet();
         final JsonObject d = dati.deepCopy();
         d.addProperty("richiesta", numero);
+        // La carta che sta causando la scelta (la magia o l'abilità che si sta risolvendo): il client la mostra
+        // grande accanto alla finestra, come le carte vicine alle domande (prova del 10/12/2026)
+        final CardView daChi = fonteSicura();
+        if (daChi != null) {
+            d.addProperty("fonte", daChi.getId());
+        } else {
+            d.add("fonte", null);
+        }
         final CompletableFuture<JsonObject> f = new CompletableFuture<>();
         inAttesa.put(numero, f);
         try {
@@ -523,6 +548,9 @@ final class RichiesteBloccanti {
             o.addProperty("massimo", massimi[i]);
             if (chiavi.get(i) instanceof CardView c && visibile.test(c)) {
                 o.addProperty("letale", Math.max(0, c.getLethalDamage()));
+            }
+            if (chiavi.get(i) instanceof MagicColor.Color colore) {
+                o.addProperty("mana", colore.getShortName()); // il client disegna l'icona del mana (W, U, B, R, G)
             }
         }
         dati.add("voci", elenco);

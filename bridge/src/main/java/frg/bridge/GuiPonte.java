@@ -36,6 +36,17 @@ public final class GuiPonte extends ProtocolGuiGame {
         super(remote);
         this.partitaInCorso = partitaInCorso;
         remote.collegaPartita(this::getGameView);
+        remote.getRichieste().collegaFonte(this::fonteInRisoluzione);
+    }
+
+    /** La carta della magia o dell'abilità che Forge sta risolvendo adesso (MagicStack.getResolvingAbility). */
+    private CardView fonteInRisoluzione() {
+        final Game g = partitaInCorso.get();
+        if (g == null) {
+            return null;
+        }
+        final forge.game.spellability.SpellAbility sa = g.getStack().getResolvingAbility();
+        return sa == null || sa.getHostCard() == null ? null : CardView.get(sa.getHostCard());
     }
 
     @Override

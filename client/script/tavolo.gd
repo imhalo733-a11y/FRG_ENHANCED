@@ -203,8 +203,11 @@ var _dove_prima: Dictionary = {}
 var _voli_attivi: Dictionary = {}
 var _volo_fino: Dictionary = {}
 ## Blocco in due clic (tua creatura, poi attaccante): la creatura scelta, -1 se nessuna
-var _bloccante_scelto := -1
-var _attaccante_scelto := -1  # a più giocatori: la creatura cliccata che aspetta l'avversario da attaccare
+# Prova del 10/12/2026 («come Arena»): prima le creature, poi chi attaccare o chi bloccare; un clic su una
+# creatura che attacca o blocca la toglie, un altro clic la rimette contro lo stesso bersaglio.
+var _bloccanti_scelti: Array = []  # tue creature cliccate che aspettano l'attaccante da bloccare
+var _attaccanti_scelti: Array = []  # a più giocatori: tue creature cliccate che aspettano chi attaccare
+var _bersaglio_di: Dictionary = {}  # creatura tolta dall'attacco → chi attaccava ({"rif", "id"}), in questa dichiarazione
 var _due_clic_riusciti: Dictionary = {}  # prova: creature del pilota arrivate in attacco con i due clic
 var illustrazioni: Illustrazioni
 var _suoni: Suoni
@@ -592,7 +595,7 @@ func _tavolo_uno_contro_uno(giocatori: Array, io: int, avversario: int, transito
 	_fase()
 	_pila(transito)
 	if not _in_dichiarazione_blocchi():
-		_bloccante_scelto = -1
+		_bloccanti_scelti.clear()
 
 	# Campi: prima si decidono i posti (gli attaccanti avanzano, i bloccanti vanno davanti
 	# all'attaccante che bloccano), poi si disegnano. Avversario in alto, io in basso.
@@ -630,10 +633,13 @@ func _tavolo_a_piu(giocatori: Array, io: int, transito: Array, iniziale: bool) -
 	_fase_a_piu(giocatori, io)
 	_pila(transito)
 	if not _in_dichiarazione_blocchi():
-		_bloccante_scelto = -1
-	if not _attacco_in_due_clic() or not stato.in_selezione("agibili", _attaccante_scelto) \
-			or stato.carta(_attaccante_scelto).get("Attacking") == true:
-		_attaccante_scelto = -1
+		_bloccanti_scelti.clear()
+	if not _attacco_in_due_clic():
+		_attaccanti_scelti.clear()
+		_bersaglio_di.clear()
+	else:
+		_attaccanti_scelti = _attaccanti_scelti.filter(func(c): return stato.in_selezione("agibili", c) \
+				and stato.carta(c).get("Attacking") != true)
 	var posti: Array = []
 	_calcola_attaccate(giocatori)
 	for k in mini(altri.size(), settori.size()):
@@ -850,16 +856,19 @@ func _targa(id: int, dove: Vector2, largo: float, fuori: bool) -> void:
 	targa.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_livello.add_child(targa)
 	var vita_ora := _numero(stato.giocatore(id).get("Life"))
-	var numero := _testo(str(vita_ora), 20, TESTO_SPENTO if fuori else TESTO)
-	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	numero.size = Vector2(52, 34)
-	numero.position = Vector2(largo - 64, 2)
-	targa.add_child(numero)
+	# Prova del 10/12/2026: chi è fuori dalla partita non mostra più la vita (spesso negativa, «-5»):
+	# resta il nome, e sotto la targa la scritta «Eliminato»
+	if not fuori:
+		var numero := _testo(str(vita_ora), 20, TESTO)
+		numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		numero.size = Vector2(52, 34)
+		numero.position = Vector2(largo - 64, 2)
+		targa.add_child(numero)
 	var nome := _testo(_parola(stato.giocatore(id).get("Name"), "Giocatore %d" % id), 13, TESTO_SPENTO if fuori else TESTO)
 	nome.clip_text = true
 	nome.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	nome.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	nome.size = Vector2(largo - 76, 34)
+	nome.size = Vector2(largo - (28 if fuori else 76), 34)
 	nome.position = Vector2(14, 0)
 	targa.add_child(nome)
 	_fisso(targa)
@@ -946,9 +955,12 @@ func _ritratto(id: int, dove: Vector2, sono_io: bool, compatto := false) -> void
 	vita.position = dove + Vector2(2, 62)
 	vita.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_livello.add_child(vita)
-	var numero := _testo(str(_numero(g.get("Life"))), 26, TESTO)
+	var fuori := stato.eliminato(id)  # niente vita negativa per chi è fuori (prova del 10/12/2026)
+	var numero := _testo("Eliminato" if fuori else str(_numero(g.get("Life"))), 13 if fuori else 26,
+			TESTO_SPENTO if fuori else TESTO)
 	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	numero.size = Vector2(76, 42)
+	numero.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	numero.size = Vector2(76, 38)
 	numero.position = Vector2(0, 2)
 	vita.add_child(numero)
 	_cambio_vita(id, _numero(g.get("Life")), vita, sv)
@@ -1471,6 +1483,7 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2) -> void:
 			vista.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		_segni(vista, id, misura)
 		_segnalini(vista, id, misura)
+		_danno_su_carta(vista, id, misura)
 		if _spenta(id, s):
 			vista.add_child(CartaVista.velo(misura, CartaVista.e_terra(s)))
 	vista.position = dove
@@ -2171,6 +2184,41 @@ func _segnalini(vista: Control, id: int, misura: Vector2) -> void:
 		_segnalini_disegnati += 1
 
 
+## Prova del 10/12/2026 («come Arena»): il danno che una creatura ha già preso in questo turno, in tempo reale,
+## anche nei combattimenti fra le IA. Pillola rossa «−N» in basso a sinistra, sopra l'illustrazione; quando il
+## danno sale la pillola pulsa una volta. Forge toglie il danno a fine turno, e la pillola sparisce con lui.
+var _danno_visto: Dictionary = {}  # id carta → danno all'ultimo disegno
+var _danni_disegnati := 0  # prova: pillole del danno disegnate
+
+
+func _danno_su_carta(vista: Control, id: int, misura: Vector2) -> void:
+	var danno := _numero(stato.carta(id).get("Damage"))
+	var prima := int(_danno_visto.get(id, 0))
+	_danno_visto[id] = danno
+	if danno <= 0 or _parola(stato.carta(id).get("Zone")) != "Battlefield":
+		return
+	var scala := misura.x / CartaVista.GRANDE.x
+	var taglia := maxi(9, int(round(13.0 * scala)))
+	var l := _testo("−%d" % danno, taglia, Color.WHITE)
+	l.tooltip_text = "Danno subito in questo turno: %d" % danno
+	var st := StyleBoxFlat.new()
+	st.bg_color = ROSSO
+	st.border_color = Color.WHITE
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(int(9 * scala) + 2)
+	st.content_margin_left = 5.0 * scala + 1.0
+	st.content_margin_right = 5.0 * scala + 1.0
+	l.add_theme_stylebox_override("normal", st)
+	l.position = Vector2(3.0 * scala, misura.y * 0.58)
+	vista.add_child(l)
+	_danni_disegnati += 1
+	if danno > prima and not Movimenti.spente():
+		l.pivot_offset = Vector2(12, 10) * scala
+		var t := l.create_tween()
+		t.tween_property(l, "scale", Vector2(1.5, 1.5), 0.12)
+		t.tween_property(l, "scale", Vector2.ONE, 0.18)
+
+
 ## I giocatori che la richiesta di Forge chiede di toccare (bersagli «giocatore» della selezione).
 func _giocatori_da_scegliere() -> Array:
 	var r: Array = []
@@ -2780,7 +2828,7 @@ func _input(evento: InputEvent) -> void:
 func _segni(vista: Control, id: int, misura: Vector2) -> void:
 	var c := stato.carta(id)
 	var colore := Color.TRANSPARENT
-	if id == _bloccante_scelto or id == _attaccante_scelto:
+	if id in _bloccanti_scelti or id in _attaccanti_scelti:
 		colore = AZZURRO
 	elif stato.in_selezione("scelte", id):
 		colore = VERDE_SCELTA
@@ -2845,38 +2893,89 @@ func _comando(dati: Dictionary) -> void:
 func _clic_carta(id: int) -> void:
 	if not stato.richiesta.is_empty():
 		return
-	# A più giocatori si attacca come si blocca (prova del 09/12/2026): prima la creatura, poi l'avversario
+	# A più giocatori si attacca come si blocca: prima le creature (anche più d'una), poi l'avversario.
+	# Prova del 10/12/2026: un clic su una creatura che attacca la toglie, un altro la rimette contro lo stesso.
 	if _attacco_in_due_clic():
 		var mia := id in stato.zona(stato.io(), "Battlefield") and not CartaVista.e_terra(stato.stato_carta(id))
 		if mia and stato.carta(id).get("Attacking") == true:
+			var d := _difensore_di(id)
+			if not d.is_empty():
+				_bersaglio_di[id] = d
 			for comando in _comandi_ritiro(id):
 				_comando(comando)
-			_attaccante_scelto = -1
+			_attaccanti_scelti.erase(id)
 			_da_ridisegnare = true
 			return
 		if mia and stato.in_selezione("agibili", id):
-			_attaccante_scelto = -1 if _attaccante_scelto == id else id
+			if id in _attaccanti_scelti:
+				_attaccanti_scelti.erase(id)
+			elif _bersaglio_di.has(id) and _difensori_possibili().has(_bersaglio_di[id]):
+				_attacca([id], _bersaglio_di[id])
+			else:
+				_attaccanti_scelti.append(id)
 			_da_ridisegnare = true
 			return
-		if _attaccante_scelto >= 0 and _difensori_possibili().any(func(d): return d["rif"] == "carta" and int(d["id"]) == id):
-			_comando({"azione": "carta", "id": id})
-			_comando({"azione": "carta", "id": _attaccante_scelto})
-			_attaccante_scelto = -1
+		if not _attaccanti_scelti.is_empty() and _difensori_possibili().has({"rif": "carta", "id": id}):
+			_attacca(_attaccanti_scelti.duplicate(), {"rif": "carta", "id": id})
+			_attaccanti_scelti.clear()
 			_da_ridisegnare = true
 			return
-	# Blocchi con più attaccanti: clic sulla tua creatura, poi sull'attaccante che deve bloccare
+	# Blocchi con più attaccanti: clic sulle tue creature, poi sull'attaccante che devono bloccare.
+	# Un clic su una tua creatura che blocca già toglie il blocco (prova del 10/12/2026).
 	if _in_dichiarazione_blocchi() and _attaccanti().size() > 1:
-		if id in _attaccanti() and _bloccante_scelto >= 0:
-			for c in _comandi_blocco(_bloccante_scelto, id, _combattimento()):
-				_comando({"azione": "carta", "id": c})
-			_bloccante_scelto = -1
+		if id in _attaccanti() and not _bloccanti_scelti.is_empty():
+			for b in _bloccanti_scelti:
+				for c in _comandi_blocco(int(b), id, _combattimento()):
+					_comando({"azione": "carta", "id": c})
+			_bloccanti_scelti.clear()
 			_da_ridisegnare = true
 			return
 		if id in stato.zona(stato.io(), "Battlefield") and not CartaVista.e_terra(stato.stato_carta(id)):
-			_bloccante_scelto = -1 if _bloccante_scelto == id else id
+			var bloccato := _attaccante_bloccato_da(id)
+			if id in _bloccanti_scelti:
+				_bloccanti_scelti.erase(id)
+			elif bloccato >= 0:
+				for c in _comandi_blocco(id, bloccato, _combattimento()):
+					_comando({"azione": "carta", "id": c})
+			else:
+				_bloccanti_scelti.append(id)
 			_da_ridisegnare = true
 			return
 	_comando({"azione": "carta", "id": id})
+
+
+## Le creature «quali» attaccano «d» (un giocatore o un planeswalker): Forge vuole prima il difensore come
+## bersaglio corrente, poi il clic su ogni creatura.
+func _attacca(quali: Array, d: Dictionary) -> void:
+	if quali.is_empty():
+		return
+	_comando({"azione": "giocatore" if String(d.get("rif", "")) == "giocatore" else "carta", "id": int(d.get("id", -1))})
+	for c in quali:
+		_comando({"azione": "carta", "id": int(c)})
+		_bersaglio_di.erase(c)
+
+
+## Chi sta attaccando la creatura (vuoto se non attacca).
+func _difensore_di(creatura: int) -> Dictionary:
+	for gruppo in _combattimento():
+		if creatura in _ids(gruppo.get("attaccanti")):
+			var d: Variant = gruppo.get("difensore")
+			if d is Dictionary:
+				return {"rif": "giocatore" if String(d.get("rif", "")) == "giocatore" else "carta", "id": int(d.get("id", -1))}
+	return {}
+
+
+## L'attaccante che la tua creatura sta già bloccando, o -1.
+func _attaccante_bloccato_da(creatura: int) -> int:
+	for gruppo in _combattimento():
+		var bloccanti := _ids(gruppo.get("bloccanti"))
+		if bloccanti.is_empty():
+			bloccanti = _ids(gruppo.get("bloccantiPrevisti"))
+		if creatura in bloccanti:
+			var att := _ids(gruppo.get("attaccanti"))
+			if not att.is_empty():
+				return int(att[0])
+	return -1
 
 
 ## Il motore aspetta i tuoi bloccanti.
@@ -3100,12 +3199,13 @@ func _verifica_illustrazioni() -> Array:
 func _clic_giocatore(id: int) -> void:
 	if not stato.richiesta.is_empty():
 		return
-	_comando({"azione": "giocatore", "id": id})
-	# Con una creatura in attesa: l'avversario appena scelto diventa il difensore, poi la creatura attacca lui
-	if _attaccante_scelto >= 0 and _attacco_in_due_clic():
-		_comando({"azione": "carta", "id": _attaccante_scelto})
-		_attaccante_scelto = -1
+	# Con creature in attesa: l'avversario appena scelto diventa il difensore, poi le creature attaccano lui
+	if not _attaccanti_scelti.is_empty() and _attacco_in_due_clic():
+		_attacca(_attaccanti_scelti.duplicate(), {"rif": "giocatore", "id": id})
+		_attaccanti_scelti.clear()
 		_da_ridisegnare = true
+		return
+	_comando({"azione": "giocatore", "id": id})
 
 
 ## Chi puoi attaccare: gli avversari ancora in gioco e i loro planeswalker e battaglie.
@@ -3139,6 +3239,16 @@ func _comandi_ritiro(creatura: int) -> Array:
 	return [{"azione": "carta", "id": creatura}]
 
 
+## «Drago Tonante e Lathliss» per i testi delle istruzioni.
+func _nomi_carte(ids: Array) -> String:
+	var nomi: Array = []
+	for c in ids:
+		nomi.append(_parola(stato.stato_carta(int(c)).get("Name"), "la creatura scelta"))
+	if nomi.size() <= 1:
+		return "" if nomi.is_empty() else String(nomi[0])
+	return ", ".join(PackedStringArray(nomi.slice(0, -1))) + " e " + String(nomi[-1])
+
+
 func _premi(quale: String) -> void:
 	if stato.richiesta.is_empty() and stato.tocca_a_me() and bool(stato.pulsanti.get(quale, {}).get("attivo", false)):
 		_comando({"azione": quale})
@@ -3159,17 +3269,21 @@ func _pannello_azioni() -> void:
 	var lampeggia := Time.get_ticks_msec() < _lampeggio_fino
 	var titolo := ""
 	var testo := ""
-	if _bloccante_scelto >= 0:
+	if not _bloccanti_scelti.is_empty():
 		titolo = "Blocco"
-		testo = "Ora clicca l'attaccante che vuoi bloccare con %s. Clicca di nuovo la tua creatura per annullare." % \
-				_parola(stato.stato_carta(_bloccante_scelto).get("Name"), "la creatura scelta")
-	elif _attaccante_scelto >= 0:
+		testo = "Ora clicca l'attaccante che vuoi bloccare con %s. Puoi aggiungere altre tue creature; un clic su una scelta la toglie." % \
+				_nomi_carte(_bloccanti_scelti)
+	elif not _attaccanti_scelti.is_empty():
 		titolo = "Attacco"
-		testo = "Ora clicca l'avversario (o il suo planeswalker) da attaccare con %s. Clicca di nuovo la creatura per annullare." % \
-				_parola(stato.stato_carta(_attaccante_scelto).get("Name"), "la creatura scelta")
+		testo = "Ora clicca l'avversario (o il suo planeswalker) da attaccare con %s. Puoi aggiungere altre creature; un clic su una scelta la toglie." % \
+				_nomi_carte(_attaccanti_scelti)
 	elif _attacco_in_due_clic() and stato.richiesta.is_empty():
 		titolo = "Attacco"
-		testo = "Clicca una tua creatura, poi l'avversario da attaccare. Clicca una creatura che attacca per toglierla. Quando hai finito premi «%s»." % \
+		testo = "Clicca le creature con cui attaccare, poi l'avversario. Un clic su una creatura che attacca la toglie, un altro la rimette. Quando hai finito premi «%s»." % \
+				_parola(stato.pulsanti.get("ok", {}).get("testo"), "OK")
+	elif _in_dichiarazione_blocchi() and _attaccanti().size() > 1 and stato.richiesta.is_empty():
+		titolo = "Blocco"
+		testo = "Clicca le tue creature, poi l'attaccante da bloccare. Un clic su una creatura che blocca la toglie. Quando hai finito premi «%s»." % \
 				_parola(stato.pulsanti.get("ok", {}).get("testo"), "OK")
 	elif not stato.richiesta.is_empty():
 		titolo = "Tocca a te"
@@ -3329,6 +3443,12 @@ func _finestra_richiesta() -> void:
 			and r.get("opzioni", []).size() <= CARTE_DA_VEDERE_IN_FILA:
 		riquadro.size = _misura_rivela(r)
 		riquadro.position = (Vector2(LARGHEZZA, 900) - riquadro.size) / 2.0
+	# Divisioni (mana, danni, segnalini): finestra alta quanto le righe, non 580 quasi vuota (prova del 10/12/2026)
+	if String(r.get("tipo")) == "dividi":
+		var solo_mana := _divisione_di_mana(r)
+		riquadro.size = Vector2(560 if solo_mana else 760, (26 if r.get("carta") != null else 0) + 36 + 34 + _altezza_righe_dividi(r) + 30 + 8 + 52)
+		riquadro.position = (Vector2(LARGHEZZA, ALTEZZA) - riquadro.size) / 2.0
+	_carta_che_chiede(r, riquadro)
 	_livello.add_child(riquadro)
 
 	var colonna := VBoxContainer.new()
@@ -3351,6 +3471,36 @@ func _finestra_richiesta() -> void:
 			_contenuto_dividi(r, colonna)
 		_:
 			_contenuto_scelta(r, colonna)
+
+
+## Prova del 10/12/2026 («come Arena»): la carta che sta causando la scelta, grande (quella dell'ingrandimento)
+## a sinistra della finestra, con tutto il testo leggibile. È la carta della richiesta («carta») o, se manca,
+## quella che Forge sta risolvendo («fonte», dal ponte). Finestra e carta insieme restano centrate.
+const STACCO_CARTA_CHE_CHIEDE := 20.0
+var _carta_che_chiede_vista := -1  # prova: l'ultima carta mostrata accanto a una finestra
+
+
+func _carta_che_chiede(r: Dictionary, riquadro: Control) -> void:
+	var id := _numero(r.get("carta"), -1)
+	if id < 0 or stato.stato_carta(id).is_empty():
+		id = _carta_comune_ordine(r) if String(r.get("tipo")) == "richiesta" else -1
+	if id < 0 or stato.stato_carta(id).is_empty():
+		id = _numero(r.get("fonte"), -1)
+	var s := stato.stato_carta(id) if id >= 0 else {}
+	if s.is_empty():
+		return
+	var misura := CartaVista.DETTAGLIO
+	var largo := misura.x + STACCO_CARTA_CHE_CHIEDE + riquadro.size.x
+	if largo > LARGHEZZA - 16.0:
+		return  # non c'è posto (non succede con le finestre di oggi): meglio la finestra intera
+	var x := (LARGHEZZA - largo) / 2.0
+	riquadro.position.x = x + misura.x + STACCO_CARTA_CHE_CHIEDE
+	var y := clampf(riquadro.position.y + (riquadro.size.y - misura.y) / 2.0, 8.0, ALTEZZA - misura.y - 8.0)
+	var vista := CartaVista.dettaglio(s)
+	vista.position = Vector2(x, y)
+	vista.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_livello.add_child(vista)
+	_carta_che_chiede_vista = id
 
 
 ## La misura della finestra compatta delle carte da vedere: le carte in una fila, il testo sopra, «Ho visto» sotto.
@@ -3898,16 +4048,25 @@ func _contenuto_ordine(r: Dictionary, colonna: VBoxContainer) -> void:
 	var opzioni: Array = r.get("opzioni", [])
 	if _scelte_richiesta.size() != opzioni.size():
 		_scelte_richiesta = range(opzioni.size())
+	# Prova del 10/12/2026: prima una fila di carte uguali con il testo tagliato («Whenever Flagello del…»).
+	# Ora una riga per abilità, dall'alto (si risolve per prima) in giù, con il testo intero; la carta, se è
+	# la stessa per tutte, è una volta sola, grande, accanto alla finestra (_carta_che_chiede).
+	var comune := _carta_comune_ordine(r)
 	var scorri := ScrollContainer.new()
-	scorri.custom_minimum_size = Vector2(colonna.size.x, 330)
-	scorri.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scorri.custom_minimum_size = Vector2(colonna.size.x, ALTEZZA_ELENCO_ORDINE)
+	scorri.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	colonna.add_child(scorri)
-	var fila := HBoxContainer.new()
-	fila.add_theme_constant_override("separation", 12)
-	scorri.add_child(fila)
+	var elenco := VBoxContainer.new()
+	elenco.add_theme_constant_override("separation", 8)
+	elenco.custom_minimum_size = Vector2(colonna.size.x - 16, 0)
+	scorri.add_child(elenco)
 	for posto in _scelte_richiesta.size():
-		fila.add_child(_cella_ordine(opzioni[int(_scelte_richiesta[posto])], posto, _scelte_richiesta.size()))
-	var nota := _testo("Trascina una carta su un'altra per scambiarle di posto, oppure usa ◀ e ▶.", 12, TESTO_SPENTO)
+		elenco.add_child(_riga_ordine(opzioni[int(_scelte_richiesta[posto])], posto, _scelte_richiesta.size(),
+				comune < 0, colonna.size.x - 16))
+	var nota := _testo("La prima in alto si risolve per prima. Trascina una riga su un'altra per scambiarle, oppure usa ▲ e ▼.",
+			12, TESTO_SPENTO)
+	nota.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nota.custom_minimum_size = Vector2(colonna.size.x, 0)
 	colonna.add_child(nota)
 	var pulsanti := HBoxContainer.new()
 	pulsanti.alignment = BoxContainer.ALIGNMENT_END
@@ -3920,83 +4079,108 @@ func _contenuto_ordine(r: Dictionary, colonna: VBoxContainer) -> void:
 		_da_ridisegnare = true)
 	predefinito.add_theme_stylebox_override("normal", _stile_secondario())
 	predefinito.add_theme_stylebox_override("hover", _stile_secondario())
-	predefinito.add_theme_color_override("font_color", TESTO)
+	for colore in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		predefinito.add_theme_color_override(colore, TESTO)
 	pulsanti.add_child(predefinito)
 	pulsanti.add_child(_pulsante_finestra("Conferma l'ordine", true, func() -> void: _rispondi(_scelte_richiesta.duplicate())))
 	colonna.add_child(pulsanti)
 
 
-## Una casella da ordinare: numero del posto, carta (o la carta da cui viene l'abilità), testo, ◀ ▶.
-func _cella_ordine(opzione: Dictionary, posto: int, quante: int) -> Control:
-	var cella := VBoxContainer.new()
-	cella.custom_minimum_size = Vector2(112, 0)
-	cella.add_theme_constant_override("separation", 4)
-	var numero := _testo(str(posto + 1), 13, Stile.INCHIOSTRO)
-	var sn := StyleBoxFlat.new()
-	sn.bg_color = ACCENTO if posto == 0 else GRIGIO_CHIARO
-	sn.set_corner_radius_all(10)
-	numero.add_theme_stylebox_override("normal", sn)
-	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	numero.custom_minimum_size = Vector2(22, 20)
-	numero.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	cella.add_child(numero)
-	var carta := -1
+const ALTEZZA_ELENCO_ORDINE := 380.0
+
+
+## La carta delle voci da ordinare, se è la stessa per tutte (le abilità di un drago che attacca), altrimenti -1.
+func _carta_comune_ordine(r: Dictionary) -> int:
+	if _forma_richiesta(r) != "ordina":
+		return -1
+	var comune := -2
+	for o in r.get("opzioni", []):
+		var c := _carta_di_opzione(o)
+		if c < 0 or (comune != -2 and c != comune):
+			return -1
+		comune = c
+	return comune if comune >= 0 and not stato.stato_carta(comune).is_empty() else -1
+
+
+func _carta_di_opzione(opzione: Dictionary) -> int:
 	var rif: Dictionary = opzione.get("rif", {}) if opzione.get("rif") is Dictionary else {}
 	if String(rif.get("rif", "")) == "carta":
-		carta = int(rif.get("id", -1))
-	elif opzione.get("carta") != null:
-		carta = int(opzione.get("carta"))
+		return int(rif.get("id", -1))
+	if opzione.get("carta") != null:
+		return int(opzione.get("carta"))
+	return -1
+
+
+## Una riga da ordinare: numero del posto, la carta piccola (solo se le voci vengono da carte diverse),
+## il testo intero, ▲ ▼. Si può trascinare su un'altra riga per scambiarle.
+func _riga_ordine(opzione: Dictionary, posto: int, quante: int, con_carta: bool, larghezza: float) -> Control:
+	var riga := PanelContainer.new()
+	var sr := StyleBoxFlat.new()
+	sr.bg_color = Stile.SCELTA_FONDO
+	sr.border_color = ACCENTO if posto == 0 else Stile.SCELTA_BORDO
+	sr.set_border_width_all(2)
+	sr.set_corner_radius_all(10)
+	sr.content_margin_left = 10
+	sr.content_margin_right = 10
+	sr.content_margin_top = 8
+	sr.content_margin_bottom = 8
+	riga.add_theme_stylebox_override("panel", sr)
+	riga.custom_minimum_size = Vector2(larghezza, 0)
+	riga.mouse_filter = Control.MOUSE_FILTER_STOP
+	riga.mouse_default_cursor_shape = Control.CURSOR_DRAG
+	var dentro := HBoxContainer.new()
+	dentro.add_theme_constant_override("separation", 12)
+	riga.add_child(dentro)
+	var numero := _testo(str(posto + 1), 15, Stile.INCHIOSTRO)
+	var sn := StyleBoxFlat.new()
+	sn.bg_color = ACCENTO if posto == 0 else GRIGIO_CHIARO
+	sn.set_corner_radius_all(14)
+	numero.add_theme_stylebox_override("normal", sn)
+	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	numero.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	numero.custom_minimum_size = Vector2(28, 28)
+	numero.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	dentro.add_child(numero)
+	var carta := _carta_di_opzione(opzione)
 	var s := stato.stato_carta(carta)
-	var vista: Control
-	if carta < 0:
-		# Niente carta (per esempio un costo da ordinare): un riquadro con il testo
-		vista = Panel.new()
-		var sv := StyleBoxFlat.new()
-		sv.bg_color = Stile.SCELTA_FONDO
-		sv.border_color = Stile.SCELTA_BORDO
-		sv.set_border_width_all(2)
-		sv.set_corner_radius_all(8)
-		vista.add_theme_stylebox_override("panel", sv)
-		vista.size = CartaVista.GRANDE
-		var t := _riquadro_libero(_parola(opzione.get("testo"), "?"), CartaVista.GRANDE - Vector2(12, 12), 12)
-		t.position = Vector2(6, 6)
-		t.size = CartaVista.GRANDE - Vector2(12, 12)
-		vista.add_child(t)
-	else:
-		vista = CartaVista.dorso(CartaVista.GRANDE) if s.is_empty() else CartaVista.fronte(s, false, CartaVista.GRANDE)
-	vista.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var supporto := Control.new()
-	supporto.custom_minimum_size = CartaVista.GRANDE
-	supporto.add_child(vista)
-	supporto.mouse_filter = Control.MOUSE_FILTER_STOP
-	supporto.mouse_default_cursor_shape = Control.CURSOR_DRAG
-	if not s.is_empty():
-		supporto.mouse_entered.connect(_mostra_dettaglio.bind(carta))
-		supporto.mouse_exited.connect(_nascondi_dettaglio)
-	# Trascinare: si prende la carta da un posto e si lascia su un altro posto
-	supporto.set_drag_forwarding(
+	var larga_carta := 0.0
+	if con_carta and carta >= 0:
+		var figura := Control.new()
+		figura.custom_minimum_size = CartaVista.PICCOLA
+		figura.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var vista := CartaVista.dorso(CartaVista.PICCOLA) if s.is_empty() else CartaVista.fronte(s, false, CartaVista.PICCOLA)
+		vista.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		figura.add_child(vista)
+		if not s.is_empty():
+			figura.mouse_filter = Control.MOUSE_FILTER_PASS
+			figura.mouse_entered.connect(_mostra_dettaglio.bind(carta))
+			figura.mouse_exited.connect(_nascondi_dettaglio)
+		dentro.add_child(figura)
+		larga_carta = CartaVista.PICCOLA.x + 12.0
+	var testo := _testo(_parola(opzione.get("testo"), "?"), 15, TESTO)
+	testo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	testo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	testo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	testo.custom_minimum_size = Vector2(larghezza - 20 - 40 - larga_carta - 2 * 50 - 3 * 12, 0)
+	dentro.add_child(testo)
+	var su := _pulsante_finestra("▲", posto > 0, _sposta_ordine.bind(posto, -1))
+	var giu := _pulsante_finestra("▼", posto < quante - 1, _sposta_ordine.bind(posto, 1))
+	for b in [su, giu]:
+		b.custom_minimum_size = Vector2(44, 36)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.add_theme_font_size_override("font_size", 14)
+		dentro.add_child(b)
+	# Trascinare: si prende una riga e si lascia su un'altra
+	riga.set_drag_forwarding(
 		func(_punto: Vector2) -> Variant:
-			var anteprima := CartaVista.dorso(CartaVista.PICCOLA) if s.is_empty() else CartaVista.fronte(s, false, CartaVista.PICCOLA)
-			supporto.set_drag_preview(anteprima)
+			var anteprima := _testo("%d · %s" % [posto + 1, _parola(opzione.get("testo"), "?").left(40)], 13, TESTO)
+			riga.set_drag_preview(anteprima)
 			return {"posto_ordine": posto},
 		func(_punto: Vector2, dati: Variant) -> bool:
 			return dati is Dictionary and dati.has("posto_ordine"),
 		func(_punto: Vector2, dati: Variant) -> void:
 			_scambia_ordine(int(dati["posto_ordine"]), posto))
-	cella.add_child(supporto)
-	var testo := _riquadro_libero(_parola(opzione.get("testo"), "?"), Vector2(112, 58), 10)
-	testo.tooltip_text = _parola(opzione.get("testo"))
-	cella.add_child(testo)
-	var frecce := HBoxContainer.new()
-	frecce.add_theme_constant_override("separation", 6)
-	var sinistra := _pulsante_finestra("◀", posto > 0, _sposta_ordine.bind(posto, -1))
-	var destra := _pulsante_finestra("▶", posto < quante - 1, _sposta_ordine.bind(posto, 1))
-	for b in [sinistra, destra]:
-		b.custom_minimum_size = Vector2(50, 30)
-		b.add_theme_font_size_override("font_size", 13)
-		frecce.add_child(b)
-	cella.add_child(frecce)
-	return cella
+	return riga
 
 
 ## Etichetta che va a capo dentro una misura fissa, per i contenitori (non è registrata fra le scritte del tavolo).
@@ -4110,9 +4294,14 @@ func _contenuto_dividi(r: Dictionary, colonna: VBoxContainer) -> void:
 	domanda.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	domanda.custom_minimum_size = Vector2(colonna.size.x, 0)
 	colonna.add_child(domanda)
+	# Mana di più colori (prova del 10/12/2026): righe basse con l'icona del colore, tutte visibili senza
+	# scorrere. Le altre divisioni (carte, giocatori) restano in un elenco che scorre se è lungo.
+	var solo_mana := _divisione_di_mana(r)
 	var scorri := ScrollContainer.new()
-	scorri.custom_minimum_size = Vector2(colonna.size.x, 330)
+	scorri.custom_minimum_size = Vector2(colonna.size.x, _altezza_righe_dividi(r))
 	scorri.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	if solo_mana:
+		scorri.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	colonna.add_child(scorri)
 	var elenco := VBoxContainer.new()
 	elenco.add_theme_constant_override("separation", 8)
@@ -4125,6 +4314,27 @@ func _contenuto_dividi(r: Dictionary, colonna: VBoxContainer) -> void:
 	resto.custom_minimum_size = Vector2(colonna.size.x, 0)
 	colonna.add_child(resto)
 	colonna.add_child(_pulsante_finestra("Conferma", _divisione_pronta(r), func() -> void: _rispondi_con({"quantita": _danni.duplicate()})))
+
+
+const ALTEZZA_RIGA_MANA := 52
+const ALTEZZA_RIGA_DIVIDI := 84
+
+
+## Tutte le voci sono colori del mana.
+func _divisione_di_mana(r: Dictionary) -> bool:
+	var voci: Array = r.get("voci", [])
+	for v in voci:
+		if not (v is Dictionary and v.has("mana")):
+			return false
+	return not voci.is_empty()
+
+
+## Quanto è alto l'elenco delle voci: il mana sempre intero, le altre fino a 330 (poi si scorre).
+func _altezza_righe_dividi(r: Dictionary) -> int:
+	var n: int = r.get("voci", []).size()
+	if _divisione_di_mana(r):
+		return n * (ALTEZZA_RIGA_MANA + 8)
+	return mini(n * (ALTEZZA_RIGA_DIVIDI + 8), 330)
 
 
 func _divisione_pronta(r: Dictionary) -> bool:
@@ -4144,7 +4354,7 @@ func _divisione_pronta(r: Dictionary) -> bool:
 func _riga_dividi(voce: Dictionary, i: int, resto: int, almeno: bool, danno: bool, larghezza: float) -> Control:
 	var riga := HBoxContainer.new()
 	riga.add_theme_constant_override("separation", 12)
-	riga.custom_minimum_size = Vector2(larghezza, 84)
+	riga.custom_minimum_size = Vector2(larghezza, ALTEZZA_RIGA_DIVIDI)
 	var rif: Dictionary = voce.get("rif", {}) if voce.get("rif") is Dictionary else {}
 	var id := int(rif.get("id", -1))
 	var nome := _parola(voce.get("testo"), "?")
@@ -4184,6 +4394,11 @@ func _riga_dividi(voce: Dictionary, i: int, resto: int, almeno: bool, danno: boo
 			figura.mouse_filter = Control.MOUSE_FILTER_STOP
 			figura.mouse_entered.connect(_mostra_dettaglio.bind(id))
 			figura.mouse_exited.connect(_nascondi_dettaglio)
+	elif voce.has("mana"):
+		# Un colore del mana: la nostra icona, accanto al nome del colore
+		riga.custom_minimum_size = Vector2(larghezza, ALTEZZA_RIGA_MANA)
+		figura = Mana.icone("{%s}" % _parola(voce.get("mana"), "C"), 40)
+		figura.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	else:
 		figura = Control.new()
 		figura.custom_minimum_size = Vector2(56, 56)
@@ -4242,8 +4457,10 @@ func _pulsante_finestra(testo: String, attivo: bool, azione: Callable) -> Button
 	b.add_theme_stylebox_override("hover", st)
 	b.add_theme_stylebox_override("pressed", st)
 	b.add_theme_stylebox_override("disabled", spento)
-	b.add_theme_color_override("font_color", Stile.INCHIOSTRO)
-	b.add_theme_color_override("font_disabled_color", Stile.INCHIOSTRO)
+	# Scritta scura anche al passaggio del mouse: prima diventava bianca su oro, illeggibile (prova del 10/12/2026)
+	for colore in ["font_color", "font_disabled_color", "font_hover_color", "font_pressed_color",
+			"font_hover_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(colore, Stile.INCHIOSTRO)
 	b.pressed.connect(azione)
 	return b
 
@@ -4327,6 +4544,7 @@ func _guida_pilota(delta: float) -> void:
 			_comando({"azione": "attaccaConTutti"})
 		"attaccoInDueClic":
 			# Gli stessi due clic di una persona: la creatura, poi il ritratto dell'avversario
+			_bersaglio_di.erase(int(azione["carta"]))
 			_clic_carta(int(azione["carta"]))
 			_clic_giocatore(int(azione["giocatore"]))
 		"risposta":
@@ -4566,11 +4784,11 @@ func _verifica_finestre() -> Array:
 	# Ordinare tre abilità: ◀ ▶ e lo scambio (quello del trascinamento) cambiano l'ordine,
 	# «Ordine predefinito» lo rimette come lo propone Forge
 	stato.richiesta = {"tipo": "richiesta", "richiesta": -16, "metodo": "order", "titolo": "Ordina le abilità",
-		"testo": "Si risolve per prima: il primo a sinistra", "carta": null, "min": 3, "max": 3, "predefinite": [0, 1, 2],
+		"testo": "Si risolve per prima: il primo in alto", "carta": null, "min": 3, "max": 3, "predefinite": [0, 1, 2],
 		"opzioni": [{"testo": "Abilità innescata A", "carta": carte[0]},
 			{"testo": "B", "rif": {"rif": "carta", "id": carte[1]}}, {"testo": "C"}]}
 	_finestra_prova()
-	if _forma_vista != "ordina" or _conta_pulsanti("Conferma l'ordine") != 1 or _conta_pulsanti("◀") != 3:
+	if _forma_vista != "ordina" or _conta_pulsanti("Conferma l'ordine") != 1 or _conta_pulsanti("▲") != 3:
 		errori.append("riquadro dell'ordine incompleto: forma %s" % _forma_vista)
 	_sposta_ordine(0, 1)
 	_scambia_ordine(2, 0)
@@ -4621,6 +4839,23 @@ func _verifica_finestre_fase6(carte: Array) -> Array:
 	_finestra_prova()
 	if _danni != [1, 2] or _spento("Conferma"):
 		errori.append("finestra «dividi»: divisione 1 e 2 non accettata (%s)" % str(_danni))
+	# La carta che causa la scelta, grande a sinistra della finestra (prova del 10/12/2026)
+	if _carta_che_chiede_vista != carte[0]:
+		errori.append("finestra «dividi»: manca la carta grande che causa la scelta (%d)" % _carta_che_chiede_vista)
+
+	# Mana di tre colori (Orb of Dragonkind, prova del 10/12/2026): icone, righe tutte visibili, Conferma leggibile
+	stato.richiesta = {"tipo": "dividi", "richiesta": -24, "carta": null, "fonte": carte[1], "etichetta": "mana",
+		"danno": false, "quantita": 2, "almenoUno": false, "proposta": [2, 0, 0],
+		"voci": [{"testo": "Rosso", "mana": "R", "massimo": 2}, {"testo": "Verde", "mana": "G", "massimo": 2},
+			{"testo": "Blu", "mana": "U", "massimo": 2}]}
+	_carta_che_chiede_vista = -1
+	_finestra_prova()
+	var scorrevoli := _livello.find_children("*", "ScrollContainer", true, false).filter(
+			func(x): return (x as ScrollContainer).vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED)
+	if _conta_pulsanti("+") != 3 or not scorrevoli.is_empty() or _carta_che_chiede_vista != carte[1]:
+		errori.append("finestra del mana: + %d, elenchi che scorrono %d, carta %d" % [_conta_pulsanti("+"), scorrevoli.size(), _carta_che_chiede_vista])
+	if _cartella_foto != "":
+		await _scatta("riquadro-mana.png")
 
 	# Profetizza 2: da nessuna a tutte in fondo; il numero è l'ordine di scelta
 	stato.richiesta = {"tipo": "richiesta", "richiesta": -21, "metodo": "order", "testo": "Seleziona le carte da mettere in fondo al tuo grimorio",
