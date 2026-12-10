@@ -82,6 +82,9 @@ jobs:
           echo "ponte=$ponte" >> "$GITHUB_OUTPUT"
           echo "forge_sha=$(git rev-parse HEAD:forge)" >> "$GITHUB_OUTPUT"
 
+      - name: Colori del client solo in stile.gd e mana.gd (Issue #54)
+        run: strumenti/controlla-colori.sh
+
       - name: PR solo di documenti - niente compilazioni né partite
         if: steps.cosa.outputs.modo == 'leggera'
         run: echo "La PR cambia solo documenti, mockup, modelli o file .bat; le prove pesanti non servono."

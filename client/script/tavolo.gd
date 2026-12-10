@@ -31,11 +31,11 @@ const FASI := {
 	"CLEANUP": "Cancellazione",
 }
 
-const SFONDO := Color("#16261d")
-const SFONDO_CENTRO := Color("#24402f")
-const TESTO := Color("#eef0f6")
-const TESTO_SPENTO := Color("#8a93ad")
-const ACCENTO := Color("#f2b84b")
+const SFONDO := Stile.SFONDO_TAVOLO
+const SFONDO_CENTRO := Stile.SFONDO_CENTRO
+const TESTO := Stile.TESTO
+const TESTO_SPENTO := Stile.TESTO_SPENTO
+const ACCENTO := Stile.ORO
 const LARGHEZZA := 1440.0
 const ALTEZZA := 900.0
 ## Colonna di sinistra, fra lo zoom della carta (che finisce a y 460) e i mucchi (y 630)
@@ -49,8 +49,8 @@ const PASSO_PILA := 72.0
 const RIGHE_PILA := 4
 const MINI := Vector2(40, 56)
 const COMANDO := Vector2(72, 100)
-const ORO := Color("#d6b25e")
-const GRIGIO_CHIARO := Color("#c9cfdd")
+const ORO := Stile.ORO_SCURO
+const GRIGIO_CHIARO := Stile.TESTO_CHIARO
 const ZONE := ["Hand", "Library", "Battlefield", "Graveyard", "Exile", "Command"]
 
 var stato := StatoPartita.new()
@@ -99,9 +99,9 @@ var _foto_meta_fatta := false
 var _quante: Dictionary = {}
 
 # --- Fase 4: interazione
-const AZZURRO := Color("#7fd3ff")
-const ROSSO := Color("#e0533d")
-const VERDE_SCELTA := Color("#7ee08a")
+const AZZURRO := Stile.AZZURRO
+const ROSSO := Stile.ROSSO
+const VERDE_SCELTA := Stile.VERDE_SCELTA
 ## Scelte in corso nel riquadro della richiesta aperta (indici), e danni per la divisione del danno
 var _richiesta_corrente := -1
 ## Finestre di scelta (Fase 5): testo cercato fra le carte, la griglia, se la ricerca ha il cursore,
@@ -669,10 +669,10 @@ func _fase_a_piu(giocatori: Array, io: int) -> void:
 		var nome := "Tu" if g == io and not stato.miei.is_empty() else _parola(stato.giocatore(g).get("Name"), "?")
 		# Chi ha perso resta nell'ordine, spento: il suo turno viene saltato
 		var fuori := stato.eliminato(g)
-		var chip := _scrivi(nome, Vector2(x, 230), 11, Color("#1b1b1f") if g == di_turno else (TESTO_SPENTO if fuori else GRIGIO_CHIARO))
+		var chip := _scrivi(nome, Vector2(x, 230), 11, Stile.INCHIOSTRO if g == di_turno else (TESTO_SPENTO if fuori else GRIGIO_CHIARO))
 		var st := StyleBoxFlat.new()
 		st.bg_color = ACCENTO if g == di_turno else Color.TRANSPARENT
-		st.border_color = ACCENTO if g == di_turno else (Color("#33384a") if fuori else Color("#5f6b8a"))
+		st.border_color = ACCENTO if g == di_turno else (Stile.BORDO_ELIMINATO if fuori else Stile.BORDO_SPENTO)
 		st.set_border_width_all(1)
 		st.set_corner_radius_all(9)
 		st.content_margin_left = 7
@@ -697,7 +697,7 @@ func _fase_a_piu(giocatori: Array, io: int) -> void:
 	var testo := FASI.get(fase, fase) as String
 	if di_turno != io:
 		testo = "%s di %s" % [testo, _parola(stato.giocatore(di_turno).get("Name"))]
-	var l := _testo(testo, 13, Color("#1b1b1f"))
+	var l := _testo(testo, 13, Stile.INCHIOSTRO)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.size = pillola.size
 	l.position = Vector2(0, 5)
@@ -715,8 +715,8 @@ func _settore(id: int, settore: Dictionary, posti: Array) -> void:
 	var fuori := stato.eliminato(id)
 	var fondo := Panel.new()
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.02, 0.03, 0.03, 0.75) if fuori else Color(0.06, 0.1, 0.08, 0.55)
-	st.border_color = ACCENTO if di_turno else Color("#3a4a44")
+	st.bg_color = Stile.RIQUADRO_ELIMINATO if fuori else Color(Stile.RIQUADRO_FONDO, 0.55)
+	st.border_color = ACCENTO if di_turno else Stile.BORDO_RIQUADRO
 	st.set_border_width_all(2 if di_turno else 1)
 	st.set_corner_radius_all(14)
 	fondo.add_theme_stylebox_override("panel", st)
@@ -811,7 +811,7 @@ func _ritratto_piccolo(id: int, dove: Vector2) -> void:
 func _vita_piccola(id: int, dove: Vector2) -> void:
 	var vita := Panel.new()
 	var sv := StyleBoxFlat.new()
-	sv.bg_color = Color("#0f1a14")
+	sv.bg_color = Stile.PANNELLO
 	sv.border_color = TESTO
 	sv.set_border_width_all(2)
 	sv.set_corner_radius_all(17)
@@ -834,7 +834,7 @@ func _vita_piccola(id: int, dove: Vector2) -> void:
 func _targa(id: int, dove: Vector2, largo: float, fuori: bool) -> void:
 	var targa := Panel.new()
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color("#0f1a14")
+	st.bg_color = Stile.PANNELLO
 	st.border_color = TESTO_SPENTO if fuori else TESTO
 	st.set_border_width_all(2)
 	st.set_corner_radius_all(17)
@@ -931,7 +931,7 @@ func _ritratto(id: int, dove: Vector2, sono_io: bool, compatto := false) -> void
 
 	var vita := Panel.new()
 	var sv := StyleBoxFlat.new()
-	sv.bg_color = Color("#0f1a14")
+	sv.bg_color = Stile.PANNELLO
 	sv.border_color = TESTO
 	sv.set_border_width_all(3)
 	sv.set_corner_radius_all(20)
@@ -965,8 +965,8 @@ func _ritratto(id: int, dove: Vector2, sono_io: bool, compatto := false) -> void
 ## Colori del ritratto: oro con la priorità, azzurro se lo puoi scegliere (e brilla), verde se scelto.
 func _stile_ritratto(id: int, sono_io: bool, raggio: int) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
-	s.bg_color = Color("#7a3b3b") if sono_io else Color("#3b4a7a")
-	s.border_color = ACCENTO if stato.giocatore(id).get("HasPriority") == true else Color("#c9cfdd")
+	s.bg_color = Stile.RITRATTO_TUO if sono_io else Stile.RITRATTO_AVVERSARIO
+	s.border_color = ACCENTO if stato.giocatore(id).get("HasPriority") == true else Stile.TESTO_CHIARO
 	if stato.giocatore_in_selezione("bersagli", id):
 		s.border_color = AZZURRO
 		if stato.scelta_sul_tavolo():
@@ -1035,8 +1035,8 @@ func _mucchio(id: int, zona: String, dove: Vector2, misura: Vector2) -> void:
 	if n == 0:
 		var vuoto := Panel.new()
 		var sv := StyleBoxFlat.new()
-		sv.bg_color = Color(0, 0, 0, 0.12)
-		sv.border_color = Color("#3a4a44")
+		sv.bg_color = Color(Stile.NERO, 0.12)
+		sv.border_color = Stile.BORDO_RIQUADRO
 		sv.set_border_width_all(1)
 		sv.set_corner_radius_all(6)
 		vuoto.add_theme_stylebox_override("panel", sv)
@@ -1063,7 +1063,7 @@ func _mucchio(id: int, zona: String, dove: Vector2, misura: Vector2) -> void:
 		var cima := _vista_mucchio(carte[n - 1], misura)
 		cima.position = dove
 		if zona == "Exile":
-			cima.modulate = Color(1, 1, 1, 0.75)
+			cima.modulate = Color(Stile.BIANCO, 0.75)
 		var c_cima: int = carte[n - 1]
 		cima.mouse_filter = Control.MOUSE_FILTER_STOP
 		cima.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -1082,7 +1082,7 @@ func _mucchio(id: int, zona: String, dove: Vector2, misura: Vector2) -> void:
 	conto.size = Vector2(maxf(24.0, 12.0 + testo.length() * 8.0), 22)
 	conto.position = dove + Vector2(misura.x - conto.size.x / 2.0 - 4, -9)
 	conto.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var t := _testo(testo, 13, Color("#1b1b1f"))
+	var t := _testo(testo, 13, Stile.INCHIOSTRO)
 	t.size = conto.size
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -1156,7 +1156,7 @@ func _disegna_fila() -> void:
 	_livello.add_child(chiudi)
 	var fondo := Panel.new()
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color("#1d2a22")
+	st.bg_color = Stile.PANNELLO_CHIARO
 	st.border_color = ACCENTO
 	st.set_border_width_all(1)
 	st.set_corner_radius_all(10)
@@ -1248,7 +1248,7 @@ func _tassa(id: int, carta: int, dove: Vector2) -> void:
 	pillola.size = Vector2(COMANDO.x - 8, 16)
 	pillola.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_livello.add_child(pillola)
-	var t := _testo("Tassa +%d" % tassa if tassa > 0 else "Tassa 0", 11, Color("#1b1b1f"))
+	var t := _testo("Tassa +%d" % tassa if tassa > 0 else "Tassa 0", 11, Stile.INCHIOSTRO)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.position = Vector2(0, -1)
 	t.size = pillola.size
@@ -1480,12 +1480,12 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2) -> void:
 		for k in [2, 1]:
 			var dietro := CartaVista.fronte(s, _tappata(id), misura)
 			dietro.position = dove + Vector2(4 * k, -4 * k)
-			dietro.modulate = Color(0.8, 0.8, 0.8)
+			dietro.modulate = Stile.CARTA_DIETRO
 			_livello.add_child(dietro)
 		var etichetta := _testo("×%d" % quante, 14, Color.WHITE)
 		var fondo := Panel.new()
 		var st := StyleBoxFlat.new()
-		st.bg_color = Color("#1b1b1f")
+		st.bg_color = Stile.INCHIOSTRO
 		st.set_corner_radius_all(10)
 		fondo.add_theme_stylebox_override("panel", st)
 		fondo.size = Vector2(40, 22)
@@ -1550,7 +1550,7 @@ func _fase() -> void:
 		pillola.size = Vector2(240, 30)
 		pillola.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_livello.add_child(pillola)
-		var t := _testo(FASI.get(fase, fase), 14, Color("#1b1b1f"))
+		var t := _testo(FASI.get(fase, fase), 14, Stile.INCHIOSTRO)
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		t.size = Vector2(240, 30)
 		t.position = Vector2(0, 4)
@@ -1632,8 +1632,8 @@ func _riga_pila(r: Dictionary, i: int, dove: Vector2, vera: bool) -> void:
 	var fondo := Panel.new()
 	var st := StyleBoxFlat.new()
 	# Le abilità (innescate o attivate) sono in grigio; la prima a risolversi ha il bordo dorato
-	st.bg_color = Color("#2b3331") if abilita else Color("#20352a")
-	st.border_color = ACCENTO if i == 0 else Color("#5f6b8a")
+	st.bg_color = Stile.PILA_ABILITA if abilita else Stile.PILA_MAGIA
+	st.border_color = ACCENTO if i == 0 else Stile.BORDO_SPENTO
 	st.set_border_width_all(2 if i == 0 else 1)
 	st.set_corner_radius_all(8)
 	fondo.add_theme_stylebox_override("panel", st)
@@ -1667,7 +1667,7 @@ func _riga_pila(r: Dictionary, i: int, dove: Vector2, vera: bool) -> void:
 		mini.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_livello.add_child(mini)
 
-	var tondo := _testo(str(i + 1), 11, Color("#1b1b1f"))
+	var tondo := _testo(str(i + 1), 11, Stile.INCHIOSTRO)
 	var sn := StyleBoxFlat.new()
 	sn.bg_color = ACCENTO if i == 0 else GRIGIO_CHIARO
 	sn.set_corner_radius_all(9)
@@ -1698,9 +1698,9 @@ func _riga_pila(r: Dictionary, i: int, dove: Vector2, vera: bool) -> void:
 	testo.tooltip_text = String(r["testo"])
 	if etichetta != "":
 		var chiaro: bool = r["tipo"] == "lancio" or aspetta
-		var chip := _testo(etichetta, 9, Color("#1b1b1f") if chiaro else TESTO)
+		var chip := _testo(etichetta, 9, Stile.INCHIOSTRO if chiaro else TESTO)
 		var sc := StyleBoxFlat.new()
-		sc.bg_color = AZZURRO if aspetta else (ACCENTO if r["tipo"] == "lancio" else Color("#5f6b8a"))
+		sc.bg_color = AZZURRO if aspetta else (ACCENTO if r["tipo"] == "lancio" else Stile.BORDO_SPENTO)
 		sc.set_corner_radius_all(7)
 		sc.content_margin_left = 6
 		sc.content_margin_right = 6
@@ -1712,7 +1712,7 @@ func _riga_pila(r: Dictionary, i: int, dove: Vector2, vera: bool) -> void:
 
 func _annuncia_fine() -> void:
 	var velo := ColorRect.new()
-	velo.color = Color(0, 0, 0, 0.55)
+	velo.color = Color(Stile.NERO, 0.55)
 	velo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	velo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_livello.add_child(velo)
@@ -1720,7 +1720,7 @@ func _annuncia_fine() -> void:
 	var testo := "Partita finita" if vincitore == null else "Vince %s" % String(vincitore)
 	var riquadro := Panel.new()
 	var sr := StyleBoxFlat.new()
-	sr.bg_color = Color("#0f1a14")
+	sr.bg_color = Stile.PANNELLO
 	sr.border_color = ACCENTO
 	sr.set_border_width_all(2)
 	sr.set_corner_radius_all(16)
@@ -1951,7 +1951,7 @@ func _numero_volante(id: int, differenza: int) -> void:
 		return
 	var t := _testo(("%+d" % differenza).replace("-", "−"), 30, ROSSO if differenza < 0 else VERDE_SCELTA)
 	t.add_theme_constant_override("outline_size", 8)
-	t.add_theme_color_override("font_outline_color", Color("#0f1a14"))
+	t.add_theme_color_override("font_outline_color", Stile.PANNELLO)
 	var centro: Vector2 = _centri_giocatore[id]
 	t.position = centro + Vector2(46, -40)
 	_effetti.add_child(t)
@@ -2020,13 +2020,13 @@ func _in_mano_iniziale() -> bool:
 
 func _mano_iniziale(io: int) -> void:
 	var velo := ColorRect.new()
-	velo.color = Color(0, 0, 0, 0.55)
+	velo.color = Color(Stile.NERO, 0.55)
 	velo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	velo.mouse_filter = Control.MOUSE_FILTER_STOP
 	_livello.add_child(velo)
 	var riquadro := Panel.new()
 	var sr := StyleBoxFlat.new()
-	sr.bg_color = Color("#0f1a14")
+	sr.bg_color = Stile.PANNELLO
 	sr.border_color = ACCENTO
 	sr.set_border_width_all(2)
 	sr.set_corner_radius_all(14)
@@ -2136,10 +2136,10 @@ func _segnalini(vista: Control, id: int, misura: Vector2) -> void:
 	var taglia := maxi(8, int(round(11.0 * scala)))
 	var y := misura.y * 0.16
 	for t in testi.slice(0, 4):
-		var l := _testo(t, taglia, Color("#1b1b1f"))
+		var l := _testo(t, taglia, Stile.INCHIOSTRO)
 		var st := StyleBoxFlat.new()
 		st.bg_color = ORO
-		st.border_color = Color("#1b1b1f")
+		st.border_color = Stile.INCHIOSTRO
 		st.set_border_width_all(1)
 		st.set_corner_radius_all(int(8 * scala) + 2)
 		st.content_margin_left = 4.0 * scala + 1.0
@@ -2275,7 +2275,7 @@ func _finestra_carte_fuori() -> void:
 	# Il tavolo si scurisce sotto la finestra ma resta cliccabile (una scelta può mescolare carte del tavolo
 	# e carte fuori); descrizione e pulsanti si disegnano dopo, sopra il velo.
 	var velo := ColorRect.new()
-	velo.color = Color(0, 0, 0, 0.45)
+	velo.color = Color(Stile.NERO, 0.45)
 	velo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	velo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_livello.add_child(velo)
@@ -2289,7 +2289,7 @@ func _finestra_carte_fuori() -> void:
 	var dove := centro - Vector2(largo, alto) / 2.0
 	var fondo := Panel.new()
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.05, 0.08, 0.07, 0.96)
+	st.bg_color = Stile.FINESTRA_FONDO
 	st.border_color = ACCENTO
 	st.set_border_width_all(2)
 	st.set_corner_radius_all(14)
@@ -2718,7 +2718,7 @@ func _vola(c: int, da: Vector2, arrivo: Vector2, rotazione: float, misura: Vecto
 		t.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 		t.tween_property(volo, "position", arrivo, Movimenti.durata(0.35))
 		t.parallel().tween_property(volo, "scale", Vector2(0.6, 0.6), Movimenti.durata(0.35))
-		t.parallel().tween_property(volo, "modulate", Color(0.35, 0.35, 0.35, 0.0), Movimenti.durata(0.35))
+		t.parallel().tween_property(volo, "modulate", Stile.CARTA_IN_VOLO_SPENTA, Movimenti.durata(0.35))
 	else:
 		t.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		t.tween_property(volo, "position", arrivo, Movimenti.durata(0.25))
@@ -3176,7 +3176,7 @@ func _pannello_azioni() -> void:
 	var misura := Vector2(380, 150) if _a_piu else Vector2(270, 150)
 	var fondo := Panel.new()
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.04, 0.07, 0.06, 0.88)
+	st.bg_color = Stile.AVVISO_FONDO
 	st.border_color = ROSSO if lampeggia else Color(ACCENTO, 0.55)
 	st.set_border_width_all(1)
 	st.set_corner_radius_all(10)
@@ -3219,11 +3219,11 @@ func _pulsante(testo: String, dove: Vector2, misura: Vector2, taglia: int, attiv
 	st.set_corner_radius_all(int(misura.y / 2))
 	if principale:
 		st.bg_color = ACCENTO
-		b.add_theme_color_override("font_color", Color("#1b1b1f"))
-		b.add_theme_color_override("font_hover_color", Color("#1b1b1f"))
-		b.add_theme_color_override("font_pressed_color", Color("#1b1b1f"))
+		b.add_theme_color_override("font_color", Stile.INCHIOSTRO)
+		b.add_theme_color_override("font_hover_color", Stile.INCHIOSTRO)
+		b.add_theme_color_override("font_pressed_color", Stile.INCHIOSTRO)
 	else:
-		st.bg_color = Color(0, 0, 0, 0.25)
+		st.bg_color = Color(Stile.NERO, 0.25)
 		st.border_color = TESTO_SPENTO
 		st.set_border_width_all(1)
 		b.add_theme_color_override("font_color", TESTO)
@@ -3285,7 +3285,7 @@ func _finestra_richiesta() -> void:
 		_numero_libero = -1
 
 	var velo := ColorRect.new()
-	velo.color = Color(0, 0, 0, 0.55)
+	velo.color = Color(Stile.NERO, 0.55)
 	velo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	velo.mouse_filter = Control.MOUSE_FILTER_STOP # il tavolo non si tocca finché non si risponde
 	_livello.add_child(velo)
@@ -3294,7 +3294,7 @@ func _finestra_richiesta() -> void:
 
 	var riquadro := Panel.new()
 	var sr := StyleBoxFlat.new()
-	sr.bg_color = Color("#0f1a14")
+	sr.bg_color = Stile.PANNELLO
 	sr.border_color = ACCENTO
 	sr.set_border_width_all(2)
 	sr.set_corner_radius_all(14)
@@ -3640,7 +3640,7 @@ func _sposta_scritto(passo: int) -> void:
 
 func _stile_secondario() -> StyleBoxFlat:
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0, 0, 0, 0.25)
+	st.bg_color = Color(Stile.NERO, 0.25)
 	st.border_color = TESTO_SPENTO
 	st.set_border_width_all(1)
 	st.set_corner_radius_all(22)
@@ -3718,7 +3718,7 @@ func _cella_carta(opzione: Dictionary, i: int, scelta: bool, cliccabile: bool, m
 		bordo.size = CartaVista.GRANDE + Vector2(6, 6)
 		bordo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cella.add_child(bordo)
-		var segno := _testo("✓", 18, Color("#1b1b1f"))
+		var segno := _testo("✓", 18, Stile.INCHIOSTRO)
 		var ss := StyleBoxFlat.new()
 		ss.bg_color = VERDE_SCELTA
 		ss.set_corner_radius_all(12)
@@ -3739,8 +3739,8 @@ func _cella_carta(opzione: Dictionary, i: int, scelta: bool, cliccabile: bool, m
 func _tessera_giocatore(id: int) -> Control:
 	var p := Panel.new()
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color("#7a3b3b") if id == stato.io() else Color("#3b4a7a")
-	st.border_color = Color("#c9cfdd")
+	st.bg_color = Stile.RITRATTO_TUO if id == stato.io() else Stile.RITRATTO_AVVERSARIO
+	st.border_color = Stile.TESTO_CHIARO
 	st.set_border_width_all(3)
 	st.set_corner_radius_all(10)
 	p.add_theme_stylebox_override("panel", st)
@@ -3787,8 +3787,8 @@ func _tessera(testo: String, scelta: bool, larghezza: float, azione: Callable) -
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.add_theme_font_size_override("font_size", 15)
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color("#2d4a39") if scelta else Color("#1d3127")
-	st.border_color = VERDE_SCELTA if scelta else Color("#3c5a49")
+	st.bg_color = Stile.SCELTA_FONDO_ACCESA if scelta else Stile.SCELTA_FONDO
+	st.border_color = VERDE_SCELTA if scelta else Stile.SCELTA_BORDO
 	st.set_border_width_all(2)
 	st.set_corner_radius_all(10)
 	st.content_margin_left = 14
@@ -3859,7 +3859,7 @@ func _contenuto_sottoinsieme(r: Dictionary, colonna: VBoxContainer) -> void:
 
 ## Il numero d'ordine in un cerchio oro, in alto a sinistra di una carta della finestra.
 func _bollino(testo: String) -> Label:
-	var n := _testo(testo, 13, Color("#1b1b1f"))
+	var n := _testo(testo, 13, Stile.INCHIOSTRO)
 	var st := StyleBoxFlat.new()
 	st.bg_color = ACCENTO
 	st.set_corner_radius_all(11)
@@ -3911,7 +3911,7 @@ func _cella_ordine(opzione: Dictionary, posto: int, quante: int) -> Control:
 	var cella := VBoxContainer.new()
 	cella.custom_minimum_size = Vector2(112, 0)
 	cella.add_theme_constant_override("separation", 4)
-	var numero := _testo(str(posto + 1), 13, Color("#1b1b1f"))
+	var numero := _testo(str(posto + 1), 13, Stile.INCHIOSTRO)
 	var sn := StyleBoxFlat.new()
 	sn.bg_color = ACCENTO if posto == 0 else GRIGIO_CHIARO
 	sn.set_corner_radius_all(10)
@@ -3932,8 +3932,8 @@ func _cella_ordine(opzione: Dictionary, posto: int, quante: int) -> Control:
 		# Niente carta (per esempio un costo da ordinare): un riquadro con il testo
 		vista = Panel.new()
 		var sv := StyleBoxFlat.new()
-		sv.bg_color = Color("#1d3127")
-		sv.border_color = Color("#3c5a49")
+		sv.bg_color = Stile.SCELTA_FONDO
+		sv.border_color = Stile.SCELTA_BORDO
 		sv.set_border_width_all(2)
 		sv.set_corner_radius_all(8)
 		vista.add_theme_stylebox_override("panel", sv)
@@ -4136,7 +4136,7 @@ func _riga_dividi(voce: Dictionary, i: int, resto: int, almeno: bool, danno: boo
 		sotto = "giocatore · vita %d" % _numero(g.get("Life"))
 		figura = Panel.new()
 		var st := StyleBoxFlat.new()
-		st.bg_color = Color("#7a3b3b") if id == stato.io() else Color("#3b4a7a")
+		st.bg_color = Stile.RITRATTO_TUO if id == stato.io() else Stile.RITRATTO_AVVERSARIO
 		st.border_color = GRIGIO_CHIARO
 		st.set_border_width_all(3)
 		st.set_corner_radius_all(28)
@@ -4222,8 +4222,8 @@ func _pulsante_finestra(testo: String, attivo: bool, azione: Callable) -> Button
 	b.add_theme_stylebox_override("hover", st)
 	b.add_theme_stylebox_override("pressed", st)
 	b.add_theme_stylebox_override("disabled", spento)
-	b.add_theme_color_override("font_color", Color("#1b1b1f"))
-	b.add_theme_color_override("font_disabled_color", Color("#1b1b1f"))
+	b.add_theme_color_override("font_color", Stile.INCHIOSTRO)
+	b.add_theme_color_override("font_disabled_color", Stile.INCHIOSTRO)
 	b.pressed.connect(azione)
 	return b
 

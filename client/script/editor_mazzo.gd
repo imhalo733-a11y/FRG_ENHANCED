@@ -499,7 +499,7 @@ func _aggiorna_banda() -> void:
 	var problema := problema()
 	var ok := problema == "" and not _verifica.is_empty()
 	var p := Ui.pannello(Rect2(40, 84, 1360, 44), Ui.VERDE_FONDO if ok else Ui.AMBRA_FONDO,
-		Color("#3f7a55") if ok else Ui.AMBRA_BORDO, 10)
+		Stile.VERDE_BORDO if ok else Ui.AMBRA_BORDO, 10)
 	p.name = "legalita"
 	_banda.add_child(p)
 	var testo := "Pronto per giocare: Forge accetta il mazzo in Commander."
@@ -511,7 +511,7 @@ func _aggiorna_banda() -> void:
 			if righe.size() > 4:
 				testo += " e altre %d" % (righe.size() - 4)
 		testo += "  Si salva lo stesso, come in Forge."
-	var l := Ui.testo(testo, 14, Ui.VERDE_TESTO if ok else Color("#ffe6b8"), true)
+	var l := Ui.testo(testo, 14, Ui.VERDE_TESTO if ok else Stile.AMBRA_TESTO_CHIARO, true)
 	l.position = Vector2(56, 84)
 	l.size = Vector2(1330, 44)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

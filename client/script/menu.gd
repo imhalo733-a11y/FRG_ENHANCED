@@ -13,20 +13,17 @@ signal gioca_di_nuovo(dati: Dictionary)   ## manda di nuovo l'ultima «nuovaPart
 signal mazzi                        ## apre «I miei mazzi»
 signal impostazione(quale: String)  ## «animazioni», «suoni» o «priorita»: il tavolo cambia e salva
 
-const SFONDO := Color("#16251c")
-const PANNELLO := Color("#0f1a14")
-const PANNELLO_ICONA := Color("#1d3026")
-const BORDO := Color("#2c3d35")
-const ORO := Color("#f2b84b")
-const TESTO := Color("#eef0f6")
-const TESTO_CHIARO := Color("#c9cfdd")
-const TESTO_SPENTO := Color("#8a93ad")
-const INCHIOSTRO := Color("#1b1b1f")
+const SFONDO := Stile.SFONDO
+const PANNELLO := Stile.PANNELLO
+const PANNELLO_ICONA := Stile.PANNELLO_ICONA
+const BORDO := Stile.BORDO
+const ORO := Stile.ORO
+const TESTO := Stile.TESTO
+const TESTO_CHIARO := Stile.TESTO_CHIARO
+const TESTO_SPENTO := Stile.TESTO_SPENTO
+const INCHIOSTRO := Stile.INCHIOSTRO
 const FILE_IMPOSTAZIONI := "user://impostazioni.cfg"
-const PALLINI := {
-	"W": Color("#f3efe2"), "U": Color("#7fb0d9"), "B": Color("#8a8290"),
-	"R": Color("#e0735d"), "G": Color("#6fae6f"), "C": Color("#b9b4aa"),
-}
+const PALLINI := Mana.PALLINI
 
 var illustrazioni: Illustrazioni
 ## Nella prova della CI l'ultima partita non si legge dal PC.
@@ -161,7 +158,7 @@ func _costruisci() -> void:
 		_costruisci_impostazioni()
 
 	if _avviso != "":
-		var a := _testo(_avviso, 14, Color("#ffd08a"))
+		var a := _testo(_avviso, 14, Stile.AMBRA_TESTO)
 		a.position = Vector2(56, 600)
 		a.size = Vector2(520, 60)
 		a.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -196,7 +193,7 @@ func _voce(t: String, s: String, tasto: String, prima: bool) -> Button:
 	var stile := _stile(ORO if prima else PANNELLO, ORO if prima else BORDO, 14)
 	stile.set_border_width_all(1)
 	var sopra := stile.duplicate()
-	sopra.bg_color = ORO.lightened(0.12) if prima else Color("#1a2a21")
+	sopra.bg_color = ORO.lightened(0.12) if prima else Stile.RIGA_SOPRA
 	b.add_theme_stylebox_override("normal", stile)
 	b.add_theme_stylebox_override("hover", sopra)
 	b.add_theme_stylebox_override("pressed", sopra)
@@ -215,10 +212,10 @@ func _voce(t: String, s: String, tasto: String, prima: bool) -> Button:
 	var nome := _testo(t, 24, INCHIOSTRO if prima else TESTO, true)
 	nome.position = Vector2(92, 14)
 	b.add_child(nome)
-	var desc := _testo(s, 14, Color("#3a2f12") if prima else Color("#a9b2c6"))
+	var desc := _testo(s, 14, Stile.TESTO_SU_ORO if prima else Stile.TESTO_GRIGIO)
 	desc.position = Vector2(92, 50)
 	b.add_child(desc)
-	var k := _testo(tasto, 13, Color("#3a2f12") if prima else TESTO_SPENTO)
+	var k := _testo(tasto, 13, Stile.TESTO_SU_ORO if prima else TESTO_SPENTO)
 	k.position = Vector2(450, 32)
 	k.size = Vector2(50, 20)
 	k.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -248,7 +245,7 @@ func _costruisci_ultima() -> void:
 	# L'illustrazione del comandante a tutto riquadro (da Scryfall, mai scurita: il velo sta sotto il testo)
 	var colori := String(_ultima.get("colori", ""))
 	var fondo := ColorRect.new()
-	fondo.color = PALLINI.get(colori.substr(0, 1), Color("#3a4a44")).darkened(0.55) if colori != "" else Color("#2a3a32")
+	fondo.color = PALLINI.get(colori.substr(0, 1), Stile.BORDO_RIQUADRO).darkened(0.55) if colori != "" else Stile.FONDO_SENZA_COLORI
 	fondo.size = Vector2(w, 740)
 	fondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	riquadro.add_child(fondo)
@@ -287,7 +284,7 @@ func _costruisci_ultima() -> void:
 	righe.append("contro %s" % ("l'IA" if quanti == 1 else "%d IA" % quanti))
 	if String(_ultima.get("esito", "")) != "":
 		righe.append(String(_ultima.get("esito")))
-	var info := _testo(" · ".join(righe), 15, Color("#e3e6ee"))
+	var info := _testo(" · ".join(righe), 15, Stile.TESTO_INFO)
 	info.position = Vector2(32, 612)
 	riquadro.add_child(info)
 	var di_nuovo := _bottone("Gioca di nuovo", true)
@@ -303,7 +300,7 @@ func _costruisci_ultima() -> void:
 
 func _costruisci_impostazioni() -> void:
 	var velo := ColorRect.new()
-	velo.color = Color(0, 0, 0, 0.5)
+	velo.color = Color(Stile.NERO, 0.5)
 	velo.size = size
 	velo.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed:
@@ -359,7 +356,7 @@ func _bottone(t: String, oro: bool) -> Button:
 	var s := _stile(ORO if oro else Color.TRANSPARENT, ORO, 24)
 	s.set_border_width_all(1)
 	var sopra := s.duplicate()
-	sopra.bg_color = ORO.lightened(0.12) if oro else Color("#23332a")
+	sopra.bg_color = ORO.lightened(0.12) if oro else Stile.PULSANTE_SOPRA
 	b.add_theme_stylebox_override("normal", s)
 	b.add_theme_stylebox_override("hover", sopra)
 	b.add_theme_stylebox_override("pressed", sopra)

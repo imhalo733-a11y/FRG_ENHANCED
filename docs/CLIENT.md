@@ -15,6 +15,7 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 | `script/connessione.gd` | Il collegamento WebSocket al ponte. Se il ponte non c'è ancora, riprova ogni secondo |
 | `script/stato_partita.gd` | La copia locale della partita: applica stato completo, aggiornamenti ed eventi come dice `protocol/README.md`. Non conosce le regole di Magic |
 | `script/carta_vista.gd` | Il disegno di una carta (cornice approvata il 07/12/2026): nome e costo in alto, illustrazione, tipo, forza/costituzione (per ogni creatura: Forge non manda i valori a 0, che quindi valgono 0), illustratore; cornice del colore della carta; dorso per le carte coperte; ruotata se tappata. Anche la carta in grande al passaggio del mouse |
+| `script/stile.gd` | I colori dell'interfaccia, in un solo posto (vedi «Colori») |
 | `script/illustrazioni.gd` | Scarica le illustrazioni da Scryfall e le tiene sul PC |
 | `script/suoni.gd` e `suoni/` | I sei suoni base e il loro volume; fonti e licenze in `suoni/FONTI.md` |
 | `script/tavolo.gd` | Il tavolo: avversario in alto, tu in basso, fase in corso al centro, pila a destra, carta ingrandita al passaggio del mouse; dalla Fase 4 i clic, i pulsanti e i riquadri delle richieste |
@@ -118,6 +119,12 @@ Con più di un avversario `tavolo.gd` cambia disposizione (funzione `_tavolo_a_p
 - **Attacchi** (0.5.0-alpha.4, in due clic dalla 0.5.0-alpha.7): mentre dichiari gli attaccanti, l'avversario che stai attaccando ha l'anello azzurro spesso (è quello che Forge mette nelle «scelte» della selezione), gli altri l'anello sottile. Con più di un difensore possibile (`_attacco_in_due_clic`) il clic sulla tua creatura la mette in attesa (contorno azzurro, `_attaccante_scelto`); il clic sul ritratto (o su un planeswalker) manda `giocatore` e poi `carta`: Forge cambia avversario e la creatura lo attacca. Un clic su una creatura che attacca manda il suo difensore e poi la carta, e Forge la toglie (`_comandi_ritiro`). Un clic sul ritratto senza creatura in attesa cambia solo l'avversario, come prima. **Blocchi**: contano solo i gruppi del combattimento il cui `difensore` sei tu o un tuo planeswalker (`_contro_di_me`); gli altri attaccanti hanno il velo.
 
 La prova `--prova-giocatori=4` controlla che la partita abbia davvero quattro giocatori, oltre ai controlli di sempre.
+
+## Colori (Issue #54)
+
+Tutti i colori dell'interfaccia stanno in `client/script/stile.gd`, con un nome che dice a cosa servono (`Stile.PANNELLO`, `Stile.ORO`, `Stile.TESTO_SPENTO`…). I colori legati al mana stanno in `client/script/mana.gd`, che è l'unica definizione dei simboli, dei pallini dei mazzi (`Mana.PALLINI`) e delle cornici delle carte (`Mana.CORNICI`). Gli altri script li prendono da lì e non scrivono colori a mano: lo controlla la CI con `strumenti/controlla-colori.sh` (nessuna eccezione). Quando si sceglierà lo stile grafico si cambieranno i valori in questi due file, non nelle schermate.
+
+I valori sono quelli che prima erano sparsi in nove script: lo spostamento non ha cambiato nulla sullo schermo (foto prima e dopo uguali pixel per pixel su menu, «I miei mazzi», editor e «Nuova partita»).
 
 ## Prova automatica (CI)
 

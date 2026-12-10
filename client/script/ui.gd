@@ -3,29 +3,26 @@
 class_name Ui
 extends RefCounted
 
-const SFONDO := Color("#16251c")
-const PANNELLO := Color("#0f1a14")
-const PANNELLO_CHIARO := Color("#1d2a22")
-const BORDO := Color("#2c3d35")
-const BORDO_SPENTO := Color("#5f6b8a")
-const ORO := Color("#f2b84b")
-const ORO_SCURO := Color("#d6b25e")
-const TESTO := Color("#eef0f6")
-const TESTO_CHIARO := Color("#c9cfdd")
-const TESTO_GRIGIO := Color("#a9b2c6")
-const TESTO_SPENTO := Color("#8a93ad")
-const INCHIOSTRO := Color("#1b1b1f")
-const VERDE_TESTO := Color("#9fe0b0")
-const VERDE_FONDO := Color("#1d3a2a")
-const AMBRA_TESTO := Color("#ffd08a")
-const AMBRA_FONDO := Color("#3d2e12")
-const AMBRA_BORDO := Color("#c99a3e")
-const ROSSO_TESTO := Color("#ffb3a3")
-const ROSSO_BORDO := Color("#7a4a40")
-const PALLINI := {
-	"W": Color("#f3efe2"), "U": Color("#7fb0d9"), "B": Color("#8a8290"),
-	"R": Color("#e0735d"), "G": Color("#6fae6f"), "C": Color("#b8b4aa"),
-}
+const SFONDO := Stile.SFONDO
+const PANNELLO := Stile.PANNELLO
+const PANNELLO_CHIARO := Stile.PANNELLO_CHIARO
+const BORDO := Stile.BORDO
+const BORDO_SPENTO := Stile.BORDO_SPENTO
+const ORO := Stile.ORO
+const ORO_SCURO := Stile.ORO_SCURO
+const TESTO := Stile.TESTO
+const TESTO_CHIARO := Stile.TESTO_CHIARO
+const TESTO_GRIGIO := Stile.TESTO_GRIGIO
+const TESTO_SPENTO := Stile.TESTO_SPENTO
+const INCHIOSTRO := Stile.INCHIOSTRO
+const VERDE_TESTO := Stile.VERDE_TESTO
+const VERDE_FONDO := Stile.VERDE_FONDO
+const AMBRA_TESTO := Stile.AMBRA_TESTO
+const AMBRA_FONDO := Stile.AMBRA_FONDO
+const AMBRA_BORDO := Stile.AMBRA_BORDO
+const ROSSO_TESTO := Stile.ROSSO_TESTO
+const ROSSO_BORDO := Stile.ROSSO_BORDO
+const PALLINI := Mana.PALLINI
 const NOMI_COLORI := {"W": "bianco", "U": "blu", "B": "nero", "R": "rosso", "G": "verde"}
 
 
@@ -89,7 +86,7 @@ static func pillola(t: String, tipo: String = "", taglia: int = 15, altezza: flo
 	s.content_margin_left = 14
 	s.content_margin_right = 14
 	var sopra := s.duplicate()
-	sopra.bg_color = ORO.lightened(0.12) if pieno else Color("#23332a")
+	sopra.bg_color = ORO.lightened(0.12) if pieno else Stile.PULSANTE_SOPRA
 	var spento := s.duplicate()
 	spento.bg_color = Color.TRANSPARENT
 	spento.border_color = BORDO
@@ -199,7 +196,7 @@ static func problema_breve(problema: String, carte: int) -> String:
 class Curva:
 	extends Control
 	var valori: Array = []
-	var colore := Color("#f2b84b")
+	var colore := Stile.ORO
 
 	func _draw() -> void:
 		if valori.is_empty():

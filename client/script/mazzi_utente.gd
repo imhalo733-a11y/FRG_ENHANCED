@@ -267,7 +267,7 @@ func _costruisci_griglia() -> void:
 	nuovo.size = TESSERA
 	var s := Ui.stile(Color.TRANSPARENT, Ui.BORDO_SPENTO, 12)
 	var sopra := s.duplicate()
-	sopra.bg_color = Color("#1a2a21")
+	sopra.bg_color = Stile.RIGA_SOPRA
 	nuovo.add_theme_stylebox_override("normal", s)
 	nuovo.add_theme_stylebox_override("hover", sopra)
 	nuovo.add_theme_stylebox_override("pressed", sopra)
@@ -300,7 +300,7 @@ func _tessera(m: Dictionary, k: int) -> Control:
 	b.clip_contents = true
 	var s := Ui.stile(Ui.PANNELLO, Ui.ORO if acceso else Ui.BORDO, 12, 3 if acceso else 1)
 	var sopra := s.duplicate()
-	sopra.bg_color = Color("#14231b")
+	sopra.bg_color = Stile.RIQUADRO_SOPRA
 	b.add_theme_stylebox_override("normal", s)
 	b.add_theme_stylebox_override("hover", sopra)
 	b.add_theme_stylebox_override("pressed", sopra)
@@ -452,7 +452,7 @@ func _costruisci_copia() -> void:
 	if not _copia_aperta:
 		return
 	var velo := ColorRect.new()
-	velo.color = Color(0, 0, 0, 0.55)
+	velo.color = Color(Stile.NERO, 0.55)
 	velo.size = size
 	_copia.add_child(velo)
 	var r := Rect2(370, 110, 700, 680)
@@ -500,7 +500,7 @@ func _costruisci_copia() -> void:
 			var st := Ui.stile(Ui.PANNELLO_CHIARO, Color.TRANSPARENT, 8)
 			st.content_margin_left = 12
 			var so := st.duplicate()
-			so.bg_color = Color("#2a3d31")
+			so.bg_color = Stile.VOCE_SOPRA
 			b.add_theme_stylebox_override("normal", st)
 			b.add_theme_stylebox_override("hover", so)
 			b.add_theme_stylebox_override("pressed", so)
