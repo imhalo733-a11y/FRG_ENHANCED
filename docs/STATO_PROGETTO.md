@@ -4,7 +4,7 @@ Fotografia aggiornata al 10/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.7.0-alpha.8** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
+- Versione: **0.7.0-alpha.9** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
 - **Lavoro corrente: Fase 8 — Veste grafica** (`docs/PIANO.md` sezione 6): stile «Tavolo di casa» su tutto il gioco (Issue #54), pila leggibile, animazioni ed effetti che spiegano cosa succede (Issue #68). La Fase 7 è chiusa (Issue #21 e #22): versioni da 0.6.0-alpha.1 a 0.6.0-alpha.7.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
@@ -12,11 +12,12 @@ Fotografia aggiornata al 10/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Fatto
 
-- 10/12/2026 — Versione 0.7.0-alpha.8 (Fase 8, Issue #68): la vita cambiata si barra e si riscrive sul segnapunti in 0,4 s.
-- 10/12/2026 — Versione 0.7.0-alpha.7 (Fase 8, Issue #68): pila leggibile, cartoncini chiari con testo scuro e taglie più grandi.
-- 10/12/2026 — Versione 0.7.0-alpha.6 (Fase 8, Issue #68): menu, «Nuova partita», «I miei mazzi» ed editor su legno, con riquadri a tappetino e azione principale a evidenziatore.
-- 10/12/2026 — Versione 0.7.0-alpha.5 (Fase 8, Issue #68): finestre di scelta nello stile «Tavolo di casa»: tappetino cucito, voce scelta su foglietto cerchiato in rosa, conferma a evidenziatore.
-- 10/12/2026 — Versione 0.7.0-alpha.4 (Fase 8, Issue #68): tavolo a 4 nello stile «Tavolo di casa»: tappetini per ogni giocatore, segnapunti a strisce, ordine dei turni evidenziato, fase su nastro.
+- 10/12/2026 — Versione 0.7.0-alpha.9 (Fase 8, Issue #68): la vita cambiata si barra e si riscrive sul segnapunti in 0,4 s.
+- 10/12/2026 — Versione 0.7.0-alpha.8 (Fase 8, Issue #68): pila leggibile, cartoncini chiari con testo scuro e taglie più grandi.
+- 10/12/2026 — Versione 0.7.0-alpha.7 (Fase 8, Issue #68): menu, «Nuova partita», «I miei mazzi» ed editor su legno, con riquadri a tappetino e azione principale a evidenziatore.
+- 10/12/2026 — Versione 0.7.0-alpha.6 (Fase 8, Issue #68): finestre di scelta nello stile «Tavolo di casa»: tappetino cucito, voce scelta su foglietto cerchiato in rosa, conferma a evidenziatore.
+- 10/12/2026 — Versione 0.7.0-alpha.5 (Fase 8, Issue #68): tavolo a 4 nello stile «Tavolo di casa»: tappetini per ogni giocatore, segnapunti a strisce, ordine dei turni evidenziato, fase su nastro.
+- 10/12/2026 — Versione 0.7.0-alpha.4 (correzione bloccante dalla seconda prova della Fase 7): nelle partite Commander il comandante morto torna nella zona di comando con la domanda in italiano, e vale di nuovo la regola dei 21 danni da comandante (il ponte non applicava la variante Commander).
 - 10/12/2026 — Versione 0.7.0-alpha.3 (Fase 8, Issue #68): tavolo 1 contro 1 nello stile «Tavolo di casa» (schermata pilota): legno, tappetini cuciti, segnapunti a righe, evidenziatore per «puoi agire», cerchio rosa per i bersagli, fase su nastro di carta, richiesta su cartoncino.
 - 10/12/2026 — Versione 0.7.0-alpha.2 (correzione dalla prova della Fase 7): la carta grande compare anche durante le scelte sul tavolo (bersagli, carte da scegliere) e nelle finestre che arrivano mentre lanci una carta, non solo con le richieste di un effetto che si risolve.
 - 10/12/2026 — Versione 0.7.0-alpha.1 (Fase 8, Issue #68): fondamenta dello stile «Tavolo di casa»: caratteri Source Sans 3 e Kalam (OFL) nel client, tema unico, taglie e raggi in `stile.gd`, controllo CI delle misure scritte a mano (solo in calo).

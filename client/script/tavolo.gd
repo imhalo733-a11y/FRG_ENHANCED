@@ -5671,6 +5671,11 @@ static func descrizione_forge(t: String, in_pila: int, pulsante_ok: String) -> D
 		return {"titolo": "Tocca a te",
 			"corpo": "Puoi giocare una carta o attivare un'abilità. Quando hai finito premi «%s» per andare avanti." % pulsante_ok}
 	var senza_numeri := RegEx.create_from_string(" \\(\\d+\\)")
+	# Domanda del Commander che Forge scrive solo in inglese (seconda prova di Dani della Fase 7)
+	var zona_comando := t.find(": If a commander is in a graveyard or in exile")
+	if zona_comando > 0:
+		return {"titolo": senza_numeri.sub(t.substr(0, zona_comando), "", true),
+			"corpo": "Il tuo comandante è finito nel cimitero o in esilio. Vuoi rimetterlo nella zona di comando? Da lì potrai lanciarlo di nuovo, pagando 2 in più per ogni volta che l'hai già lanciato."}
 	var righe: PackedStringArray = []
 	for riga in senza_numeri.sub(testo_forge(t), "", true).split("\n"):
 		var r := riga.strip_edges()
@@ -5710,7 +5715,9 @@ func _verifica_testi_e_forza() -> Array:
 	var descrizioni := {
 		"Poggio Spina Rocciosa (85)\n - \nScegli la carta o le carte da mettere in esilio": ["Poggio Spina Rocciosa", "Scegli la carta o le carte da mettere in esilio"],
 		"Lightning Bolt (12) - Seleziona i bersagli": ["Lightning Bolt", "Seleziona i bersagli"],
-		"Scegli 1 carte da scartare.": ["", "Scegli 1 carta da scartare."]}
+		"Scegli 1 carte da scartare.": ["", "Scegli 1 carta da scartare."],
+		"Lathliss, Dragon Queen: If a commander is in a graveyard or in exile and that card was put into that zone since the last time state-based actions were checked, its owner may put it into the command zone.":
+			["Lathliss, Dragon Queen", "Il tuo comandante è finito nel cimitero o in esilio. Vuoi rimetterlo nella zona di comando? Da lì potrai lanciarlo di nuovo, pagando 2 in più per ogni volta che l'hai già lanciato."]}
 	for prima in descrizioni:
 		var d := descrizione_forge(prima, 0, "OK")
 		if [d["titolo"], d["corpo"]] != descrizioni[prima]:
