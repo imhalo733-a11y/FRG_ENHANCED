@@ -112,6 +112,12 @@ var _cerca_attiva := false
 var _forma_vista := ""
 ## Mano iniziale (Fase 5): carte grandi al centro prima del primo turno; contatori per la prova
 const MANO_GRANDE := Vector2(120, 168)
+## Finestra di inizio partita (moneta, chi inizia, mano iniziale): larghezza minima e centro verticale.
+## Il centro è quello della vecchia finestra fissa 1140×520 in (150, 170).
+const FINESTRA_INIZIO_MIN := 560.0
+const CENTRO_INIZIO_Y := 430.0
+## Dove è stata disegnata l'ultima finestra di inizio partita (per le prove)
+var _finestra_inizio := Rect2()
 const CARTE_DA_VEDERE_IN_FILA := 6  # carte rivelate: fino a 6 in una fila, nella finestra compatta
 var _mano_iniziale_disegnata := 0
 var _scelte_richiesta: Array = []
@@ -2024,17 +2030,6 @@ func _mano_iniziale(io: int) -> void:
 	velo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	velo.mouse_filter = Control.MOUSE_FILTER_STOP
 	_livello.add_child(velo)
-	var riquadro := Panel.new()
-	var sr := StyleBoxFlat.new()
-	sr.bg_color = Stile.PANNELLO
-	sr.border_color = ACCENTO
-	sr.set_border_width_all(2)
-	sr.set_corner_radius_all(14)
-	riquadro.add_theme_stylebox_override("panel", sr)
-	riquadro.position = Vector2(150, 170)
-	riquadro.size = Vector2(1140, 520)
-	riquadro.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_livello.add_child(riquadro)
 	# Chi inizia la partita (a più di due giocatori, se vinci il lancio della moneta): Forge chiede di toccare
 	# un ritratto, ma i ritratti stanno sotto questa finestra. Prova del 09/12/2026: partita bloccata all'avvio.
 	# I giocatori diventano pulsanti dentro la finestra.
@@ -2042,22 +2037,47 @@ func _mano_iniziale(io: int) -> void:
 	var parole := testo_forge(_parola(stato.prompt.get("testo")))
 	if not chi_inizia.is_empty():
 		parole = parole.replace("(Clicca sul ritratto)", "Scegli qui sotto, poi premi OK.")
+	var carte := stato.zona(io, "Hand")
+	# La finestra è grande quanto serve (prima sempre 1140×520, anche per la sola domanda della moneta):
+	# larga per la mano, stretta per una domanda; alta quanto testo, carte o giocatori e pulsanti.
+	var largo := 1140.0 if not carte.is_empty() else maxf(FINESTRA_INIZIO_MIN, chi_inizia.size() * 236.0 + 40.0)
 	var testo := _testo(parole, 16, TESTO)
 	testo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var font := testo.get_theme_font("font")
+	var alto_testo := clampf(font.get_multiline_string_size(parole, HORIZONTAL_ALIGNMENT_LEFT, largo - 56.0, 16).y, 24.0, 140.0)
+	var alto := 20.0 + alto_testo + 24.0
+	var y_contenuto := alto
+	if not carte.is_empty():
+		alto += MANO_GRANDE.y + 28.0 + 24.0  # 28: la carta scelta per il fondo si abbassa
+	elif not chi_inizia.is_empty():
+		alto += 64.0 + 24.0
+	alto += 50.0 + 26.0
+	var riquadro := Panel.new()
+	var sr := StyleBoxFlat.new()
+	sr.bg_color = Stile.PANNELLO
+	sr.border_color = ACCENTO
+	sr.set_border_width_all(2)
+	sr.set_corner_radius_all(14)
+	riquadro.add_theme_stylebox_override("panel", sr)
+	riquadro.size = Vector2(largo, alto)
+	riquadro.position = (Vector2(LARGHEZZA / 2.0, CENTRO_INIZIO_Y) - riquadro.size / 2.0).round()
+	riquadro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_livello.add_child(riquadro)
+	_finestra_inizio = Rect2(riquadro.position, riquadro.size)
 	testo.position = riquadro.position + Vector2(28, 20)
-	testo.size = Vector2(riquadro.size.x - 56, 90)
+	testo.size = Vector2(largo - 56.0, alto_testo)
 	testo.clip_text = true
 	_livello.add_child(testo)
+	y_contenuto += riquadro.position.y
 	if not chi_inizia.is_empty():
-		_pulsanti_chi_inizia(chi_inizia, io)
+		_pulsanti_chi_inizia(chi_inizia, io, y_contenuto)
 	# La mano: grande; le carte scelte (da mettere in fondo) si abbassano e hanno il contorno verde
-	var carte := stato.zona(io, "Hand")
 	var passo: float = min(MANO_GRANDE.x + 12.0, (riquadro.size.x - 80.0 - MANO_GRANDE.x) / max(1, carte.size() - 1))
 	var totale: float = passo * max(0, carte.size() - 1) + MANO_GRANDE.x
 	var x: float = (LARGHEZZA - totale) / 2.0
 	for c in carte:
 		var abbassata := stato.in_selezione("scelte", c)
-		_metti_carta(c, Vector2(x, 300 + (28 if abbassata else 0)), MANO_GRANDE)
+		_metti_carta(c, Vector2(x, y_contenuto + (28 if abbassata else 0)), MANO_GRANDE)
 		x += passo
 	var ok: Dictionary = stato.pulsanti.get("ok", {})
 	var annulla: Dictionary = stato.pulsanti.get("annulla", {})
@@ -2161,14 +2181,14 @@ func _giocatori_da_scegliere() -> Array:
 
 
 ## Un pulsante per giocatore, in fila al centro della finestra iniziale; quello scelto ha il bordo verde.
-func _pulsanti_chi_inizia(giocatori: Array, io: int) -> void:
+func _pulsanti_chi_inizia(giocatori: Array, io: int, y: float) -> void:
 	var largo := 220.0
 	var totale := giocatori.size() * (largo + 16.0) - 16.0
 	var x := (LARGHEZZA - totale) / 2.0
 	for g in giocatori:
 		var nome := "Tu" if g == io and not stato.miei.is_empty() else _parola(stato.giocatore(g).get("Name"), "?")
 		var scelto := stato.giocatore_in_selezione("scelte", g)
-		var b := _pulsante(nome, Vector2(x, 330), Vector2(largo, 64), 20, true, scelto, _clic_giocatore.bind(g))
+		var b := _pulsante(nome, Vector2(x, y), Vector2(largo, 64), 20, true, scelto, _clic_giocatore.bind(g))
 		if scelto:
 			var st := b.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
 			if st != null:
@@ -2407,7 +2427,7 @@ func _verifica_mano_iniziale() -> Array:
 		var pulsante: Button = b
 		if pulsante.disabled or pulsante.text == "" or not pulsante.is_inside_tree():
 			errori.append("chi inizia: pulsante «%s» non cliccabile" % pulsante.text)
-		if not Rect2(150, 170, 1140, 520).encloses(Rect2(pulsante.position, pulsante.size)):
+		if not _finestra_inizio.encloses(Rect2(pulsante.position, pulsante.size)):
 			errori.append("chi inizia: pulsante «%s» fuori dalla finestra" % pulsante.text)
 	if _cartella_foto != "":
 		await _scatta("chi-inizia.png")
