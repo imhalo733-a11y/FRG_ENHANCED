@@ -15,6 +15,8 @@ import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
 import forge.player.GamePlayerUtil;
 import forge.player.LobbyPlayerHuman;
+import forge.localinstance.properties.ForgeConstants;
+import forge.util.CardTranslation;
 import forge.util.MyRandom;
 
 import java.io.File;
@@ -128,6 +130,11 @@ public final class Ponte {
         });
         // Apostrofi italiani che Forge perde («Lintelligenza»): copia corretta dei testi (prova del 08/12/2026)
         TestiItaliani.installa(new File(assets, "res" + File.separator + "languages"), "it-IT");
+        // Criterio per le carte (seconda prova della Fase 7, 10/12/2026: nomi metà in italiano e metà in inglese):
+        // il gioco parla italiano, le carte restano come sono stampate in originale, in inglese: nome, tipo e testo.
+        // Prima Forge traduceva i nomi solo nei suoi messaggi (e non per tutte le carte), mentre il tavolo li
+        // mostrava in inglese. Così tavolo, pila, finestre e messaggi dicono lo stesso nome.
+        CardTranslation.preloadTranslation("en-US", ForgeConstants.LANG_DIR);
     }
 
     /** Interfaccia della partita in corso: Forge la chiede alla base quando apre una partita da spettatore. */

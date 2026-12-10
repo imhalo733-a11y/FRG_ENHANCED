@@ -186,7 +186,8 @@ const LARGO_COMANDO_SETTORE := 128.0
 var _a_piu := false
 var _giocatori_attesi := 2
 var _difensori_miei: Dictionary = {}  # prova a più giocatori: giocatori attaccati dalle tue creature
-var _anelli_di_attacco := 0  # prova: quante volte si è disegnato l'anello spesso su chi stai attaccando
+var _anelli_di_attacco := 0  # prova: quante volte si è disegnato l'anello sugli avversari attaccabili
+var _ultimi_attaccanti: Array = []  # le creature dell'ultimo attacco dichiarato: un clic su un altro avversario le sposta
 var _finestre_carte_fuori := 0
 var _segnalini_disegnati := 0  # prova: pillole dei segnalini disegnate sulle carte
 var _pulsanti_giocatori_iniziali: Array = []  # prova: i pulsanti «chi inizia» disegnati nella finestra iniziale
@@ -223,6 +224,7 @@ var _priorita_inviata := false
 var _fermate := {"utili": 0, "inutili": 0}
 ## Prova Fase 5: zone di comando disegnate, tassa più alta vista sul tuo comandante, pila più lunga vista
 var _comando_visto := {}
+var _segni_effetti_visti := 0  # prova: segnalini di monarca, effetti ed emblemi disegnati
 var _tassa_vista := 0
 var _pila_piena_vista := 0
 var _righe_pila_disegnate := 0
@@ -397,6 +399,8 @@ func _pilota_in_ciclo(azione: Dictionary) -> bool:
 
 
 func _process(delta: float) -> void:
+	if _dettaglio_fine_ms > 0 and Time.get_ticks_msec() >= _dettaglio_fine_ms:
+		_togli_dettaglio()
 	if _prova:
 		_tempo_prova += delta
 		if _tempo_prova > 900.0:
@@ -637,7 +641,9 @@ func _tavolo_a_piu(giocatori: Array, io: int, transito: Array, iniziale: bool) -
 	if not _attacco_in_due_clic():
 		_attaccanti_scelti.clear()
 		_bersaglio_di.clear()
+		_ultimi_attaccanti.clear()
 	else:
+		_ultimi_attaccanti = _ultimi_attaccanti.filter(func(c): return stato.carta(c).get("Attacking") == true)
 		_attaccanti_scelti = _attaccanti_scelti.filter(func(c): return stato.in_selezione("agibili", c) \
 				and stato.carta(c).get("Attacking") != true)
 	var posti: Array = []
@@ -798,6 +804,56 @@ func _nome_breve(id: int) -> String:
 
 
 ## Ritratto piccolo (44) di un avversario: cliccabile come quello grande, con gli stessi colori.
+## Monarca, iniziativa, emblemi ed effetti nella zona di comando: segnalini piccoli a sinistra del ritratto,
+## con la spiegazione al passaggio del mouse (seconda prova del 10/12/2026).
+func _segni_effetti(id: int, dove: Vector2) -> void:
+	var comandanti := stato.comandanti(id)
+	var k := 0
+	for c in stato.zona(id, "Command"):
+		if int(c) in comandanti:
+			continue
+		var segno := descrizione_effetto(stato.stato_carta(int(c)))
+		if segno.is_empty():
+			continue
+		var pillola := Label.new()
+		pillola.text = segno["nome"]
+		pillola.add_theme_font_size_override("font_size", Stile.TESTO_XS)
+		pillola.add_theme_color_override("font_color", Stile.INCHIOSTRO)
+		var st := StyleBoxFlat.new()
+		st.bg_color = ORO
+		st.set_corner_radius_all(Stile.RAGGIO)
+		st.content_margin_left = 6
+		st.content_margin_right = 6
+		pillola.add_theme_stylebox_override("normal", st)
+		pillola.tooltip_text = segno["spiegazione"]
+		pillola.mouse_filter = Control.MOUSE_FILTER_STOP
+		var larga := Ui.larghezza(pillola.text, Stile.TESTO_XS) + 12.0
+		pillola.position = dove + Vector2(-larga - 4.0, k * 22.0)
+		_livello.add_child(pillola)
+		_segni_effetti_visti += 1
+		k += 1
+
+
+## Nome breve e spiegazione italiana di una carta della zona di comando che non è un comandante.
+static func descrizione_effetto(s: Dictionary) -> Dictionary:
+	var nome := _parola(s.get("Name"))
+	if nome == "":
+		return {}
+	var testo := _parola(s.get("OracleText")).strip_edges()
+	var pulito := RegEx.create_from_string(" \\(\\d+\\)").sub(nome, "", true)
+	if nome == "The Monarch":
+		return {"nome": "Monarca", "spiegazione": "Monarca: alla fine del suo turno pesca una carta. Se una creatura gli infligge danno da combattimento, il controllore di quella creatura diventa il Monarca."}
+	if nome.contains("Initiative"):
+		return {"nome": "Iniziativa", "spiegazione": "Iniziativa: avanza nel Sottosuolo quando la prende e all'inizio del suo mantenimento. Se una creatura gli infligge danno da combattimento, il controllore di quella creatura prende l'iniziativa."}
+	if _parola(s.get("Type")).contains("Dungeon"):
+		return {"nome": "Dungeon", "spiegazione": pulito + ("\n" + testo if testo != "" else "")}
+	if nome.begins_with("Emblem") or _parola(s.get("Type")).contains("Emblem"):
+		return {"nome": "Emblema", "spiegazione": pulito.trim_prefix("Emblem - ") + ("\n" + testo if testo != "" else "")}
+	if pulito.ends_with("'s Effect"):
+		return {"nome": "Effetto", "spiegazione": "Effetto di " + pulito.trim_suffix("'s Effect") + ("\n" + testo if testo != "" else "")}
+	return {"nome": pulito, "spiegazione": testo if testo != "" else pulito}
+
+
 func _ritratto_piccolo(id: int, dove: Vector2) -> void:
 	var tondo := Panel.new()
 	tondo.add_theme_stylebox_override("panel", _stile_ritratto(id, false, 22))
@@ -816,7 +872,8 @@ func _ritratto_piccolo(id: int, dove: Vector2) -> void:
 	sigla.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	sigla.size = tondo.size
 	tondo.add_child(sigla)
-	_segno_danno_in_arrivo(id, dove + Vector2(28, -10))
+	_segno_danno_in_arrivo(id, dove + Vector2(21, -10))
+	_segni_effetti(id, dove)
 
 
 ## Pillola della vita, piccola (70×34), con lo stesso effetto quando la vita cambia.
@@ -1003,7 +1060,8 @@ func _ritratto(id: int, dove: Vector2, sono_io: bool, compatto := false) -> void
 		var c := Casa.cerchio(misura, Stile.ROSA, segno["spunta"])
 		c.position = angolo
 		_livello.add_child(c)
-	_segno_danno_in_arrivo(id, dove + Vector2(62, -10))
+	_segno_danno_in_arrivo(id, dove + Vector2(55, -10))
+	_segni_effetti(id, dove)
 	if compatto:
 		return
 
@@ -1020,16 +1078,15 @@ func _ritratto(id: int, dove: Vector2, sono_io: bool, compatto := false) -> void
 
 
 ## Che segno ha il segnapunti: evidenziato con la priorità, cerchiato se lo puoi scegliere, con la spunta
-## se è scelto o, a più giocatori mentre dichiari gli attacchi, se è quello che stai attaccando adesso.
+## se è scelto; a più giocatori, mentre dichiari gli attacchi, cerchiati tutti quelli che puoi attaccare.
 func _segno_giocatore(id: int, sono_io: bool) -> Dictionary:
 	var segno := {"priorita": stato.giocatore(id).get("HasPriority") == true, "cerchio": false, "spunta": false}
 	if stato.giocatore_in_selezione("bersagli", id):
 		segno["cerchio"] = true
 	elif _a_piu and _in_dichiarazione_attacchi() and not sono_io and not stato.eliminato(id):
+		# Nessuna preselezione del difensore (seconda prova del 10/12/2026): cerchiati tutti quelli attaccabili
 		segno["cerchio"] = true
-		if stato.giocatore_in_selezione("scelte", id):
-			_anelli_di_attacco += 1
-			segno["spunta"] = true
+		_anelli_di_attacco += 1
 	elif stato.giocatore_in_selezione("scelte", id):
 		segno["cerchio"] = true
 		segno["spunta"] = true
@@ -1048,12 +1105,13 @@ func _stile_ritratto(id: int, sono_io: bool, raggio: int) -> StyleBoxFlat:
 			s.shadow_color = Color(AZZURRO, 0.6)
 			s.shadow_size = 14
 	elif _a_piu and _in_dichiarazione_attacchi() and not sono_io and not stato.eliminato(id):
-		# Tavolo a più giocatori, mentre dichiari gli attacchi: l'anello azzurro spesso dice chi stai
-		# attaccando adesso (all'inizio il primo avversario, come in Forge), quello sottile chi puoi scegliere
+		# Tavolo a più giocatori, mentre dichiari gli attacchi: l'anello azzurro sottile dice chi puoi
+		# attaccare. Nessuna preselezione (seconda prova del 10/12/2026: il difensore corrente di Forge non si
+		# mostra più); con creature scelte gli avversari brillano, perché il prossimo clic è su di loro.
 		s.border_color = AZZURRO
-		if stato.giocatore_in_selezione("scelte", id):
-			_anelli_di_attacco += 1
-			s.set_border_width_all(5)
+		_anelli_di_attacco += 1
+		if not _attaccanti_scelti.is_empty():
+			s.set_border_width_all(4)
 			s.shadow_color = Color(AZZURRO, 0.55)
 			s.shadow_size = 12
 		else:
@@ -1071,16 +1129,20 @@ func _stile_ritratto(id: int, sono_io: bool, raggio: int) -> StyleBoxFlat:
 func _segno_danno_in_arrivo(id: int, dove: Vector2) -> void:
 	var in_arrivo := _danno_in_arrivo(id)
 	if in_arrivo > 0:
+		# Seconda prova del 10/12/2026: l'anteprima non deve sembrare un danno già subito (pillola rossa piena).
+		# Qui è vuota: bordo rosso e freccia, su fondo scuro; il danno vero resta la pillola rossa piena.
 		var segno := Panel.new()
 		var ss := StyleBoxFlat.new()
-		ss.bg_color = ROSSO
+		ss.bg_color = Color(Stile.NERO, 0.55)
+		ss.border_color = ROSSO
+		ss.set_border_width_all(2)
 		ss.set_corner_radius_all(12)
 		segno.add_theme_stylebox_override("panel", ss)
-		segno.size = Vector2(44, 24)
+		segno.size = Vector2(58, 24)
 		segno.position = dove
 		segno.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		segno.tooltip_text = "Danno in arrivo"
-		var t := _testo("−%d" % in_arrivo, 15, Color.WHITE)
+		segno.tooltip_text = "Danno in arrivo se nessuno blocca"
+		var t := _testo("→ −%d" % in_arrivo, 15, Color.WHITE)
 		t.size = segno.size
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		segno.add_child(t)
@@ -1263,8 +1325,10 @@ func _disegna_fila() -> void:
 ## Zona di comando (Commander): riquadro dorato con il comandante e la tassa sotto.
 ## Clic sul comandante: lo lanci, come una carta in mano. Vuota quando il comandante è in campo.
 func _zona_comando(id: int, dove: Vector2, largo_max := 0.0, verso_sinistra := false) -> void:
-	var carte := stato.zona(id, "Command")
 	var comandanti := stato.comandanti(id)
+	# Seconda prova del 10/12/2026: nel riquadro solo i comandanti, a misura fissa. Monarca, iniziativa,
+	# emblemi ed effetti sono segnalini accanto al ritratto (_segni_effetti).
+	var carte: Array = stato.zona(id, "Command").filter(func(c): return int(c) in comandanti)
 	if carte.is_empty() and comandanti.is_empty():
 		return
 	var posti: int = maxi(1, carte.size())
@@ -1298,9 +1362,9 @@ func _zona_comando(id: int, dove: Vector2, largo_max := 0.0, verso_sinistra := f
 		_comando_visto[id] = true
 
 
-## Larghezza della zona di comando: una carta ogni COMANDO.x + 8, al massimo «largo_max» se dato.
+## Larghezza della zona di comando: un posto per comandante (due con i compagni), sempre la stessa.
 func _largo_comando(id: int, largo_max := 0.0) -> float:
-	var posti: int = maxi(1, stato.zona(id, "Command").size())
+	var posti: int = maxi(1, stato.comandanti(id).size())
 	var largo := 28.0 + posti * COMANDO.x + (posti - 1) * 8.0
 	return minf(largo, largo_max) if largo_max > 0.0 else largo
 
@@ -2932,9 +2996,11 @@ func _clic_carta(id: int) -> void:
 			for comando in _comandi_ritiro(id):
 				_comando(comando)
 			_attaccanti_scelti.erase(id)
+			_ultimi_attaccanti.erase(id)
 			_da_ridisegnare = true
 			return
 		if mia and stato.in_selezione("agibili", id):
+			_ultimi_attaccanti.clear()
 			if id in _attaccanti_scelti:
 				_attaccanti_scelti.erase(id)
 			elif _bersaglio_di.has(id) and _difensori_possibili().has(_bersaglio_di[id]):
@@ -2947,6 +3013,8 @@ func _clic_carta(id: int) -> void:
 			_attacca(_attaccanti_scelti.duplicate(), {"rif": "carta", "id": id})
 			_attaccanti_scelti.clear()
 			_da_ridisegnare = true
+			return
+		if _sposta_ultimi({"rif": "carta", "id": id}):
 			return
 	# Blocchi con più attaccanti: clic sulle tue creature, poi sull'attaccante che devono bloccare.
 	# Un clic su una tua creatura che blocca già toglie il blocco (prova del 10/12/2026).
@@ -2981,6 +3049,24 @@ func _attacca(quali: Array, d: Dictionary) -> void:
 	for c in quali:
 		_comando({"azione": "carta", "id": int(c)})
 		_bersaglio_di.erase(c)
+	_ultimi_attaccanti = quali.duplicate()
+
+
+## Seconda prova del 10/12/2026: dopo aver scelto un avversario, un clic su un altro avversario (o su un suo
+## planeswalker) sposta lì le creature appena mandate all'attacco, senza ricliccarle. Vero se le ha spostate.
+func _sposta_ultimi(d: Dictionary) -> bool:
+	if not _attaccanti_scelti.is_empty() or not _difensori_possibili().has(d):
+		return false
+	var da_spostare: Array = _ultimi_attaccanti.filter(func(c): return stato.carta(c).get("Attacking") == true \
+			and _difensore_di(int(c)) != d)
+	if da_spostare.is_empty():
+		return false
+	for c in da_spostare:
+		for comando in _comandi_ritiro(int(c)):
+			_comando(comando)
+	_attacca(da_spostare, d)
+	_da_ridisegnare = true
+	return true
 
 
 ## Chi sta attaccando la creatura (vuoto se non attacca).
@@ -3018,6 +3104,10 @@ func _in_dichiarazione_attacchi() -> bool:
 	if stato.miei.is_empty() or _parola(stato.partita().get("Phase")) != "COMBAT_DECLARE_ATTACKERS" \
 			or _numero(stato.partita().get("PlayerTurn"), -1) != stato.io() or not stato.tocca_a_me():
 		return false
+	# Seconda prova del 10/12/2026: con tutte le creature già all'attacco Forge non ne indica più, ma la
+	# dichiarazione è ancora aperta; lo dice il suo testo («Seleziona le creature con cui attaccare...»)
+	if _parola(stato.prompt.get("testo")).contains("creature con cui attaccare"):
+		return true
 	for c in stato.selezione.get("agibili", []):
 		var carta := stato.carta(int(c))
 		if carta.get("Zone") == "Battlefield" and _numero(carta.get("Controller"), -1) == stato.io():
@@ -3233,6 +3323,13 @@ func _clic_giocatore(id: int) -> void:
 		_attaccanti_scelti.clear()
 		_da_ridisegnare = true
 		return
+	if _attacco_in_due_clic() and _sposta_ultimi({"rif": "giocatore", "id": id}):
+		return
+	if _attacco_in_due_clic():
+		# Senza creature scelte il clic su un avversario non fa niente: niente preselezione del difensore
+		_lampeggio_fino = Time.get_ticks_msec() + 900
+		_da_ridisegnare = true
+		return
 	_comando({"azione": "giocatore", "id": id})
 
 
@@ -3312,6 +3409,16 @@ func _pannello_azioni() -> void:
 	elif _in_dichiarazione_blocchi() and _attaccanti().size() > 1 and stato.richiesta.is_empty():
 		titolo = "Blocco"
 		testo = "Clicca le tue creature, poi l'attaccante da bloccare. Un clic su una creatura che blocca la toglie. Quando hai finito premi «%s»." % \
+				_parola(stato.pulsanti.get("ok", {}).get("testo"), "OK")
+	elif _in_dichiarazione_attacchi() and stato.richiesta.is_empty():
+		# 1 contro 1 (un solo avversario): mai il testo grezzo di Forge (seconda prova del 10/12/2026)
+		titolo = "Attacco"
+		testo = "Clicca le creature con cui attaccare; un clic su una creatura che attacca la toglie. Quando hai finito premi «%s»." % \
+				_parola(stato.pulsanti.get("ok", {}).get("testo"), "OK")
+	elif _in_dichiarazione_blocchi() and stato.richiesta.is_empty() \
+			and (_parola(stato.prompt.get("testo")).contains("da bloccare") or _parola(stato.prompt.get("testo")).contains("dichiarare i difensori")):
+		titolo = "Blocco"
+		testo = "Clicca le tue creature che bloccano l'attaccante; un clic su una creatura che blocca la toglie. Quando hai finito premi «%s»." % \
 				_parola(stato.pulsanti.get("ok", {}).get("testo"), "OK")
 	elif not stato.richiesta.is_empty():
 		titolo = "Tocca a te"
@@ -3480,6 +3587,14 @@ func _finestra_richiesta() -> void:
 		var solo_mana := _divisione_di_mana(r)
 		riquadro.size = Vector2(560 if solo_mana else 760, (26 if r.get("carta") != null else 0) + 36 + 34 + _altezza_righe_dividi(r) + 30 + 8 + 52)
 		riquadro.position = (Vector2(LARGHEZZA, ALTEZZA) - riquadro.size) / 2.0
+	# Scelte a testo (modalità di una carta, opzioni di Forge): alta quanto il contenuto, non 580 quasi vuota
+	# (seconda prova del 10/12/2026)
+	if grande and String(r.get("tipo")) == "richiesta" and _forma_richiesta(r) == "testi":
+		var dentro := riquadro.size.x - 48.0
+		var alta := 36.0 + 21.0 + _altezza_testo(testo_forge(_parola(r.get("testo"))), 16, dentro) + 8.0 \
+				+ minf(_altezza_elenco_testi(r.get("opzioni", []), dentro), ALTEZZA_ELENCO_TESTI) + 8.0 + 44.0 + 8.0
+		riquadro.size.y = clampf(alta, 220.0, 580.0)
+		riquadro.position.y = (ALTEZZA - riquadro.size.y) / 2.0
 	_carta_che_chiede(r, riquadro)
 	_livello.add_child(riquadro)
 
@@ -4008,9 +4123,30 @@ func _filtra_carte() -> void:
 
 
 ## Testi lunghi (modalità di una carta, voci di Forge): riquadri grandi con il testo intero.
+const ALTEZZA_ELENCO_TESTI := 340.0
+
+
+## Altezza stimata di un testo che va a capo entro «largo» punti.
+static func _altezza_testo(t: String, taglia: int, largo: float) -> float:
+	if t.strip_edges() == "":
+		return 0.0
+	var righe := 0
+	for pezzo in t.split("\n"):
+		righe += maxi(1, ceili(Ui.larghezza(pezzo, taglia) / maxf(largo, 1.0)))
+	return righe * taglia * 1.45
+
+
+## Altezza dell'elenco delle tessere di testo (con lo spazio fra l'una e l'altra).
+func _altezza_elenco_testi(opzioni: Array, larghezza: float) -> float:
+	var h := 0.0
+	for o in opzioni:
+		h += maxf(48.0, _altezza_testo(_parola(o.get("testo"), "?"), 15, larghezza - 16.0 - 28.0) + 22.0) + 8.0
+	return h
+
+
 func _contenuto_testi(opzioni: Array, colonna: VBoxContainer, massimo: int) -> void:
 	var scorri := ScrollContainer.new()
-	scorri.custom_minimum_size = Vector2(colonna.size.x, 340)
+	scorri.custom_minimum_size = Vector2(colonna.size.x, minf(_altezza_elenco_testi(opzioni, colonna.size.x), ALTEZZA_ELENCO_TESTI))
 	scorri.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	colonna.add_child(scorri)
 	var elenco := VBoxContainer.new()
@@ -4126,6 +4262,14 @@ func _contenuto_ordine(r: Dictionary, colonna: VBoxContainer) -> void:
 	# Ora una riga per abilità, dall'alto (si risolve per prima) in giù, con il testo intero; la carta, se è
 	# la stessa per tutte, è una volta sola, grande, accanto alla finestra (_carta_che_chiede).
 	var comune := _carta_comune_ordine(r)
+	# Seconda prova del 10/12/2026: stesso testo ripetuto con numeri interni («(154)»). Il testo comune va
+	# sopra una volta sola; ogni riga dice solo cosa cambia (per il Monarca: chi lo diventa, con quale creatura)
+	var testi := testi_ordine(opzioni.map(func(o): return _parola(o.get("testo"), "?")), _nome_controllore_di)
+	if String(testi["comune"]) != "":
+		var sopra := _testo(String(testi["comune"]), 15, TESTO)
+		sopra.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sopra.custom_minimum_size = Vector2(colonna.size.x, 0)
+		colonna.add_child(sopra)
 	var scorri := ScrollContainer.new()
 	scorri.custom_minimum_size = Vector2(colonna.size.x, ALTEZZA_ELENCO_ORDINE)
 	scorri.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -4135,8 +4279,9 @@ func _contenuto_ordine(r: Dictionary, colonna: VBoxContainer) -> void:
 	elenco.custom_minimum_size = Vector2(colonna.size.x - 16, 0)
 	scorri.add_child(elenco)
 	for posto in _scelte_richiesta.size():
-		elenco.add_child(_riga_ordine(opzioni[int(_scelte_richiesta[posto])], posto, _scelte_richiesta.size(),
-				comune < 0, colonna.size.x - 16))
+		var quale := int(_scelte_richiesta[posto])
+		elenco.add_child(_riga_ordine(opzioni[quale], posto, _scelte_richiesta.size(),
+				comune < 0, colonna.size.x - 16, String(testi["righe"][quale])))
 	var nota := _testo("La prima in alto si risolve per prima. Trascina una riga su un'altra per scambiarle, oppure usa ▲ e ▼.",
 			12, TESTO_SPENTO)
 	nota.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -4187,7 +4332,52 @@ func _carta_di_opzione(opzione: Dictionary) -> int:
 
 ## Una riga da ordinare: numero del posto, la carta piccola (solo se le voci vengono da carte diverse),
 ## il testo intero, ▲ ▼. Si può trascinare su un'altra riga per scambiarle.
-func _riga_ordine(opzione: Dictionary, posto: int, quante: int, con_carta: bool, larghezza: float) -> Control:
+## Testi delle righe dell'ordine: senza i numeri interni delle carte; se tutte le righe hanno lo stesso testo
+## con fra parentesi quadre solo i dettagli diversi, il testo va sopra una volta sola («comune») e ogni riga
+## mostra i dettagli. Per il Monarca ogni riga dice chi lo diventa. «controllore» dà il nome del controllore
+## di una carta dal suo numero.
+static func testi_ordine(testi: Array, controllore: Callable) -> Dictionary:
+	var numeri := RegEx.create_from_string(" \\((\\d+)\\)")
+	var dettagli := RegEx.create_from_string("^(.*?)\\s*\\[(.*)\\]\\s*$")
+	var righe: Array = []
+	var comune := ""
+	var tutte_uguali := testi.size() > 1
+	var parti: Array = []
+	for t in testi:
+		var m := dettagli.search(String(t))
+		parti.append(m)
+		if m == null or (comune != "" and m.get_string(1) != comune):
+			tutte_uguali = false
+		elif comune == "":
+			comune = m.get_string(1)
+	if not tutte_uguali:
+		for t in testi:
+			righe.append(numeri.sub(String(t), "", true))
+		return {"comune": "", "righe": righe}
+	var monarca := comune.contains("becomes the monarch")
+	for m in parti:
+		var d: String = m.get_string(2)
+		var fonte := RegEx.create_from_string("Fonte del danno: (.*?) \\((\\d+)\\)").search(d)
+		var quanti := RegEx.create_from_string("Quantità: (\\d+)").search(d)
+		if monarca and fonte != null:
+			var chi := String(controllore.call(int(fonte.get_string(2))))
+			righe.append("%s diventa il Monarca: %s ti ha inflitto %s danni" % [chi if chi != "" else "Il suo controllore",
+					fonte.get_string(1), quanti.get_string(1) if quanti != null else "?"])
+		else:
+			righe.append(numeri.sub(d, "", true).replace(", ", " · "))
+	if monarca:
+		comune = "Quando una creatura ti infligge danno da combattimento, il suo controllore diventa il Monarca."
+	return {"comune": numeri.sub(comune, "", true), "righe": righe}
+
+
+func _nome_controllore_di(carta: int) -> String:
+	var g := _numero(stato.carta(carta).get("Controller"), -1)
+	if g < 0:
+		return ""
+	return "Tu" if g == stato.io() else _parola(stato.giocatore(g).get("Name"))
+
+
+func _riga_ordine(opzione: Dictionary, posto: int, quante: int, con_carta: bool, larghezza: float, testo_riga := "") -> Control:
 	var riga := PanelContainer.new()
 	var sr := StyleBoxFlat.new()
 	sr.bg_color = Stile.SCELTA_FONDO
@@ -4231,7 +4421,7 @@ func _riga_ordine(opzione: Dictionary, posto: int, quante: int, con_carta: bool,
 			figura.mouse_exited.connect(_nascondi_dettaglio)
 		dentro.add_child(figura)
 		larga_carta = CartaVista.PICCOLA.x + 12.0
-	var testo := _testo(_parola(opzione.get("testo"), "?"), 15, TESTO)
+	var testo := _testo(testo_riga if testo_riga != "" else _parola(opzione.get("testo"), "?"), 15, TESTO)
 	testo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	testo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	testo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -4670,17 +4860,39 @@ func _osserva() -> void:
 
 # ---------------------------------------------------------------- dettaglio al passaggio del mouse
 
+## Seconda prova del 10/12/2026: a ogni mossa dell'IA il tavolo si ridisegna, la carta sotto il mouse sparisce
+## e ricompare, e l'ingrandimento si spegneva e riaccendeva. Ora resta acceso se il mouse torna subito sulla
+## stessa carta (è la stessa carta ridisegnata) e si rifà solo se la carta è cambiata.
+var _dettaglio_id := -1
+var _dettaglio_impronta := 0
+var _dettaglio_fine_ms := 0
+const ATTESA_FINE_DETTAGLIO_MS := 150
+
+
 func _mostra_dettaglio(id: int) -> void:
-	_nascondi_dettaglio()
+	_dettaglio_fine_ms = 0
 	var s := stato.stato_carta(id)
 	if s.is_empty():
+		_togli_dettaglio()
 		return
+	if id == _dettaglio_id and s.hash() == _dettaglio_impronta and _dettaglio.get_child_count() > 0:
+		return
+	_togli_dettaglio()
 	_dettaglio.add_child(CartaVista.dettaglio(s))
+	_dettaglio_id = id
+	_dettaglio_impronta = s.hash()
 
 
+## Il mouse ha lasciato la carta: l'ingrandimento si toglie poco dopo, se il mouse non è tornato su di lei.
 func _nascondi_dettaglio() -> void:
+	_dettaglio_fine_ms = Time.get_ticks_msec() + ATTESA_FINE_DETTAGLIO_MS
+
+
+func _togli_dettaglio() -> void:
 	for f in _dettaglio.get_children():
 		f.queue_free()
+	_dettaglio_id = -1
+	_dettaglio_fine_ms = 0
 
 
 # ---------------------------------------------------------------- aiuti
@@ -4754,7 +4966,7 @@ func _verifica_finestre() -> Array:
 		_mostra_dettaglio(scelta)
 		_da_ridisegnare = false
 		await _scatta("carta-ingrandita.png")
-		_nascondi_dettaglio()
+		_togli_dettaglio()
 
 	stato.richiesta = {"tipo": "assegnaDanno", "richiesta": -10, "attaccante": carte[0],
 		"bloccanti": [{"carta": carte[1], "letale": 2}, {"carta": carte[2], "letale": 1}],
@@ -5103,7 +5315,7 @@ func _verifica_attacchi_a_piu() -> Array:
 	var errori: Array = []
 	var chiesti: Dictionary = _pilota.difensori_chiesti
 	if _pilota.conteggi["attacchi"] > 0 and _anelli_di_attacco == 0:
-		errori.append("dichiarando gli attacchi non si è mai visto l'anello su chi stai attaccando")
+		errori.append("dichiarando gli attacchi non si è mai visto l'anello sugli avversari attaccabili")
 	if not _pilota.due_clic.is_empty() and _due_clic_riusciti.is_empty():
 		errori.append("attacco in due clic (creatura, poi avversario) mai riuscito: provate %s" % str(_pilota.due_clic))
 	if chiesti.is_empty():
@@ -5683,6 +5895,24 @@ func _verifica_testi_e_forza() -> Array:
 		var d := descrizione_forge(prima, 0, "OK")
 		if [d["titolo"], d["corpo"]] != descrizioni[prima]:
 			errori.append("descrizione di Forge divisa male: «%s» diventa %s" % [prima.c_escape(), d])
+	# Ordine del Monarca: testo comune sopra una volta, righe senza numeri interni
+	var monarca := "Whenever a creature deals combat damage to you, its controller becomes the monarch."
+	var ordine := testi_ordine([monarca + " [Fonte del danno: Mostruosità Ammuffita (154), Danneggiato: Giocatore, Quantità: 5]",
+			monarca + " [Fonte del danno: Titania, Potenza della Natura (189), Danneggiato: Giocatore, Quantità: 6]"],
+			func(c: int) -> String: return "IA 1" if c == 154 else "IA 3")
+	if ordine["righe"] != ["IA 1 diventa il Monarca: Mostruosità Ammuffita ti ha inflitto 5 danni",
+			"IA 3 diventa il Monarca: Titania, Potenza della Natura ti ha inflitto 6 danni"] \
+			or not String(ordine["comune"]).contains("diventa il Monarca"):
+		errori.append("ordine del Monarca scritto male: %s" % ordine)
+	if testi_ordine(["Pesca una carta (12).", "Guadagni 2 punti vita."], func(_c: int) -> String: return "")["righe"] \
+			!= ["Pesca una carta.", "Guadagni 2 punti vita."]:
+		errori.append("ordine con testi diversi scritto male")
+	# Zona di comando: monarca ed effetti diventano segnalini con nomi italiani, senza numeri né «'s Effect»
+	var effetti := {"The Monarch": "Monarca", "Dragonhawk, Fate's Tempest (21)'s Effect": "Effetto"}
+	for nome in effetti:
+		var e := descrizione_effetto({"Name": nome, "OracleText": "Testo"})
+		if e.get("nome") != effetti[nome] or String(e.get("spiegazione")).contains("(21)") or String(e.get("spiegazione")).contains("'s Effect"):
+			errori.append("segnalino della zona di comando sbagliato per «%s»: %s" % [nome, e])
 	# Giri: a 4 con un eliminato (il 3 salta); collegati a partita iniziata, turno diviso i giocatori in vita
 	var visti := {1: 10, 2: 11, 3: 12, 4: 13, 5: 10, 6: 11, 7: 13, 8: 10, 9: 11}
 	for coppia in [[1, 1], [4, 1], [5, 2], [7, 2], [8, 3], [9, 3]]:
