@@ -1,0 +1,11 @@
+{
+  "name": "frg-prova-dal-vivo",
+  "private": true,
+  "description": "Strumento di sviluppo: avvia il client Godot su una copia, clicca e fa foto tramite Godot MCP Runtime. Non fa parte del gioco.",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/client": "2.5.0",
+    "godot-mcp-runtime": "4.0.1"
+  }
+}

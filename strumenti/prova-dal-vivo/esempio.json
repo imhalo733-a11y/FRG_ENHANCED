@@ -1,0 +1,11 @@
+[
+  {"foto": "1-menu"},
+  {"pulsanti": true},
+  {"clic": "Gioca"},
+  {"attendi": 2000},
+  {"foto": "2-nuova-partita"},
+  {"clic": "Inizia la partita"},
+  {"attendi": 15000},
+  {"foto": "3-moneta"},
+  {"pulsanti": true}
+]

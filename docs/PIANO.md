@@ -92,6 +92,7 @@ FRG_ENHANCED/
 ├── client/           ← progetto Godot                                     [Fase 3]
 ├── protocol/         ← descrizione dei messaggi JSON, condivisa           [Fase 1-2]
 ├── docs/             ← piano, stato, pipeline, decisioni, mockup
+├── strumenti/        ← strumenti di sviluppo, fuori dal gioco (prova dal vivo del client)
 ├── .github/          ← modelli di Issue e PR, workflow CI
 ├── EMERGENCY.md, AGENTS.md, CLAUDE.md
 ├── VERSION, CHANGELOG.md

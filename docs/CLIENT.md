@@ -134,6 +134,21 @@ Controlla anche, senza rete, i percorsi delle illustrazioni accettati e rifiutat
 
 Poi scatta le foto del tavolo, con la partita Commander (la schermata «Nuova partita», a metà e a fine partita, la pila finta piena, la prima scelta sul tavolo, la freccia del bersaglio, le finestre delle carte, del numero, delle carte rivelate e dell'ordine, la mano iniziale, una carta dell'IA al centro, le frecce di combattimento, la tua carta nella pila mentre paghi, una carta ingrandita, più i due riquadri; nella CI le foto scaricano le illustrazioni vere da Scryfall; per questa foto il pilota paga con un secondo di calma) e le scrive nel registro della CI, per la revisione grafica.
 
+## Prova dal vivo con Claude (strumento di sviluppo)
+
+La CI prova il client con partite intere, ma le sue foto arrivano dopo 6-15 minuti. Per guardare una schermata mentre la si modifica, nel cloud c'è `strumenti/prova-dal-vivo/`: avvia il client vero su una copia, clicca come un giocatore e fa foto in meno di un secondo. Usa [Godot MCP Runtime](https://github.com/Erodenn/godot-mcp-runtime) (licenza MIT, versione fissata in `package.json` e `package-lock.json`). Non fa parte del gioco, non gira nella CI e non sostituisce la prova del responsabile sul suo PC: serve solo a vedere subito l'effetto di una modifica.
+
+```bash
+strumenti/prova-dal-vivo/avvia.sh                       # Godot, dipendenze, copia del client, ponte con --seme 7
+xvfb-run -a -s "-screen 0 1920x1080x24" \
+  node strumenti/prova-dal-vivo/passi.mjs strumenti/prova-dal-vivo/esempio.json
+```
+
+- `avvia.sh` lavora su una copia del client in `/tmp/frg-prova/client` (cartella cambiabile con `FRG_PROVA_DIR`), perché il server MCP aggiunge per un momento un proprio autoload al progetto e scrive file in `.mcp/`: il repository non viene mai toccato. Opzioni del ponte con `PONTE_ARGS`, per esempio `PONTE_ARGS="--seme 7 --avversari 3"`. Rilanciarlo ferma il ponte della prova precedente e ne avvia uno nuovo.
+- `passi.mjs` esegue in ordine i passi di un file JSON: `{"clic": "testo"}` (primo pulsante visibile che contiene quel testo), `{"attendi": ms}`, `{"foto": "nome"}` (in `/tmp/frg-prova/foto`, cambiabile con `FRG_FOTO`), `{"pulsanti": true}` (elenca i pulsanti visibili), `{"tasto": "Escape"}`. Finisce con errore se un pulsante non c'è o se il client stampa errori di script.
+- I nodi del client sono creati da codice e non hanno nomi, quindi i pulsanti si cercano per testo: se un testo cambia, va cambiato anche il passo.
+- Serve Forge già compilato (`docs/PIPELINE_SVILUPPO.md`), Java 17, Node 20 o superiore e `xvfb-run`.
+
 ## Come avviarlo sul tuo PC (Windows), passo per passo
 
 Serve una volta sola:
