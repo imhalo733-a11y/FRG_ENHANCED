@@ -813,10 +813,16 @@ func _segni_effetti(id: int, dove: Vector2) -> void:
 		var pillola := Label.new()
 		pillola.text = segno["nome"]
 		pillola.add_theme_font_size_override("font_size", Stile.TESTO_XS)
-		pillola.add_theme_color_override("font_color", Stile.INCHIOSTRO)
+		pillola.add_theme_color_override("font_color", Stile.MATITA)
+		# Etichetta di carta come i numeri delle pile (Fase 8): il giallo resta solo per «puoi agire»
 		var st := StyleBoxFlat.new()
-		st.bg_color = ORO
-		st.set_corner_radius_all(Stile.RAGGIO)
+		st.bg_color = Stile.FOGLIO
+		st.border_color = Stile.CUCITURA
+		st.set_border_width_all(1)
+		st.set_corner_radius_all(Stile.RAGGIO_CARTA)
+		st.shadow_color = Color(Stile.OMBRA, 0.55)
+		st.shadow_offset = Vector2(1, 2)
+		st.shadow_size = 1
 		st.content_margin_left = 6
 		st.content_margin_right = 6
 		pillola.add_theme_stylebox_override("normal", st)
@@ -1147,11 +1153,10 @@ func _stile_ritratto(id: int, sono_io: bool, raggio: int) -> StyleBoxFlat:
 	s.shadow_offset = Vector2(1, 2)
 	s.shadow_size = 1
 	if segno.get("brilla", false):
-		# Creature scelte per l'attacco: gli avversari attaccabili brillano, il prossimo clic è su di loro
+		# Creature scelte per l'attacco: il prossimo clic è sugli avversari attaccabili. Nello stile «casa»
+		# niente alone: cerchio rosa più spesso e foglio tinto di rosa, con l'ombra netta di sempre.
 		s.set_border_width_all(4)
-		s.shadow_color = Color(Stile.ROSA, 0.5)
-		s.shadow_offset = Vector2.ZERO
-		s.shadow_size = 10
+		s.bg_color = Stile.FOGLIO.lerp(Stile.ROSA, 0.35)
 	s.set_corner_radius_all(raggio)
 	return s
 
@@ -1161,19 +1166,23 @@ func _segno_danno_in_arrivo(id: int, dove: Vector2) -> void:
 	var in_arrivo := _danno_in_arrivo(id)
 	if in_arrivo > 0:
 		# Seconda prova del 10/12/2026: l'anteprima non deve sembrare un danno già subito (pillola rossa piena).
-		# Qui è vuota: bordo rosso e freccia, su fondo scuro; il danno vero resta la pillola rossa piena.
+		# Qui è un'etichetta di carta col bordo a penna rossa e la freccia; il danno vero resta la pillola rossa piena.
 		var segno := Panel.new()
 		var ss := StyleBoxFlat.new()
-		ss.bg_color = Color(Stile.NERO, 0.55)
-		ss.border_color = ROSSO
+		ss.bg_color = Stile.FOGLIO
+		ss.border_color = Stile.PENNA_ROSSA
 		ss.set_border_width_all(2)
-		ss.set_corner_radius_all(12)
+		ss.set_corner_radius_all(Stile.RAGGIO)
+		ss.shadow_color = Color(Stile.OMBRA, 0.55)
+		ss.shadow_offset = Vector2(1, 2)
+		ss.shadow_size = 1
 		segno.add_theme_stylebox_override("panel", ss)
 		segno.size = Vector2(58, 24)
 		segno.position = dove
 		segno.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		segno.tooltip_text = "Danno in arrivo se nessuno blocca"
-		var t := _testo("→ −%d" % in_arrivo, 15, Color.WHITE)
+		var t := _testo("→ −%d" % in_arrivo, Stile.TESTO_M, Stile.PENNA_ROSSA)
+		t.add_theme_font_override("font", Stile.CARATTERE_FORTE)
 		t.size = segno.size
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		segno.add_child(t)

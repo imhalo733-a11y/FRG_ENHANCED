@@ -2,6 +2,15 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.11 — 10/12/2026
+
+**Fase 8: i segni nuovi delle correzioni nello stile «Tavolo di casa»** (Issue #68).
+
+- **Segnalini di Monarca, iniziativa ed effetti** accanto al ritratto: etichette di carta con il testo a matita, come i numeri delle pile. Prima erano pillole color oro: il giallo resta solo per «puoi agire».
+- **Avversari da attaccare** quando hai già scelto le creature: cerchio rosa più spesso e foglietto tinto di rosa, senza l'alone sfumato (nello stile le ombre sono nette).
+- **Danno in arrivo** sopra il ritratto: etichetta di carta col bordo e il numero a penna rossa («→ −3»), al posto del riquadro scuro; il danno vero resta la pillola rossa piena.
+- Misure scritte a mano: da 35 a 34 righe.
+
 ## 0.7.0-alpha.10 — 10/12/2026
 
 **Fase 8: la vita si scrive sul segnapunti** (Issue #68, passo 6 del piano: prima voce dell'elenco chiuso delle animazioni).
