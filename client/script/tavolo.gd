@@ -11,6 +11,8 @@
 ##   --animazioni=normali|veloci|spente  velocità delle animazioni per questa partita (non viene salvata)
 ##   --prova-mazzi=semplici|MAZZO;MAZZO_IA  con --prova: cosa sceglie il pilota nella schermata «Nuova partita»
 ##   --prova-giocatori=4               con --prova: quanti giocatori deve avere la partita (predefinito 2)
+##   --prova-editor                    con --prova: prima passa da «I miei mazzi», copia il primo mazzo di --prova-mazzi,
+##                                     lo cambia, lo salva come «Prova FRG» e gioca con quella copia (Fase 7)
 extends Control
 
 const FASI := {
@@ -76,8 +78,16 @@ const STACCO_FILA := 24.0
 var _nuova_partita: NuovaPartita = null
 ## Fase 7, menu iniziale (Issue #21 parte 2): c'è prima di «Nuova partita»; _dati_mazzi è l'ultimo elenco del ponte
 var _menu: Menu = null
+## Fase 7: «I miei mazzi» e l'editor; una sola delle due alla volta.
+var _mazzi_utente: MazziUtente = null
+var _editor: EditorMazzo = null
 var _dati_mazzi := {}
 var _menu_provato := false
+## Con --prova-editor il pilota passa da «I miei mazzi»: copia un precostruito, lo cambia, lo salva e ci gioca.
+var _prova_editor := false
+var _editor_provato := false
+var _foto_menu_fatte := false
+var _mazzo_prova := ""
 ## Dopo «Abbandona»: a fine partita si torna subito al menu
 var _torna_al_menu := false
 var _pulsante_abbandona: Button
@@ -235,6 +245,8 @@ func _ready() -> void:
 			Illustrazioni.attive = false
 		elif a.begins_with("--prova-mazzi="):
 			_prova_mazzi = a.trim_prefix("--prova-mazzi=")
+		elif a == "--prova-editor":
+			_prova_editor = true
 		elif a.begins_with("--prova-giocatori="):
 			_giocatori_attesi = clampi(int(a.trim_prefix("--prova-giocatori=")), 2, 4)
 		elif a.begins_with("--priorita="):
@@ -391,10 +403,13 @@ func _su_messaggio(m: Dictionary) -> void:
 			_errori_menu.append("arrivato l'elenco delle carte che l'IA non sa giocare: «%s»" % _parola(d.get("titolo")))
 	if String(m.get("tipo", "")) == "mazzi":
 		# A fine partita il ponte rimanda subito l'elenco: si resta sul tavolo finché non torni al menu
-		if stato.e_finita() and not _prova:
+		if stato.e_finita():
 			return
 		_dati_mazzi = m.get("dati", {})
 		_apri_menu()
+		return
+	if String(m.get("tipo", "")) in RISPOSTE_MAZZI:
+		_ricevi_mazzi(m)
 		return
 	if String(m.get("tipo", "")) == "precarica":
 		_precarica_ricevute = (m.get("dati", {}).get("illustrazioni", []) as Array).size()
@@ -414,6 +429,8 @@ func _su_messaggio(m: Dictionary) -> void:
 			_menu = null
 		elif String(m.get("tipo", "")) == "messaggio":
 			_menu.avvisa(_parola(m.get("dati", {}).get("testo")))
+	if (_mazzi_utente != null or _editor != null) and String(m.get("tipo", "")) == "messaggio" and stato.giocatori().size() < 2:
+		_ricevi_mazzi(m)
 	if _pulsante_abbandona != null:
 		_pulsante_abbandona.visible = not stato.miei.is_empty() and stato.giocatori().size() >= 2 and not stato.e_finita()
 	# Appena la partita c'è e il client gioca, il ponte riceve la scelta sulla priorità
@@ -4623,6 +4640,7 @@ func _concludi_prova() -> void:
 # ---------------------------------------------------------------- menu iniziale (Fase 7)
 
 func _apri_menu() -> void:
+	_chiudi_schermate_mazzi()
 	if _nuova_partita != null:
 		_nuova_partita.queue_free()
 		_nuova_partita = null
@@ -4638,8 +4656,7 @@ func _apri_menu() -> void:
 			_menu.avvisa("Ponte non collegato: riavvia con GIOCA.bat")
 		else:
 			_menu.avvisa("Preparo la partita…"))
-	_menu.mazzi.connect(func() -> void:
-		_menu.avvisa("«I miei mazzi» arriva con il prossimo aggiornamento: intanto i mazzi si fanno con l'editor di Forge."))
+	_menu.mazzi.connect(_apri_mazzi_utente)
 	_menu.impostazione.connect(func(quale: String) -> void:
 		match quale:
 			"animazioni":
@@ -4660,11 +4677,17 @@ func _apri_menu() -> void:
 		if not _menu_provato:
 			_errori_menu.append("menu iniziale: manca «Gioca» o c'è un'ultima partita nella prova")
 		await get_tree().create_timer(0.2).timeout
-		if _cartella_foto != "":
+		if _cartella_foto != "" and not _foto_menu_fatte:
+			_foto_menu_fatte = true
 			await _scatta("menu-iniziale.png")
 			_menu.apri_impostazioni(true)
 			await _scatta("menu-impostazioni.png")
 			_menu.apri_impostazioni(false)
+		if _prova_editor and not _editor_provato:
+			_editor_provato = true
+			await _prova_editor_mazzi()
+			_apri_menu()
+			return
 		_menu.gioca.emit()
 
 
@@ -4716,9 +4739,70 @@ func _ricorda_scelta(d: Dictionary) -> void:
 			String(voce.get("comandante", {}).get("Scryfall", "")))
 
 
+# ---------------------------------------------------------------- «I miei mazzi» ed editor (Fase 7, Issue #22)
+
+const RISPOSTE_MAZZI := ["mazziUtente", "mazzo", "carte", "verifica", "mazzoSalvato", "mazzoEliminato"]
+
+
+func _chiudi_schermate_mazzi() -> void:
+	if _mazzi_utente != null:
+		_mazzi_utente.queue_free()
+		_mazzi_utente = null
+	if _editor != null:
+		_editor.queue_free()
+		_editor = null
+
+
+## Le risposte del ponte all'editor vanno alla schermata aperta; l'elenco aggiorna anche «Nuova partita».
+func _ricevi_mazzi(m: Dictionary) -> void:
+	if String(m.get("tipo", "")) == "mazziUtente":
+		_dati_mazzi["utente"] = m.get("dati", {}).get("mazzi", [])
+	if _editor != null:
+		_editor.ricevi(m)
+	elif _mazzi_utente != null:
+		_mazzi_utente.ricevi(m)
+
+
+func _invia_mazzi(tipo: String, dati: Dictionary) -> void:
+	if not _connessione.invia(tipo, dati):
+		var avviso := {"tipo": "messaggio", "dati": {"testo": "Ponte non collegato: riavvia con GIOCA.bat", "errore": true}}
+		_ricevi_mazzi(avviso)
+
+
+func _apri_mazzi_utente(scelto := "") -> void:
+	_chiudi_schermate_mazzi()
+	if _menu != null:
+		_menu.queue_free()
+		_menu = null
+	_mazzi_utente = MazziUtente.new()
+	_mazzi_utente.illustrazioni = illustrazioni
+	_mazzi_utente.precostruiti = _dati_mazzi.get("commander", [])
+	_mazzi_utente.richiesta.connect(_invia_mazzi)
+	_mazzi_utente.indietro.connect(_apri_menu)
+	_mazzi_utente.modifica.connect(_apri_editor)
+	_mazzi_utente.gioca.connect(func(nome: String) -> void:
+		_apri_nuova_partita(_dati_mazzi)
+		_nuova_partita.scegli_formato("commander")
+		_nuova_partita.scegli_per("tu")
+		_nuova_partita.scegli_mazzo(NuovaPartita.UTENTE + nome))
+	_mazzi_utente.preferito = scelto
+	add_child(_mazzi_utente)
+
+
+func _apri_editor(nome: String, origine: String) -> void:
+	_chiudi_schermate_mazzi()
+	_editor = EditorMazzo.new()
+	_editor.illustrazioni = illustrazioni
+	_editor.richiesta.connect(_invia_mazzi)
+	_editor.indietro.connect(func(salvato: String) -> void: _apri_mazzi_utente(salvato))
+	add_child(_editor)
+	_editor.apri(nome, origine)
+
+
 # ---------------------------------------------------------------- schermata «Nuova partita»
 
 func _apri_nuova_partita(dati: Dictionary) -> void:
+	_chiudi_schermate_mazzi()
 	if _nuova_partita != null:
 		_nuova_partita.queue_free()
 	_menu_visto = true
@@ -4737,6 +4821,80 @@ func _apri_nuova_partita(dati: Dictionary) -> void:
 		_prova_nuova_partita()
 
 
+## Aspetta che «condizione» sia vera, al massimo «secondi». Per le prove.
+func _aspetta(condizione: Callable, secondi: float) -> bool:
+	var fino := Time.get_ticks_msec() + int(secondi * 1000)
+	while Time.get_ticks_msec() < fino:
+		if condizione.call():
+			return true
+		await get_tree().create_timer(0.1).timeout
+	return bool(condizione.call())
+
+
+## Prova dell'editor (Fase 7, --prova-editor): «I miei mazzi» → copia del primo mazzo di --prova-mazzi →
+## ricerca, togli e annulla, scelta del comandante → salva con un nome → torna all'elenco. Poi si gioca con quel mazzo.
+func _prova_editor_mazzi() -> void:
+	var nome := "Prova FRG"
+	var precostruito := _prova_mazzi.split(";")[0]
+	_apri_mazzi_utente()
+	var mu := _mazzi_utente
+	if not await _aspetta(func() -> bool: return is_instance_valid(mu) and mu.caricati(), 20):
+		_errori_menu.append("I miei mazzi: l'elenco non è arrivato")
+		return
+	if nome in mu.nomi():
+		# Rimasto da una prova precedente sullo stesso PC: si elimina (e così si prova anche Elimina)
+		mu.scegli(nome)
+		mu.elimina(true)
+		if not await _aspetta(func() -> bool: return not nome in mu.nomi(), 20):
+			_errori_menu.append("I miei mazzi: «%s» non si elimina" % nome)
+			return
+	mu.modifica.emit(precostruito, "precostruito")
+	var ed := _editor
+	if ed == null or not await _aspetta(func() -> bool: return is_instance_valid(ed) and ed.aperto(), 20):
+		_errori_menu.append("editor: «%s» non si apre" % precostruito)
+		return
+	if ed.totale() != 100 or ed.comandanti().size() != 1 or ed.problema() != "" or not ed.modificato():
+		_errori_menu.append("editor: copia di «%s» con %d carte, comandanti %s, problema «%s», modificato %s" % [
+			precostruito, ed.totale(), str(ed.comandanti()), ed.problema(), str(ed.modificato())])
+	ed.cerca("Sol Ring")
+	if not await _aspetta(func() -> bool: return not ed.risultati().is_empty() and ed.risultati()[0] == "Sol Ring", 20):
+		_errori_menu.append("editor: la ricerca «Sol Ring» dà %s" % str(ed.risultati().slice(0, 5)))
+	var prima := String(ed.nomi_carte()[0]) if not ed.nomi_carte().is_empty() else ""
+	ed.togli(prima)
+	if ed.totale() != 99 or not await _aspetta(func() -> bool: return ed.verificato() and ed.problema().begins_with("Servono almeno"), 20):
+		_errori_menu.append("editor: tolta «%s», %d carte e problema «%s»" % [prima, ed.totale(), ed.problema()])
+	ed.annulla_modifiche()
+	if ed.totale() != 100 or ed.problema() != "":
+		_errori_menu.append("editor: «Annulla modifiche» lascia %d carte e «%s»" % [ed.totale(), ed.problema()])
+	ed.cambia_comandante()
+	if not await _aspetta(func() -> bool: return ed.sceglie_comandante() and ed.totale_risultati() > 0 and ed.risultati().size() > 0, 20):
+		_errori_menu.append("editor: la scelta del comandante non mostra carte")
+	ed.cambia_comandante()
+	ed.scegli_tipo("Artifact")
+	await _aspetta(func() -> bool: return ed.totale_risultati() > 0, 20)
+	if _cartella_foto != "":
+		await _aspetta(func() -> bool: return not illustrazioni.occupata(), 10)
+		await _scatta("editor-mazzo.png")
+	ed.rinomina(nome)
+	ed.salva()
+	if not await _aspetta(func() -> bool: return is_instance_valid(ed) and not ed.modificato(), 20):
+		_errori_menu.append("editor: «%s» non si salva" % nome)
+		return
+	ed.esci()
+	mu = _mazzi_utente
+	if mu == null or not await _aspetta(func() -> bool: return is_instance_valid(mu) and nome in mu.nomi() \
+			and mu.scelto() == nome and not mu.dettaglio().is_empty(), 20):
+		_errori_menu.append("I miei mazzi: dopo il salvataggio manca «%s»" % nome)
+		return
+	if int(mu.dettaglio().get("totale", 0)) != 100 or mu.dettaglio().has("problema"):
+		_errori_menu.append("I miei mazzi: «%s» salvato con %s carte" % [nome, str(mu.dettaglio().get("totale"))])
+	if _cartella_foto != "":
+		await _aspetta(func() -> bool: return not illustrazioni.occupata(), 10)
+		await _scatta("mazzi-utente.png")
+	_mazzo_prova = nome
+	print("[client] prova editor: «%s» copiato, cambiato, salvato" % nome)
+
+
 ## Pilota della prova nella schermata: ricerca, filtro dei colori, poi la scelta di --prova-mazzi.
 func _prova_nuova_partita() -> void:
 	var np := _nuova_partita
@@ -4749,7 +4907,10 @@ func _prova_nuova_partita() -> void:
 	if not arm in np.nomi_visibili():
 		_errori_menu.append("ricerca «arm for»: manca %s (%s)" % [arm, str(np.nomi_visibili())])
 	np.cerca("wyleth")
-	if np.nomi_visibili() != [arm]:
+	# I mazzi dell'utente (per esempio «Prova FRG» salvato da una prova precedente sullo stesso PC) non contano:
+	# fra i precostruiti con Wyleth c'è solo Arm for Battle
+	var precostruiti_wyleth := np.nomi_visibili().filter(func(n: String) -> bool: return not n.begins_with(NuovaPartita.UTENTE))
+	if precostruiti_wyleth != [arm] or (_mazzo_prova != "" and not NuovaPartita.UTENTE + _mazzo_prova in np.nomi_visibili()):
 		_errori_menu.append("ricerca per comandante «wyleth»: %s" % str(np.nomi_visibili()))
 	np.cerca("")
 	np.scambia_colore("R")
@@ -4766,6 +4927,9 @@ func _prova_nuova_partita() -> void:
 	else:
 		# «tu;IA 1;IA 2;IA 3»: un nome vuoto lascia quel posto a caso. Gli avversari sono --prova-giocatori meno uno.
 		var nomi := _prova_mazzi.split(";")
+		if _mazzo_prova != "":
+			# Con --prova-editor giochi con il mazzo appena salvato (la copia del primo precostruito)
+			nomi[0] = NuovaPartita.UTENTE + _mazzo_prova
 		if _giocatori_attesi > 2:
 			np.scegli_avversari(_giocatori_attesi - 1)
 			if np.avversari() != _giocatori_attesi - 1:
