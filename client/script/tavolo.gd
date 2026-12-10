@@ -181,6 +181,7 @@ var _giocatori_attesi := 2
 var _difensori_miei: Dictionary = {}  # prova a più giocatori: giocatori attaccati dalle tue creature
 var _anelli_di_attacco := 0  # prova: quante volte si è disegnato l'anello spesso su chi stai attaccando
 var _finestre_carte_fuori := 0
+var _segnalini_disegnati := 0  # prova: pillole dei segnalini disegnate sulle carte
 var _pulsanti_giocatori_iniziali: Array = []  # prova: i pulsanti «chi inizia» disegnati nella finestra iniziale
 var _in_finestra: Dictionary = {}  # carte disegnate nella finestra delle carte fuori dal tavolo, sopra a tutto
 var _turni_visti: Dictionary = {}  # turno di Forge → giocatore di turno, per contare i giri  # prova: ridisegni con la finestra delle carte da scegliere fuori dal tavolo
@@ -1258,6 +1259,7 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2) -> void:
 			vista.gui_input.connect(_su_clic.bind(_clic_carta.bind(id)))
 			vista.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		_segni(vista, id, misura)
+		_segnalini(vista, id, misura)
 		if _spenta(id, s):
 			vista.add_child(CartaVista.velo(misura, CartaVista.e_terra(s)))
 	vista.position = dove
@@ -1863,6 +1865,85 @@ func _mano_iniziale(io: int) -> void:
 				bool(ok.get("attivo", false)), true, _premi.bind("ok"))
 	if _prova:
 		_mano_iniziale_disegnata += 1
+
+
+## Nomi italiani dei segnalini più comuni (Forge manda il nome inglese del tipo, per esempio «P1P1», «GOLD»).
+const NOMI_SEGNALINI := {"P1P1": "+1/+1", "M1M1": "−1/−1", "LOYALTY": "Fedeltà", "DEFENSE": "Difesa",
+	"GOLD": "Oro", "CHARGE": "Carica", "LORE": "Sapere", "TIME": "Tempo", "OIL": "Olio", "SHIELD": "Scudo",
+	"STUN": "Stordimento", "FLYING": "Volare", "LEVEL": "Livello", "FADE": "Svanire", "AGE": "Età",
+	"STORAGE": "Deposito", "QUEST": "Missione", "DIVINITY": "Divinità", "BLOOD": "Sangue", "INFECTION": "Infezione",
+	"VERSE": "Verso", "FLOOD": "Inondazione", "ICE": "Ghiaccio", "FUNGUS": "Fungo", "KI": "Ki", "LUCK": "Fortuna",
+	"FINALITY": "Finalità", "BRIBERY": "Corruzione", "COIN": "Moneta", "ENERGY": "Energia", "EXPERIENCE": "Esperienza",
+	"POISON": "Veleno", "INCARNATION": "Incarnazione", "VELOCITY": "Velocità", "DOOM": "Fato", "EGG": "Uovo"}
+
+
+## Il tipo di un segnalino come testo. Quasi sempre è già un testo («P1P1»), ma i segnalini-abilità
+## (Rule 122.1b: «Vigilanza», «Volare»…) arrivano come oggetto con la parola chiave dentro: si cerca
+## il primo testo utile («original», «name», «keyword»). Un valore senza testo si salta, senza errori.
+static func tipo_segnalino(x: Variant) -> String:
+	if x is String or x is StringName:
+		return str(x)
+	if x is Dictionary:
+		for chiave in ["original", "name", "keyword", "type"]:
+			if (x as Dictionary).has(chiave):
+				var t := tipo_segnalino((x as Dictionary)[chiave])
+				if t != "":
+					return t
+		for v in (x as Dictionary).values():
+			var t := tipo_segnalino(v)
+			if t != "":
+				return t
+	return ""
+
+
+## «Oro 2», «+1/+1 3»: i segnalini su una carta, dal nome del tipo che manda Forge.
+## Forge tiene i segnalini in un Multiset: il ponte lo manda come elenco con un elemento per segnalino
+## (["P1P1", "P1P1", "GOLD"]); si accetta anche un dizionario tipo → quanti.
+static func testi_segnalini(segnalini: Variant) -> Array:
+	var r: Array = []
+	if segnalini is Array:
+		var conti := {}
+		for x in segnalini:
+			var t := tipo_segnalino(x)
+			if t != "":
+				conti[t] = int(conti.get(t, 0)) + 1
+		segnalini = conti
+	if not segnalini is Dictionary:
+		return r
+	var tipi: Array = (segnalini as Dictionary).keys()
+	tipi.sort()
+	for tipo in tipi:
+		var quanti := int(segnalini[tipo])
+		if quanti <= 0:
+			continue
+		var nome: String = NOMI_SEGNALINI.get(str(tipo), str(tipo).capitalize())
+		r.append("%s %d" % [nome, quanti])
+	return r
+
+
+## Prova del 09/12/2026 («i segnalini non vengono visualizzati», Dragon's Hoard): una pillola per tipo di
+## segnalino in alto a sinistra sull'illustrazione. È figlia della carta, quindi ruota con lei se è tappata.
+func _segnalini(vista: Control, id: int, misura: Vector2) -> void:
+	var testi := testi_segnalini(stato.carta(id).get("Counters"))
+	if testi.is_empty():
+		return
+	var scala := misura.x / CartaVista.GRANDE.x
+	var taglia := maxi(8, int(round(11.0 * scala)))
+	var y := misura.y * 0.16
+	for t in testi.slice(0, 4):
+		var l := _testo(t, taglia, Color("#1b1b1f"))
+		var st := StyleBoxFlat.new()
+		st.bg_color = ORO
+		st.border_color = Color("#1b1b1f")
+		st.set_border_width_all(1)
+		st.set_corner_radius_all(int(8 * scala) + 2)
+		st.content_margin_left = 4.0 * scala + 1.0
+		st.content_margin_right = 4.0 * scala + 1.0
+		l.add_theme_stylebox_override("normal", st)
+		l.position = Vector2(3.0 * scala, y)
+		vista.add_child(l)
+		y += taglia + 6.0 * scala
+		_segnalini_disegnati += 1
 
 
 ## I giocatori che la richiesta di Forge chiede di toccare (bersagli «giocatore» della selezione).
@@ -4529,6 +4610,7 @@ func _concludi_prova() -> void:
 		riepilogo += ", pagamenti con la carta nella pila %d" % _pagamenti[true]
 		riepilogo += ", priorità %s %s" % ["automatica" if priorita_automatica else "completa", str(_fermate)]
 		riepilogo += ", pila più lunga vista %d, ridisegni con scelta sul tavolo %d" % [_pila_piena_vista, _scelte_tavolo_disegnate]
+		riepilogo += ", pillole dei segnalini %d" % _segnalini_disegnati
 		riepilogo += ", finestre carte fuori dal tavolo %d, attacchi in due clic %d su %d" % [_finestre_carte_fuori,
 				_due_clic_riusciti.size(), _pilota.due_clic.size()]
 		riepilogo += ", carte attaccate disegnate %d, pedine con illustrazione %d su %d, illustrazioni da preparare %d (usate %d su %d)" % [_attaccate_disegnate, _pedine_viste.values().count(true), _pedine_viste.size(), _precarica_ricevute, _mie_con_percorso.values().count(true), _mie_con_percorso.size()]
@@ -4983,6 +5065,14 @@ func _verifica_testi_e_forza() -> Array:
 			errori.append("giro sbagliato al turno %d: %d invece di %d" % [coppia[0], giro_da(visti, coppia[0], 3), coppia[1]])
 	if giro_da({}, 11, 4) != 3 or giro_da({}, 0, 4) != 0:
 		errori.append("giro sbagliato senza il primo turno")
+	var segni := testi_segnalini({"P1P1": 3, "GOLD": 2, "MANABOOST": 1, "TIME": 0})
+	var dal_ponte := testi_segnalini(["P1P1", "GOLD", "P1P1", "GOLD", "MANABOOST", "P1P1"])
+	if segni != ["Oro 2", "Manaboost 1", "+1/+1 3"] or dal_ponte != segni:
+		errori.append("segnalini scritti male: %s, %s" % [str(segni), str(dal_ponte)])
+	# Valori che non sono testo (segnalini-abilità come oggetto, null, numeri) non devono fermare il disegno
+	var misti := testi_segnalini(["P1P1", null, 3, {"keyword": {"original": "Vigilance"}}, &"GOLD", []])
+	if misti != ["Oro 1", "+1/+1 1", "Vigilance 1"]:
+		errori.append("segnalini con valori non di testo letti male: %s" % str(misti))
 	var priorita := descrizione_forge("Priorità: Giocatore\nTurno: 11 (IA 2)\nFase: Mantenimento\nPila: Vuoto", 0, "OK")
 	if String(priorita["corpo"]).contains("Turno") or String(priorita["corpo"]).contains("Pila:"):
 		errori.append("il riepilogo tecnico della priorità resta nella descrizione")

@@ -8,6 +8,8 @@ name: Verifica
 #   (Forge compilato, dipendenze Maven, Godot), così le PR successive le trovano.
 #   Le cache create su una branch di PR non sono visibili alle altre PR: solo quelle di main sì.
 # - workflow_dispatch: avvio a mano, prova completa.
+# Le foto del tavolo non sono qui: le fa il workflow separato «Foto» (foto.yml), che gira in parallelo
+# e non blocca il merge. Così la Verifica non aspetta una terza e quarta partita che non decide niente.
 on:
   pull_request:
   push:
@@ -48,6 +50,9 @@ jobs:
           EVENTO: ${{ github.event_name }}
         run: |
           client=false
+          # ponte=true se la PR cambia qualcosa che non è solo client o documenti (ponte, Forge, CI, versione...):
+          # allora serve anche la lunga partita a 4 IA, che prova soltanto il ponte e non il client Godot
+          ponte=false
           if [ "$EVENTO" = "pull_request" ]; then
             git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/modificati.txt"
             echo "File cambiati dalla PR:"
@@ -60,6 +65,8 @@ jobs:
               esac
               case "$f" in
                 client/*) client=true ;;
+                docs/*|*.md|LICENSE|*.bat|.github/ISSUE_TEMPLATE/*|.github/pull_request_template.md) ;;
+                *) ponte=true ;;
               esac
             done < "$RUNNER_TEMP/modificati.txt"
           elif [ "$EVENTO" = "push" ]; then
@@ -67,10 +74,12 @@ jobs:
           else
             modo=completa
             client=true
+            ponte=true
           fi
-          echo "Modo: $modo (client cambiato: $client)"
+          echo "Modo: $modo (client cambiato: $client, ponte o altro cambiato: $ponte)"
           echo "modo=$modo" >> "$GITHUB_OUTPUT"
           echo "client=$client" >> "$GITHUB_OUTPUT"
+          echo "ponte=$ponte" >> "$GITHUB_OUTPUT"
           echo "forge_sha=$(git rev-parse HEAD:forge)" >> "$GITHUB_OUTPUT"
 
       - name: PR solo di documenti - niente compilazioni né partite
@@ -129,16 +138,23 @@ jobs:
         working-directory: bridge
         run: mvn -B verify
 
+      # Solo se la PR non cambia soltanto il client: la partita usa il ponte e un client di prova in Java,
+      # quindi una PR che cambia solo client/ non può romperla
       - name: Ponte - partita Commander a 4 IA, in sottofondo mentre gioca il client (Fase 6)
-        if: steps.cosa.outputs.modo == 'completa'
+        if: steps.cosa.outputs.modo == 'completa' && steps.cosa.outputs.ponte == 'true'
         working-directory: bridge
         # Dura circa 8 minuti: gira insieme alle partite del client. L'esito si controlla in fondo.
         run: |
           (mvn -B -q exec:java -Dexec.args="--spettatore --avversari 3 --veloce --seme 7 --porta 8769 --attesa-client 300 --durata-max 1800" > ../ponte-a4.log 2>&1 &)
           (
             for i in $(seq 150); do (echo > /dev/tcp/127.0.0.1/8769) 2>/dev/null && break; sleep 2; done
-            mvn -B -q exec:java -Dexec.mainClass=frg.bridge.ClientProva -Dexec.args="ws://127.0.0.1:8769" > ../client-a4.log 2>&1
-            echo $? > ../client-a4.esito
+            # Con «bash -e» un'uscita diversa da 0 chiuderebbe il sottoprocesso prima di scrivere l'esito:
+            # l'if lo scrive sempre, così in fondo si legge il codice vero e non «file mancante»
+            if mvn -B -q exec:java -Dexec.mainClass=frg.bridge.ClientProva -Dexec.args="ws://127.0.0.1:8769" > ../client-a4.log 2>&1; then
+              echo 0 > ../client-a4.esito
+            else
+              echo $? > ../client-a4.esito
+            fi
           ) > /dev/null 2>&1 &
 
       - name: Cache di Godot
@@ -213,39 +229,14 @@ jobs:
           grep -q "PROVA CLIENT OK" godot-tavolo4.log
           ! grep -E "SCRIPT ERROR|Parse Error|Informazione nascosta" godot-tavolo4.log
 
-      # Le foto costano una terza partita: si fanno solo se la PR cambia il client (o ad avvio manuale)
-      - name: Client - foto del tavolo per la revisione grafica (non bloccante)
-        if: steps.cosa.outputs.modo == 'completa' && steps.cosa.outputs.client == 'true'
-        continue-on-error: true
-        run: |
-          sudo apt-get install -y -qq xvfb > /dev/null
-          # Dalla Fase 5 le foto si fanno con la partita Commander: zona di comando e pila piena
-          (cd bridge && mvn -B -q exec:java -Dexec.args="--seme 7 --porta 8767 --attesa-client 300 --durata-max 900" > ../ponte-foto.log 2>&1 &)
-          timeout 600 xvfb-run -a -s "-screen 0 1440x900x24" "$GODOT" --path client --rendering-driver opengl3 -- --prova --prova-editor "--prova-mazzi=Arm for Battle [CMR] [2020];Arcane Maelstrom [C20] [2020]" --indirizzo=ws://127.0.0.1:8767 --foto="$GITHUB_WORKSPACE/foto" 2>&1 | grep -v "^\[client\] comando" | tail -n 20
-          # Dalla Fase 6 anche il tavolo a 4: foto con il nome che inizia per «a4-»
-          (cd bridge && mvn -B -q exec:java -Dexec.args="--seme 7 --porta 8771 --attesa-client 300 --durata-max 1500" > ../ponte-foto4.log 2>&1 &)
-          timeout 900 xvfb-run -a -s "-screen 0 1440x900x24" "$GODOT" --path client --rendering-driver opengl3 -- --prova --prova-giocatori=4 "--prova-mazzi=Elven Empire [KHC] [2021];;Draconic Domination [C17] [2017];Planeswalker Party [CMM] [2023]" --indirizzo=ws://127.0.0.1:8771 --foto="$GITHUB_WORKSPACE/foto-a4" 2>&1 | grep -v "^\[client\] comando" | tail -n 5
-          mkdir -p foto
-          for f in foto-a4/*.png; do [ -f "$f" ] && mv "$f" "foto/a4-$(basename "$f")"; done
-
-      - name: Client - foto nel registro della CI (base64, per la revisione)
-        # Lo spazio per gli artifact dell'account è esaurito: le foto escono come testo nel registro
-        if: steps.cosa.outputs.modo == 'completa' && steps.cosa.outputs.client == 'true'
-        continue-on-error: true
-        run: |
-          for f in foto/*.png; do
-            [ -f "$f" ] || continue
-            echo "FOTO-INIZIO $(basename "$f")"
-            base64 -w 60000 "$f" | sed 's/^/FOTO-RIGA /'
-            echo "FOTO-FINE $(basename "$f")"
-          done
-
       - name: Ponte - esito della partita Commander a 4 IA (Fase 6)
-        if: steps.cosa.outputs.modo == 'completa'
+        if: steps.cosa.outputs.modo == 'completa' && steps.cosa.outputs.ponte == 'true'
         run: |
           for i in $(seq 360); do [ -f client-a4.esito ] && break; sleep 5; done
           grep "\[ponte\] Mazzi\|\[ponte\] Esito" ponte-a4.log || true
-          tail -n 6 client-a4.log
+          tail -n 8 client-a4.log
+          [ -f client-a4.esito ] || { echo "Il client di prova a 4 non è terminato entro 30 minuti"; exit 1; }
+          echo "Codice di uscita del client di prova: $(cat client-a4.esito)"
           test "$(cat client-a4.esito)" = "0"
           grep -q "giocatori 4" client-a4.log
           grep -q "Informazioni nascoste ricevute: 0" client-a4.log

@@ -1,0 +1,112 @@
+name: Foto
+
+# Foto del tavolo per la revisione grafica. NON bloccano il merge: il controllo obbligatorio resta «Verifica».
+# Girano in parallelo alla Verifica, in un job a parte, così la Verifica non le aspetta (prima costavano 6-15 minuti).
+# - pull_request: solo se la PR cambia il client (le foto mostrano il client) o questo stesso workflow.
+# - workflow_dispatch: avvio a mano, su qualsiasi branch.
+on:
+  pull_request:
+    paths:
+      - "client/**"
+      - ".github/workflows/foto.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: foto-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSIONE: "4.7.1-stable"
+
+jobs:
+  foto:
+    name: Foto (non bloccante)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout con submodule di Forge
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Commit di Forge
+        id: cosa
+        run: echo "forge_sha=$(git rev-parse HEAD:forge)" >> "$GITHUB_OUTPUT"
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # La stessa cache della Verifica (preparata dai push su main)
+      - name: Cache Maven con Forge compilato
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-forge-${{ steps.cosa.outputs.forge_sha }}-${{ hashFiles('bridge/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-forge-${{ steps.cosa.outputs.forge_sha }}-
+            maven-${{ runner.os }}-
+
+      - name: Compilazione dei moduli di Forge usati dal ponte (solo se non già in cache)
+        working-directory: forge
+        env:
+          FORGE_SHA: ${{ steps.cosa.outputs.forge_sha }}
+        run: |
+          segno="$HOME/.m2/repository/forge/.frg-forge-sha"
+          if [ -f "$segno" ] && [ "$(cat "$segno")" = "$FORGE_SHA" ]; then
+            echo "Forge $FORGE_SHA già compilato e in cache: salto la compilazione."
+          else
+            mvn -B -pl forge-gui -am flatten:flatten install -DskipTests
+            mkdir -p "$(dirname "$segno")"
+            echo "$FORGE_SHA" > "$segno"
+          fi
+
+      - name: Ponte - compilazione senza prove (le prove le fa la Verifica)
+        working-directory: bridge
+        run: mvn -B -q -DskipTests package
+
+      - name: Cache di Godot
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/godot
+          key: godot-${{ runner.os }}-${{ env.GODOT_VERSIONE }}
+
+      - name: Godot (versione fissata) e importazione del client
+        run: |
+          if ! ls "$RUNNER_TEMP"/godot/Godot_v*_linux.x86_64 > /dev/null 2>&1; then
+            curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSIONE}/Godot_v${GODOT_VERSIONE}_linux.x86_64.zip"
+            unzip -q godot.zip -d "$RUNNER_TEMP/godot"
+            rm godot.zip
+          fi
+          GODOT=$(ls "$RUNNER_TEMP"/godot/Godot_v*_linux.x86_64)
+          echo "GODOT=$GODOT" >> "$GITHUB_ENV"
+          "$GODOT" --headless --path client --import > godot-import.log 2>&1 || true
+
+      - name: Client - foto del tavolo per la revisione grafica
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y -qq xvfb > /dev/null
+          # Dalla Fase 5 le foto si fanno con la partita Commander: zona di comando e pila piena
+          (cd bridge && mvn -B -q exec:java -Dexec.args="--seme 7 --porta 8767 --attesa-client 300 --durata-max 900" > ../ponte-foto.log 2>&1 &)
+          timeout 600 xvfb-run -a -s "-screen 0 1440x900x24" "$GODOT" --path client --rendering-driver opengl3 -- --prova --prova-editor "--prova-mazzi=Arm for Battle [CMR] [2020];Arcane Maelstrom [C20] [2020]" --indirizzo=ws://127.0.0.1:8767 --foto="$GITHUB_WORKSPACE/foto" 2>&1 | grep -v "^\[client\] comando" | tail -n 20
+          # Dalla Fase 6 anche il tavolo a 4: foto con il nome che inizia per «a4-»
+          (cd bridge && mvn -B -q exec:java -Dexec.args="--seme 7 --porta 8771 --attesa-client 300 --durata-max 1500" > ../ponte-foto4.log 2>&1 &)
+          timeout 900 xvfb-run -a -s "-screen 0 1440x900x24" "$GODOT" --path client --rendering-driver opengl3 -- --prova --prova-giocatori=4 "--prova-mazzi=Elven Empire [KHC] [2021];;Draconic Domination [C17] [2017];Planeswalker Party [CMM] [2023]" --indirizzo=ws://127.0.0.1:8771 --foto="$GITHUB_WORKSPACE/foto-a4" 2>&1 | grep -v "^\[client\] comando" | tail -n 5
+          mkdir -p foto
+          for f in foto-a4/*.png; do [ -f "$f" ] && mv "$f" "foto/a4-$(basename "$f")"; done
+
+      - name: Client - foto nel registro della CI (base64, per la revisione)
+        # Lo spazio per gli artifact dell'account è esaurito: le foto escono come testo nel registro
+        continue-on-error: true
+        run: |
+          for f in foto/*.png; do
+            [ -f "$f" ] || continue
+            echo "FOTO-INIZIO $(basename "$f")"
+            base64 -w 60000 "$f" | sed 's/^/FOTO-RIGA /'
+            echo "FOTO-FINE $(basename "$f")"
+          done
