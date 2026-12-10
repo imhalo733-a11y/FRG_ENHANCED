@@ -150,6 +150,12 @@ const RAGGIO_ZONA := 12  ## tappetini piccoli (zona di comando)
 const ANGOLI_EVIDENZIATORE := [3, 8, 9, 4]
 
 
+# --- Movimento: tre durate a velocità normale, in secondi (sezione 8); Movimenti.durata() le adatta ---
+const RAPIDO := 0.12  ## risposta a un clic
+const NORMALE := 0.22  ## spostamenti
+const LENTO := 0.40  ## eventi importanti (la vita che cambia sul segnapunti)
+
+
 ## Da chiamare una volta all'avvio (tavolo.gd, _ready): il tema unico vale per ogni controllo della finestra
 ## e CARATTERE anche per le scritte disegnate a mano (draw_string) e per le misure dei testi.
 static func applica(finestra: Window) -> void:

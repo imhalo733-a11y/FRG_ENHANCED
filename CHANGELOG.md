@@ -2,6 +2,13 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.7 — 10/12/2026
+
+**Fase 8: la vita si scrive sul segnapunti** (Issue #68, passo 6 del piano: prima voce dell'elenco chiuso delle animazioni).
+
+- Quando la vita cambia, la penna **barra il numero vecchio** da sinistra a destra (0,2 s) e poi il **numero nuovo compare come scritto** (0,2 s). Dice che cosa è cambiato e di quanto, senza coprire niente. Con «Animazioni: veloci» dura la metà; con «spente» il segnapunti cambia di colpo.
+- `stile.gd`: le tre durate dello stile (`RAPIDO`, `NORMALE`, `LENTO`).
+
 ## 0.7.0-alpha.6 — 10/12/2026
 
 **Fase 8: pila leggibile** (Issue #68, passo 5 del piano).

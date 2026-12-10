@@ -4,7 +4,7 @@ Fotografia aggiornata al 10/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.7.0-alpha.6** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
+- Versione: **0.7.0-alpha.7** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
 - **Lavoro corrente: Fase 8 — Veste grafica** (`docs/PIANO.md` sezione 6): stile «Tavolo di casa» su tutto il gioco (Issue #54), pila leggibile, animazioni ed effetti che spiegano cosa succede (Issue #68). La Fase 7 è chiusa (Issue #21 e #22): versioni da 0.6.0-alpha.1 a 0.6.0-alpha.7.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
@@ -12,6 +12,7 @@ Fotografia aggiornata al 10/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Fatto
 
+- 10/12/2026 — Versione 0.7.0-alpha.7 (Fase 8, Issue #68): la vita cambiata si barra e si riscrive sul segnapunti in 0,4 s.
 - 10/12/2026 — Versione 0.7.0-alpha.6 (Fase 8, Issue #68): pila leggibile, cartoncini chiari con testo scuro e taglie più grandi.
 - 10/12/2026 — Versione 0.7.0-alpha.5 (Fase 8, Issue #68): menu, «Nuova partita», «I miei mazzi» ed editor su legno, con riquadri a tappetino e azione principale a evidenziatore.
 - 10/12/2026 — Versione 0.7.0-alpha.4 (Fase 8, Issue #68): finestre di scelta nello stile «Tavolo di casa»: tappetino cucito, voce scelta su foglietto cerchiato in rosa, conferma a evidenziatore.
