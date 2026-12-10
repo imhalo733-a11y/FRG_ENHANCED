@@ -560,6 +560,8 @@ func _ridisegna() -> void:
 		_riserva_mana(io)
 	_avviso()
 	_disegna_fila()
+	if stato.richiesta.is_empty() and not iniziale:
+		_carta_della_scelta_sul_tavolo()
 	if not stato.richiesta.is_empty() and not stato.e_finita():
 		_finestra_richiesta()
 
@@ -3549,6 +3551,8 @@ func _carta_che_chiede(r: Dictionary, riquadro: Control) -> void:
 		id = _carta_comune_ordine(r) if String(r.get("tipo")) == "richiesta" else -1
 	if id < 0 or stato.stato_carta(id).is_empty():
 		id = _numero(r.get("fonte"), -1)
+	if id < 0 or stato.stato_carta(id).is_empty():
+		id = _carta_in_lancio()  # scelte mentre lanci (modalità, valore di X…): la carta che stai lanciando
 	var s := stato.stato_carta(id) if id >= 0 else {}
 	if s.is_empty():
 		return
@@ -3564,6 +3568,46 @@ func _carta_che_chiede(r: Dictionary, riquadro: Control) -> void:
 	vista.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_livello.add_child(vista)
 	_carta_che_chiede_vista = id
+
+
+## La tua carta che sta passando sulla pila: Forge l'ha già tolta dalla mano ma la mette nella pila solo a
+## lancio finito (scelte di modalità, X, costi aggiuntivi). -1 se non c'è.
+func _carta_in_lancio() -> int:
+	var sulla_pila := {}
+	for o in stato.pila():
+		sulla_pila[_numero(o.get("SourceCard"), -1)] = true
+	for c in _in_transito(stato.giocatori()):
+		if not sulla_pila.has(c) and _numero(stato.carta(c).get("Controller"), -1) == stato.io() \
+				and not stato.stato_carta(c).is_empty():
+			return int(c)
+	return -1
+
+
+## Prova del 10/12/2026 (vale per ogni carta, non solo Cultivate): quando scegli sul tavolo i bersagli o le
+## carte di una magia o di un'abilità, la sua carta resta grande e leggibile a sinistra, come accanto alle
+## finestre. Nel tavolo 1 contro 1 al posto dell'ingrandimento; a 4 sotto il tuo pannello, un po' più piccola,
+## per non coprire il campo di IA 1. Il mouse su un'altra carta la ingrandisce sopra, come sempre.
+var _carte_scelta_mostrate := 0  # prova: ridisegni con la carta grande durante una scelta sul tavolo
+
+
+func _carta_della_scelta_sul_tavolo() -> void:
+	if stato.miei.is_empty() or not stato.tocca_a_me():
+		return
+	if not stato.scelta_sul_tavolo() and _carte_fuori().is_empty():
+		return
+	var id := _numero(stato.prompt.get("carta"), -1)
+	var s := stato.stato_carta(id) if id >= 0 else {}
+	if s.is_empty():
+		return
+	var vista := CartaVista.dettaglio(s)
+	vista.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _a_piu:
+		vista.scale = Vector2(0.75, 0.75)  # sotto la zona di comando (che finisce a y 630), fino al fondo
+		vista.position = Vector2(24, ALTEZZA - CartaVista.DETTAGLIO.y * 0.75 - 4)
+	else:
+		vista.position = _dettaglio.position
+	_livello.add_child(vista)
+	_carte_scelta_mostrate += 1
 
 
 ## La misura della finestra compatta delle carte da vedere: le carte in una fila, il testo sopra, «Ho visto» sotto.
@@ -5222,7 +5266,7 @@ func _concludi_prova() -> void:
 			str(_pilota.conteggi), str(_visto), stato.azioni_non_valide]
 		riepilogo += ", pagamenti con la carta nella pila %d" % _pagamenti[true]
 		riepilogo += ", priorità %s %s" % ["automatica" if priorita_automatica else "completa", str(_fermate)]
-		riepilogo += ", pila più lunga vista %d, ridisegni con scelta sul tavolo %d" % [_pila_piena_vista, _scelte_tavolo_disegnate]
+		riepilogo += ", pila più lunga vista %d, ridisegni con scelta sul tavolo %d (con la carta grande %d)" % [_pila_piena_vista, _scelte_tavolo_disegnate, _carte_scelta_mostrate]
 		riepilogo += ", pillole dei segnalini %d" % _segnalini_disegnati
 		riepilogo += ", finestre carte fuori dal tavolo %d, attacchi in due clic %d su %d" % [_finestre_carte_fuori,
 				_due_clic_riusciti.size(), _pilota.due_clic.size()]
