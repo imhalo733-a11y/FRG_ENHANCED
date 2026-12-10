@@ -32,6 +32,13 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - «Nuova partita»: il messaggio `mazzi` porta anche i tuoi mazzi e `nuovaPartita` accetta `"origineTu": "utente"`. Il client li mostrerà con le schermate nuove, dopo il mockup.
 - Sette prove nuove del ponte (in una cartella temporanea, mai nei mazzi veri).
 
+## 0.5.0-alpha.9 — 09/12/2026
+
+**Segnalini sulle carte e chiusura della Fase 6** (Issue #40).
+
+- Il client non disegnava i segnalini: l'oro di Dragon's Hoard, i +1/+1, la fedeltà dei planeswalker non si vedevano. Ora ogni tipo di segnalino è una pillola dorata in alto a sinistra sull'illustrazione («Oro 2», «+1/+1 3», «Fedeltà 4»), con i nomi in italiano per i tipi più comuni; ruota con la carta se è tappata.
+- **Fase 6 chiusa**: il responsabile ha giocato una partita Commander a 4 contro tre IA fino alla fine. Prossimi passi annotati: pila più leggibile (Fase 7), cronistoria o riassunto dei turni delle IA (da progettare).
+
 ## 0.5.0-alpha.8 — 09/12/2026
 
 **Correzione urgente: la partita a 4 restava bloccata all'avvio** (Issue #40).
