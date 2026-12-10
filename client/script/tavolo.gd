@@ -1736,17 +1736,18 @@ func _cosa_fa(o: Dictionary) -> String:
 ## Disegna al massimo RIGHE_PILA righe; se sono di più, l'ultima dice quante restano sotto.
 ## «vere»: le carte in lancio sono quelle del tavolo (servono ai movimenti); nella prova finta no.
 func _disegna_pila(righe: Array, vere: bool) -> int:
-	var titolo := "PILA · si risolve dall'alto" if righe.size() > 1 else "PILA"
-	_fisso(_scrivi(titolo, Vector2(_x_pila, _y_pila), 12, TESTO_SPENTO))
+	# Fase 8: niente maiuscole; ogni oggetto della pila è un cartoncino scritto scuro su chiaro
+	var titolo := "Pila: si risolve dall'alto" if righe.size() > 1 else "Pila"
+	_fisso(_scrivi(titolo, Vector2(_x_pila, _y_pila), Stile.TESTO_S, Stile.CHIARO))
 	if righe.is_empty():
-		_fisso(_scrivi("Vuota", Vector2(_x_pila, _y_pila + 22), 12, TESTO_SPENTO))
+		_fisso(_scrivi("Vuota", Vector2(_x_pila, _y_pila + 22), Stile.TESTO_S, Stile.SPENTO))
 		return 0
 	var quante: int = righe.size() if righe.size() <= _righe_pila_max else _righe_pila_max - 1
 	for i in quante:
 		_riga_pila(righe[i], i, Vector2(_x_pila, _y_pila + 22 + i * PASSO_PILA), vere)
 	if righe.size() > quante:
 		_fisso(_scrivi("…e altri %d sotto" % (righe.size() - quante),
-				Vector2(_x_pila, _y_pila + 22 + quante * PASSO_PILA), 12, TESTO_SPENTO))
+				Vector2(_x_pila, _y_pila + 22 + quante * PASSO_PILA), Stile.TESTO_S, Stile.CHIARO))
 	return quante
 
 
@@ -1755,11 +1756,15 @@ func _riga_pila(r: Dictionary, i: int, dove: Vector2, vera: bool) -> void:
 	var abilita: bool = not r["magia"]
 	var fondo := Panel.new()
 	var st := StyleBoxFlat.new()
-	# Le abilità (innescate o attivate) sono in grigio; la prima a risolversi ha il bordo dorato
-	st.bg_color = Stile.PILA_ABILITA if abilita else Stile.PILA_MAGIA
-	st.border_color = ACCENTO if i == 0 else Stile.BORDO_SPENTO
-	st.set_border_width_all(2 if i == 0 else 1)
-	st.set_corner_radius_all(8)
+	# Fase 8: le magie su un foglietto color carta, le abilità (innescate o attivate) su un cartoncino grigio;
+	# la prima a risolversi ha il bordo a matita. Ombra dura, come tutto ciò che sta sul tavolo.
+	st.bg_color = Stile.CARTONCINO if abilita else Stile.FOGLIO
+	st.border_color = Stile.MATITA if i == 0 else st.bg_color
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(Stile.RAGGIO_CARTA)
+	st.shadow_color = Color(Stile.OMBRA, 0.55)
+	st.shadow_offset = Vector2(2, 3)
+	st.shadow_size = 1
 	fondo.add_theme_stylebox_override("panel", st)
 	fondo.position = dove
 	fondo.size = RIGA_PILA
@@ -1769,10 +1774,8 @@ func _riga_pila(r: Dictionary, i: int, dove: Vector2, vera: bool) -> void:
 		fondo.mouse_exited.connect(_nascondi_dettaglio)
 	if vera and r["magia"] and stato.scelta_sul_tavolo() and stato.in_selezione("carte", c):
 		# Una magia sulla pila che puoi scegliere (per esempio da neutralizzare): la riga brilla e si tocca
-		st.border_color = AZZURRO
-		st.set_border_width_all(2)
-		st.shadow_color = Color(AZZURRO, 0.5)
-		st.shadow_size = 10
+		st.border_color = Stile.ROSA
+		st.set_border_width_all(3)
 		fondo.gui_input.connect(_su_clic.bind(_clic_carta.bind(c)))
 		fondo.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_livello.add_child(fondo)
@@ -1791,10 +1794,14 @@ func _riga_pila(r: Dictionary, i: int, dove: Vector2, vera: bool) -> void:
 		mini.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_livello.add_child(mini)
 
-	var tondo := _testo(str(i + 1), 11, Stile.INCHIOSTRO)
+	# Numero d'ordine cerchiato a matita: pieno per la prima a risolversi
+	var tondo := _testo(str(i + 1), Stile.TESTO_XS, Stile.FOGLIO if i == 0 else Stile.MATITA)
+	tondo.add_theme_font_override("font", Stile.CARATTERE_FORTE)
 	var sn := StyleBoxFlat.new()
-	sn.bg_color = ACCENTO if i == 0 else GRIGIO_CHIARO
-	sn.set_corner_radius_all(9)
+	sn.bg_color = Stile.MATITA if i == 0 else Color.TRANSPARENT
+	sn.border_color = Stile.MATITA
+	sn.set_border_width_all(1)
+	sn.set_corner_radius_all(Stile.RAGGIO)
 	tondo.add_theme_stylebox_override("normal", sn)
 	tondo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tondo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -1806,7 +1813,8 @@ func _riga_pila(r: Dictionary, i: int, dove: Vector2, vera: bool) -> void:
 	var nome := _parola(stato.stato_carta(c).get("Name"), "Carta coperta")
 	var chi: int = r["chi"]
 	var di_chi := "tua" if chi == stato.io() else _parola(stato.giocatore(chi).get("Name"), "?")
-	var riga_nome := _riquadro("%s · %s" % [nome, di_chi], dove + Vector2(74, 4), Vector2(156, 18), 12, TESTO)
+	var riga_nome := _riquadro("%s, %s" % [nome, di_chi], dove + Vector2(74, 3), Vector2(156, 18), Stile.TESTO_S, Stile.MATITA)
+	riga_nome.add_theme_font_override("font", Stile.CARATTERE_FORTE)
 	riga_nome.autowrap_mode = TextServer.AUTOWRAP_OFF
 	riga_nome.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
@@ -1817,19 +1825,22 @@ func _riga_pila(r: Dictionary, i: int, dove: Vector2, vera: bool) -> void:
 		# La magia o l'abilità per cui Forge ti chiede di scegliere
 		etichetta = "sceglie il bersaglio" if chi == stato.io() else "aspetta la tua scelta"
 	var alto_testo := 26.0 if etichetta != "" else 42.0
-	var testo := _riquadro(String(r["testo"]), dove + Vector2(52, 23), Vector2(178, alto_testo), 10, GRIGIO_CHIARO)
+	var testo := _riquadro(String(r["testo"]), dove + Vector2(52, 22), Vector2(178, alto_testo), Stile.TESTO_XS, Stile.MATITA_TENUE)
 	testo.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	testo.tooltip_text = String(r["testo"])
 	if etichetta != "":
 		var chiaro: bool = r["tipo"] == "lancio" or aspetta
-		var chip := _testo(etichetta, 9, Stile.INCHIOSTRO if chiaro else TESTO)
+		var chip := _testo(etichetta, Stile.TESTO_XS, Stile.MATITA)
 		var sc := StyleBoxFlat.new()
-		sc.bg_color = AZZURRO if aspetta else (ACCENTO if r["tipo"] == "lancio" else Stile.BORDO_SPENTO)
-		sc.set_corner_radius_all(7)
+		# Rosa: aspetta una scelta; giallo: la stai pagando tu; altrimenti solo il contorno a matita
+		sc.bg_color = Stile.ROSA if aspetta else (Stile.EVIDENZIATORE if chiaro else Color.TRANSPARENT)
+		sc.border_color = Stile.MATITA_TENUE
+		sc.set_border_width_all(0 if aspetta or chiaro else 1)
+		sc.set_corner_radius_all(Stile.RAGGIO)
 		sc.content_margin_left = 6
 		sc.content_margin_right = 6
 		chip.add_theme_stylebox_override("normal", sc)
-		chip.position = dove + Vector2(52, 50)
+		chip.position = dove + Vector2(52, 48)
 		_livello.add_child(chip)
 		_fisso(chip)
 
