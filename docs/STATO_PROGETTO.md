@@ -4,7 +4,7 @@ Fotografia aggiornata al 09/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.5.0-alpha.9** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
+- Versione: **0.6.0-alpha.5** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
 - **Lavoro corrente: Fase 7 — Rifinitura** (`docs/PIANO.md` sezione 6): menu iniziale (Issue #21 parte 2), veste grafica dell'editor di mazzi (Issue #22), pile e icone di mana (Issue #26), stile grafico unico (Issue #54). La Fase 6 è chiusa (Issue #40): versioni da 0.5.0-alpha.1 a 0.5.0-alpha.9.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
@@ -12,6 +12,11 @@ Fotografia aggiornata al 09/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Fatto
 
+- 09/12/2026 — Versione 0.6.0-alpha.5 (Fase 7, Issue #26): pile di grimorio, cimitero ed esilio con la fila al clic; costi di mana con le nostre icone.
+- 09/12/2026 — Versione 0.6.0-alpha.4 (Fase 7, Issue #22): «I miei mazzi» ed editor dei mazzi in Godot, come i mockup approvati; in CI il pilota copia un precostruito, lo cambia, lo salva e ci gioca.
+- 09/12/2026 — Versione 0.6.0-alpha.3 (Fase 7, Issue #21): menu iniziale del mockup approvato, «Gioca di nuovo», «Abbandona» e «Torna al menu»; in «Nuova partita» anche i tuoi mazzi.
+- 09/12/2026 — Versione 0.6.0-alpha.2 (Fase 7, Issue #21): con «Nuova partita» il ponte gioca più partite con un solo avvio; `abbandona` non resta più bloccato dietro una richiesta. Sul PC non cambia niente finché non arriva il menu.
+- 09/12/2026 — Versione 0.6.0-alpha.1 (Fase 7, Issue #22, primo blocco): il ponte elenca, apre, cerca, controlla e salva i mazzi Commander con la logica e la cartella dell'editor di Forge. Nessuna schermata nuova: aspettano il mockup.
 - 09/12/2026 — **Fase 6 chiusa** (Issue #40): il responsabile ha giocato sul suo PC una partita Commander a 4 contro tre IA fino alla fine con la 0.5.0-alpha.8 («funziona tutto»). Prossimi passi annotati dal responsabile: la pila più leggibile (carattere e numeri) va nella Fase 7; una cronistoria dei turni o un riassunto di ciò che fanno le IA è una funzione futura, da progettare con un mockup.
 - 09/12/2026 — Versione 0.5.0-alpha.9 (Fase 6, Issue #40): i segnalini sulle carte si vedono (oro di Dragon's Hoard, +1/+1, fedeltà…), una pillola per tipo.
 - 09/12/2026 — Versione 0.5.0-alpha.8 (Fase 6, Issue #40): la scelta di chi inizia (a più di due giocatori) si fa con pulsanti dentro la finestra di inizio partita, che prima copriva i ritratti e bloccava la partita; il nome del giocatore compare nel messaggio del lancio della moneta.

@@ -11,6 +11,8 @@
 ##   --animazioni=normali|veloci|spente  velocità delle animazioni per questa partita (non viene salvata)
 ##   --prova-mazzi=semplici|MAZZO;MAZZO_IA  con --prova: cosa sceglie il pilota nella schermata «Nuova partita»
 ##   --prova-giocatori=4               con --prova: quanti giocatori deve avere la partita (predefinito 2)
+##   --prova-editor                    con --prova: prima passa da «I miei mazzi», copia il primo mazzo di --prova-mazzi,
+##                                     lo cambia, lo salva come «Prova FRG» e gioca con quella copia (Fase 7)
 extends Control
 
 const FASI := {
@@ -74,6 +76,21 @@ const PASSO_ATTACCATA := 22.0
 const STACCO_FILA := 24.0
 ## Schermata «Nuova partita» (Fase 5, Issue #21 parte 1): c'è finché la partita non parte
 var _nuova_partita: NuovaPartita = null
+## Fase 7, menu iniziale (Issue #21 parte 2): c'è prima di «Nuova partita»; _dati_mazzi è l'ultimo elenco del ponte
+var _menu: Menu = null
+## Fase 7: «I miei mazzi» e l'editor; una sola delle due alla volta.
+var _mazzi_utente: MazziUtente = null
+var _editor: EditorMazzo = null
+var _dati_mazzi := {}
+var _menu_provato := false
+## Con --prova-editor il pilota passa da «I miei mazzi»: copia un precostruito, lo cambia, lo salva e ci gioca.
+var _prova_editor := false
+var _editor_provato := false
+var _foto_menu_fatte := false
+var _mazzo_prova := ""
+## Dopo «Abbandona»: a fine partita si torna subito al menu
+var _torna_al_menu := false
+var _pulsante_abbandona: Button
 var _prova_mazzi := ""
 var _menu_visto := false
 var _errori_menu: Array = []
@@ -171,6 +188,9 @@ var _turni_visti: Dictionary = {}  # turno di Forge → giocatore di turno, per 
 var _x_pila := X_PILA
 var _y_pila := Y_PILA
 var _righe_pila_max := RIGHE_PILA
+## Fila aperta con un clic su cimitero o esilio (Fase 7): {"id": giocatore, "zona": "Graveyard"|"Exile"}.
+var _fila_aperta := {}
+var _fila_provata := false
 var _posti_mucchi: Dictionary = {}  # giocatore → zona → punto, per i movimenti (tavolo a più giocatori)
 var _dove_prima: Dictionary = {}
 ## Per ogni carta che sta volando: quante copie volano ancora e quando finisce l'ultima (ms)
@@ -228,6 +248,8 @@ func _ready() -> void:
 			Illustrazioni.attive = false
 		elif a.begins_with("--prova-mazzi="):
 			_prova_mazzi = a.trim_prefix("--prova-mazzi=")
+		elif a == "--prova-editor":
+			_prova_editor = true
 		elif a.begins_with("--prova-giocatori="):
 			_giocatori_attesi = clampi(int(a.trim_prefix("--prova-giocatori=")), 2, 4)
 		elif a.begins_with("--priorita="):
@@ -319,6 +341,19 @@ func _ready() -> void:
 	add_child(_pulsante_priorita)
 	_aggiorna_pulsante_priorita()
 
+	# Fase 7: abbandonare la partita e tornare al menu, sotto i Suoni (si vede solo quando giochi tu).
+	# Non più a destra dei Suoni: a 4 giocatori lì c'è il ritratto dell'avversario di fronte.
+	_pulsante_abbandona = Button.new()
+	_pulsante_abbandona.text = "Abbandona"
+	_pulsante_abbandona.position = Vector2(214, 46)
+	_pulsante_abbandona.size = Vector2(150, 26)
+	_pulsante_abbandona.focus_mode = Control.FOCUS_NONE
+	_pulsante_abbandona.add_theme_font_size_override("font_size", 12)
+	_pulsante_abbandona.tooltip_text = "Ti arrendi e torni al menu"
+	_pulsante_abbandona.visible = false
+	_pulsante_abbandona.pressed.connect(_chiedi_abbandono)
+	add_child(_pulsante_abbandona)
+
 	_stato_rete = _testo("", 11, TESTO_SPENTO)
 	_stato_rete.position = Vector2(16, 876)
 	add_child(_stato_rete)
@@ -334,7 +369,14 @@ func _process(delta: float) -> void:
 	if _prova:
 		_tempo_prova += delta
 		if _tempo_prova > 900.0:
-			print("PROVA CLIENT FALLITA: la partita non è finita entro 15 minuti")
+			# Dove si è fermata: turno, messaggi e azioni del pilota, e cosa chiedeva Forge in quel momento
+			var dove := "turno %d, messaggi %d, finita %s" % [_numero(stato.partita().get("Turn")),
+				stato.messaggi_ricevuti, str(stato.e_finita())]
+			if stato.io() >= 0:
+				dove += ", azioni del pilota %s, azioni non valide %d" % [str(_pilota.conteggi), stato.azioni_non_valide]
+			dove += ", prompt %s, pulsanti %s, richiesta %s" % [str(stato.prompt).left(200),
+				str(stato.pulsanti).left(200), str(stato.richiesta).left(300)]
+			print("PROVA CLIENT FALLITA: la partita non è finita entro 15 minuti (" + dove + ")")
 			get_tree().quit(2)
 	if _prova and stato.io() >= 0 and not stato.e_finita():
 		_guida_pilota(delta)
@@ -363,7 +405,14 @@ func _su_messaggio(m: Dictionary) -> void:
 		if (_parola(d.get("testo")) + " " + _parola(d.get("titolo"))).contains("giocare bene queste carte"):
 			_errori_menu.append("arrivato l'elenco delle carte che l'IA non sa giocare: «%s»" % _parola(d.get("titolo")))
 	if String(m.get("tipo", "")) == "mazzi":
-		_apri_nuova_partita(m.get("dati", {}))
+		# A fine partita il ponte rimanda subito l'elenco: si resta sul tavolo finché non torni al menu
+		if stato.e_finita():
+			return
+		_dati_mazzi = m.get("dati", {})
+		_apri_menu()
+		return
+	if String(m.get("tipo", "")) in RISPOSTE_MAZZI:
+		_ricevi_mazzi(m)
 		return
 	if String(m.get("tipo", "")) == "precarica":
 		_precarica_ricevute = (m.get("dati", {}).get("illustrazioni", []) as Array).size()
@@ -377,6 +426,16 @@ func _su_messaggio(m: Dictionary) -> void:
 			_nuova_partita = null
 		elif String(m.get("tipo", "")) == "messaggio":
 			_nuova_partita.avvisa(_parola(m.get("dati", {}).get("testo")))
+	if _menu != null:
+		if stato.giocatori().size() >= 2:
+			_menu.queue_free()
+			_menu = null
+		elif String(m.get("tipo", "")) == "messaggio":
+			_menu.avvisa(_parola(m.get("dati", {}).get("testo")))
+	if (_mazzi_utente != null or _editor != null) and String(m.get("tipo", "")) == "messaggio" and stato.giocatori().size() < 2:
+		_ricevi_mazzi(m)
+	if _pulsante_abbandona != null:
+		_pulsante_abbandona.visible = not stato.miei.is_empty() and stato.giocatori().size() >= 2 and not stato.e_finita()
 	# Appena la partita c'è e il client gioca, il ponte riceve la scelta sulla priorità
 	if not _priorita_inviata and not stato.miei.is_empty() and stato.giocatori().size() >= 2:
 		_invia_priorita()
@@ -396,7 +455,14 @@ func _su_messaggio(m: Dictionary) -> void:
 			if _prova and String(stato.prompt.get("testo", "")).begins_with("Priorità:"):
 				_fermate["utili" if not stato.selezione.get("agibili", []).is_empty() else "inutili"] += 1
 	if String(m.get("tipo", "")) == "fine":
-		_connessione.chiudi()
+		if _prova:
+			_connessione.chiudi()
+		else:
+			# Fase 7: il ponte resta acceso per un'altra partita. Si salva l'esito per il menu.
+			_salva_esito()
+			if _torna_al_menu:
+				get_tree().reload_current_scene()
+				return
 		_ridisegna()
 		if _cartella_foto != "":
 			await _scatta("tavolo-fine-partita.png")
@@ -459,12 +525,16 @@ func _ridisegna() -> void:
 		_pannello_azioni()
 		_riserva_mana(io)
 	_avviso()
+	_disegna_fila()
 	if not stato.richiesta.is_empty() and not stato.e_finita():
 		_finestra_richiesta()
 
 	if _prova:
 		_controlla_scritte()
 		_controlla_segni_scelta()
+		if not _fila_provata and not stato.miei.is_empty() and stato.zona(io, "Graveyard").size() >= 2 and stato.richiesta.is_empty():
+			_fila_provata = true
+			_prova_fila(io)
 	if stato.e_finita():
 		_annuncia_fine()
 	elif _cartella_foto != "" and not _foto_meta_fatta and _numero(stato.partita().get("Turn")) >= 6 \
@@ -785,13 +855,13 @@ func _pannello_mio(io: int) -> void:
 		_fisso(_riquadro(danni + "\n(si perde a 21 dallo stesso comandante)", Vector2(24, 426), Vector2(290, 52), 12, ROSSO))
 	_ritratto(io, Vector2(330, 400), true, true)
 	_zona_comando(io, Vector2(24, 506))
-	var grimorio := Vector2(150, 520)
-	var cimitero := Vector2(240, 520)
-	var esilio := Vector2(150, 570)
-	_scrivi("Grimorio\n%d" % stato.zona(io, "Library").size(), grimorio, 12, TESTO)
-	_scrivi("Cimitero\n%d" % stato.zona(io, "Graveyard").size(), cimitero, 12, TESTO)
-	if not stato.zona(io, "Exile").is_empty():
-		_scrivi("Esilio\n%d" % stato.zona(io, "Exile").size(), esilio, 12, TESTO)
+	var grimorio := Vector2(150, 518)
+	var cimitero := Vector2(214, 518)
+	var esilio := Vector2(278, 518)
+	var piccole := Vector2(50, 70)
+	_mucchio(io, "Library", grimorio, piccole)
+	_mucchio(io, "Graveyard", cimitero, piccole)
+	_mucchio(io, "Exile", esilio, piccole)
 	_posti_mucchi[io] = {"Library": grimorio, "Graveyard": cimitero, "Exile": esilio, "Command": Vector2(38, 512),
 		"Hand": Vector2(600, 760)}
 
@@ -913,12 +983,173 @@ func _segno_danno_in_arrivo(id: int, dove: Vector2) -> void:
 		_livello.add_child(segno)
 
 
-func _mucchi(id: int, dove: Vector2) -> void:
-	_scrivi("Grimorio\n%d" % stato.zona(id, "Library").size(), dove, 12, TESTO)
-	_scrivi("Cimitero\n%d" % stato.zona(id, "Graveyard").size(), dove + Vector2(100, 0), 12, TESTO)
-	var esilio := stato.zona(id, "Exile").size()
-	if esilio > 0:
-		_scrivi("Esilio\n%d" % esilio, _posto_mucchio(id, "Exile"), 12, TESTO)
+func _mucchi(id: int, _dove: Vector2) -> void:
+	for zona in ["Library", "Graveyard", "Exile"]:
+		_mucchio(id, zona, _posto_mucchio(id, zona), MISURA_MUCCHIO)
+
+
+# ---------------------------------------------------------------- pile di grimorio, cimitero ed esilio (Fase 7, Issue #26)
+
+const MISURA_MUCCHIO := Vector2(56, 78)
+const NOMI_MUCCHI := {"Library": "Grimorio", "Graveyard": "Cimitero", "Exile": "Esilio"}
+
+
+## Una pila come nel mockup «Pile e mana»: il grimorio sono dorsi uno sull'altro; cimitero ed esilio mostrano
+## in cima l'ultima carta arrivata, scoperta. Il numero dorato (grigio per l'esilio) conta le carte.
+## Un clic su cimitero o esilio apre la fila delle carte, dalla più recente.
+func _mucchio(id: int, zona: String, dove: Vector2, misura: Vector2) -> void:
+	var carte := stato.zona(id, zona)
+	var n := carte.size()
+	if zona == "Exile" and n == 0:
+		return
+	if n == 0:
+		var vuoto := Panel.new()
+		var sv := StyleBoxFlat.new()
+		sv.bg_color = Color(0, 0, 0, 0.12)
+		sv.border_color = Color("#3a4a44")
+		sv.set_border_width_all(1)
+		sv.set_corner_radius_all(6)
+		vuoto.add_theme_stylebox_override("panel", sv)
+		vuoto.position = dove
+		vuoto.size = misura
+		vuoto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_livello.add_child(vuoto)
+	elif zona == "Library":
+		for k in range(mini(n, 3) - 1, -1, -1):
+			var d := CartaVista.dorso(misura)
+			d.position = dove + Vector2(2.5 * k, 2.5 * k)
+			_livello.add_child(d)
+	else:
+		# Sotto, una o due carte storte; in cima l'ultima arrivata
+		var angoli := [-8.0, -3.0]
+		var sotto := mini(n - 1, 2)
+		for k in sotto:
+			var c: int = carte[n - 1 - sotto + k]
+			var v := _vista_mucchio(c, misura)
+			v.position = dove + Vector2(-6 + 3 * k, 2)
+			v.pivot_offset = misura / 2.0
+			v.rotation_degrees = angoli[k + 2 - sotto]
+			_livello.add_child(v)
+		var cima := _vista_mucchio(carte[n - 1], misura)
+		cima.position = dove
+		if zona == "Exile":
+			cima.modulate = Color(1, 1, 1, 0.75)
+		var c_cima: int = carte[n - 1]
+		cima.mouse_filter = Control.MOUSE_FILTER_STOP
+		cima.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		cima.tooltip_text = "%s: %d. Clic per vederle tutte" % [NOMI_MUCCHI[zona], n]
+		cima.mouse_entered.connect(_mostra_dettaglio.bind(c_cima))
+		cima.mouse_exited.connect(_nascondi_dettaglio)
+		cima.gui_input.connect(_su_clic.bind(_apri_fila.bind(id, zona)))
+		_livello.add_child(cima)
+	# Il numero, grande, in alto a destra
+	var conto := Panel.new()
+	var sc := StyleBoxFlat.new()
+	sc.bg_color = ACCENTO if zona != "Exile" else GRIGIO_CHIARO
+	sc.set_corner_radius_all(11)
+	conto.add_theme_stylebox_override("panel", sc)
+	var testo := str(n)
+	conto.size = Vector2(maxf(24.0, 12.0 + testo.length() * 8.0), 22)
+	conto.position = dove + Vector2(misura.x - conto.size.x / 2.0 - 4, -9)
+	conto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var t := _testo(testo, 13, Color("#1b1b1f"))
+	t.size = conto.size
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	conto.add_child(t)
+	_livello.add_child(conto)
+	var nome := _scrivi(NOMI_MUCCHI[zona], dove + Vector2(0, misura.y + 2), 11, GRIGIO_CHIARO)
+	nome.size = Vector2(misura.x + 12, 14)
+
+
+## Prova (Fase 7): con almeno due carte nel tuo cimitero la fila si apre, mostra le carte e si richiude.
+func _prova_fila(io: int) -> void:
+	_apri_fila(io, "Graveyard")
+	await get_tree().create_timer(0.25).timeout
+	var viste := 0
+	for f in _livello.get_children():
+		if f is Panel and f.get_child_count() > 1 and f.get_child(0) is Label \
+				and String((f.get_child(0) as Label).text).begins_with("Cimitero tuo"):
+			viste = f.get_child_count() - 1
+	if viste < 2:
+		_errori_menu.append("fila del cimitero: %d carte disegnate su %d" % [viste, stato.zona(io, "Graveyard").size()])
+	if _cartella_foto != "":
+		await _scatta("cimitero-fila.png")
+	_fila_aperta = {}
+	_da_ridisegnare = true
+	print("[client] fila del cimitero: %d carte" % viste)
+
+
+func _vista_mucchio(c: int, misura: Vector2) -> Control:
+	var s := stato.stato_carta(c)
+	var v: Control = CartaVista.dorso(misura) if s.is_empty() else CartaVista.fronte(s, false, misura)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return v
+
+
+func _apri_fila(id: int, zona: String) -> void:
+	if _fila_aperta.get("id", -1) == id and String(_fila_aperta.get("zona", "")) == zona:
+		_fila_aperta = {}
+	else:
+		_fila_aperta = {"id": id, "zona": zona}
+	_da_ridisegnare = true
+
+
+## La fila aperta: le carte dalla più recente, in un riquadro vicino alla pila. Clic fuori (o Esc) la chiude.
+func _disegna_fila() -> void:
+	if _fila_aperta.is_empty():
+		return
+	var id := int(_fila_aperta["id"])
+	var zona := String(_fila_aperta["zona"])
+	var carte := stato.zona(id, zona)
+	if carte.is_empty() or not stato.giocatori().has(id):
+		_fila_aperta = {}
+		return
+	carte.reverse()
+	var misura := CartaVista.PICCOLA
+	var massime := 16
+	var quante := mini(carte.size(), massime)
+	var di := "tuo" if id == _basso and not stato.miei.is_empty() else "di " + _parola(stato.giocatore(id).get("Name"), "?")
+	var intestazione := "%s %s · %d carte, dalla più recente" % [NOMI_MUCCHI[zona], di, carte.size()]
+	var larga := maxf(24.0 + quante * (misura.x + 6.0) + (90.0 if carte.size() > massime else 0.0),
+		Ui.larghezza(intestazione, 12) + 28.0)
+	var alta := misura.y + 48.0
+	var pila := _posto_mucchio(id, zona)
+	var x := clampf(pila.x - 12.0, 8.0, LARGHEZZA - larga - 8.0)
+	var y := pila.y - alta - 12.0 if pila.y > 450.0 else pila.y + MISURA_MUCCHIO.y + 22.0
+	var chiudi := Control.new()
+	chiudi.size = Vector2(LARGHEZZA, 900)
+	chiudi.mouse_filter = Control.MOUSE_FILTER_STOP
+	chiudi.gui_input.connect(_su_clic.bind(func() -> void:
+		_fila_aperta = {}
+		_da_ridisegnare = true))
+	_livello.add_child(chiudi)
+	var fondo := Panel.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color("#1d2a22")
+	st.border_color = ACCENTO
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(10)
+	fondo.add_theme_stylebox_override("panel", st)
+	fondo.position = Vector2(x, y)
+	fondo.size = Vector2(larga, alta)
+	fondo.mouse_filter = Control.MOUSE_FILTER_STOP
+	_livello.add_child(fondo)
+	var titolo := _testo(intestazione, 12, GRIGIO_CHIARO)
+	titolo.position = Vector2(12, 8)
+	fondo.add_child(titolo)
+	for k in quante:
+		var c: int = carte[k]
+		var v := _vista_mucchio(c, misura)
+		v.position = Vector2(12 + k * (misura.x + 6.0), 34)
+		v.mouse_filter = Control.MOUSE_FILTER_STOP
+		v.mouse_entered.connect(_mostra_dettaglio.bind(c))
+		v.mouse_exited.connect(_nascondi_dettaglio)
+		fondo.add_child(v)
+	if carte.size() > massime:
+		var altre := _testo("… altre %d" % (carte.size() - massime), 12, GRIGIO_CHIARO)
+		altre.position = Vector2(20 + quante * (misura.x + 6.0), 34 + misura.y / 2.0 - 8)
+		fondo.add_child(altre)
 
 
 ## Zona di comando (Commander): riquadro dorato con il comandante e la tassa sotto.
@@ -1471,6 +1702,16 @@ func _annuncia_fine() -> void:
 	var t := _scrivi(testo, Vector2(0, 400), 48, ACCENTO)
 	t.size = Vector2(LARGHEZZA, 60)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if not _prova and not stato.miei.is_empty():
+		# Fase 7: il ponte aspetta un'altra partita; ricaricando la scena il client torna al menu da capo
+		var torna := Button.new()
+		torna.text = "Torna al menu"
+		torna.focus_mode = Control.FOCUS_NONE
+		torna.add_theme_font_size_override("font_size", 18)
+		torna.position = Vector2(620, 496)
+		torna.size = Vector2(200, 48)
+		torna.pressed.connect(func() -> void: get_tree().reload_current_scene())
+		_livello.add_child(torna)
 
 
 # ---------------------------------------------------------------- leggibilità: frecce e movimenti (Issue #13)
@@ -2381,13 +2622,13 @@ func _posto_mucchio(chi: int, zona: String) -> Vector2:
 		return _posti_mucchi[chi][zona]
 	var basso := chi == _basso
 	match zona:
+		# Pile di 56×78 (Fase 7): le tue in fila prima della zona di comando, quelle dell'avversario in alto a destra
 		"Library":
-			return Vector2(60, 630) if basso else Vector2(1100, 60)
+			return Vector2(48, 630) if basso else Vector2(1100, 50)
 		"Graveyard":
-			return Vector2(160, 630) if basso else Vector2(1200, 60)
+			return Vector2(122, 630) if basso else Vector2(1180, 50)
 		"Exile":
-			# Il tuo esilio sta sotto il grimorio: accanto c'è la zona di comando
-			return Vector2(60, 680) if basso else Vector2(1300, 60)
+			return Vector2(196, 630) if basso else Vector2(1260, 50)
 		"Command":
 			return Vector2(274, 606) if basso else Vector2(944, 30)
 		"Hand":
@@ -2899,9 +3140,13 @@ func _riserva_mana(id: int) -> void:
 	var riserva := stato.riserva_mana(id)
 	var x := 1040.0 if _a_piu else 1270.0
 	for colore in riserva:
-		var b := _pulsante("%s ×%d" % [colore, riserva[colore]], Vector2(x, 700 if _a_piu else 650), Vector2(60, 26), 12,
+		var b := _pulsante("     ×%d" % riserva[colore], Vector2(x, 700 if _a_piu else 650), Vector2(60, 26), 12,
 				stato.tocca_a_me(), false, _comando.bind({"azione": "mana", "colore": colore}))
-		b.tooltip_text = "Usa questo mana dalla riserva"
+		b.tooltip_text = "Usa questo mana %s dalla riserva" % Mana.NOMI.get(colore, colore)
+		# Il simbolo nostro al posto della lettera (Fase 7, Issue #26)
+		var icona := Mana.icone("{%s}" % colore, 18.0)
+		icona.position = Vector2(8, 4)
+		b.add_child(icona)
 		x += 66.0
 
 
@@ -4564,9 +4809,172 @@ func _concludi_prova() -> void:
 		get_tree().quit(1)
 
 
+# ---------------------------------------------------------------- menu iniziale (Fase 7)
+
+func _apri_menu() -> void:
+	_chiudi_schermate_mazzi()
+	if _nuova_partita != null:
+		_nuova_partita.queue_free()
+		_nuova_partita = null
+	if _menu != null:
+		_menu.queue_free()
+	_menu = Menu.new()
+	_menu.illustrazioni = illustrazioni
+	_menu.ricorda = not _prova
+	_menu.valori_impostazioni = _valori_impostazioni()
+	_menu.gioca.connect(func() -> void: _apri_nuova_partita(_dati_mazzi))
+	_menu.gioca_di_nuovo.connect(func(d: Dictionary) -> void:
+		if not _connessione.invia("nuovaPartita", d):
+			_menu.avvisa("Ponte non collegato: riavvia con GIOCA.bat")
+		else:
+			_menu.avvisa("Preparo la partita…"))
+	_menu.mazzi.connect(_apri_mazzi_utente)
+	_menu.impostazione.connect(func(quale: String) -> void:
+		match quale:
+			"animazioni":
+				Movimenti.prossima()
+				_aggiorna_pulsante_animazioni()
+			"suoni":
+				Suoni.prossima()
+				_pulsante_suoni.text = "Suoni: " + Suoni.NOMI[Suoni.scelta]
+			"priorita":
+				priorita_automatica = not priorita_automatica
+				_salva_priorita()
+				_aggiorna_pulsante_priorita()
+		_menu.valori_impostazioni = _valori_impostazioni())
+	add_child(_menu)
+	if _prova:
+		# Il pilota passa dal menu come una persona: «Gioca» apre «Nuova partita»
+		_menu_provato = _menu.has_node("voce_gioca") and not _menu.ha_ultima()
+		if not _menu_provato:
+			_errori_menu.append("menu iniziale: manca «Gioca» o c'è un'ultima partita nella prova")
+		await get_tree().create_timer(0.2).timeout
+		if _cartella_foto != "" and not _foto_menu_fatte:
+			_foto_menu_fatte = true
+			await _scatta("menu-iniziale.png")
+			_menu.apri_impostazioni(true)
+			await _scatta("menu-impostazioni.png")
+			_menu.apri_impostazioni(false)
+		if _prova_editor and not _editor_provato:
+			_editor_provato = true
+			await _prova_editor_mazzi()
+			_apri_menu()
+			return
+		_menu.gioca.emit()
+
+
+func _valori_impostazioni() -> Dictionary:
+	return {
+		"animazioni": String(Movimenti.NOMI[Movimenti.scelta]),
+		"suoni": String(Suoni.NOMI[Suoni.scelta]),
+		"priorita": "Automatica" if priorita_automatica else "Completa",
+	}
+
+
+func _chiedi_abbandono() -> void:
+	var d := ConfirmationDialog.new()
+	d.title = "Abbandona"
+	d.dialog_text = "Ti arrendi e torni al menu?"
+	d.ok_button_text = "Abbandona"
+	d.cancel_button_text = "Continua a giocare"
+	d.confirmed.connect(func() -> void:
+		_torna_al_menu = true
+		_comando({"azione": "abbandona"}))
+	add_child(d)
+	d.popup_centered()
+
+
+## Per il menu: com'è andata, dal punto di vista del giocatore.
+func _salva_esito() -> void:
+	if stato.miei.is_empty():
+		return
+	var vincitore := String(stato.fine.get("vincitore", ""))
+	var mio := String(stato.giocatore(stato.io()).get("Name", ""))
+	Menu.salva_esito(vincitore != "" and vincitore == mio, _numero(stato.partita().get("Turn")))
+
+
+## Dopo «Inizia la partita»: la scelta, con titolo, comandante, colori e illustrazione per il menu.
+func _ricorda_scelta(d: Dictionary) -> void:
+	if _prova:
+		return
+	var nome := String(d.get("tu", ""))
+	var voce := {}
+	var elenco: Array = _dati_mazzi.get("utente", []) if String(d.get("origineTu", "")) == "utente" else _dati_mazzi.get("commander", [])
+	for v in elenco:
+		if String(v.get("nome", "")) == nome:
+			voce = v
+	if String(d.get("formato", "")) == "semplici":
+		Menu.salva_scelta(d, String(_dati_mazzi.get("semplici", {}).get("tu", "Mazzi semplici")), "", "R", "")
+	else:
+		var titolo := String(voce.get("titolo", nome))
+		Menu.salva_scelta(d, titolo, ", ".join(PackedStringArray(voce.get("comandanti", []))), String(voce.get("colori", "")),
+			String(voce.get("comandante", {}).get("Scryfall", "")))
+
+
+# ---------------------------------------------------------------- «I miei mazzi» ed editor (Fase 7, Issue #22)
+
+const RISPOSTE_MAZZI := ["mazziUtente", "mazzo", "carte", "verifica", "mazzoSalvato", "mazzoEliminato"]
+
+
+func _chiudi_schermate_mazzi() -> void:
+	if _mazzi_utente != null:
+		_mazzi_utente.queue_free()
+		_mazzi_utente = null
+	if _editor != null:
+		_editor.queue_free()
+		_editor = null
+
+
+## Le risposte del ponte all'editor vanno alla schermata aperta; l'elenco aggiorna anche «Nuova partita».
+func _ricevi_mazzi(m: Dictionary) -> void:
+	if String(m.get("tipo", "")) == "mazziUtente":
+		_dati_mazzi["utente"] = m.get("dati", {}).get("mazzi", [])
+	if _editor != null:
+		_editor.ricevi(m)
+	elif _mazzi_utente != null:
+		_mazzi_utente.ricevi(m)
+
+
+func _invia_mazzi(tipo: String, dati: Dictionary) -> void:
+	if not _connessione.invia(tipo, dati):
+		var avviso := {"tipo": "messaggio", "dati": {"testo": "Ponte non collegato: riavvia con GIOCA.bat", "errore": true}}
+		_ricevi_mazzi(avviso)
+
+
+func _apri_mazzi_utente(scelto := "") -> void:
+	_chiudi_schermate_mazzi()
+	if _menu != null:
+		_menu.queue_free()
+		_menu = null
+	_mazzi_utente = MazziUtente.new()
+	_mazzi_utente.illustrazioni = illustrazioni
+	_mazzi_utente.precostruiti = _dati_mazzi.get("commander", [])
+	_mazzi_utente.richiesta.connect(_invia_mazzi)
+	_mazzi_utente.indietro.connect(_apri_menu)
+	_mazzi_utente.modifica.connect(_apri_editor)
+	_mazzi_utente.gioca.connect(func(nome: String) -> void:
+		_apri_nuova_partita(_dati_mazzi)
+		_nuova_partita.scegli_formato("commander")
+		_nuova_partita.scegli_per("tu")
+		_nuova_partita.scegli_mazzo(NuovaPartita.UTENTE + nome))
+	_mazzi_utente.preferito = scelto
+	add_child(_mazzi_utente)
+
+
+func _apri_editor(nome: String, origine: String) -> void:
+	_chiudi_schermate_mazzi()
+	_editor = EditorMazzo.new()
+	_editor.illustrazioni = illustrazioni
+	_editor.richiesta.connect(_invia_mazzi)
+	_editor.indietro.connect(func(salvato: String) -> void: _apri_mazzi_utente(salvato))
+	add_child(_editor)
+	_editor.apri(nome, origine)
+
+
 # ---------------------------------------------------------------- schermata «Nuova partita»
 
 func _apri_nuova_partita(dati: Dictionary) -> void:
+	_chiudi_schermate_mazzi()
 	if _nuova_partita != null:
 		_nuova_partita.queue_free()
 	_menu_visto = true
@@ -4575,11 +4983,88 @@ func _apri_nuova_partita(dati: Dictionary) -> void:
 	_nuova_partita.ricorda = not _prova
 	_nuova_partita.scelta.connect(func(d: Dictionary) -> void:
 		if not _connessione.invia("nuovaPartita", d):
-			_nuova_partita.avvisa("Ponte non collegato: riavvia con GIOCA.bat"))
+			_nuova_partita.avvisa("Ponte non collegato: riavvia con GIOCA.bat")
+		else:
+			_ricorda_scelta(d))
+	_nuova_partita.indietro.connect(_apri_menu)
 	add_child(_nuova_partita)
 	_nuova_partita.carica(dati)
 	if _prova:
 		_prova_nuova_partita()
+
+
+## Aspetta che «condizione» sia vera, al massimo «secondi». Per le prove.
+func _aspetta(condizione: Callable, secondi: float) -> bool:
+	var fino := Time.get_ticks_msec() + int(secondi * 1000)
+	while Time.get_ticks_msec() < fino:
+		if condizione.call():
+			return true
+		await get_tree().create_timer(0.1).timeout
+	return bool(condizione.call())
+
+
+## Prova dell'editor (Fase 7, --prova-editor): «I miei mazzi» → copia del primo mazzo di --prova-mazzi →
+## ricerca, togli e annulla, scelta del comandante → salva con un nome → torna all'elenco. Poi si gioca con quel mazzo.
+func _prova_editor_mazzi() -> void:
+	var nome := "Prova FRG"
+	var precostruito := _prova_mazzi.split(";")[0]
+	_apri_mazzi_utente()
+	var mu := _mazzi_utente
+	if not await _aspetta(func() -> bool: return is_instance_valid(mu) and mu.caricati(), 20):
+		_errori_menu.append("I miei mazzi: l'elenco non è arrivato")
+		return
+	if nome in mu.nomi():
+		# Rimasto da una prova precedente sullo stesso PC: si elimina (e così si prova anche Elimina)
+		mu.scegli(nome)
+		mu.elimina(true)
+		if not await _aspetta(func() -> bool: return not nome in mu.nomi(), 20):
+			_errori_menu.append("I miei mazzi: «%s» non si elimina" % nome)
+			return
+	mu.modifica.emit(precostruito, "precostruito")
+	var ed := _editor
+	if ed == null or not await _aspetta(func() -> bool: return is_instance_valid(ed) and ed.aperto(), 20):
+		_errori_menu.append("editor: «%s» non si apre" % precostruito)
+		return
+	if ed.totale() != 100 or ed.comandanti().size() != 1 or ed.problema() != "" or not ed.modificato():
+		_errori_menu.append("editor: copia di «%s» con %d carte, comandanti %s, problema «%s», modificato %s" % [
+			precostruito, ed.totale(), str(ed.comandanti()), ed.problema(), str(ed.modificato())])
+	ed.cerca("Sol Ring")
+	if not await _aspetta(func() -> bool: return not ed.risultati().is_empty() and ed.risultati()[0] == "Sol Ring", 20):
+		_errori_menu.append("editor: la ricerca «Sol Ring» dà %s" % str(ed.risultati().slice(0, 5)))
+	var prima := String(ed.nomi_carte()[0]) if not ed.nomi_carte().is_empty() else ""
+	ed.togli(prima)
+	if ed.totale() != 99 or not await _aspetta(func() -> bool: return ed.verificato() and ed.problema().begins_with("Servono almeno"), 20):
+		_errori_menu.append("editor: tolta «%s», %d carte e problema «%s»" % [prima, ed.totale(), ed.problema()])
+	ed.annulla_modifiche()
+	if ed.totale() != 100 or ed.problema() != "":
+		_errori_menu.append("editor: «Annulla modifiche» lascia %d carte e «%s»" % [ed.totale(), ed.problema()])
+	ed.cambia_comandante()
+	if not await _aspetta(func() -> bool: return ed.sceglie_comandante() and ed.totale_risultati() > 0 and ed.risultati().size() > 0, 20):
+		_errori_menu.append("editor: la scelta del comandante non mostra carte")
+	ed.cambia_comandante()
+	ed.scegli_tipo("Artifact")
+	await _aspetta(func() -> bool: return ed.totale_risultati() > 0, 20)
+	if _cartella_foto != "":
+		await _aspetta(func() -> bool: return not illustrazioni.occupata(), 10)
+		await _scatta("editor-mazzo.png")
+	ed.rinomina(nome)
+	ed.salva()
+	if not await _aspetta(func() -> bool: return is_instance_valid(ed) and not ed.modificato(), 20):
+		_errori_menu.append("editor: «%s» non si salva" % nome)
+		return
+	ed.esci()
+	mu = _mazzi_utente
+	if mu == null or not await _aspetta(func() -> bool: return is_instance_valid(mu) and nome in mu.nomi() \
+			and mu.scelto() == nome and not mu.dettaglio().is_empty(), 20):
+		_errori_menu.append("I miei mazzi: dopo il salvataggio manca «%s»" % nome)
+		return
+	if int(mu.dettaglio().get("totale", 0)) != 100 or mu.dettaglio().has("problema"):
+		_errori_menu.append("I miei mazzi: «%s» salvato con %s carte" % [nome, str(mu.dettaglio().get("totale"))])
+	if _cartella_foto != "":
+		await _aspetta(func() -> bool: return not illustrazioni.occupata(), 10)
+		await _scatta("mazzi-utente.png")
+	_mazzo_prova = nome
+	print("[client] prova editor: «%s» copiato, cambiato, salvato" % nome)
 
 
 ## Pilota della prova nella schermata: ricerca, filtro dei colori, poi la scelta di --prova-mazzi.
@@ -4594,7 +5079,10 @@ func _prova_nuova_partita() -> void:
 	if not arm in np.nomi_visibili():
 		_errori_menu.append("ricerca «arm for»: manca %s (%s)" % [arm, str(np.nomi_visibili())])
 	np.cerca("wyleth")
-	if np.nomi_visibili() != [arm]:
+	# I mazzi dell'utente (per esempio «Prova FRG» salvato da una prova precedente sullo stesso PC) non contano:
+	# fra i precostruiti con Wyleth c'è solo Arm for Battle
+	var precostruiti_wyleth := np.nomi_visibili().filter(func(n: String) -> bool: return not n.begins_with(NuovaPartita.UTENTE))
+	if precostruiti_wyleth != [arm] or (_mazzo_prova != "" and not NuovaPartita.UTENTE + _mazzo_prova in np.nomi_visibili()):
 		_errori_menu.append("ricerca per comandante «wyleth»: %s" % str(np.nomi_visibili()))
 	np.cerca("")
 	np.scambia_colore("R")
@@ -4611,6 +5099,9 @@ func _prova_nuova_partita() -> void:
 	else:
 		# «tu;IA 1;IA 2;IA 3»: un nome vuoto lascia quel posto a caso. Gli avversari sono --prova-giocatori meno uno.
 		var nomi := _prova_mazzi.split(";")
+		if _mazzo_prova != "":
+			# Con --prova-editor giochi con il mazzo appena salvato (la copia del primo precostruito)
+			nomi[0] = NuovaPartita.UTENTE + _mazzo_prova
 		if _giocatori_attesi > 2:
 			np.scegli_avversari(_giocatori_attesi - 1)
 			if np.avversari() != _giocatori_attesi - 1:

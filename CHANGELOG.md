@@ -2,6 +2,56 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.6.0-alpha.5 — 09/12/2026
+
+**Fase 7: pile di carte e simboli di mana a icone** (Issue #26; mockup «Pile e mana» approvato dal responsabile il 09/12/2026, con le icone nostre).
+
+- Grimorio, cimitero ed esilio non sono più due numeri: il grimorio è un mazzetto di dorsi, cimitero ed esilio mostrano in cima l'ultima carta arrivata, scoperta (l'esilio un po' trasparente). Il numero grande sta in alto a destra della pila: dorato, grigio per l'esilio. Nel tavolo 1 contro 1 per tutti e due i giocatori, nel tavolo a 4 per il tuo lato (gli avversari restano con i numeri, il riquadro è piccolo).
+- Clic su cimitero o esilio: si apre la fila delle carte, dalla più recente (fino a 16, poi «… altre N»); il mouse su una carta la ingrandisce; un clic fuori la chiude.
+- I costi sono icone nostre: sole (bianco), goccia (blu), luna (nero), fiamma (rosso), foglia (verde), rombo (incolore); numeri e X in un tondo grigio; ibridi a metà e metà; phyrexiani con un trattino. Sulle carte, nella carta ingrandita, nella riserva di mana e nell'editor dei mazzi. Nessun simbolo delle carte vere (PIANO §8).
+- CI: con due carte nel tuo cimitero il client apre la fila e controlla che le carte ci siano (foto `cimitero-fila.png`).
+
+## 0.6.0-alpha.4 — 09/12/2026
+
+**Fase 7: «I miei mazzi» e l'editor dei mazzi** (Issue #22; mockup «I miei mazzi» ed «Editor» approvati dal responsabile il 09/12/2026).
+
+- Dal menu, **I miei mazzi** (tasto M): i tuoi mazzi Commander a tessere, con comandante, colori e «pronto» o il problema in breve. A destra il mazzo scelto con la curva di mana e i tipi; **Gioca con questo mazzo** apre «Nuova partita» con il mazzo già scelto; poi Modifica (anche doppio clic), Duplica, Elimina (con conferma). In alto la ricerca, **Copia un precostruito** (uno dei 184 di Forge, come copia tua) e **Nuovo mazzo**.
+- **Editor**: a sinistra il catalogo con la ricerca di Forge, i filtri per tipo e costo e le pagine da 60; clic aggiunge una copia, Maiusc+clic 10 terre base, tasto destro toglie, tenendo premuto la carta si ingrandisce; il numero dorato dice quante copie hai già. A destra il mazzo diviso per tipo, con − e +, il comandante in evidenza («Cambia»: il catalogo mostra solo chi può essere comandante), il conteggio su 100 e la curva. In alto il nome, «Annulla modifiche» e **Salva** (anche Ctrl+S); la fascia sotto dice se Forge accetta il mazzo, altrimenti il problema in italiano, e le carte fuori dai colori diventano rosse. Un mazzo non pronto si salva lo stesso, come in Forge; uscire con modifiche non salvate chiede conferma.
+- Tutto passa dal ponte: ricerca, legalità e salvataggio sono di Forge, i mazzi sono nella stessa cartella dell'editor di Forge.
+- Il ponte manda anche il set dei comandanti, così un mazzo salvato di nuovo tiene la stessa stampa.
+- CI: nella partita Commander il pilota prima passa da «I miei mazzi»: copia Arm for Battle, prova ricerca, togli e annulla, scelta del comandante, la salva come «Prova FRG» e gioca la partita con quella copia. Due foto nuove: editor e «I miei mazzi».
+
+## 0.6.0-alpha.3 — 09/12/2026
+
+**Fase 7: il menu iniziale** (Issue #21, parte 2; mockup «Menu iniziale» approvato dal responsabile il 09/12/2026).
+
+- `GIOCA.bat` apre il menu: Gioca, I miei mazzi, Impostazioni (animazioni, suoni, priorità), Esci, con i tasti Invio, M, I, Esc.
+- A destra l'ultima partita, con l'illustrazione del comandante e il risultato: **Gioca di nuovo** riparte con la stessa scelta in un clic.
+- Durante la partita **Abbandona** (con conferma) ti arrende e torna al menu; a fine partita **Torna al menu**. Non serve più richiudere e rilanciare `GIOCA.bat` fra una partita e l'altra.
+- «Nuova partita»: «‹ Menu» per tornare indietro e, in cima all'elenco, i tuoi mazzi Commander fatti con l'editor di Forge («Tuo mazzo»). Le IA giocano sempre i precostruiti.
+- «I miei mazzi» per ora dice che arriva con il prossimo aggiornamento (arriva con la 0.6.0-alpha.4).
+- CI: il pilota passa dal menu prima di «Nuova partita»; due foto nuove, menu e impostazioni.
+
+## 0.6.0-alpha.2 — 09/12/2026
+
+**Fase 7: più partite con un solo avvio** (Issue #21, parte 2; parte invisibile, serve al menu del mockup).
+
+- Con la schermata «Nuova partita» il ponte non si chiude più a fine partita: rimanda l'elenco dei mazzi e aspetta la prossima scelta, con un seme nuovo, finché il client resta collegato. Se il client si chiude e si riapre entro 20 secondi, il ponte gli rimanda l'elenco. Così «Esci» dal tavolo potrà tornare al menu senza rilanciare `GIOCA.bat`.
+- Il comando `abbandona` sblocca prima le richieste in attesa (come la scelta della mano iniziale): prima la resa poteva restare ferma dietro una richiesta senza risposta.
+- Il client di oggi si scollega a fine partita, quindi sul PC non cambia niente finché non arriva il menu.
+- Due prove nuove del ponte: due partite di fila con un solo avvio; un client che si chiude a fine partita e un altro che si collega e gioca la seconda.
+
+## 0.6.0-alpha.1 — 09/12/2026
+
+**Fase 7: il ponte dei mazzi** (Issue #22, primo blocco; parte invisibile, senza schermate nuove). Iniziata prima della prova della Fase 6 per scelta del responsabile, senza toccare il tavolo.
+
+- Il ponte risponde ai messaggi dell'editor dei mazzi prima della partita: elenco dei tuoi mazzi Commander, apertura (anche di un precostruito, come copia da modificare), ricerca delle carte, controllo della legalità, salvataggio, cambio di nome ed eliminazione. Forma dei messaggi in `protocol/README.md`, sezione «Editor dei mazzi».
+- Tutta la logica è di Forge: i mazzi stanno nella stessa cartella dell'editor Commander di Forge (un mazzo salvato qui si apre anche in Forge e viceversa); la ricerca usa il filtro dell'editor di Forge e, con i comandanti, solo le carte ammesse con loro; la legalità è quella di Forge, con le frasi tradotte in italiano. Chi ha il testo cercato nel nome viene prima.
+- Un nome già usato non si sovrascrive senza conferma; i nomi che diventerebbero altri file sono rifiutati.
+- «Nuova partita»: il messaggio `mazzi` porta anche i tuoi mazzi e `nuovaPartita` accetta `"origineTu": "utente"`. Il client li mostrerà con le schermate nuove, dopo il mockup.
+- Sette prove nuove del ponte (in una cartella temporanea, mai nei mazzi veri).
+- CI: il client di prova del ponte non si ferma più su un valore nullo di Forge (per esempio il nome di una carta a faccia in giù); prima la partita a 4 IA della CI falliva a caso con «JsonNull».
+
 ## 0.5.0-alpha.9 — 09/12/2026
 
 **Segnalini sulle carte e chiusura della Fase 6** (Issue #40).

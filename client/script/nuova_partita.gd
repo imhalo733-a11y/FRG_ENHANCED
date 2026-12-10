@@ -10,6 +10,8 @@ extends Control
 
 ## Il giocatore ha premuto «Inizia la partita»: dati del messaggio «nuovaPartita» per il ponte.
 signal scelta(dati: Dictionary)
+## Fase 7: «‹ Menu» in alto a sinistra torna al menu iniziale.
+signal indietro
 
 const SFONDO := Color("#16251c")
 const PANNELLO := Color("#0f1a14")
@@ -30,6 +32,9 @@ const NOMI_COLORI := {"W": "Bianco", "U": "Blu", "B": "Nero", "R": "Rosso", "G":
 const ALTEZZA_RIGA := 52.0
 const ELENCO := Rect2(74, 262, 680, 560)
 const FILE_IMPOSTAZIONI := "user://impostazioni.cfg"
+## Fase 7: i mazzi del giocatore stanno in cima all'elenco, con questo prefisso nel nome interno (il ponte
+## li riconosce da «origineTu»: «utente», e un precostruito con lo stesso nome non si confonde).
+const UTENTE := "utente:"
 
 var illustrazioni: Illustrazioni
 ## Nella prova della CI le scelte non si leggono né si salvano sul PC.
@@ -72,7 +77,15 @@ func _ready() -> void:
 
 ## Dati del messaggio «mazzi» del ponte.
 func carica(dati: Dictionary) -> void:
-	_mazzi = dati.get("commander", [])
+	_mazzi = []
+	for u in dati.get("utente", []):
+		var v: Dictionary = (u as Dictionary).duplicate()
+		v["nome"] = UTENTE + String(u.get("nome", ""))
+		v["titolo"] = String(u.get("nome", ""))
+		v["set"] = "Tuo mazzo"
+		v["tuo"] = true
+		_mazzi.append(v)
+	_mazzi.append_array(dati.get("commander", []))
 	_semplici = dati.get("semplici", {})
 	if _mazzi.is_empty():
 		_formato = "semplici"
@@ -120,6 +133,11 @@ func scambia_colore(c: String) -> void:
 
 func scegli_mazzo(nome: String) -> void:
 	if _indice(nome) < 0:
+		return
+	if _scelgo_per == "ia" and nome.begins_with(UTENTE):
+		# Il ponte accetta i tuoi mazzi solo per te: le IA giocano i precostruiti
+		_avviso = "I tuoi mazzi li giochi tu: per le IA scegli un precostruito."
+		_costruisci()
 		return
 	if _scelgo_per == "ia":
 		_ie[_posto] = nome
@@ -174,7 +192,9 @@ func inizia() -> void:
 	_avviso = ""
 	var dati := {"formato": _formato, "tu": "", "ia": ""}
 	if _formato == "commander":
-		dati["tu"] = _tu
+		dati["tu"] = _tu.trim_prefix(UTENTE)
+		if _tu.begins_with(UTENTE):
+			dati["origineTu"] = "utente"
 		dati["ia"] = mazzo_scelto("ia", 0)
 		if _avversari > 1:
 			var ie: Array = []
@@ -217,9 +237,17 @@ func _costruisci() -> void:
 	var titolo := _testo("Nuova partita", 40, TESTO, true)
 	titolo.position = Vector2(56, 30)
 	add_child(titolo)
-	var sotto := _testo("Scegli il formato e il mazzo, poi si apre il tavolo. Il menu vero arriva in Fase 7.", 14, TESTO_CHIARO)
+	var sotto := _testo("Scegli il formato e il mazzo, poi si apre il tavolo. I tuoi mazzi sono in cima all'elenco.", 14, TESTO_CHIARO)
 	sotto.position = Vector2(56, 88)
 	add_child(sotto)
+	if not _avviata:
+		# Fase 7: ritorno al menu iniziale, sopra il titolo
+		var torna := _pillola("‹ Menu", false, 12)
+		torna.size = Vector2(80, 24)
+		torna.position = Vector2(56, 6)
+		torna.name = "torna_al_menu"
+		torna.pressed.connect(func() -> void: indietro.emit())
+		add_child(torna)
 	if _avviata:
 		var attesa := _testo("Preparo la partita…", 26, TESTO, true)
 		attesa.position = Vector2(56, 400)
@@ -423,6 +451,8 @@ func _riga(i: int) -> Control:
 	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	r.add_child(t)
 	var dettagli := "%s · %d" % [m.get("set", ""), int(m.get("anno", 0))]
+	if m.get("tuo", false):
+		dettagli = "Tuo mazzo · %d carte%s" % [int(m.get("carte", 0)), "" if String(m.get("problema", "")) == "" else " · non pronto"]
 	if mia or sua:
 		dettagli += " · comandante " + ", ".join(PackedStringArray(m.get("comandanti", [])))
 	var s := _testo(dettagli, 12, TESTO_SPENTO)
@@ -531,7 +561,10 @@ func _costruisci_destra() -> void:
 			_destra.add_child(t)
 			var righe: Array = []
 			var nome_set := String(m.get("nomeSet", ""))
-			righe.append("%s, %d" % [nome_set if nome_set != "" else String(m.get("set", "")), int(m.get("anno", 0))])
+			if m.get("tuo", false):
+				righe.append("Tuo mazzo" + ("" if String(m.get("problema", "")) == "" else ": " + String(m.get("problema", "")).get_slice("\n", 0)))
+			else:
+				righe.append("%s, %d" % [nome_set if nome_set != "" else String(m.get("set", "")), int(m.get("anno", 0))])
 			righe.append("%d carte · %s" % [int(m.get("carte", 0)), _nomi_colori(String(m.get("colori", "")))])
 			var comandanti: Array = m.get("comandanti", [])
 			righe.append(("Comandanti: " if comandanti.size() > 1 else "Comandante: ") + ", ".join(PackedStringArray(comandanti)))

@@ -111,7 +111,8 @@ public final class Ponte {
                     + " (impostare -Dfrg.forge.dir oppure inizializzare il submodule)");
         }
         GuiBase.setInterface(new HeadlessGuiBase(assets.getPath() + File.separator, () -> SEGNAPOSTO.get()));
-        // Preferenze solo in memoria: il ponte non salva nulla nella cartella utente di Forge
+        // Preferenze solo in memoria: il ponte non salva preferenze nella cartella utente di Forge (solo i mazzi
+        // dell'editor, Fase 7, nella cartella dei mazzi Commander di Forge)
         FModel.initialize(null, prefs -> {
             prefs.setPref(FPref.ENFORCE_DECK_LEGALITY, false);
             prefs.setPref(FPref.UI_RECORD_REPLAYS, false);
@@ -189,6 +190,15 @@ public final class Ponte {
                 mazzoIa == null ? List.of() : List.of(mazzoIa), false, 1);
     }
 
+    /**
+     * Come con GIOCA.bat: il ponte manda l'elenco dei mazzi e aspetta «nuovaPartita»; finita una partita ne aspetta
+     * un'altra finché il client resta collegato (Fase 7). Restituisce l'esito dell'ultima partita.
+     */
+    static Esito giocaConScelta(final int porta, final long seme, final long attesaClient, final long durataMax)
+            throws Exception {
+        return partita(porta, seme, false, attesaClient, durataMax, false, null, List.of(), true, 1);
+    }
+
     private static Esito partita(final int porta, final long seme, final boolean veloce, final long attesaClient,
                                  final long durataMax, final boolean spettatore) throws Exception {
         return partita(porta, seme, veloce, attesaClient, durataMax, spettatore, null, List.of(), false, 1);
@@ -220,128 +230,157 @@ public final class Ponte {
                 System.err.println("[ponte] Nessun client collegato entro " + attesaClient + " secondi");
                 return new Esito(false, null, 0, 0, 0);
             }
-            final JsonRemote remote = new JsonRemote(server::invia);
-            String mazzoTu = nomeMazzoUmano;
-            final List<String> mazziAvversari = new ArrayList<>(nomiMazziIa);
-            if (scelta) {
-                final SceltaMazzi.Scelta s = SceltaMazzi.chiedi(server, remote, forgeDir(), durataMax);
-                if (s == null) {
-                    return new Esito(false, null, 0, 0, 0);
+            // Fase 7: con la schermata «Nuova partita», finita una partita il ponte non si chiude: rimanda l'elenco dei
+            // mazzi e aspetta la prossima scelta, finché il client resta collegato (il menu sostituisce GIOCA.bat)
+            Esito ultimo = null;
+            long semePartita = seme;
+            for (int numero = 1; ; numero++) {
+                if (numero > 1) {
+                    semePartita = 1 + (long) new Random().nextInt(999_999_999);
+                    System.out.println("[ponte] Partita finita: aspetto la scelta della partita " + numero + " (seme " + semePartita + ")");
                 }
-                mazzoTu = s.tu();
-                mazziAvversari.clear();
-                mazziAvversari.addAll(s.avversari());
+                final Esito esito = unaPartita(server, semePartita, veloce, durataMax, spettatore, nomeMazzoUmano,
+                        nomiMazziIa, scelta, avversari);
+                if (esito == null) {
+                    // Il client si è scollegato (o non ha scelto) prima di una nuova partita
+                    return ultimo != null ? ultimo : new Esito(false, null, 0, 0, 0);
+                }
+                if (!scelta) {
+                    return esito;
+                }
+                ultimo = esito;
             }
-            // Dalla schermata «Nuova partita» il numero di avversari lo sceglie il giocatore (Fase 6)
-            final int quanti = scelta ? Math.max(1, mazziAvversari.size()) : avversari;
-            if (spettatore ? quanti >= 2 : quanti > 1) {
-                // Commander a più giocatori: i mazzi mancanti sono precostruiti a caso, diversi fra loro
-                final int servono = quanti;
-                if (!spettatore && mazzoTu == null) {
-                    mazzoTu = MazziPrecostruiti.aCasoDiversi(MazziPrecostruiti.elenco(forgeDir()), mazziAvversari, 1,
-                            new Random(seme)).get(0);
-                }
-                final List<String> esclusi = new ArrayList<>(mazziAvversari);
-                if (mazzoTu != null) {
-                    esclusi.add(mazzoTu);
-                }
-                if (mazziAvversari.size() < servono) {
-                    mazziAvversari.addAll(MazziPrecostruiti.aCasoDiversi(MazziPrecostruiti.elenco(forgeDir()), esclusi,
-                            servono - mazziAvversari.size(), new Random(seme + 1)));
-                }
-            }
-            MyRandom.setRandom(new Random(seme));
-
-            final HostedMatch match = new HostedMatch();
-            final GuiPonte gui = new GuiPonte(remote, match::getGame);
-            SEGNAPOSTO.set(gui);
-
-            final GameRules regole = HostedMatch.getDefaultRules(GameType.Constructed);
-            regole.setGamesPerMatch(1);
-            if (spettatore && mazziAvversari.size() > 1) {
-                final List<RegisteredPlayer> giocatori = new ArrayList<>();
-                for (int i = 0; i < mazziAvversari.size(); i++) {
-                    giocatori.add(RegisteredPlayer.forCommander(caricaMazzo(mazziAvversari.get(i)))
-                            .setPlayer(GamePlayerUtil.createAiPlayer("IA " + (i + 1))));
-                }
-                System.out.println("[ponte] Mazzi: " + String.join(" contro ", mazziAvversari) + " (Commander, spettatore)");
-                final GameRules r = HostedMatch.getDefaultRules(GameType.Commander);
-                r.setGamesPerMatch(1);
-                match.startMatch(r, null, giocatori, (RegisteredPlayer) null, (forge.gui.interfaces.IGuiGame) null);
-            } else if (spettatore) {
-                final List<RegisteredPlayer> giocatori = List.of(
-                        new RegisteredPlayer(mazzo("Rosso", "Mountain", "Raging Goblin")).setPlayer(GamePlayerUtil.createAiPlayer("IA Rossa")),
-                        new RegisteredPlayer(mazzo("Bianco", "Plains", "Savannah Lions")).setPlayer(GamePlayerUtil.createAiPlayer("IA Bianca")));
-                // Nessun giocatore umano: Forge apre la partita da spettatore con la nostra interfaccia
-                match.startMatch(regole, null, giocatori, (RegisteredPlayer) null, (forge.gui.interfaces.IGuiGame) null);
-            } else {
-                final ComandiClient comandi = new ComandiClient(gui, remote.getRichieste());
-                server.suMessaggio(comandi::ricevi);
-                // Se il client si chiude a metà partita, il giocatore abbandona: nessuno risponderebbe più a Forge
-                server.suChiusura(() -> abbandona(gui, remote));
-                final Deck du = mazzoTu == null ? mazzoUmano() : caricaMazzo(mazzoTu);
-                final List<Deck> di = new ArrayList<>();
-                for (final String nome : mazziAvversari) {
-                    di.add(caricaMazzo(nome));
-                }
-                if (di.isEmpty()) {
-                    di.add(mazzoIa());
-                }
-                final boolean commander = du.has(DeckSection.Commander)
-                        && di.stream().allMatch(d -> d.has(DeckSection.Commander));
-                if (di.size() > 1 && !commander) {
-                    throw new IllegalArgumentException("Con più avversari si gioca solo a Commander: servono mazzi con il comandante");
-                }
-                final GameRules r = commander ? HostedMatch.getDefaultRules(GameType.Commander) : regole;
-                r.setGamesPerMatch(1);
-                // Niente elenco iniziale «L'intelligenza artificiale non è in grado di giocare bene queste carte»:
-                // mostrava in anticipo carte del grimorio dell'avversario (nel client coperte) e non è una mossa
-                // della partita. Prova del responsabile del 08/12/2026.
-                r.setWarnAboutAICards(false);
-                final RegisteredPlayer umano = (commander ? RegisteredPlayer.forCommander(du) : new RegisteredPlayer(du))
-                        .setPlayer(new LobbyPlayerHuman("Giocatore"));
-                final List<RegisteredPlayer> giocatori = new ArrayList<>();
-                giocatori.add(umano);
-                for (int i = 0; i < di.size(); i++) {
-                    // Con un solo avversario resta «IA», come nelle fasi precedenti
-                    giocatori.add((commander ? RegisteredPlayer.forCommander(di.get(i)) : new RegisteredPlayer(di.get(i)))
-                            .setPlayer(GamePlayerUtil.createAiPlayer(di.size() == 1 ? "IA" : "IA " + (i + 1))));
-                }
-                // Il client prepara subito le illustrazioni del tuo mazzo (solo il tuo: lo conosci già)
-                remote.invia("precarica", ImmaginiScryfall.delMazzo(du));
-                System.out.println("[ponte] Mazzi: " + du.getName() + " contro "
-                        + String.join(", ", di.stream().map(Deck::getName).toList()) + (commander ? " (Commander)" : ""));
-                match.startMatch(r, null, giocatori, umano, gui);
-            }
-
-            final long fine = System.currentTimeMillis() + durataMax * 1000;
-            boolean velocita = spettatore ? !veloce : true;
-            while (System.currentTimeMillis() < fine) {
-                final GameView gv = gui.getGameView();
-                if (gv != null && gv.isGameOver()) {
-                    break;
-                }
-                if (!velocita) {
-                    velocita = accelera(gui);
-                }
-                Thread.sleep(200);
-            }
-            final GameView gv = gui.getGameView();
-            final boolean finita = gv != null && gv.isGameOver();
-            Thread.sleep(500); // lascia che il thread di gioco chiuda la partita
-            if (gui.getForwarder() != null) {
-                gui.getForwarder().flush();
-            }
-            remote.inviaFine();
-            Thread.sleep(500); // consegna degli ultimi messaggi
-            if (!finita) {
-                System.err.println("[ponte] Durata massima superata: la partita non è finita");
-            }
-            return new Esito(finita, finita ? gv.getWinningPlayerName() : null, gv == null ? 0 : gv.getTurn(),
-                    remote.getRichiesteSenzaRisposta(), remote.getRichiesteGestite());
         } finally {
             server.stop(1000);
         }
+    }
+
+    /**
+     * Una partita, a client già collegato. Null se, con {@code scelta}, il client si scollega prima di scegliere i mazzi.
+     */
+    private static Esito unaPartita(final ServerProtocollo server, final long seme, final boolean veloce,
+                                    final long durataMax, final boolean spettatore, final String nomeMazzoUmano,
+                                    final List<String> nomiMazziIa, final boolean scelta, final int avversari)
+            throws Exception {
+        final JsonRemote remote = new JsonRemote(server::invia);
+        String mazzoTu = nomeMazzoUmano;
+        final List<String> mazziAvversari = new ArrayList<>(nomiMazziIa);
+        if (scelta) {
+            final SceltaMazzi.Scelta s = SceltaMazzi.chiedi(server, remote, forgeDir(), durataMax);
+            if (s == null) {
+                return null;
+            }
+            mazzoTu = s.tu();
+            mazziAvversari.clear();
+            mazziAvversari.addAll(s.avversari());
+        }
+        // Dalla schermata «Nuova partita» il numero di avversari lo sceglie il giocatore (Fase 6)
+        final int quanti = scelta ? Math.max(1, mazziAvversari.size()) : avversari;
+        if (spettatore ? quanti >= 2 : quanti > 1) {
+            // Commander a più giocatori: i mazzi mancanti sono precostruiti a caso, diversi fra loro
+            final int servono = quanti;
+            if (!spettatore && mazzoTu == null) {
+                mazzoTu = MazziPrecostruiti.aCasoDiversi(MazziPrecostruiti.elenco(forgeDir()), mazziAvversari, 1,
+                        new Random(seme)).get(0);
+            }
+            final List<String> esclusi = new ArrayList<>(mazziAvversari);
+            if (mazzoTu != null) {
+                esclusi.add(mazzoTu);
+            }
+            if (mazziAvversari.size() < servono) {
+                mazziAvversari.addAll(MazziPrecostruiti.aCasoDiversi(MazziPrecostruiti.elenco(forgeDir()), esclusi,
+                        servono - mazziAvversari.size(), new Random(seme + 1)));
+            }
+        }
+        MyRandom.setRandom(new Random(seme));
+
+        final HostedMatch match = new HostedMatch();
+        final GuiPonte gui = new GuiPonte(remote, match::getGame);
+        SEGNAPOSTO.set(gui);
+
+        final GameRules regole = HostedMatch.getDefaultRules(GameType.Constructed);
+        regole.setGamesPerMatch(1);
+        if (spettatore && mazziAvversari.size() > 1) {
+            final List<RegisteredPlayer> giocatori = new ArrayList<>();
+            for (int i = 0; i < mazziAvversari.size(); i++) {
+                giocatori.add(RegisteredPlayer.forCommander(caricaMazzo(mazziAvversari.get(i)))
+                        .setPlayer(GamePlayerUtil.createAiPlayer("IA " + (i + 1))));
+            }
+            System.out.println("[ponte] Mazzi: " + String.join(" contro ", mazziAvversari) + " (Commander, spettatore)");
+            final GameRules r = HostedMatch.getDefaultRules(GameType.Commander);
+            r.setGamesPerMatch(1);
+            match.startMatch(r, null, giocatori, (RegisteredPlayer) null, (forge.gui.interfaces.IGuiGame) null);
+        } else if (spettatore) {
+            final List<RegisteredPlayer> giocatori = List.of(
+                    new RegisteredPlayer(mazzo("Rosso", "Mountain", "Raging Goblin")).setPlayer(GamePlayerUtil.createAiPlayer("IA Rossa")),
+                    new RegisteredPlayer(mazzo("Bianco", "Plains", "Savannah Lions")).setPlayer(GamePlayerUtil.createAiPlayer("IA Bianca")));
+            // Nessun giocatore umano: Forge apre la partita da spettatore con la nostra interfaccia
+            match.startMatch(regole, null, giocatori, (RegisteredPlayer) null, (forge.gui.interfaces.IGuiGame) null);
+        } else {
+            final ComandiClient comandi = new ComandiClient(gui, remote.getRichieste());
+            server.suMessaggio(comandi::ricevi);
+            // Se il client si chiude a metà partita, il giocatore abbandona: nessuno risponderebbe più a Forge
+            server.suChiusura(() -> abbandona(gui, remote));
+            final Deck du = mazzoTu == null ? mazzoUmano() : caricaMazzo(mazzoTu);
+            final List<Deck> di = new ArrayList<>();
+            for (final String nome : mazziAvversari) {
+                di.add(caricaMazzo(nome));
+            }
+            if (di.isEmpty()) {
+                di.add(mazzoIa());
+            }
+            final boolean commander = du.has(DeckSection.Commander)
+                    && di.stream().allMatch(d -> d.has(DeckSection.Commander));
+            if (di.size() > 1 && !commander) {
+                throw new IllegalArgumentException("Con più avversari si gioca solo a Commander: servono mazzi con il comandante");
+            }
+            final GameRules r = commander ? HostedMatch.getDefaultRules(GameType.Commander) : regole;
+            r.setGamesPerMatch(1);
+            // Niente elenco iniziale «L'intelligenza artificiale non è in grado di giocare bene queste carte»:
+            // mostrava in anticipo carte del grimorio dell'avversario (nel client coperte) e non è una mossa
+            // della partita. Prova del responsabile del 08/12/2026.
+            r.setWarnAboutAICards(false);
+            final RegisteredPlayer umano = (commander ? RegisteredPlayer.forCommander(du) : new RegisteredPlayer(du))
+                    .setPlayer(new LobbyPlayerHuman("Giocatore"));
+            final List<RegisteredPlayer> giocatori = new ArrayList<>();
+            giocatori.add(umano);
+            for (int i = 0; i < di.size(); i++) {
+                // Con un solo avversario resta «IA», come nelle fasi precedenti
+                giocatori.add((commander ? RegisteredPlayer.forCommander(di.get(i)) : new RegisteredPlayer(di.get(i)))
+                        .setPlayer(GamePlayerUtil.createAiPlayer(di.size() == 1 ? "IA" : "IA " + (i + 1))));
+            }
+            // Il client prepara subito le illustrazioni del tuo mazzo (solo il tuo: lo conosci già)
+            remote.invia("precarica", ImmaginiScryfall.delMazzo(du));
+            System.out.println("[ponte] Mazzi: " + du.getName() + " contro "
+                    + String.join(", ", di.stream().map(Deck::getName).toList()) + (commander ? " (Commander)" : ""));
+            match.startMatch(r, null, giocatori, umano, gui);
+        }
+
+        final long fine = System.currentTimeMillis() + durataMax * 1000;
+        boolean velocita = spettatore ? !veloce : true;
+        while (System.currentTimeMillis() < fine) {
+            final GameView gv = gui.getGameView();
+            if (gv != null && gv.isGameOver()) {
+                break;
+            }
+            if (!velocita) {
+                velocita = accelera(gui);
+            }
+            Thread.sleep(200);
+        }
+        final GameView gv = gui.getGameView();
+        final boolean finita = gv != null && gv.isGameOver();
+        Thread.sleep(500); // lascia che il thread di gioco chiuda la partita
+        if (gui.getForwarder() != null) {
+            gui.getForwarder().flush();
+        }
+        remote.inviaFine();
+        Thread.sleep(500); // consegna degli ultimi messaggi
+        if (!finita) {
+            System.err.println("[ponte] Durata massima superata: la partita non è finita");
+        }
+        return new Esito(finita, finita ? gv.getWinningPlayerName() : null, gv == null ? 0 : gv.getTurn(),
+                remote.getRichiesteSenzaRisposta(), remote.getRichiesteGestite());
     }
 
     /** Il client si è scollegato durante una partita con l'umano: si abbandona, e la partita finisce. */
@@ -380,6 +419,14 @@ public final class Ponte {
 
     /** Un file .dck, oppure il nome di un mazzo Commander precostruito incluso in Forge. */
     static Deck caricaMazzo(final String nome) {
+        if (nome.startsWith(SceltaMazzi.UTENTE)) {
+            // Fase 7: un mazzo del giocatore, dalla stessa cartella dell'editor di Forge
+            final Deck d = new EditorMazzi(EditorMazzi.archivio(), forgeDir()).mazzo(nome.substring(SceltaMazzi.UTENTE.length()));
+            if (d == null || d.getMain().isEmpty()) {
+                throw new IllegalArgumentException("Mazzo vuoto o non trovato: " + nome);
+            }
+            return d;
+        }
         File f = new File(nome);
         if (!f.isFile()) {
             f = new File(forgeDir(), MazziPrecostruiti.CARTELLA + "/" + nome + ".dck");
