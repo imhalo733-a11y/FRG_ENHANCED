@@ -3443,6 +3443,11 @@ func _finestra_richiesta() -> void:
 			and r.get("opzioni", []).size() <= CARTE_DA_VEDERE_IN_FILA:
 		riquadro.size = _misura_rivela(r)
 		riquadro.position = (Vector2(LARGHEZZA, 900) - riquadro.size) / 2.0
+	# Divisioni (mana, danni, segnalini): finestra alta quanto le righe, non 580 quasi vuota (prova del 10/12/2026)
+	if String(r.get("tipo")) == "dividi":
+		var solo_mana := _divisione_di_mana(r)
+		riquadro.size = Vector2(560 if solo_mana else 760, (26 if r.get("carta") != null else 0) + 36 + 34 + _altezza_righe_dividi(r) + 30 + 8 + 52)
+		riquadro.position = (Vector2(LARGHEZZA, ALTEZZA) - riquadro.size) / 2.0
 	_carta_che_chiede(r, riquadro)
 	_livello.add_child(riquadro)
 
@@ -4291,13 +4296,9 @@ func _contenuto_dividi(r: Dictionary, colonna: VBoxContainer) -> void:
 	colonna.add_child(domanda)
 	# Mana di più colori (prova del 10/12/2026): righe basse con l'icona del colore, tutte visibili senza
 	# scorrere. Le altre divisioni (carte, giocatori) restano in un elenco che scorre se è lungo.
-	var solo_mana := not voci.is_empty()
-	for v in voci:
-		if not (v is Dictionary and v.has("mana")):
-			solo_mana = false
+	var solo_mana := _divisione_di_mana(r)
 	var scorri := ScrollContainer.new()
-	var alta := mini(voci.size(), _danni.size()) * (ALTEZZA_RIGA_MANA + 8)
-	scorri.custom_minimum_size = Vector2(colonna.size.x, alta if solo_mana else 330)
+	scorri.custom_minimum_size = Vector2(colonna.size.x, _altezza_righe_dividi(r))
 	scorri.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	if solo_mana:
 		scorri.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -4316,6 +4317,24 @@ func _contenuto_dividi(r: Dictionary, colonna: VBoxContainer) -> void:
 
 
 const ALTEZZA_RIGA_MANA := 52
+const ALTEZZA_RIGA_DIVIDI := 84
+
+
+## Tutte le voci sono colori del mana.
+func _divisione_di_mana(r: Dictionary) -> bool:
+	var voci: Array = r.get("voci", [])
+	for v in voci:
+		if not (v is Dictionary and v.has("mana")):
+			return false
+	return not voci.is_empty()
+
+
+## Quanto è alto l'elenco delle voci: il mana sempre intero, le altre fino a 330 (poi si scorre).
+func _altezza_righe_dividi(r: Dictionary) -> int:
+	var n: int = r.get("voci", []).size()
+	if _divisione_di_mana(r):
+		return n * (ALTEZZA_RIGA_MANA + 8)
+	return mini(n * (ALTEZZA_RIGA_DIVIDI + 8), 330)
 
 
 func _divisione_pronta(r: Dictionary) -> bool:
@@ -4335,7 +4354,7 @@ func _divisione_pronta(r: Dictionary) -> bool:
 func _riga_dividi(voce: Dictionary, i: int, resto: int, almeno: bool, danno: bool, larghezza: float) -> Control:
 	var riga := HBoxContainer.new()
 	riga.add_theme_constant_override("separation", 12)
-	riga.custom_minimum_size = Vector2(larghezza, 84)
+	riga.custom_minimum_size = Vector2(larghezza, ALTEZZA_RIGA_DIVIDI)
 	var rif: Dictionary = voce.get("rif", {}) if voce.get("rif") is Dictionary else {}
 	var id := int(rif.get("id", -1))
 	var nome := _parola(voce.get("testo"), "?")
