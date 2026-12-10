@@ -270,6 +270,8 @@ func _ready() -> void:
 	# applicazioni) la mano non finisce più sotto il bordo. Il tavolo si ridimensiona da solo.
 	if DisplayServer.get_name() != "headless" and _cartella_foto == "":
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)
+	# Caratteri e tema unico dello stile (docs/STILE_GRAFICO.md): valgono per ogni schermata della finestra
+	Stile.applica(get_tree().root)
 	illustrazioni = Illustrazioni.new()
 	illustrazioni.pronta.connect(func(_p: String) -> void: _da_ridisegnare = true)
 	add_child(illustrazioni)
