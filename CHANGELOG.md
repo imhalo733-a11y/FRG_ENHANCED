@@ -2,13 +2,26 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
-## 0.7.0-alpha.3 — 10/12/2026
+## 0.7.0-alpha.4 — 10/12/2026
 
 **Correzione bloccante dalla seconda prova della Fase 7: il comandante morto torna nella zona di comando.**
 
 - Il ponte avviava le partite Commander con il tipo di partita giusto ma senza la «variante Commander applicata», che Forge usa per due regole: la domanda «vuoi rimettere il comandante nella zona di comando?» quando finisce nel cimitero o in esilio, e la sconfitta con 21 danni da un comandante. Senza, il comandante morto restava nel cimitero e non si poteva più lanciare. Ora le partite Commander (anche quelle fra IA) usano `Ponte.regoleCommander()`, con la variante applicata come fa la schermata delle varianti di Forge.
 - La domanda, che Forge scrive solo in inglese, nel riquadro «Tocca a te» è in italiano: «Il tuo comandante è finito nel cimitero o in esilio. Vuoi rimetterlo nella zona di comando?», con i pulsanti Sì e No.
 - Nuova prova `ComandanteZonaComandoTest`: in una partita Commander vera il comandante del giocatore viene distrutto, la domanda arriva al client, il client risponde Sì e il comandante torna nella zona di comando.
+## 0.7.0-alpha.3 — 10/12/2026
+
+**Fase 8: il tavolo 1 contro 1 nello stile «Tavolo di casa»** (schermata pilota, Issue #68).
+
+- **Legno sotto tutto** al posto del panno verde e dell'ovale; ogni giocatore ha il suo **tappetino di neoprene con la cucitura**, gialla per chi ha il turno.
+- **Segnapunti**: al posto del tondo con le iniziali, un foglietto a righe con la spirale: nome in alto, vita grande scritta a pennarello (Kalam), la vita di prima barrata sopra; rossa per un attimo quando scende. Chi ha la priorità ha un tratto di evidenziatore dietro; chi puoi scegliere è cerchiato in rosa. Chi è eliminato ha il foglietto barrato.
+- **Segni sulle carte**: giocabile = tratto di evidenziatore giallo dietro la carta; bersaglio o carta da scegliere = cerchio a pennarello rosa; scelta = cerchio con la spunta; creatura che attacca = sottolineatura a penna rossa. Il giallo vuol dire solo «puoi agire».
+- **Fase su un nastro di carta** scritto a mano; sopra, «Giro 4, tocca a Giocatore» (niente più maiuscole).
+- **Richiesta su un cartoncino a righe**, con il testo sulle righe; «Le scelte valide sono cerchiate in rosa».
+- **Pulsanti**: «OK» è un tratto di evidenziatore un po' storto; gli altri sono pezzi di tappetino con il bordo cucito, anche le impostazioni in alto.
+- Zona di comando su un piccolo tappetino; numeri di grimorio e cimitero su etichette di carta.
+- Nuovo `client/script/casa.gd`: i pezzi disegnati dello stile (legno, tappetino, foglio, evidenziatore, cerchio, sottolineatura, nastro), tutti dal codice, senza immagini.
+- Le stesse parti valgono anche al tavolo a 4 (segnapunti, segni sulle carte, pulsanti); i riquadri degli avversari a 4 passano allo stile nella PR successiva.
 
 ## 0.7.0-alpha.2 — 10/12/2026
 

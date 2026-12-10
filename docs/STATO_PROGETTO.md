@@ -4,7 +4,7 @@ Fotografia aggiornata al 10/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.7.0-alpha.3** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
+- Versione: **0.7.0-alpha.4** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
 - **Lavoro corrente: Fase 8 — Veste grafica** (`docs/PIANO.md` sezione 6): stile «Tavolo di casa» su tutto il gioco (Issue #54), pila leggibile, animazioni ed effetti che spiegano cosa succede (Issue #68). La Fase 7 è chiusa (Issue #21 e #22): versioni da 0.6.0-alpha.1 a 0.6.0-alpha.7.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
@@ -12,7 +12,8 @@ Fotografia aggiornata al 10/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Fatto
 
-- 10/12/2026 — Versione 0.7.0-alpha.3 (correzione bloccante dalla seconda prova della Fase 7): nelle partite Commander il comandante morto torna nella zona di comando con la domanda in italiano, e vale di nuovo la regola dei 21 danni da comandante (il ponte non applicava la variante Commander).
+- 10/12/2026 — Versione 0.7.0-alpha.4 (correzione bloccante dalla seconda prova della Fase 7): nelle partite Commander il comandante morto torna nella zona di comando con la domanda in italiano, e vale di nuovo la regola dei 21 danni da comandante (il ponte non applicava la variante Commander).
+- 10/12/2026 — Versione 0.7.0-alpha.3 (Fase 8, Issue #68): tavolo 1 contro 1 nello stile «Tavolo di casa» (schermata pilota): legno, tappetini cuciti, segnapunti a righe, evidenziatore per «puoi agire», cerchio rosa per i bersagli, fase su nastro di carta, richiesta su cartoncino.
 - 10/12/2026 — Versione 0.7.0-alpha.2 (correzione dalla prova della Fase 7): la carta grande compare anche durante le scelte sul tavolo (bersagli, carte da scegliere) e nelle finestre che arrivano mentre lanci una carta, non solo con le richieste di un effetto che si risolve.
 - 10/12/2026 — Versione 0.7.0-alpha.1 (Fase 8, Issue #68): fondamenta dello stile «Tavolo di casa»: caratteri Source Sans 3 e Kalam (OFL) nel client, tema unico, taglie e raggi in `stile.gd`, controllo CI delle misure scritte a mano (solo in calo).
 - 10/12/2026 — **Fase 7 chiusa** (Issue #21 e #22): il responsabile ha provato sul suo PC la 0.6.0-alpha.6: dal menu ha copiato, modificato e salvato un mazzo Commander e ci ha giocato senza aprire Forge; pile e lancio della moneta funzionano. Le correzioni chieste nella stessa prova (carta che chiede accanto alle finestre, ordine delle abilità, attacco e blocco a clic, danno in tempo reale, mana a icone, testi) sono nella 0.6.0-alpha.7, che il responsabile riprova nella prossima partita.
