@@ -62,6 +62,9 @@ class TestiItalianiTest {
         // Una chiave che l'italiano di Forge non ha proprio
         assertEquals("Vuoi concludere la fase di combattimento?",
                 Localizer.getInstance().getMessage("lblDoYouWantEndCombat"));
+        // Seconda prova del 10/12/2026: «Giocatore ha attivato X - Scegli una modalità» diventa «Hai attivato X»
+        assertEquals("Hai attivato Atsushi: scegli una modalità",
+                Localizer.getInstance().getMessage("lblPlayerActivatedCardChooseMode", "Giocatore", "Atsushi"));
     }
 
     @Test

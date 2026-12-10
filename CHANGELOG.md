@@ -2,7 +2,7 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
-## 0.7.0-alpha.8 — 10/12/2026
+## 0.7.0-alpha.9 — 10/12/2026
 
 **Fase 8: pila leggibile** (Issue #68, passo 5 del piano).
 
@@ -12,13 +12,26 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - Etichette: rosa se aspetta una tua scelta, gialla se la stai pagando, altrimenti solo il contorno.
 - «Pila: si risolve dall'alto» invece di «PILA · si risolve dall'alto»; «Nome, tua» invece di «Nome · tua».
 
-## 0.7.0-alpha.7 — 10/12/2026
+## 0.7.0-alpha.8 — 10/12/2026
 
 **Fase 8: menu, «Nuova partita», «I miei mazzi» ed editor nello stile «Tavolo di casa»** (Issue #68).
 
 - Sotto ogni schermata c'è il **legno del tavolo**, come sotto la partita.
 - Riquadri e pulsanti sono **pezzi di tappetino** con il bordo cucito; l'azione principale («Gioca», «Inizia», «Salva») è **gialla evidenziatore** con la scritta scura; i testi sono color carta.
 - Le scelte in «Nuova partita» sono rosa come sul tavolo.
+
+## 0.7.0-alpha.7 — 10/12/2026
+
+**Correzioni dalla seconda prova della Fase 7** (prova del responsabile del 10/12/2026).
+
+- **Attacco a più giocatori senza preselezione**: all'inizio nessun avversario è segnato come «quello che attacchi» (prima brillava il difensore corrente di Forge). Sono cerchiati tutti gli avversari attaccabili, e brillano quando hai scelto delle creature. Dopo aver mandato le creature contro un avversario, un clic su un altro avversario (o su un suo planeswalker) le sposta lì, senza ricliccarle.
+- **«Tocca a te» senza il testo grezzo di Forge** durante la dichiarazione degli attacchi, anche quando tutte le creature attaccano già e nel tavolo 1 contro 1; lo stesso per i blocchi con un solo attaccante.
+- **Anteprima del danno diversa dal danno subito**: il «−N» sul ritratto prima dell'attacco è una pillola vuota con bordo rosso e freccia («→ −1»); il danno vero resta la pillola rossa piena.
+- **Riquadro Comando a misura fissa, solo con il comandante**: Monarca, Iniziativa, emblemi ed effetti (per esempio quello di Dragonhawk, Fate's Tempest, che Forge mette nella zona di comando) diventano segnalini dorati a sinistra del ritratto, con nome italiano e spiegazione al passaggio del mouse, senza numeri interni né «'s Effect».
+- **La carta ingrandita resta accesa**: quando l'IA gioca il tavolo si ridisegna, ma l'ingrandimento non si spegne e riaccende più se il mouse è ancora sulla stessa carta.
+- **Finestra delle modalità su misura**: alta quanto il contenuto; il titolo dice «Hai attivato X: scegli una modalità». I testi delle modalità restano quelli della carta, in inglese (vedi sotto).
+- **Ordine delle abilità del Monarca leggibile**: il testo comune compare una volta sopra; ogni riga dice chi diventa Monarca, con quale creatura e quanti danni; spariti i numeri interni come «(154)».
+- **Nomi delle carte coerenti** (scelta confermata dal responsabile): il gioco parla italiano, le carte restano in originale (inglese) dappertutto: tavolo, pila, finestre e messaggi di Forge. Prima i messaggi di Forge usavano i nomi italiani e il tavolo quelli inglesi.
 
 ## 0.7.0-alpha.6 — 10/12/2026
 
