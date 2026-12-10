@@ -20,6 +20,7 @@ final class ServerProtocollo extends WebSocketServer {
     private final CountDownLatch avviato = new CountDownLatch(1);
     private volatile Consumer<String> ricevitore = m -> System.out.println("[ponte] Messaggio dal client ignorato: " + m);
     private volatile Runnable allaChiusura = () -> { };
+    private final java.util.concurrent.atomic.AtomicInteger collegamenti = new java.util.concurrent.atomic.AtomicInteger();
 
     ServerProtocollo(final int porta) {
         super(new InetSocketAddress("127.0.0.1", porta));
@@ -40,6 +41,16 @@ final class ServerProtocollo extends WebSocketServer {
         allaChiusura = r;
     }
 
+    /** Quanti client si sono collegati finora: cambia quando un client si ricollega (Fase 7). */
+    int collegamenti() {
+        return collegamenti.get();
+    }
+
+    /** Vero se un client è collegato adesso. */
+    boolean haClient() {
+        return !getConnections().isEmpty();
+    }
+
     boolean attendiClient(final long secondi) throws InterruptedException {
         return primoClient.await(secondi, TimeUnit.SECONDS);
     }
@@ -51,6 +62,7 @@ final class ServerProtocollo extends WebSocketServer {
     @Override
     public void onOpen(final WebSocket conn, final ClientHandshake handshake) {
         System.out.println("[ponte] Client collegato: " + conn.getRemoteSocketAddress());
+        collegamenti.incrementAndGet();
         primoClient.countDown();
     }
 
