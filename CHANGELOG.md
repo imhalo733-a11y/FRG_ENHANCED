@@ -2,6 +2,13 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.2 — 10/12/2026
+
+**Correzione dalla prova della Fase 7: la carta grande per ogni effetto, non solo nelle finestre** (precisazione del responsabile del 10/12/2026: «vale per tutte le carte che fanno qualcosa che serve sapere»).
+
+- Quando scegli **sul tavolo** i bersagli o le carte di una magia o di un'abilità (per esempio il bersaglio di un fulmine, la creatura da distruggere, le carte fuori dal tavolo), la sua carta resta grande e leggibile a sinistra finché la scelta è aperta: nel tavolo 1 contro 1 dove compare l'ingrandimento, a 4 in basso a sinistra, più piccola, per non coprire il campo di IA 1.
+- Le finestre di scelta che arrivano **mentre lanci** una carta (modalità, valore di X, costi aggiuntivi) mostrano la carta che stai lanciando, anche se Forge non la sta ancora risolvendo.
+- Già dalla 0.6.0-alpha.7: ogni finestra di scelta legata a una carta (trigger, bersagli scelti in finestra, sì/no, carte rivelate, divisioni, ordine delle abilità) mostra la carta della magia o dell'abilità che Forge sta risolvendo.
 ## 0.7.0-alpha.1 — 10/12/2026
 
 **Fase 8: fondamenta dello stile «Tavolo di casa»** (Issue #68 e #54).
