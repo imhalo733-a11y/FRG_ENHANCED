@@ -805,9 +805,7 @@ func _testo(t: String, taglia: int, colore: Color, grassetto: bool = false) -> L
 	l.add_theme_font_size_override("font_size", taglia)
 	l.add_theme_color_override("font_color", colore)
 	if grassetto:
-		# Contorno sottile dello stesso colore: il carattere predefinito non ha il grassetto
-		l.add_theme_constant_override("outline_size", 1)
-		l.add_theme_color_override("font_outline_color", colore)
+		l.add_theme_font_override("font", Stile.CARATTERE_FORTE)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
