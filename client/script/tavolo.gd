@@ -371,6 +371,36 @@ func _ready() -> void:
 	add_child(_connessione)
 
 
+## Protezione generale della prova (Issue #66): se il pilota risponde troppe volte di fila alla stessa domanda
+## di Forge (stesso turno, stessa fase, stesso testo), è in un ciclo che Forge rifiuta. La prova si ferma
+## subito, con la domanda e le ultime azioni, invece di aspettare i 15 minuti senza dire perché.
+const PILOTA_MAX_RIPETIZIONI := 250
+var _pilota_chiave := ""
+var _pilota_ripetizioni := 0
+var _pilota_ultime: Array = []
+
+
+func _pilota_in_ciclo(azione: Dictionary) -> bool:
+	if azione.is_empty():
+		return false
+	var chiave := "%s|%s|%s" % [str(stato.partita().get("Turn")), str(stato.partita().get("Phase")),
+		_parola(stato.prompt.get("testo"))]
+	if chiave != _pilota_chiave:
+		_pilota_chiave = chiave
+		_pilota_ripetizioni = 0
+		_pilota_ultime.clear()
+	_pilota_ripetizioni += 1
+	_pilota_ultime.append(String(azione.get("azione", "-")))
+	if _pilota_ultime.size() > 12:
+		_pilota_ultime.pop_front()
+	if _pilota_ripetizioni < PILOTA_MAX_RIPETIZIONI:
+		return false
+	print("PROVA CLIENT FALLITA: il pilota ha risposto %d volte di fila alla stessa domanda di Forge senza andare avanti (turno, fase, testo: %s; ultime azioni %s; azioni del pilota %s; richiesta %s)" % [
+		_pilota_ripetizioni, chiave, str(_pilota_ultime), str(_pilota.conteggi), str(stato.richiesta).left(300)])
+	get_tree().quit(2)
+	return true
+
+
 func _process(delta: float) -> void:
 	if _prova:
 		_tempo_prova += delta
@@ -2928,6 +2958,82 @@ func _verifica_comandi_blocco() -> Array:
 	return errori
 
 
+## Controllo fisso del pilota (Issue #64): Forge accetta un bloccante al clic ma rifiuta il blocco all'OK
+## (minaccia). Il pilota deve togliere la creatura dopo due OK, provare la successiva e poi smettere,
+## mai premere OK all'infinito; e non deve toccare un blocco accettato.
+func _verifica_pilota_blocco_rifiutato() -> Array:
+	var s := StatoPartita.new()
+	var combattimento := {"attaccanti": [20], "difensore": {"rif": "giocatore", "id": 1}, "bloccanti": null, "bloccantiPrevisti": null}
+	s.oggetti = {
+		"partita:1": {"Players": [1, 2], "Turn": 5, "Phase": "COMBAT_DECLARE_BLOCKERS", "PlayerTurn": 2,
+			"Stack": [], "CombatView": [combattimento]},
+		"carta:10": {"Controller": 1, "Zone": "Battlefield"},
+		"carta:11": {"Controller": 1, "Zone": "Battlefield"},
+		"carta:20": {"Controller": 2, "Zone": "Battlefield", "Attacking": true},
+	}
+	s.miei = [1]
+	s.pulsanti = {"giocatore": 1, "ok": {"testo": "OK", "attivo": true}, "annulla": {"testo": "Annulla", "attivo": false}}
+	s.selezione = {"agibili": [10, 11]}
+	var p := PilotaAutomatico.new()
+	var azioni: Array = []
+	for i in 12:
+		var a := p.decidi(s)
+		azioni.append("%s%s" % [a.get("azione", "-"), (" " + str(a["id"])) if a.has("id") else ""])
+		# Forge: un clic sulla creatura la mette fra i previsti, un secondo clic la toglie; l'OK non passa mai
+		if a.get("azione") == "carta":
+			var id := int(a["id"])
+			var previsti: Variant = combattimento["bloccantiPrevisti"]
+			combattimento["bloccantiPrevisti"] = null if previsti is Array and previsti == [id] else [id]
+	var attese := ["carta 10", "ok", "ok", "carta 10", "carta 11", "ok", "ok", "carta 11", "ok", "ok", "ok", "ok"]
+	var errori: Array = []
+	if azioni != attese:
+		errori.append("pilota con blocco rifiutato all'OK: %s, attese %s" % [str(azioni), str(attese)])
+	if int(p.conteggi["blocchi"]) != 0:
+		errori.append("pilota con blocco rifiutato all'OK: %d blocchi contati, attesi 0" % int(p.conteggi["blocchi"]))
+	# Blocco accettato (bloccanti dichiarati): solo OK, nessun clic che lo tolga
+	combattimento["bloccantiPrevisti"] = [10]
+	combattimento["bloccanti"] = [10]
+	var dopo := PilotaAutomatico.new()
+	dopo._provate_in_blocco = [10]
+	dopo._blocco_nel_turno = 5
+	for i in 4:
+		var a := dopo.decidi(s)
+		if a.get("azione") != "ok":
+			errori.append("pilota con blocco accettato: %s invece di OK" % str(a))
+			break
+	return errori
+
+
+## Controllo fisso del pilota (Issue #66): Forge rifiuta ogni attacco (a 4, tutto il giro: OK, ritira, altro
+## avversario, attacco totale). Il pilota deve rinunciare e confermare senza attaccanti, non girare all'infinito.
+func _verifica_pilota_attacco_rifiutato() -> Array:
+	var s := StatoPartita.new()
+	var creatura := {"Controller": 1, "Zone": "Battlefield", "Attacking": false}
+	s.oggetti = {
+		"partita:1": {"Players": [1, 2, 3, 4], "Turn": 9, "Phase": "COMBAT_DECLARE_ATTACKERS", "PlayerTurn": 1, "Stack": []},
+		"giocatore:1": {"Battlefield": [10]}, "giocatore:2": {}, "giocatore:3": {}, "giocatore:4": {},
+		"carta:10": creatura,
+	}
+	s.miei = [1]
+	s.pulsanti = {"giocatore": 1, "ok": {"testo": "OK", "attivo": true}, "annulla": {"testo": "Ritira", "attivo": true}}
+	s.selezione = {"agibili": [10], "scelte": [{"rif": "giocatore", "id": 2}]}
+	var p := PilotaAutomatico.new()
+	var azioni: Array = []
+	for i in 60:
+		var a := p.decidi(s)
+		var nome := String(a.get("azione", "-"))
+		azioni.append(nome)
+		if nome in ["attaccaConTutti", "attaccoInDueClic"]:
+			creatura["Attacking"] = true
+		elif nome == "annulla":
+			creatura["Attacking"] = false
+		elif nome == "carta":
+			creatura["Attacking"] = not bool(creatura["Attacking"])
+		elif nome == "ok" and not bool(creatura["Attacking"]):
+			return []  # Forge accetta la dichiarazione senza attaccanti: il pilota ne è uscito
+	return ["pilota con attacco sempre rifiutato: dopo 60 azioni ancora nella dichiarazione (%s)" % str(azioni.slice(-14))]
+
+
 ## Controlli fissi delle illustrazioni, senza rete: indirizzi accettati, nomi dei file, lettura.
 func _verifica_illustrazioni() -> Array:
 	var errori: Array = []
@@ -4206,6 +4312,8 @@ func _guida_pilota(delta: float) -> void:
 		return
 	_versione_agita = stato.versione_richieste
 	var azione := _pilota.decidi(stato)
+	if _pilota_in_ciclo(azione):
+		return
 	match String(azione.get("azione", "")):
 		"carta":
 			# Il pilota manda il clic nativo di Forge: i blocchi in due clic sono per le persone
@@ -4799,6 +4907,8 @@ func _concludi_prova() -> void:
 			if int(_suoni.conteggio[nome]) == 0:
 				errori.append("suono mai partito: %s" % nome)
 	errori.append_array(_verifica_comandi_blocco())
+	errori.append_array(_verifica_pilota_blocco_rifiutato())
+	errori.append_array(_verifica_pilota_attacco_rifiutato())
 	errori.append_array(_verifica_illustrazioni())
 	var riepilogo := "messaggi %d, turno %d, vincitore %s, carte scoperte %d, elementi disegnati %d" % [
 		stato.messaggi_ricevuti, _numero(stato.partita().get("Turn")), str(stato.fine.get("vincitore")),
