@@ -628,6 +628,10 @@ func _tavolo_uno_contro_uno(giocatori: Array, io: int, avversario: int, transito
 func _tavolo_a_piu(giocatori: Array, io: int, transito: Array, iniziale: bool) -> void:
 	var altri := _avversari_in_ordine(giocatori, io)
 	var settori: Array = SETTORI_3 if altri.size() >= 3 else SETTORI_2
+	# Fase 8: i tuoi due tappetini, il lato con vita e pile a sinistra e il campo; cucitura gialla nel tuo turno
+	var cucitura := Stile.EVIDENZIATORE if _numero(stato.partita().get("PlayerTurn"), -1) == io else Stile.CUCITURA
+	_livello.add_child(Casa.tappetino(Rect2(12, 392, 406, 240), cucitura))
+	_livello.add_child(Casa.tappetino(Rect2(428, 392, 602, 366), cucitura))
 	_fase_a_piu(giocatori, io)
 	_pila(transito)
 	if not _in_dichiarazione_blocchi():
@@ -671,7 +675,7 @@ func _fase_a_piu(giocatori: Array, io: int) -> void:
 	var p := stato.partita()
 	var di_turno := _numero(p.get("PlayerTurn"), -1)
 	var x := 440.0
-	var t := _fisso(_scrivi("GIRO %d" % _giro(), Vector2(x, 232), 12, TESTO_SPENTO))
+	var t := _fisso(_scrivi("Giro %d" % _giro(), Vector2(x, 231), Stile.TESTO_S, Stile.CHIARO))
 	x += t.get_minimum_size().x + 8.0
 	var ordine: Array = [io] + _avversari_in_ordine(giocatori, io)
 	for k in ordine.size():
@@ -679,41 +683,34 @@ func _fase_a_piu(giocatori: Array, io: int) -> void:
 		var nome := "Tu" if g == io and not stato.miei.is_empty() else _parola(stato.giocatore(g).get("Name"), "?")
 		# Chi ha perso resta nell'ordine, spento: il suo turno viene saltato
 		var fuori := stato.eliminato(g)
-		var chip := _scrivi(nome, Vector2(x, 230), 11, Stile.INCHIOSTRO if g == di_turno else (TESTO_SPENTO if fuori else GRIGIO_CHIARO))
+		# Fase 8: chi ha il turno è evidenziato in giallo; chi è fuori è spento
+		var chip := _scrivi(nome, Vector2(x, 230), Stile.TESTO_S, Stile.MATITA if g == di_turno else (Stile.SPENTO if fuori else Stile.CHIARO))
+		if g == di_turno:
+			chip.add_theme_font_override("font", Stile.CARATTERE_FORTE)
 		var st := StyleBoxFlat.new()
-		st.bg_color = ACCENTO if g == di_turno else Color.TRANSPARENT
-		st.border_color = ACCENTO if g == di_turno else (Stile.BORDO_ELIMINATO if fuori else Stile.BORDO_SPENTO)
-		st.set_border_width_all(1)
-		st.set_corner_radius_all(9)
+		st.bg_color = Stile.EVIDENZIATORE if g == di_turno else Color.TRANSPARENT
+		st.corner_radius_top_left = Stile.ANGOLI_EVIDENZIATORE[0]
+		st.corner_radius_top_right = Stile.ANGOLI_EVIDENZIATORE[1]
+		st.corner_radius_bottom_right = Stile.ANGOLI_EVIDENZIATORE[2]
+		st.corner_radius_bottom_left = Stile.ANGOLI_EVIDENZIATORE[3]
 		st.content_margin_left = 7
 		st.content_margin_right = 7
 		chip.add_theme_stylebox_override("normal", st)
 		_fisso(chip)
 		x += chip.get_minimum_size().x + 4.0
 		if k < ordine.size() - 1:
-			x += _fisso(_scrivi("›", Vector2(x, 230), 12, TESTO_SPENTO)).get_minimum_size().x + 4.0
+			x += _fisso(_scrivi("›", Vector2(x, 230), Stile.TESTO_S, Stile.SPENTO)).get_minimum_size().x + 4.0
 	var fase := String(p.get("Phase", "")) if p.get("Phase") != null else ""
 	if fase == "":
 		return
-	var pillola := Panel.new()
-	var s := StyleBoxFlat.new()
-	s.bg_color = ACCENTO
-	s.set_corner_radius_all(14)
-	pillola.add_theme_stylebox_override("panel", s)
-	pillola.position = Vector2(440, 256)
-	pillola.size = Vector2(320, 30)
-	pillola.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_livello.add_child(pillola)
 	var testo := FASI.get(fase, fase) as String
 	if di_turno != io:
 		testo = "%s di %s" % [testo, _parola(stato.giocatore(di_turno).get("Name"))]
-	var l := _testo(testo, 13, Stile.INCHIOSTRO)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.size = pillola.size
-	l.position = Vector2(0, 5)
-	l.clip_text = true
-	pillola.add_child(l)
-	_fisso(pillola)
+	# Fase 8: la fase scritta a mano su un pezzo di nastro di carta
+	var nastro := Casa.nastro(Rect2(440, 256, 320, 30), testo, Stile.TESTO_M)
+	(nastro.get_child(0) as Label).clip_text = true
+	_livello.add_child(nastro)
+	_fisso(nastro)
 
 
 ## Il riquadro di un avversario: intestazione (ritratto verso il centro, vita, nome, carte in mano, grimorio,
@@ -723,16 +720,10 @@ func _settore(id: int, settore: Dictionary, posti: Array) -> void:
 	var lato: String = settore["lato"]
 	var di_turno := _numero(stato.partita().get("PlayerTurn"), -1) == id
 	var fuori := stato.eliminato(id)
-	var fondo := Panel.new()
-	var st := StyleBoxFlat.new()
-	st.bg_color = Stile.RIQUADRO_ELIMINATO if fuori else Color(Stile.RIQUADRO_FONDO, 0.55)
-	st.border_color = ACCENTO if di_turno else Stile.BORDO_RIQUADRO
-	st.set_border_width_all(2 if di_turno else 1)
-	st.set_corner_radius_all(14)
-	fondo.add_theme_stylebox_override("panel", st)
-	fondo.position = r.position
-	fondo.size = r.size
-	fondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Fase 8: il tappetino cucito dell'avversario; cucitura gialla se è il suo turno, spento se è fuori
+	var fondo := Casa.tappetino(r, Stile.EVIDENZIATORE if di_turno else Stile.CUCITURA)
+	if fuori:
+		fondo.modulate = Color(Stile.BIANCO, 0.45)
 	_livello.add_child(fondo)
 
 	# Prova del 09/12/2026: nome e vita uniti in una targa accanto al ritratto; delle altre scritte resta
@@ -748,9 +739,9 @@ func _settore(id: int, settore: Dictionary, posti: Array) -> void:
 		# Colonna stretta a sinistra (le creature partono a x+136): ritratto, targa, mano, danni
 		ritratto = r.position + Vector2(12, 10)
 		_targa(id, r.position + Vector2(14, 62), 118.0, fuori)
-		_fisso(_riquadro(mano, r.position + Vector2(14, 102), Vector2(118, 16), 11, TESTO_SPENTO if fuori else GRIGIO_CHIARO))
+		_fisso(_riquadro(mano, r.position + Vector2(14, 102), Vector2(118, 16), Stile.TESTO_XS, Stile.SPENTO if fuori else Stile.CHIARO))
 		if danni != "":
-			_fisso(_riquadro(danni, r.position + Vector2(14, 122), Vector2(118, 70), 11, ROSSO))
+			_fisso(_riquadro(danni, r.position + Vector2(14, 122), Vector2(118, 70), Stile.TESTO_XS, Stile.PENNA_ROSSA_CHIARA))
 		comando = Vector2(r.end.x - 114, r.position.y + 50)
 		righe = Rect2(r.position.x + 136, r.position.y + 112, r.size.x - 262 - in_piu, r.position.y + 12)
 	else:
@@ -759,9 +750,10 @@ func _settore(id: int, settore: Dictionary, posti: Array) -> void:
 		var largo_targa := 180.0
 		var x_targa := r.end.x - 64 - largo_targa if sinistra else r.position.x + 64
 		_targa(id, Vector2(x_targa, r.position.y + 15), largo_targa, fuori)
-		var riga_mano := _riquadro(mano, Vector2(r.position.x + 14, r.position.y + 56), Vector2(r.size.x - 28, 16), 11,
-				TESTO_SPENTO if fuori else GRIGIO_CHIARO)
-		var riga_danni := _riquadro(danni, Vector2(r.position.x + 14, r.position.y + 74), Vector2(r.size.x - 28, 16), 11, ROSSO)
+		var riga_mano := _riquadro(mano, Vector2(r.position.x + 18, r.position.y + 56), Vector2(r.size.x - 36, 16), Stile.TESTO_XS,
+				Stile.SPENTO if fuori else Stile.CHIARO)
+		var riga_danni := _riquadro(danni, Vector2(r.position.x + 18, r.position.y + 74), Vector2(r.size.x - 36, 16), Stile.TESTO_XS,
+				Stile.PENNA_ROSSA_CHIARA)
 		if sinistra:
 			riga_mano.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			riga_danni.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -809,7 +801,8 @@ func _ritratto_piccolo(id: int, dove: Vector2) -> void:
 		tondo.gui_input.connect(_su_clic.bind(_clic_giocatore.bind(id)))
 	_livello.add_child(tondo)
 	var nome := _parola(stato.giocatore(id).get("Name"), "?")
-	var sigla := _testo("I" + nome.substr(3, 1) if nome.begins_with("IA ") else nome.left(2).to_upper(), 15, TESTO)
+	var sigla := _testo("I" + nome.substr(3, 1) if nome.begins_with("IA ") else nome.left(2).to_upper(), Stile.TESTO_M, Stile.MATITA)
+	sigla.add_theme_font_override("font", Stile.CARATTERE_FORTE)
 	sigla.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sigla.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	sigla.size = tondo.size
@@ -842,12 +835,16 @@ func _vita_piccola(id: int, dove: Vector2) -> void:
 ## Targa di un avversario (prova del 09/12/2026): nome a sinistra e vita a destra nello stesso riquadro,
 ## così si capisce subito di chi è la vita. Quando la vita cambia, la targa trema come la pillola.
 func _targa(id: int, dove: Vector2, largo: float, fuori: bool) -> void:
+	# Fase 8: una striscia di foglio del segnapunti, con la vita scritta a pennarello
 	var targa := Panel.new()
 	var st := StyleBoxFlat.new()
-	st.bg_color = Stile.PANNELLO
-	st.border_color = TESTO_SPENTO if fuori else TESTO
+	st.bg_color = Stile.SPENTO if fuori else Stile.FOGLIO
+	st.border_color = st.bg_color  # diventa rosso per un attimo quando la vita scende (_cambio_vita)
 	st.set_border_width_all(2)
-	st.set_corner_radius_all(17)
+	st.set_corner_radius_all(Stile.RAGGIO_CARTA)
+	st.shadow_color = Color(Stile.OMBRA, 0.55)
+	st.shadow_offset = Vector2(2, 3)
+	st.shadow_size = 1
 	targa.add_theme_stylebox_override("panel", st)
 	targa.size = Vector2(largo, 34)
 	targa.position = dove
@@ -857,12 +854,15 @@ func _targa(id: int, dove: Vector2, largo: float, fuori: bool) -> void:
 	# Prova del 10/12/2026: chi è fuori dalla partita non mostra più la vita (spesso negativa, «-5»):
 	# resta il nome, e sotto la targa la scritta «Eliminato»
 	if not fuori:
-		var numero := _testo(str(vita_ora), 20, TESTO)
+		var numero := _testo(str(vita_ora), Stile.TESTO_XL, Stile.MATITA)
+		numero.add_theme_font_override("font", Stile.CARATTERE_PENNA)
 		numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		numero.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		numero.size = Vector2(52, 34)
-		numero.position = Vector2(largo - 64, 2)
+		numero.position = Vector2(largo - 64, 1)
 		targa.add_child(numero)
-	var nome := _testo(_parola(stato.giocatore(id).get("Name"), "Giocatore %d" % id), 13, TESTO_SPENTO if fuori else TESTO)
+	var nome := _testo(_parola(stato.giocatore(id).get("Name"), "Giocatore %d" % id), Stile.TESTO_S, Stile.MATITA)
+	nome.add_theme_font_override("font", Stile.CARATTERE_FORTE)
 	nome.clip_text = true
 	nome.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	nome.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -891,11 +891,12 @@ func _pannello_mio(io: int) -> void:
 	var chi := "Tu" if sono_io else _parola(stato.giocatore(io).get("Name"), "?")
 	if stato.eliminato(io):
 		chi += " (eliminato)" if not sono_io else " (hai perso)"
-	_fisso(_scrivi(chi, Vector2(24, 404), 14, TESTO_SPENTO if stato.eliminato(io) else TESTO))
+	_fisso(_scrivi(chi, Vector2(24, 404), Stile.TESTO_M, Stile.SPENTO if stato.eliminato(io) else Stile.CHIARO))
 	# Danni da comandante: solo quando ci sono, in rosso (prova del 09/12/2026)
 	var danni := _testo_danni_subiti(io)
 	if danni != "":
-		_fisso(_riquadro(danni + "\n(si perde a 21 dallo stesso comandante)", Vector2(24, 426), Vector2(290, 52), 12, ROSSO))
+		_fisso(_riquadro(danni + "\n(si perde a 21 dallo stesso comandante)", Vector2(24, 426), Vector2(290, 52), Stile.TESTO_S,
+				Stile.PENNA_ROSSA_CHIARA))
 	_ritratto(io, Vector2(330, 400), true, true)
 	_zona_comando(io, Vector2(24, 506))
 	var grimorio := Vector2(150, 518)
@@ -1034,33 +1035,25 @@ func _segno_giocatore(id: int, sono_io: bool) -> Dictionary:
 	return segno
 
 
-## Colori del ritratto: oro con la priorità, azzurro se lo puoi scegliere (e brilla), verde se scelto.
+## Bollino di carta del ritratto piccolo (Fase 8): giallo evidenziatore con la priorità, anello rosa se lo
+## puoi scegliere, rosa spesso se è scelto o, a più giocatori mentre dichiari gli attacchi, se è quello che
+## stai attaccando adesso (all'inizio il primo avversario, come in Forge).
 func _stile_ritratto(id: int, sono_io: bool, raggio: int) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
-	s.bg_color = Stile.RITRATTO_TUO if sono_io else Stile.RITRATTO_AVVERSARIO
-	s.border_color = ACCENTO if stato.giocatore(id).get("HasPriority") == true else Stile.TESTO_CHIARO
-	if stato.giocatore_in_selezione("bersagli", id):
-		s.border_color = AZZURRO
-		if stato.scelta_sul_tavolo():
-			# Giocatore che puoi scegliere: brilla come le carte valide
-			s.shadow_color = Color(AZZURRO, 0.6)
-			s.shadow_size = 14
-	elif _a_piu and _in_dichiarazione_attacchi() and not sono_io and not stato.eliminato(id):
-		# Tavolo a più giocatori, mentre dichiari gli attacchi: l'anello azzurro spesso dice chi stai
-		# attaccando adesso (all'inizio il primo avversario, come in Forge), quello sottile chi puoi scegliere
-		s.border_color = AZZURRO
-		if stato.giocatore_in_selezione("scelte", id):
-			_anelli_di_attacco += 1
-			s.set_border_width_all(5)
-			s.shadow_color = Color(AZZURRO, 0.55)
-			s.shadow_size = 12
-		else:
-			s.set_border_width_all(2)
-		s.set_corner_radius_all(raggio)
-		return s
-	elif stato.giocatore_in_selezione("scelte", id):
-		s.border_color = VERDE_SCELTA
-	s.set_border_width_all(3)
+	var segno := _segno_giocatore(id, sono_io)
+	s.bg_color = Stile.EVIDENZIATORE if segno["priorita"] else Stile.FOGLIO
+	s.border_color = Stile.CUCITURA
+	s.set_border_width_all(2)
+	if segno["cerchio"]:
+		s.border_color = Stile.ROSA
+		s.set_border_width_all(5 if segno["spunta"] else 3)
+		s.expand_margin_left = 3
+		s.expand_margin_right = 3
+		s.expand_margin_top = 3
+		s.expand_margin_bottom = 3
+	s.shadow_color = Color(Stile.OMBRA, 0.55)
+	s.shadow_offset = Vector2(1, 2)
+	s.shadow_size = 1
 	s.set_corner_radius_all(raggio)
 	return s
 
@@ -1962,10 +1955,9 @@ func _metti_alone(vista: Control, id: int, misura: Vector2) -> void:
 	var st := StyleBoxFlat.new()
 	st.bg_color = Color.TRANSPARENT
 	st.border_color = al["colore"]
-	st.set_border_width_all(4)
-	st.set_corner_radius_all(10)
-	st.shadow_color = Color(al["colore"], 0.6)
-	st.shadow_size = 14
+	# Fase 8: un contorno pieno, senza il bagliore al neon che non appartiene al tavolo di casa
+	st.set_border_width_all(3)
+	st.set_corner_radius_all(Stile.RAGGIO)
 	st.expand_margin_left = 4
 	st.expand_margin_right = 4
 	st.expand_margin_top = 4
@@ -2720,10 +2712,10 @@ func _cambio_zona(c: int, da: String, a: String, chi: int) -> void:
 		_conta("gioca")
 		_suoni.suona("gioca" if mio else "gioca_ia")
 		if mio:
-			_alone[c] = {"fino": Time.get_ticks_msec() + 1300, "colore": ACCENTO}
+			_alone[c] = {"fino": Time.get_ticks_msec() + 1300, "colore": Stile.CHIARO}
 		else:
 			# Resta finché non agisci; da spettatore sfuma dopo 4 secondi
-			_alone[c] = {"fino": 0 if stato.io() >= 0 else Time.get_ticks_msec() + 4000, "colore": ROSSO}
+			_alone[c] = {"fino": 0 if stato.io() >= 0 else Time.get_ticks_msec() + 4000, "colore": Stile.PENNA_ROSSA_CHIARA}
 		_da_ridisegnare = true
 		if _dove.has(c):
 			var arrivo: Dictionary = _dove[c]
