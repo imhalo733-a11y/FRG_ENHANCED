@@ -51,6 +51,8 @@ title FRG_ENHANCED - avvio
   echo.
   echo Preparo il client...
   "!GODOT_EXE!" --headless --path "%~dp0client" --import >nul 2>&1
+  rem A volte la prima importazione di Godot si interrompe: in quel caso si ripete una volta.
+  if !errorlevel! neq 0 "!GODOT_EXE!" --headless --path "%~dp0client" --import >nul 2>&1
   echo Apro il client. Se il ponte sta ancora compilando, il client aspetta da solo.
   start "" "!GODOT_EXE!" --path "%~dp0client"
   timeout /t 3 >nul

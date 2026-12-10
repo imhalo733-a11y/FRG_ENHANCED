@@ -127,10 +127,19 @@ const OMBRA := Color("#120a05")  ## ombre dure degli oggetti sul tavolo (con tra
 # (segnapunti e nastro dei turni). CARATTERE diventa il carattere di tutta la finestra con applica().
 # Si caricano all'avvio del gioco e non nelle impostazioni del progetto: alla prima importazione (CI, primo
 # avvio di GIOCA.bat) i file non sono ancora importati e Godot darebbe errore.
-static var CARATTERE: Font = load("res://caratteri/SourceSans3-Regular.ttf")
-static var CARATTERE_FORTE: Font = load("res://caratteri/SourceSans3-Semibold.ttf")  ## pulsanti, nomi, «grassetto»
-static var CARATTERE_PENNA: Font = load("res://caratteri/Kalam-Bold.ttf")  ## numeri del segnapunti
-static var CARATTERE_PENNA_LEGGERO: Font = load("res://caratteri/Kalam-Regular.ttf")  ## nastro dei turni
+static var CARATTERE: Font = _carattere("res://caratteri/SourceSans3-Regular.ttf")
+static var CARATTERE_FORTE: Font = _carattere("res://caratteri/SourceSans3-Semibold.ttf")  ## pulsanti, nomi, «grassetto»
+static var CARATTERE_PENNA: Font = _carattere("res://caratteri/Kalam-Bold.ttf")  ## numeri del segnapunti
+static var CARATTERE_PENNA_LEGGERO: Font = _carattere("res://caratteri/Kalam-Regular.ttf")  ## nastro dei turni
+
+
+## Carica un carattere. Se l'importazione di Godot non l'ha preparato (si è interrotta a metà, come
+## capita ogni tanto alla prima importazione), ripiega sul carattere di base: testo meno bello ma leggibile,
+## invece di migliaia di errori e scritte che non si misurano.
+static func _carattere(percorso: String) -> Font:
+	var f := load(percorso) as Font
+	return f if f != null else ThemeDB.fallback_font
+
 
 # --- Taglie dei caratteri: sei, non di più (docs/STILE_GRAFICO.md, sezione 5.1) ---
 const TESTO_XS := 11  ## didascalie, illustratore
