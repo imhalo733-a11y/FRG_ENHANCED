@@ -111,6 +111,7 @@ const FOGLIO := Color("#f1ead8")  ## segnapunti, cartoncino della richiesta, nas
 const FOGLIO_RIGA := Color("#b8c7d9")  ## righe azzurre del blocchetto
 const FOGLIO_MARGINE := Color("#d9534f")  ## margine rosso del blocchetto
 const FOGLIO_BUCO := Color("#3a2a1d")  ## fori della spirale in cima al segnapunti
+const CARTONCINO := Color("#dfe4e8")  ## righe della pila per le abilità (le magie sono su FOGLIO)
 const MATITA := Color("#2f2e2c")  ## scritte sul foglio e sopra l'evidenziatore
 const MATITA_TENUE := Color("#6b665c")  ## scritte secondarie sul foglio (4,8:1)
 const CHIARO := Color("#efe8d8")  ## testo sul tappetino e sul legno

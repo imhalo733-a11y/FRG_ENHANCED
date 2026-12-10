@@ -2,6 +2,16 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.6 — 10/12/2026
+
+**Fase 8: pila leggibile** (Issue #68, passo 5 del piano).
+
+- Ogni oggetto della pila è un **cartoncino chiaro con il testo scuro**: le magie su carta, le abilità su un cartoncino grigio. Prima il testo era grigio chiaro a 10 punti su fondo scuro.
+- Taglie più grandi: nome 13 in semigrassetto, testo 11, etichette 11 (prima 12, 10 e 9).
+- Numero d'ordine cerchiato a matita, pieno per la prima a risolversi, che ha anche il bordo a matita.
+- Etichette: rosa se aspetta una tua scelta, gialla se la stai pagando, altrimenti solo il contorno.
+- «Pila: si risolve dall'alto» invece di «PILA · si risolve dall'alto»; «Nome, tua» invece di «Nome · tua».
+
 ## 0.7.0-alpha.5 — 10/12/2026
 
 **Fase 8: menu, «Nuova partita», «I miei mazzi» ed editor nello stile «Tavolo di casa»** (Issue #68).
