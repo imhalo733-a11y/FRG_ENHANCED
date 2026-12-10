@@ -35,7 +35,9 @@ const SFONDO := Stile.SFONDO_TAVOLO
 const SFONDO_CENTRO := Stile.SFONDO_CENTRO
 const TESTO := Stile.TESTO
 const TESTO_SPENTO := Stile.TESTO_SPENTO
-const ACCENTO := Stile.ORO
+## Fase 8, «Tavolo di casa»: il giallo dell'evidenziatore vuol dire «puoi agire»; il rosa del pennarello
+## «bersaglio, scelta in corso» (docs/STILE_GRAFICO.md, sezione 4)
+const ACCENTO := Stile.EVIDENZIATORE
 const LARGHEZZA := 1440.0
 const ALTEZZA := 900.0
 ## Colonna di sinistra, fra lo zoom della carta (che finisce a y 460) e i mucchi (y 630)
@@ -99,9 +101,9 @@ var _foto_meta_fatta := false
 var _quante: Dictionary = {}
 
 # --- Fase 4: interazione
-const AZZURRO := Stile.AZZURRO
+const AZZURRO := Stile.ROSA
 const ROSSO := Stile.ROSSO
-const VERDE_SCELTA := Stile.VERDE_SCELTA
+const VERDE_SCELTA := Stile.ROSA
 ## Scelte in corso nel riquadro della richiesta aperta (indici), e danni per la divisione del danno
 var _richiesta_corrente := -1
 ## Finestre di scelta (Fase 5): testo cercato fra le carte, la griglia, se la ricerca ha il cursore,
@@ -893,7 +895,7 @@ func _pannello_mio(io: int) -> void:
 	var chi := "Tu" if sono_io else _parola(stato.giocatore(io).get("Name"), "?")
 	if stato.eliminato(io):
 		chi += " (eliminato)" if not sono_io else " (hai perso)"
-	_fisso(_scrivi(chi, Vector2(24, 404), Stile.TESTO_M, Stile.SPENTO if stato.eliminato(io) else Stile.CHIARO))
+	_fisso(_scrivi(chi, Vector2(30, 408), Stile.TESTO_M, Stile.SPENTO if stato.eliminato(io) else Stile.CHIARO))
 	# Danni da comandante: solo quando ci sono, in rosso (prova del 09/12/2026)
 	var danni := _testo_danni_subiti(io)
 	if danni != "":
@@ -1764,19 +1766,18 @@ func _riga_pila(r: Dictionary, i: int, dove: Vector2, vera: bool) -> void:
 
 func _annuncia_fine() -> void:
 	var velo := ColorRect.new()
-	velo.color = Color(Stile.NERO, 0.55)
+	velo.color = Color(Stile.OMBRA, 0.6)
 	velo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	velo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_livello.add_child(velo)
 	var vincitore: Variant = stato.fine.get("vincitore")
 	var testo := "Partita finita" if vincitore == null else "Vince %s" % String(vincitore)
+	# Fase 8: la finestra è un tappetino cucito appoggiato sul tavolo (si allarga con il riquadro)
 	var riquadro := Panel.new()
-	var sr := StyleBoxFlat.new()
-	sr.bg_color = Stile.PANNELLO
-	sr.border_color = ACCENTO
-	sr.set_border_width_all(2)
-	sr.set_corner_radius_all(16)
-	riquadro.add_theme_stylebox_override("panel", sr)
+	riquadro.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var tappetino := Casa.tappetino(Rect2(), Stile.CUCITURA)
+	tappetino.set_anchors_preset(Control.PRESET_FULL_RECT)
+	riquadro.add_child(tappetino)
 	riquadro.position = Vector2(420, 380)
 	riquadro.size = Vector2(600, 100)
 	riquadro.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2001,7 +2002,7 @@ func _cambio_vita(id: int, vita_ora: int, pannello: Panel, stile: StyleBoxFlat) 
 func _numero_volante(id: int, differenza: int) -> void:
 	if Movimenti.spente() or not _centri_giocatore.has(id):
 		return
-	var t := _testo(("%+d" % differenza).replace("-", "−"), 30, ROSSO if differenza < 0 else VERDE_SCELTA)
+	var t := _testo(("%+d" % differenza).replace("-", "−"), 30, ROSSO if differenza < 0 else Stile.VERDE_TESTO)
 	t.add_theme_constant_override("outline_size", 8)
 	t.add_theme_color_override("font_outline_color", Stile.PANNELLO)
 	var centro: Vector2 = _centri_giocatore[id]
@@ -2072,7 +2073,7 @@ func _in_mano_iniziale() -> bool:
 
 func _mano_iniziale(io: int) -> void:
 	var velo := ColorRect.new()
-	velo.color = Color(Stile.NERO, 0.55)
+	velo.color = Color(Stile.OMBRA, 0.6)
 	velo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	velo.mouse_filter = Control.MOUSE_FILTER_STOP
 	_livello.add_child(velo)
@@ -2098,13 +2099,12 @@ func _mano_iniziale(io: int) -> void:
 	elif not chi_inizia.is_empty():
 		alto += 64.0 + 24.0
 	alto += 50.0 + 26.0
+	# Fase 8: la finestra è un tappetino cucito appoggiato sul tavolo (si allarga con il riquadro)
 	var riquadro := Panel.new()
-	var sr := StyleBoxFlat.new()
-	sr.bg_color = Stile.PANNELLO
-	sr.border_color = ACCENTO
-	sr.set_border_width_all(2)
-	sr.set_corner_radius_all(14)
-	riquadro.add_theme_stylebox_override("panel", sr)
+	riquadro.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var tappetino := Casa.tappetino(Rect2(), Stile.CUCITURA)
+	tappetino.set_anchors_preset(Control.PRESET_FULL_RECT)
+	riquadro.add_child(tappetino)
 	riquadro.size = Vector2(largo, alto)
 	riquadro.position = (Vector2(LARGHEZZA / 2.0, CENTRO_INIZIO_Y) - riquadro.size / 2.0).round()
 	riquadro.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3443,20 +3443,19 @@ func _finestra_richiesta() -> void:
 		_numero_libero = -1
 
 	var velo := ColorRect.new()
-	velo.color = Color(Stile.NERO, 0.55)
+	velo.color = Color(Stile.OMBRA, 0.6)
 	velo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	velo.mouse_filter = Control.MOUSE_FILTER_STOP # il tavolo non si tocca finché non si risponde
 	_livello.add_child(velo)
 	# Fase 5 (mockup «Finestre di scelta»): finestra grande al centro, salvo la divisione del danno
 	var grande := String(r.get("tipo")) != "assegnaDanno"
 
+	# Fase 8: la finestra è un tappetino cucito appoggiato sul tavolo (si allarga con il riquadro)
 	var riquadro := Panel.new()
-	var sr := StyleBoxFlat.new()
-	sr.bg_color = Stile.PANNELLO
-	sr.border_color = ACCENTO
-	sr.set_border_width_all(2)
-	sr.set_corner_radius_all(14)
-	riquadro.add_theme_stylebox_override("panel", sr)
+	riquadro.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var tappetino := Casa.tappetino(Rect2(), Stile.CUCITURA)
+	tappetino.set_anchors_preset(Control.PRESET_FULL_RECT)
+	riquadro.add_child(tappetino)
 	# Numeri e domande sì/no occupano meno posto: finestra più bassa, sempre centrata
 	var bassa := grande and String(r.get("tipo")) == "richiesta" and _forma_richiesta(r) in ["numero", "domanda", "scrivi"]
 	riquadro.position = Vector2(340, 270) if bassa else (Vector2(340, 160) if grande else Vector2(440, 210))
@@ -4021,23 +4020,25 @@ func _tessera(testo: String, scelta: bool, larghezza: float, azione: Callable) -
 	b.custom_minimum_size = Vector2(larghezza, 48)
 	b.focus_mode = Control.FOCUS_NONE
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.add_theme_font_size_override("font_size", 15)
+	b.add_theme_font_size_override("font_size", Stile.TESTO_M)
+	# Fase 8: la voce scelta diventa un foglietto cerchiato in rosa; le altre sono pezzi di tappetino
 	var st := StyleBoxFlat.new()
-	st.bg_color = Stile.SCELTA_FONDO_ACCESA if scelta else Stile.SCELTA_FONDO
-	st.border_color = VERDE_SCELTA if scelta else Stile.SCELTA_BORDO
-	st.set_border_width_all(2)
-	st.set_corner_radius_all(10)
+	st.bg_color = Stile.FOGLIO if scelta else Stile.TAPPETINO_SOPRA
+	st.border_color = Stile.ROSA if scelta else Color(Stile.CUCITURA, 0.6)
+	st.set_border_width_all(3 if scelta else 1)
+	st.set_corner_radius_all(Stile.RAGGIO)
 	st.content_margin_left = 14
 	st.content_margin_right = 14
 	st.content_margin_top = 10
 	st.content_margin_bottom = 10
 	b.add_theme_stylebox_override("normal", st)
 	var sopra := st.duplicate()
-	sopra.bg_color = st.bg_color.lightened(0.12)
+	sopra.bg_color = st.bg_color.lightened(0.08)
 	b.add_theme_stylebox_override("hover", sopra)
 	b.add_theme_stylebox_override("pressed", sopra)
-	b.add_theme_color_override("font_color", TESTO)
-	b.add_theme_color_override("font_hover_color", TESTO)
+	var inchiostro := Stile.MATITA if scelta else Stile.CHIARO
+	for n in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(n, inchiostro)
 	b.pressed.connect(azione)
 	return b
 
@@ -4375,7 +4376,7 @@ func _contenuto_dividi(r: Dictionary, colonna: VBoxContainer) -> void:
 	for i in mini(voci.size(), _danni.size()):
 		elenco.add_child(_riga_dividi(voci[i], i, quantita - assegnato, almeno, bool(r.get("danno", false)), colonna.size.x - 16))
 	var resto := _testo("%d da assegnare, su %d" % [quantita - assegnato, quantita], 15,
-			VERDE_SCELTA if assegnato == quantita else ACCENTO)
+			Stile.VERDE_TESTO if assegnato == quantita else ACCENTO)
 	resto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	resto.custom_minimum_size = Vector2(colonna.size.x, 0)
 	colonna.add_child(resto)
@@ -4513,12 +4514,16 @@ func _pulsante_finestra(testo: String, attivo: bool, azione: Callable) -> Button
 	b.custom_minimum_size = Vector2(200, 44)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_END
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 16)
+	b.add_theme_font_size_override("font_size", Stile.TESTO_M)
+	# Fase 8: tratto di evidenziatore, come «OK» sul tavolo
 	var st := StyleBoxFlat.new()
-	st.bg_color = ACCENTO
-	st.set_corner_radius_all(22)
+	st.bg_color = Stile.EVIDENZIATORE
+	st.corner_radius_top_left = Stile.ANGOLI_EVIDENZIATORE[0]
+	st.corner_radius_top_right = Stile.ANGOLI_EVIDENZIATORE[1]
+	st.corner_radius_bottom_right = Stile.ANGOLI_EVIDENZIATORE[2]
+	st.corner_radius_bottom_left = Stile.ANGOLI_EVIDENZIATORE[3]
 	var spento := st.duplicate()
-	spento.bg_color = Color(ACCENTO, 0.3)
+	spento.bg_color = Color(Stile.EVIDENZIATORE, 0.3)
 	b.add_theme_stylebox_override("normal", st)
 	b.add_theme_stylebox_override("hover", st)
 	b.add_theme_stylebox_override("pressed", st)
@@ -4526,7 +4531,7 @@ func _pulsante_finestra(testo: String, attivo: bool, azione: Callable) -> Button
 	# Scritta scura anche al passaggio del mouse: prima diventava bianca su oro, illeggibile (prova del 10/12/2026)
 	for colore in ["font_color", "font_disabled_color", "font_hover_color", "font_pressed_color",
 			"font_hover_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(colore, Stile.INCHIOSTRO)
+		b.add_theme_color_override(colore, Stile.MATITA)
 	b.pressed.connect(azione)
 	return b
 

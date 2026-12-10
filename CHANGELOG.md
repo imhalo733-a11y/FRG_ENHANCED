@@ -2,6 +2,15 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.6 — 10/12/2026
+
+**Fase 8: finestre di scelta nello stile «Tavolo di casa»** (Issue #68).
+
+- Ogni finestra (richieste, mano iniziale, fine partita) è un **tappetino cucito** appoggiato sul tavolo, con il tavolo velato dietro.
+- **Voci da scegliere**: pezzi di tappetino; la voce scelta diventa un foglietto cerchiato in rosa.
+- **Pulsante di conferma** a tratto di evidenziatore, come «OK».
+- Sul tavolo il giallo è solo l'evidenziatore e i segni di scelta sono tutti rosa (prima azzurri e verdi); il «+N» della vita che sale resta verde.
+
 ## 0.7.0-alpha.5 — 10/12/2026
 
 **Fase 8: il tavolo a 4 nello stile «Tavolo di casa»** (Issue #68).
