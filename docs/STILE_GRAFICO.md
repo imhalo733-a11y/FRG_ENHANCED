@@ -127,11 +127,13 @@ Scelta dal responsabile il 10/12/2026 fra tre mondi (I Tavolo di casa, II Astrol
 | Neoprene scuro con cucitura tratteggiata | lo spazio di ogni giocatore; finestre e pannelli | `TAPPETINO`, `CUCITURA` |
 | Foglio a righe del blocchetto | segnapunti, cartoncino della richiesta in corso | `FOGLIO`, `MATITA` |
 | Evidenziatore giallo | ciò che puoi fare adesso (carte giocabili, pulsante OK) | `AZIONE` |
-| Pennarello rosa | bersagli: un cerchio fatto a mano attorno alla carta o al giocatore | `BERSAGLIO` |
+| Pennarello rosa | bersagli: un contorno rosa dritto attorno alla carta o al giocatore | `BERSAGLIO` |
 | Penna rossa | danni e attacchi: numeri cancellati e riscritti, sottolineatura | `PERICOLO` |
 | Nastro di carta | ordine dei turni, attaccato sul bordo del tavolo | `FOGLIO`, `CARATTERE_PENNA` |
 
 **L'elemento che si ricorda: il segnapunti.** Ogni giocatore ha un foglietto a righe con il margine rosso: la vita attuale grande, scritta in Kalam; quelle vecchie barrate sopra; sotto, i danni da comandante come stanghette («danni da IA 2: ||||»). Quando la vita cambia, il numero vecchio si barra e il nuovo si scrive (0,4 s). È l'unico punto «audace» dello stile: tutto il resto è quieto.
+
+**Solidità prima del gesto** (prova del responsabile sulla 0.7.0-alpha.11, 10/12/2026: «va bene la grafica carina ma deve dare sensazione di solidità»): pulsanti, contorni delle carte e riquadri sono **dritti**, con gli angoli uguali. Il tocco a mano resta solo nelle decorazioni: il segnapunti e il nastro della fase.
 
 **Cosa non cambia:** layout del tavolo, misure delle carte, cornice delle carte (approvata il 07/12), icone e colori del mana.
 
@@ -203,8 +205,8 @@ Ogni misura nuova mantiene la proporzione **5:7 (0,716)**, quella delle carte ve
 
 | Stato | Segno visivo | Colore |
 | --- | --- | --- |
-| Giocabile adesso | tratto di evidenziatore dietro la carta (leggermente storto) | `AZIONE` |
-| Bersaglio valido | ellisse disegnata a mano attorno alla carta o al ritratto | `BERSAGLIO` |
+| Giocabile adesso | bordo giallo dritto dietro la carta | `AZIONE` |
+| Bersaglio valido | contorno rosa dritto attorno alla carta o al ritratto | `BERSAGLIO` |
 | Scelto (in una scelta multipla) | ellisse + segno di spunta | `BERSAGLIO` |
 | Attaccante | sottolineatura a penna + spostamento di 12 px verso il centro + freccia | `PERICOLO` |
 | Bloccante | freccia verso l'attaccante | `BERSAGLIO` |

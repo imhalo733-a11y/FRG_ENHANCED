@@ -154,9 +154,6 @@ const RAGGIO_CARTA := 5
 const RAGGIO := 8  ## pulsanti, campi, riquadri piccoli
 const RAGGIO_TAPPETINO := 22  ## tappetini dei giocatori e finestre
 const RAGGIO_ZONA := 12  ## tappetini piccoli (zona di comando)
-## Angoli del tratto di evidenziatore (pulsante principale): diversi fra loro, come un tratto a mano.
-## In ordine: in alto a sinistra, in alto a destra, in basso a destra, in basso a sinistra.
-const ANGOLI_EVIDENZIATORE := [3, 8, 9, 4]
 
 
 # --- Movimento: tre durate a velocità normale, in secondi (sezione 8); Movimenti.durata() le adatta ---
