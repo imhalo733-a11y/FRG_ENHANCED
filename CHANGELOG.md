@@ -2,7 +2,7 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
-## 0.7.0-alpha.7 — 10/12/2026
+## 0.7.0-alpha.8 — 10/12/2026
 
 **Fase 8: pila leggibile** (Issue #68, passo 5 del piano).
 
@@ -12,7 +12,7 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - Etichette: rosa se aspetta una tua scelta, gialla se la stai pagando, altrimenti solo il contorno.
 - «Pila: si risolve dall'alto» invece di «PILA · si risolve dall'alto»; «Nome, tua» invece di «Nome · tua».
 
-## 0.7.0-alpha.6 — 10/12/2026
+## 0.7.0-alpha.7 — 10/12/2026
 
 **Fase 8: menu, «Nuova partita», «I miei mazzi» ed editor nello stile «Tavolo di casa»** (Issue #68).
 
@@ -20,7 +20,7 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - Riquadri e pulsanti sono **pezzi di tappetino** con il bordo cucito; l'azione principale («Gioca», «Inizia», «Salva») è **gialla evidenziatore** con la scritta scura; i testi sono color carta.
 - Le scelte in «Nuova partita» sono rosa come sul tavolo.
 
-## 0.7.0-alpha.5 — 10/12/2026
+## 0.7.0-alpha.6 — 10/12/2026
 
 **Fase 8: finestre di scelta nello stile «Tavolo di casa»** (Issue #68).
 
@@ -29,7 +29,7 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - **Pulsante di conferma** a tratto di evidenziatore, come «OK».
 - Sul tavolo il giallo è solo l'evidenziatore e i segni di scelta sono tutti rosa (prima azzurri e verdi); il «+N» della vita che sale resta verde.
 
-## 0.7.0-alpha.4 — 10/12/2026
+## 0.7.0-alpha.5 — 10/12/2026
 
 **Fase 8: il tavolo a 4 nello stile «Tavolo di casa»** (Issue #68).
 
@@ -38,6 +38,13 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - **Ordine dei turni**: chi ha il turno è evidenziato in giallo, niente più maiuscole; la fase su un nastro di carta.
 - L'ultima carta giocata (tua o dell'IA) ha un contorno pieno invece del bagliore al neon.
 
+## 0.7.0-alpha.4 — 10/12/2026
+
+**Correzione bloccante dalla seconda prova della Fase 7: il comandante morto torna nella zona di comando.**
+
+- Il ponte avviava le partite Commander con il tipo di partita giusto ma senza la «variante Commander applicata», che Forge usa per due regole: la domanda «vuoi rimettere il comandante nella zona di comando?» quando finisce nel cimitero o in esilio, e la sconfitta con 21 danni da un comandante. Senza, il comandante morto restava nel cimitero e non si poteva più lanciare. Ora le partite Commander (anche quelle fra IA) usano `Ponte.regoleCommander()`, con la variante applicata come fa la schermata delle varianti di Forge.
+- La domanda, che Forge scrive solo in inglese, nel riquadro «Tocca a te» è in italiano: «Il tuo comandante è finito nel cimitero o in esilio. Vuoi rimetterlo nella zona di comando?», con i pulsanti Sì e No.
+- Nuova prova `ComandanteZonaComandoTest`: in una partita Commander vera il comandante del giocatore viene distrutto, la domanda arriva al client, il client risponde Sì e il comandante torna nella zona di comando.
 ## 0.7.0-alpha.3 — 10/12/2026
 
 **Fase 8: il tavolo 1 contro 1 nello stile «Tavolo di casa»** (schermata pilota, Issue #68).
