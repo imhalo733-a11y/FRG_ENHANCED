@@ -2,6 +2,37 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.7 — 10/12/2026
+
+**Correzioni dalla seconda prova della Fase 7** (prova del responsabile del 10/12/2026).
+
+- **Attacco a più giocatori senza preselezione**: all'inizio nessun avversario è segnato come «quello che attacchi» (prima brillava il difensore corrente di Forge). Sono cerchiati tutti gli avversari attaccabili, e brillano quando hai scelto delle creature. Dopo aver mandato le creature contro un avversario, un clic su un altro avversario (o su un suo planeswalker) le sposta lì, senza ricliccarle.
+- **«Tocca a te» senza il testo grezzo di Forge** durante la dichiarazione degli attacchi, anche quando tutte le creature attaccano già e nel tavolo 1 contro 1; lo stesso per i blocchi con un solo attaccante.
+- **Anteprima del danno diversa dal danno subito**: il «−N» sul ritratto prima dell'attacco è una pillola vuota con bordo rosso e freccia («→ −1»); il danno vero resta la pillola rossa piena.
+- **Riquadro Comando a misura fissa, solo con il comandante**: Monarca, Iniziativa, emblemi ed effetti (per esempio quello di Dragonhawk, Fate's Tempest, che Forge mette nella zona di comando) diventano segnalini dorati a sinistra del ritratto, con nome italiano e spiegazione al passaggio del mouse, senza numeri interni né «'s Effect».
+- **La carta ingrandita resta accesa**: quando l'IA gioca il tavolo si ridisegna, ma l'ingrandimento non si spegne e riaccende più se il mouse è ancora sulla stessa carta.
+- **Finestra delle modalità su misura**: alta quanto il contenuto; il titolo dice «Hai attivato X: scegli una modalità». I testi delle modalità restano quelli della carta, in inglese (vedi sotto).
+- **Ordine delle abilità del Monarca leggibile**: il testo comune compare una volta sopra; ogni riga dice chi diventa Monarca, con quale creatura e quanti danni; spariti i numeri interni come «(154)».
+- **Nomi delle carte coerenti** (scelta confermata dal responsabile): il gioco parla italiano, le carte restano in originale (inglese) dappertutto: tavolo, pila, finestre e messaggi di Forge. Prima i messaggi di Forge usavano i nomi italiani e il tavolo quelli inglesi.
+
+## 0.7.0-alpha.6 — 10/12/2026
+
+**Fase 8: finestre di scelta nello stile «Tavolo di casa»** (Issue #68).
+
+- Ogni finestra (richieste, mano iniziale, fine partita) è un **tappetino cucito** appoggiato sul tavolo, con il tavolo velato dietro.
+- **Voci da scegliere**: pezzi di tappetino; la voce scelta diventa un foglietto cerchiato in rosa.
+- **Pulsante di conferma** a tratto di evidenziatore, come «OK».
+- Sul tavolo il giallo è solo l'evidenziatore e i segni di scelta sono tutti rosa (prima azzurri e verdi); il «+N» della vita che sale resta verde.
+
+## 0.7.0-alpha.5 — 10/12/2026
+
+**Fase 8: il tavolo a 4 nello stile «Tavolo di casa»** (Issue #68).
+
+- Ogni avversario ha il suo **tappetino cucito** (cucitura gialla nel suo turno, spento se è fuori); anche il tuo lato ha due tappetini, uno per vita e pile e uno per il campo.
+- **Nome e vita degli avversari su una striscia del segnapunti**, vita a pennarello; il bollino del ritratto è di carta: giallo con la priorità, anello rosa se lo puoi scegliere, rosa spesso se è quello che stai attaccando.
+- **Ordine dei turni**: chi ha il turno è evidenziato in giallo, niente più maiuscole; la fase su un nastro di carta.
+- L'ultima carta giocata (tua o dell'IA) ha un contorno pieno invece del bagliore al neon.
+
 ## 0.7.0-alpha.4 — 10/12/2026
 
 **Correzione bloccante dalla seconda prova della Fase 7: il comandante morto torna nella zona di comando.**
