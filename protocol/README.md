@@ -62,6 +62,8 @@ Per le scelte puntuali il motore **resta fermo** finché il client risponde. Il 
   "opzioni": [ {"testo": "Sì"}, {"testo": "No"} ], "min": 1, "max": 1, "predefinite": [0], "coinvolte": [] }
 ```
 
+Dalla 0.6.0-alpha.7 ogni richiesta del ponte (anche `dividi` e `assegnaDanno`) ha `fonte`: l'id della carta della magia o dell'abilità che Forge sta risolvendo in quel momento (`MagicStack.getResolvingAbility`), se è visibile, altrimenti `null`. Il client la mostra grande accanto alla finestra, così si capisce quale carta sta chiedendo.
+
 Un'opzione che è una carta o un giocatore ha anche `rif` (`{"rif": "carta", "id": 33}`). Un'opzione che è un'abilità ha `carta`, l'id della carta da cui viene, se è visibile. Il nome di una carta che il giocatore non può vedere non viene scritto («Carta coperta»).
 
 Con `metodo` `order` si ordinano **tutti** gli oggetti: `min` e `max` sono il loro numero, `predefinite` l'ordine proposto da Forge e la risposta `scelte` è l'elenco degli indici nel nuovo ordine (il primo è quello che Forge mette «in cima»: per le abilità, quella che si risolve per prima). Un elenco incompleto o con ripetizioni fa ripartire la richiesta.
@@ -95,7 +97,7 @@ Dalla Fase 6, con `metodo` `order` e `min`/`max` diversi dal numero delle opzion
   "proposta": [2, 1] }
 ```
 
-`carta` è la carta da cui viene l'effetto; `etichetta` è la parola di Forge (danno, segnalini, mana…); `danno` dice se è danno, e allora `letale` è il danno che basta a distruggere quella creatura. `proposta`: il minimo a ciascuno, il resto in ordine fino al massimo.
+`carta` è la carta da cui viene l'effetto; `etichetta` è la parola di Forge (danno, segnalini, mana…); `danno` dice se è danno, e allora `letale` è il danno che basta a distruggere quella creatura. Quando si divide il mana fra più colori, ogni voce ha `mana` con la lettera del colore (`W`, `U`, `B`, `R`, `G`), per disegnarne l'icona (dalla 0.6.0-alpha.7). `proposta`: il minimo a ciascuno, il resto in ordine fino al massimo.
 
 ## Schermata «Nuova partita» (Fase 5, dalla 0.4.0-alpha.6)
 
