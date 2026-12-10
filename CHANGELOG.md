@@ -2,6 +2,26 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.6.0-alpha.7 — 10/12/2026
+
+**Fase 7: correzioni dalla prova del responsabile** (Issue #21 e #22; prova del 10/12/2026 con la 0.6.0-alpha.6).
+
+- **La carta che chiede, grande accanto alla finestra** (come Arena): ogni finestra di scelta mostra a sinistra, grande e leggibile, la carta da cui viene la domanda. Il ponte manda con ogni richiesta `fonte`, la carta della magia o dell'abilità che Forge sta risolvendo (`MagicStack.getResolvingAbility`); se la richiesta ha già la sua carta vale quella. Finestra e carta restano centrate insieme.
+- **Ordine delle abilità simultanee leggibile**: non più una fila di carte uguali con il testo tagliato, ma una riga per abilità, dall'alto (si risolve per prima) in giù, con il testo intero, ▲ ▼ e il trascinamento. Se tutte vengono dalla stessa carta, la carta c'è una volta sola, grande, accanto alla finestra; se vengono da carte diverse, ogni riga ha la sua carta piccola.
+- **Attacco e blocco «prima le creature, poi il bersaglio»** (tavolo a più giocatori, e blocchi con più attaccanti): si cliccano una o più creature (contorno azzurro), poi l'avversario o il planeswalker da attaccare, o l'attaccante da bloccare. Un clic su una creatura che attacca la toglie dall'attacco; un altro clic la rimette contro lo stesso avversario. Un clic su una tua creatura che blocca toglie il blocco. Il riquadro a destra spiega il passo in corso. Nell'1 contro 1 con un solo attaccante resta il clic singolo di Forge.
+- **Danno sulle creature in tempo reale**: una pillola rossa «−N» sulla carta dice quanto danno ha già preso nel turno, anche nei combattimenti fra le IA; pulsa quando il danno sale e sparisce a fine turno, quando Forge lo toglie.
+- **Dividere il mana fra i colori** (Orb of Dragonkind): righe basse con la nostra icona del colore, tutte visibili senza scorrere; il ponte manda la lettera del colore (`mana`). La scritta dei pulsanti dorati resta scura anche col mouse sopra (prima diventava bianca su oro).
+- **Testi inglesi rimasti**: il ponte traduce le spiegazioni di Forge rimaste in inglese durante la partita (perché una creatura non può attaccare, quante dichiararne, e altre; file `bridge/src/main/resources/frg/bridge/testi-it-aggiunti.properties`). «le carte in grimorio di IA 2's» diventa «di IA 2»: il possessivo italiano di Forge aggiungeva «'s» (il ponte usa una lingua sua, senza toccare `forge/`).
+- **«Eliminato» invece della vita negativa**: chi è fuori dalla partita non mostra più la vita (spesso sotto zero); resta il nome e sotto «Eliminato».
+- CI: nuovi controlli nelle finestre di prova (carta che chiede, mana a icone senza scorrimento, ordine con ▲ ▼) e nei test del ponte (traduzioni e possessivo).
+
+## 0.6.0-alpha.6 — 10/12/2026
+
+**Fase 7: finestra di inizio partita su misura** (Issue #54).
+
+- La finestra del lancio della moneta era grande quanto quella della mano iniziale (1140×520) e restava quasi vuota: ora è grande quanto serve. Per la sola domanda («Preferisci iniziare o pescare?») è larga 560 e alta quanto testo e pulsanti; con la mano iniziale resta larga, con i giocatori da scegliere (a 4) si allarga per i pulsanti. Resta centrata dove era.
+- I colori del client stanno tutti in `client/script/stile.gd` e `client/script/mana.gd` (PR #62, senza cambi visibili); la CI rifiuta colori scritti a mano altrove.
+
 ## 0.6.0-alpha.5 — 09/12/2026
 
 **Fase 7: pile di carte e simboli di mana a icone** (Issue #26; mockup «Pile e mana» approvato dal responsabile il 09/12/2026, con le icone nostre).

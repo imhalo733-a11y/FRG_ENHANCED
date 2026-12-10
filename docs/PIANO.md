@@ -29,10 +29,11 @@ Il progetto riguarda solo l'interfaccia. Tutto ciò che è regole di gioco resta
 
 | Dentro | Fuori (per ora) | Fuori (sempre) |
 | --- | --- | --- |
-| Partita contro l'IA, offline | Gioco online tra amici (ultima fase) | Modifiche al motore di regole |
+| Partita contro l'IA, offline | Gioco online tra amici (Fase 9) | Modifiche al motore di regole |
 | Layout pensato per 4 giocatori (Commander) | Deck editor con funzioni nuove, diverse da quelle di Forge | Scrittura degli script delle carte |
 | Veste grafica nuova dell'editor di mazzi di Forge, con le sue funzioni (Fase 7, Issue #22) | | |
-| Menu iniziale e schermata «Nuova partita» (Issue #21) | | |
+| Menu iniziale e schermata «Nuova partita» (Issue #21) | Musica | |
+| Veste grafica unica «Tavolo di casa», pila leggibile, animazioni ed effetti da un elenco chiuso (Fase 8, Issue #54 e #68) | Cronistoria dei turni o riassunto delle azioni delle IA (da progettare con un mockup) | |
 | Primo prototipo 1 contro 1 | Modalità Adventure, Quest, Draft | Vendita, pubblicità, donazioni |
 | Ponte Java tra Forge e il client | Installer con Java incluso | Grafica, suoni o layout copiati da prodotti commerciali |
 | Client Godot per Windows | Altri sistemi operativi | |
@@ -54,6 +55,7 @@ Ogni riga è chiusa. Si riapre solo con un motivo nuovo, scritto qui.
 | Ordine di lavoro | Prima il ponte (parte invisibile), poi il client | Senza ponte il client non gioca; il ponte ha un criterio di riuscita oggettivo | Grafica su dati finti per prima |
 | Sviluppo | Codice delegato a Claude con pipeline autonoma (`docs/PIPELINE_SVILUPPO.md`) | Il responsabile dà direzione e verifica i risultati | Sviluppo manuale |
 | Online | Ultima fase | Già abbastanza ambizioso così | Online dall'inizio |
+| Ordine delle ultime fasi (10/12/2026) | Prima la veste grafica (Fase 8), poi l'online (Fase 9). Il pacchetto installabile va con l'online | Scelta del responsabile: la grafica si vede subito e non tocca il protocollo; il pacchetto serve solo quando arrivano gli amici | Online prima e grafica dopo (consigliato da Claude perché più rischioso); Fase 7 aperta fino allo stile |
 | Grafica (6/12/2026) | Prima le fasi difficili (4, 5, 6), poi illustrazioni e rifinitura (Fase 7) | Se l'interazione non regge, una bella grafica non serve; il rischio tecnico si scopre presto | Illustrazioni delle carte prima della Fase 4 |
 | Leggibilità (6/12/2026) | Frecce di combattimento e animazioni di gioco prima della Fase 5, con mockup da approvare | Con pila, trigger e 4 giocatori un tavolo che non mostra chi fa cosa diventa illeggibile | Rimandare tutto alla Fase 7 |
 | Piano grafico (7/12/2026) | Prima della Fase 5: leggibilità (Issue #13), poi illustrazioni delle carte da Scryfall e circa 6 suoni liberi dei gesti. Rifinitura, musica ed eventuali artisti alla Fase 7. Criterio: chi gioca ad Arena guarda due minuti di partita e capisce ogni azione senza leggere | Illustrazioni e movimenti servono anche alle Fasi 5 e 6; la rifinitura cambierebbe di nuovo con il tavolo a 4 | Tutta la grafica subito; obiettivo «bello come Arena» |
@@ -127,7 +129,11 @@ Ogni fase ha un criterio di riuscita verificabile. Non si passa alla successiva 
 7. **Rifinitura.** Animazioni, effetti, suoni, schermate fuori dalla partita (menu iniziale, Issue #21 parte 2; veste grafica dell'editor di mazzi di Forge, Issue #22), installer.
    - *Riuscita:* il responsabile apre il gioco e, dal menu, crea o modifica un mazzo Commander, lo salva e ci gioca, senza aprire Forge; grimorio e cimitero si vedono come pile e i costi con le icone di mana nostre, leggibili (criterio approvato il 09/12/2026).
    - *Avviata il 09/12/2026, prima della prova della Fase 6, per scelta del responsabile:* ponte dei mazzi, più partite per avvio, menu, «I miei mazzi» ed editor, pile e icone di mana (PR #47-#51), da unire dopo le correzioni della Fase 6.
-8. **Online.** Gioco in rete tra amici.
+   - *Rimasti fuori dal criterio:* stile grafico, animazioni ed effetti passano alla Fase 8; l'installer passa alla Fase 9 (deciso il 10/12/2026).
+   - *Chiusa il 10/12/2026:* menu, più partite per avvio, «I miei mazzi» ed editor, pile e icone di mana, correzioni dalla prova (0.6.0-alpha.1…alpha.7); il responsabile ha copiato, modificato e salvato un mazzo Commander dal menu e ci ha giocato sul suo PC senza aprire Forge.
+8. **Veste grafica.** Tutto il gioco nello stile «Tavolo di casa» scelto il 10/12/2026 (`docs/STILE_GRAFICO.md`, Issue #54), pila leggibile, animazioni ed effetti che spiegano cosa succede (Issue #68). Prima una sola schermata pilota (tavolo 1 contro 1) approvata sulla foto vera, poi le altre a blocchi.
+   - *Riuscita:* il responsabile gioca una partita Commander a 4 fino alla fine passando da menu, «Nuova partita» e «I miei mazzi», e non trova pezzi del vecchio stile; la pila si legge a colpo d'occhio; ogni animazione dice qualcosa. Nella CI nessun colore, carattere o misura fuori da `stile.gd` e una foto di ogni schermata (piano approvato il 10/12/2026).
+9. **Online.** Gioco in rete tra amici: il responsabile ospita Forge e il ponte, gli amici usano solo il client Godot in un pacchetto installabile. Proposta da riprendere dopo la Fase 8.
 
 ## 7. Principi di design dell'interfaccia
 

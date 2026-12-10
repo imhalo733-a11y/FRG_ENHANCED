@@ -94,12 +94,20 @@ final class TestiItaliani {
                 // ISO-8859-1 legge e riscrive ogni byte così com'è: cambiano solo apostrofi e segnaposti (ASCII)
                 final String testo = Files.readString(origine.toPath(), StandardCharsets.ISO_8859_1);
                 final boolean tradotto = !"en-US".equals(nome);
+                final java.util.Map<String, String> nostri = tradotto ? aggiunti() : java.util.Map.of();
                 final StringBuilder corretto = new StringBuilder(testo.length() + 512);
                 for (final String riga : testo.split("\n", -1)) {
                     if (corretto.length() > 0) {
                         corretto.append('\n');
                     }
-                    corretto.append(correggi(tradotto ? segnaposti(riga, inglese) : riga));
+                    corretto.append(correggi(tradotto ? segnaposti(sostituisci(riga, nostri), inglese) : riga));
+                }
+                // Chiavi che l'italiano non ha proprio: in fondo al file (altrimenti Forge userebbe l'inglese)
+                final java.util.Map<String, String> presenti = valori(testo);
+                for (final java.util.Map.Entry<String, String> e : nostri.entrySet()) {
+                    if (!presenti.containsKey(e.getKey())) {
+                        corretto.append('\n').append(correggi(e.getKey() + "=" + e.getValue()));
+                    }
                 }
                 final Path file = dove.resolve(nome + ".properties");
                 Files.writeString(file, corretto, StandardCharsets.ISO_8859_1);
@@ -109,10 +117,71 @@ final class TestiItaliani {
             final String percorso = dove.toString() + File.separator;
             Localizer.getInstance().setLanguage("en-US", percorso);
             Localizer.getInstance().setLanguage(lingua, percorso);
+            possessivoItaliano();
             return dove.toFile();
         } catch (final IOException | RuntimeException e) {
             System.err.println("[ponte] Testi con gli apostrofi non corretti: " + e);
             return null;
+        }
+    }
+
+    /** Nostre traduzioni (file testi-it-aggiunti.properties, UTF-8), già nei byte che Forge si aspetta. */
+    static java.util.Map<String, String> aggiunti() {
+        final java.util.Map<String, String> r = new java.util.LinkedHashMap<>();
+        try (java.io.InputStream in = TestiItaliani.class.getResourceAsStream("testi-it-aggiunti.properties")) {
+            if (in == null) {
+                return r;
+            }
+            final String testo = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            for (final String riga : testo.split("\n")) {
+                final int uguale = riga.indexOf('=');
+                if (uguale > 0 && !riga.stripLeading().startsWith("#")) {
+                    // Il file di Forge è UTF-8 letto come ISO-8859-1: si scrivono gli stessi byte
+                    final String valore = riga.substring(uguale + 1).strip();
+                    r.put(riga.substring(0, uguale).strip(),
+                            new String(valore.getBytes(StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1));
+                }
+            }
+        } catch (final IOException e) {
+            System.err.println("[ponte] Traduzioni aggiunte non lette: " + e);
+        }
+        return r;
+    }
+
+    /** La riga con la nostra traduzione al posto di quella di Forge, se la chiave è fra le nostre. */
+    static String sostituisci(final String riga, final java.util.Map<String, String> nostri) {
+        final int uguale = riga.indexOf('=');
+        if (uguale <= 0 || riga.stripLeading().startsWith("#")) {
+            return riga;
+        }
+        final String chiave = riga.substring(0, uguale).strip();
+        final String nostro = nostri.get(chiave);
+        return nostro == null ? riga : chiave + "=" + nostro;
+    }
+
+    /**
+     * Possessivo italiano. Forge (LangItalian.getPossesive) aggiunge «'s» come in inglese, ma i testi italiani
+     * dicono già «{1} di {0}»: «le carte in grimorio di IA 2's» (prova del 10/12/2026). Il ponte mette al suo
+     * posto una lingua che restituisce il nome così com'è. {@code Lang} non ha un metodo per cambiarla: si usa la
+     * riflessione sul suo campo privato, senza toccare forge/.
+     */
+    static void possessivoItaliano() {
+        try {
+            final java.lang.reflect.Field campo = forge.util.Lang.class.getDeclaredField("instance");
+            campo.setAccessible(true);
+            if (campo.get(null) instanceof forge.util.lang.LangItalian) {
+                campo.set(null, new PossessivoItaliano());
+            }
+        } catch (final ReflectiveOperationException | RuntimeException e) {
+            System.err.println("[ponte] Possessivo italiano non corretto: " + e);
+        }
+    }
+
+    /** «IA 2» resta «IA 2»: il «di» lo mette già il testo italiano. */
+    static final class PossessivoItaliano extends forge.util.lang.LangItalian {
+        @Override
+        public String getPossesive(final String name) {
+            return name;
         }
     }
 }
