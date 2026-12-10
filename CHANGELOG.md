@@ -2,7 +2,7 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
-## 0.7.0-alpha.6 — 10/12/2026
+## 0.7.0-alpha.7 — 10/12/2026
 
 **Fase 8: pila leggibile** (Issue #68, passo 5 del piano).
 
@@ -12,7 +12,7 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - Etichette: rosa se aspetta una tua scelta, gialla se la stai pagando, altrimenti solo il contorno.
 - «Pila: si risolve dall'alto» invece di «PILA · si risolve dall'alto»; «Nome, tua» invece di «Nome · tua».
 
-## 0.7.0-alpha.5 — 10/12/2026
+## 0.7.0-alpha.6 — 10/12/2026
 
 **Fase 8: menu, «Nuova partita», «I miei mazzi» ed editor nello stile «Tavolo di casa»** (Issue #68).
 
@@ -20,7 +20,7 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - Riquadri e pulsanti sono **pezzi di tappetino** con il bordo cucito; l'azione principale («Gioca», «Inizia», «Salva») è **gialla evidenziatore** con la scritta scura; i testi sono color carta.
 - Le scelte in «Nuova partita» sono rosa come sul tavolo.
 
-## 0.7.0-alpha.4 — 10/12/2026
+## 0.7.0-alpha.5 — 10/12/2026
 
 **Fase 8: finestre di scelta nello stile «Tavolo di casa»** (Issue #68).
 
@@ -29,7 +29,7 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - **Pulsante di conferma** a tratto di evidenziatore, come «OK».
 - Sul tavolo il giallo è solo l'evidenziatore e i segni di scelta sono tutti rosa (prima azzurri e verdi); il «+N» della vita che sale resta verde.
 
-## 0.7.0-alpha.3 — 10/12/2026
+## 0.7.0-alpha.4 — 10/12/2026
 
 **Fase 8: il tavolo a 4 nello stile «Tavolo di casa»** (Issue #68).
 
@@ -38,7 +38,7 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - **Ordine dei turni**: chi ha il turno è evidenziato in giallo, niente più maiuscole; la fase su un nastro di carta.
 - L'ultima carta giocata (tua o dell'IA) ha un contorno pieno invece del bagliore al neon.
 
-## 0.7.0-alpha.2 — 10/12/2026
+## 0.7.0-alpha.3 — 10/12/2026
 
 **Fase 8: il tavolo 1 contro 1 nello stile «Tavolo di casa»** (schermata pilota, Issue #68).
 
@@ -52,6 +52,13 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - Nuovo `client/script/casa.gd`: i pezzi disegnati dello stile (legno, tappetino, foglio, evidenziatore, cerchio, sottolineatura, nastro), tutti dal codice, senza immagini.
 - Le stesse parti valgono anche al tavolo a 4 (segnapunti, segni sulle carte, pulsanti); i riquadri degli avversari a 4 passano allo stile nella PR successiva.
 
+## 0.7.0-alpha.2 — 10/12/2026
+
+**Correzione dalla prova della Fase 7: la carta grande per ogni effetto, non solo nelle finestre** (precisazione del responsabile del 10/12/2026: «vale per tutte le carte che fanno qualcosa che serve sapere»).
+
+- Quando scegli **sul tavolo** i bersagli o le carte di una magia o di un'abilità (per esempio il bersaglio di un fulmine, la creatura da distruggere, le carte fuori dal tavolo), la sua carta resta grande e leggibile a sinistra finché la scelta è aperta: nel tavolo 1 contro 1 dove compare l'ingrandimento, a 4 in basso a sinistra, più piccola, per non coprire il campo di IA 1.
+- Le finestre di scelta che arrivano **mentre lanci** una carta (modalità, valore di X, costi aggiuntivi) mostrano la carta che stai lanciando, anche se Forge non la sta ancora risolvendo.
+- Già dalla 0.6.0-alpha.7: ogni finestra di scelta legata a una carta (trigger, bersagli scelti in finestra, sì/no, carte rivelate, divisioni, ordine delle abilità) mostra la carta della magia o dell'abilità che Forge sta risolvendo.
 ## 0.7.0-alpha.1 — 10/12/2026
 
 **Fase 8: fondamenta dello stile «Tavolo di casa»** (Issue #68 e #54).
