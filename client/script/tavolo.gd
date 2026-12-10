@@ -1811,6 +1811,25 @@ const NOMI_SEGNALINI := {"P1P1": "+1/+1", "M1M1": "−1/−1", "LOYALTY": "Fedel
 	"POISON": "Veleno", "INCARNATION": "Incarnazione", "VELOCITY": "Velocità", "DOOM": "Fato", "EGG": "Uovo"}
 
 
+## Il tipo di un segnalino come testo. Quasi sempre è già un testo («P1P1»), ma i segnalini-abilità
+## (Rule 122.1b: «Vigilanza», «Volare»…) arrivano come oggetto con la parola chiave dentro: si cerca
+## il primo testo utile («original», «name», «keyword»). Un valore senza testo si salta, senza errori.
+static func tipo_segnalino(x: Variant) -> String:
+	if x is String or x is StringName:
+		return str(x)
+	if x is Dictionary:
+		for chiave in ["original", "name", "keyword", "type"]:
+			if (x as Dictionary).has(chiave):
+				var t := tipo_segnalino((x as Dictionary)[chiave])
+				if t != "":
+					return t
+		for v in (x as Dictionary).values():
+			var t := tipo_segnalino(v)
+			if t != "":
+				return t
+	return ""
+
+
 ## «Oro 2», «+1/+1 3»: i segnalini su una carta, dal nome del tipo che manda Forge.
 ## Forge tiene i segnalini in un Multiset: il ponte lo manda come elenco con un elemento per segnalino
 ## (["P1P1", "P1P1", "GOLD"]); si accetta anche un dizionario tipo → quanti.
@@ -1819,7 +1838,9 @@ static func testi_segnalini(segnalini: Variant) -> Array:
 	if segnalini is Array:
 		var conti := {}
 		for x in segnalini:
-			conti[String(x)] = int(conti.get(String(x), 0)) + 1
+			var t := tipo_segnalino(x)
+			if t != "":
+				conti[t] = int(conti.get(t, 0)) + 1
 		segnalini = conti
 	if not segnalini is Dictionary:
 		return r
@@ -1829,7 +1850,7 @@ static func testi_segnalini(segnalini: Variant) -> Array:
 		var quanti := int(segnalini[tipo])
 		if quanti <= 0:
 			continue
-		var nome: String = NOMI_SEGNALINI.get(String(tipo), String(tipo).capitalize())
+		var nome: String = NOMI_SEGNALINI.get(str(tipo), str(tipo).capitalize())
 		r.append("%s %d" % [nome, quanti])
 	return r
 
@@ -4736,6 +4757,10 @@ func _verifica_testi_e_forza() -> Array:
 	var dal_ponte := testi_segnalini(["P1P1", "GOLD", "P1P1", "GOLD", "MANABOOST", "P1P1"])
 	if segni != ["Oro 2", "Manaboost 1", "+1/+1 3"] or dal_ponte != segni:
 		errori.append("segnalini scritti male: %s, %s" % [str(segni), str(dal_ponte)])
+	# Valori che non sono testo (segnalini-abilità come oggetto, null, numeri) non devono fermare il disegno
+	var misti := testi_segnalini(["P1P1", null, 3, {"keyword": {"original": "Vigilance"}}, &"GOLD", []])
+	if misti != ["Oro 1", "+1/+1 1", "Vigilance 1"]:
+		errori.append("segnalini con valori non di testo letti male: %s" % str(misti))
 	var priorita := descrizione_forge("Priorità: Giocatore\nTurno: 11 (IA 2)\nFase: Mantenimento\nPila: Vuoto", 0, "OK")
 	if String(priorita["corpo"]).contains("Turno") or String(priorita["corpo"]).contains("Pila:"):
 		errori.append("il riepilogo tecnico della priorità resta nella descrizione")
