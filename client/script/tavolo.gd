@@ -161,6 +161,7 @@ var _in_volo: Dictionary = {}
 ## id carta -> {fino (ms, 0 = finché non agisci), colore}: alone dell'ultima carta giocata
 var _alone: Dictionary = {}
 var _vita_vecchia := {}  ## vita prima dell'ultimo cambio: sul segnapunti si vede barrata
+var _vita_cambiata_ms := {}  ## quando è cambiata la vita: la barra e il numero nuovo si scrivono in 0,4 s
 var _vita_prima: Dictionary = {}
 var _scossa_fino: Dictionary = {}
 var _centri_giocatore: Dictionary = {}
@@ -1053,12 +1054,14 @@ func _ritratto(id: int, dove: Vector2, sono_io: bool, compatto := false) -> void
 			riga.position = Vector2(16 + vita.size.x / 2.0 - 14, 34)
 			riga.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			foglio.add_child(riga)
+			_scrivi_vita(id, riga, null)
 		var numero := _testo(str(vita_ora), Stile.NUMERO, Stile.PENNA_ROSSA if scossa else Stile.MATITA)
 		numero.add_theme_font_override("font", Stile.CARATTERE_PENNA)
 		numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		numero.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		numero.size = vita.size
 		vita.add_child(numero)
+		_scrivi_vita(id, null, numero)
 	if segno["cerchio"]:
 		var c := Casa.cerchio(misura, Stile.ROSA, segno["spunta"])
 		c.position = angolo
@@ -1078,6 +1081,33 @@ func _ritratto(id: int, dove: Vector2, sono_io: bool, compatto := false) -> void
 		if danni > 0:
 			_fisso(_scrivi("Danni da comandante", dove_danni, Stile.TESTO_XS, Stile.PENNA_ROSSA_CHIARA))
 			_fisso(_scrivi("ricevuti: %d di 21" % danni, dove_danni + Vector2(0, 16), Stile.TESTO_XS, Stile.PENNA_ROSSA_CHIARA))
+
+
+## Fase 8, l'animazione del segnapunti (docs/STILE_GRAFICO.md, sezione 3): quando la vita cambia, la penna
+## barra il numero vecchio da sinistra a destra (0,2 s), poi il numero nuovo compare come scritto (0,2 s).
+## Il tavolo si ridisegna spesso: l'animazione riparte dal punto in cui era, non da capo.
+## Con «Animazioni: spente» il segnapunti cambia di colpo.
+func _scrivi_vita(id: int, riga: ColorRect, numero: Label) -> void:
+	if Movimenti.spente() or not _vita_cambiata_ms.has(id):
+		return
+	var durata := Movimenti.durata(Stile.LENTO)
+	var passato := (Time.get_ticks_msec() - int(_vita_cambiata_ms[id])) / 1000.0
+	if passato >= durata:
+		return
+	var meta := durata / 2.0
+	if riga != null:
+		var larga := riga.size.x
+		var fatto := clampf(passato / meta, 0.0, 1.0)
+		riga.size.x = larga * fatto
+		if fatto < 1.0:
+			riga.create_tween().tween_property(riga, "size:x", larga, meta * (1.0 - fatto))
+	if numero != null:
+		var fatto := clampf((passato - meta) / meta, 0.0, 1.0)
+		numero.modulate.a = fatto
+		var t := numero.create_tween()
+		if passato < meta:
+			t.tween_interval(meta - passato)
+		t.tween_property(numero, "modulate:a", 1.0, meta * (1.0 - fatto))
 
 
 ## Che segno ha il segnapunti: evidenziato con la priorità, cerchiato se lo puoi scegliere, con la spunta
@@ -2062,6 +2092,7 @@ func _cambio_vita(id: int, vita_ora: int, pannello: Panel, stile: StyleBoxFlat) 
 	var ora := Time.get_ticks_msec()
 	if _vita_prima.has(id) and int(_vita_prima[id]) != vita_ora:
 		_vita_vecchia[id] = int(_vita_prima[id])
+		_vita_cambiata_ms[id] = ora
 		var differenza := vita_ora - int(_vita_prima[id])
 		_numero_volante(id, differenza)
 		if differenza < 0:
