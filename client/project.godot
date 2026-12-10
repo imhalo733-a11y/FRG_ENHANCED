@@ -17,6 +17,10 @@ window/size/viewport_height=900
 window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
 
+[gui]
+
+theme/custom_font="res://caratteri/SourceSans3-Regular.ttf"
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"

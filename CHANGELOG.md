@@ -2,6 +2,15 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.1 — 10/12/2026
+
+**Fase 8: fondamenta dello stile «Tavolo di casa»** (Issue #68 e #54).
+
+- **Caratteri veri**: tutto il client usa Source Sans 3 (Adobe, licenza OFL), con un vero semigrassetto per pulsanti e nomi al posto del grassetto finto fatto con il contorno. Kalam (OFL) è incluso per il segnapunti e il nastro dei turni, che arrivano con la schermata pilota. File, fonti e impronte in `client/caratteri/FONTI.md`.
+- **Tema unico**: `Stile.tema()` si applica una volta alla finestra; ogni controllo nuovo nasce con i caratteri giusti.
+- **Taglie e raggi in `stile.gd`**: sei taglie di carattere e tre raggi, come in `docs/STILE_GRAFICO.md`.
+- CI: nuovo controllo `strumenti/controlla-misure.sh`: le taglie e i raggi scritti come numero fuori da `stile.gd` (oggi 59 righe) possono solo diminuire; alla fine della Fase 8 devono essere zero.
+
 ## 0.6.0-alpha.7 — 10/12/2026
 
 **Fase 7: correzioni dalla prova del responsabile** (Issue #21 e #22; prova del 10/12/2026 con la 0.6.0-alpha.6).

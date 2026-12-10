@@ -93,3 +93,36 @@ const CARTA_IN_VOLO_SPENTA := Color(0.35, 0.35, 0.35, 0.0)  ## fine dell'animazi
 # --- Neutri, da usare con una trasparenza: Color(Stile.NERO, 0.55) per i veli ---
 const NERO := Color(0, 0, 0)
 const BIANCO := Color(1, 1, 1)
+
+
+# --- Caratteri (client/caratteri, licenza OFL: vedi FONTI.md) ---
+# Source Sans 3 per tutta l'interfaccia; Kalam solo dove al tavolo si scriverebbe a mano
+# (segnapunti e nastro dei turni). Il carattere predefinito del progetto è CARATTERE (project.godot).
+const CARATTERE := preload("res://caratteri/SourceSans3-Regular.ttf")
+const CARATTERE_FORTE := preload("res://caratteri/SourceSans3-Semibold.ttf")  ## pulsanti, nomi, «grassetto»
+const CARATTERE_PENNA := preload("res://caratteri/Kalam-Bold.ttf")  ## numeri del segnapunti
+const CARATTERE_PENNA_LEGGERO := preload("res://caratteri/Kalam-Regular.ttf")  ## nastro dei turni
+
+# --- Taglie dei caratteri: sei, non di più (docs/STILE_GRAFICO.md, sezione 5.1) ---
+const TESTO_XS := 11  ## didascalie, illustratore
+const TESTO_S := 13  ## testo normale
+const TESTO_M := 15  ## pulsanti, testo importante
+const TESTO_L := 18  ## titoletti dei pannelli
+const TESTO_XL := 24  ## titoli delle schermate
+const NUMERO := 40  ## vita e numeri da leggere da lontano
+
+# --- Raggi degli angoli (sezione 5.3) ---
+const RAGGIO_CARTA := 5
+const RAGGIO := 8  ## pulsanti, campi, riquadri piccoli
+const RAGGIO_TAPPETINO := 22  ## tappetini dei giocatori e finestre
+
+
+## Tema unico dell'interfaccia, applicato una volta alla finestra (tavolo.gd, _ready): ogni controllo
+## nuovo nasce con i caratteri giusti senza impostarli a mano. Le schermate che non sono ancora passate
+## allo stile «Tavolo di casa» impostano ancora colori e taglie pezzo per pezzo.
+static func tema() -> Theme:
+	var t := Theme.new()
+	t.default_font = CARATTERE
+	for tipo in ["Button", "OptionButton", "CheckBox", "CheckButton"]:
+		t.set_font("font", tipo, CARATTERE_FORTE)
+	return t
