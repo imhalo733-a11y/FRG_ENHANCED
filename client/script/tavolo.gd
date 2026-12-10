@@ -180,10 +180,13 @@ var _pila_vista_ms := {}
 var _basso := -1
 ## Fase 6: tavolo a più giocatori (mockup «Commander a 4: tavolo e chi attacca chi»)
 const MEDIA := Vector2(64, 90)  # carte degli avversari quando sono più di uno
-const SETTORI_3 := [{"r": Rect2(12, 84, 404, 300), "lato": "sinistra"}, {"r": Rect2(436, 8, 568, 212), "lato": "alto"},
-	{"r": Rect2(1024, 84, 404, 300), "lato": "destra"}]
-const SETTORI_2 := [{"r": Rect2(12, 84, 404, 300), "lato": "sinistra"}, {"r": Rect2(1024, 84, 404, 300), "lato": "destra"}]
-const LARGO_COMANDO_SETTORE := 128.0
+## Terza prova del 10/12/2026 («il tavolo è troppo segmentato»): gli avversari hanno tappetini tutti uguali,
+## in fila in alto nell'ordine di gioco; tu hai un solo tappetino sotto, con tutte le tue cose.
+const SETTORI_3 := [Rect2(12, 84, 464, 244), Rect2(488, 84, 464, 244), Rect2(964, 84, 464, 244)]
+const SETTORI_2 := [Rect2(12, 84, 704, 244), Rect2(724, 84, 704, 244)]
+const TAPPETINO_MIO := Rect2(12, 338, 1016, 418)
+## Colonna di sinistra del tappetino di un avversario: blocco ritratto-nome-vita, segnalini, zona di comando
+const COLONNA_SETTORE := 156.0
 var _a_piu := false
 var _giocatori_attesi := 2
 var _difensori_miei: Dictionary = {}  # prova a più giocatori: giocatori attaccati dalle tue creature
@@ -538,8 +541,8 @@ func _ridisegna() -> void:
 	var avversario: int = giocatori[1] if giocatori[0] == io else giocatori[0]
 	_basso = io
 	_a_piu = giocatori.size() > 2
-	_x_pila = 780.0 if _a_piu else X_PILA
-	_y_pila = 232.0 if _a_piu else Y_PILA
+	_x_pila = 1040.0 if _a_piu else X_PILA
+	_y_pila = 338.0 if _a_piu else Y_PILA
 	_righe_pila_max = 3 if _a_piu else RIGHE_PILA
 	_posti_mucchi.clear()
 	var iniziale := _in_mano_iniziale()
@@ -639,12 +642,14 @@ func _tavolo_uno_contro_uno(giocatori: Array, io: int, avversario: int, transito
 func _tavolo_a_piu(giocatori: Array, io: int, transito: Array, iniziale: bool) -> void:
 	var altri := _avversari_in_ordine(giocatori, io)
 	var settori: Array = SETTORI_3 if altri.size() >= 3 else SETTORI_2
-	# Fase 8: i tuoi due tappetini, il lato con vita e pile a sinistra e il campo; cucitura gialla nel tuo turno
+	# Un solo tappetino per te (terza prova del 10/12/2026): segnapunti, comando e pile a sinistra, il campo
+	# a destra; cucitura gialla nel tuo turno
 	var cucitura := Stile.EVIDENZIATORE if _numero(stato.partita().get("PlayerTurn"), -1) == io else Stile.CUCITURA
-	_livello.add_child(Casa.tappetino(Rect2(12, 392, 406, 240), cucitura))
-	_livello.add_child(Casa.tappetino(Rect2(428, 392, 602, 366), cucitura))
+	_livello.add_child(Casa.tappetino(TAPPETINO_MIO, cucitura))
 	_fase_a_piu(giocatori, io)
-	_pila(transito)
+	# Durante la mano iniziale la pila è vuota e la finestra al centro arriva fin sopra la sua colonna
+	if not iniziale:
+		_pila(transito)
 	if not _in_dichiarazione_blocchi():
 		_bloccanti_scelti.clear()
 	if not _attacco_in_due_clic():
@@ -662,7 +667,7 @@ func _tavolo_a_piu(giocatori: Array, io: int, transito: Array, iniziale: bool) -
 	# Prova sulla 0.7.0-alpha.11: le creature che attaccano restano sul tappetino del loro padrone (prima
 	# avanzavano in un'«arena» dentro il tuo campo); chi attacca chi lo dicono le frecce e la sottolineatura rossa
 	# Le tue creature grandi; terre, artefatti e incantesimi piccoli come quelli degli avversari, sopra la mano
-	_campo(io, 640.0, 486.0, 0.0, posti, Rect2(440, 0, 580, 0), CartaVista.GRANDE, MEDIA)
+	_campo(io, 630.0, 420.0, 0.0, posti, Rect2(440, 0, 576, 0), CartaVista.GRANDE, MEDIA)
 	posti = _metti_attaccate(posti)
 	for p in posti:
 		_metti_carta(p[0], p[1], p[2])
@@ -683,12 +688,12 @@ func _avversari_in_ordine(giocatori: Array, io: int) -> Array:
 	return r
 
 
-## Al centro: «TURNO N» con l'ordine dei turni (chi è di turno in oro) e la pillola della fase.
+## In alto, accanto ai pulsanti: «Giro N» con l'ordine dei turni (chi è di turno in giallo) e il nastro della fase.
 func _fase_a_piu(giocatori: Array, io: int) -> void:
 	var p := stato.partita()
 	var di_turno := _numero(p.get("PlayerTurn"), -1)
-	var x := 440.0
-	var t := _fisso(_scrivi("Giro %d" % _giro(), Vector2(x, 231), Stile.TESTO_S, Stile.CHIARO))
+	var x := 384.0
+	var t := _fisso(_scrivi("Giro %d" % _giro(), Vector2(x, 13), Stile.TESTO_S, Stile.CHIARO))
 	x += t.get_minimum_size().x + 8.0
 	var ordine: Array = [io] + _avversari_in_ordine(giocatori, io)
 	for k in ordine.size():
@@ -697,7 +702,7 @@ func _fase_a_piu(giocatori: Array, io: int) -> void:
 		# Chi ha perso resta nell'ordine, spento: il suo turno viene saltato
 		var fuori := stato.eliminato(g)
 		# Fase 8: chi ha il turno è evidenziato in giallo; chi è fuori è spento
-		var chip := _scrivi(nome, Vector2(x, 230), Stile.TESTO_S, Stile.MATITA if g == di_turno else (Stile.SPENTO if fuori else Stile.CHIARO))
+		var chip := _scrivi(nome, Vector2(x, 12), Stile.TESTO_S, Stile.MATITA if g == di_turno else (Stile.SPENTO if fuori else Stile.CHIARO))
 		if g == di_turno:
 			chip.add_theme_font_override("font", Stile.CARATTERE_FORTE)
 		var st := StyleBoxFlat.new()
@@ -709,7 +714,7 @@ func _fase_a_piu(giocatori: Array, io: int) -> void:
 		_fisso(chip)
 		x += chip.get_minimum_size().x + 4.0
 		if k < ordine.size() - 1:
-			x += _fisso(_scrivi("›", Vector2(x, 230), Stile.TESTO_S, Stile.SPENTO)).get_minimum_size().x + 4.0
+			x += _fisso(_scrivi("›", Vector2(x, 12), Stile.TESTO_S, Stile.SPENTO)).get_minimum_size().x + 4.0
 	var fase := String(p.get("Phase", "")) if p.get("Phase") != null else ""
 	if fase == "":
 		return
@@ -717,17 +722,16 @@ func _fase_a_piu(giocatori: Array, io: int) -> void:
 	if di_turno != io:
 		testo = "%s di %s" % [testo, _parola(stato.giocatore(di_turno).get("Name"))]
 	# Fase 8: la fase scritta a mano su un pezzo di nastro di carta
-	var nastro := Casa.nastro(Rect2(440, 256, 320, 30), testo, Stile.TESTO_M)
+	var nastro := Casa.nastro(Rect2(384, 42, 340, 30), testo, Stile.TESTO_M)
 	(nastro.get_child(0) as Label).clip_text = true
 	_livello.add_child(nastro)
 	_fisso(nastro)
 
 
-## Il riquadro di un avversario: intestazione (ritratto verso il centro, vita, nome, carte in mano, grimorio,
-## cimitero, danni da comandante subiti), zona di comando sul lato esterno, creature e terre in piccolo.
-func _settore(id: int, settore: Dictionary, posti: Array) -> void:
-	var r: Rect2 = settore["r"]
-	var lato: String = settore["lato"]
+## Il tappetino di un avversario (terza prova del 10/12/2026: tutti uguali). A sinistra una colonna con il
+## blocco ritratto-nome-vita, i segnalini (Monarca, emblemi...), i danni da comandante e la zona di comando;
+## a destra le creature e, sotto, terre, artefatti e incantesimi. Le carte restano sempre dentro il tappetino.
+func _settore(id: int, r: Rect2, posti: Array) -> void:
 	var di_turno := _numero(stato.partita().get("PlayerTurn"), -1) == id
 	var fuori := stato.eliminato(id)
 	# Fase 8: il tappetino cucito dell'avversario; cucitura gialla se è il suo turno, spento se è fuori
@@ -735,48 +739,22 @@ func _settore(id: int, settore: Dictionary, posti: Array) -> void:
 	if fuori:
 		fondo.modulate = Color(Stile.BIANCO, 0.45)
 	_livello.add_child(fondo)
-
-	# Prova del 09/12/2026: nome e vita uniti in una targa accanto al ritratto; delle altre scritte resta
-	# solo «Mano N»; i danni da comandante compaiono, in rosso, solo quando ci sono.
-	var mano := "Eliminato" if fuori else "Mano %d" % stato.zona(id, "Hand").size()
+	var x := r.position.x + 14.0
+	var blocco := _blocco_avversario(id, Vector2(x, r.position.y + 14), Vector2(COLONNA_SETTORE, 56), fuori)
+	var y := r.position.y + 78.0
+	y += _segni_effetti_in_fila(id, Vector2(x, y), COLONNA_SETTORE)
 	var danni := _testo_danni_subiti(id)
-	# Zona di comando: 100 punti con una carta, fino a 128 se ce ne sono di più; le file si accorciano
-	var in_piu := _largo_comando(id, LARGO_COMANDO_SETTORE) - (28.0 + COMANDO.x)
-	var ritratto: Vector2
-	var comando: Vector2
-	var righe: Rect2  # x e larghezza delle file; y delle creature e delle terre
-	if lato == "alto":
-		# Colonna stretta a sinistra (le creature partono a x+136): ritratto, targa, mano, danni
-		ritratto = r.position + Vector2(12, 10)
-		_targa(id, r.position + Vector2(14, 62), 118.0, fuori)
-		_fisso(_riquadro(mano, r.position + Vector2(14, 102), Vector2(118, 16), Stile.TESTO_XS, Stile.SPENTO if fuori else Stile.CHIARO))
-		if danni != "":
-			_fisso(_riquadro(danni, r.position + Vector2(14, 122), Vector2(118, 70), Stile.TESTO_XS, Stile.PENNA_ROSSA_CHIARA))
-		comando = Vector2(r.end.x - 114, r.position.y + 50)
-		righe = Rect2(r.position.x + 136, r.position.y + 112, r.size.x - 262 - in_piu, r.position.y + 12)
-	else:
-		var sinistra := lato == "sinistra"
-		ritratto = Vector2(r.end.x - 58, r.position.y + 10) if sinistra else r.position + Vector2(14, 10)
-		var largo_targa := 180.0
-		var x_targa := r.end.x - 64 - largo_targa if sinistra else r.position.x + 64
-		_targa(id, Vector2(x_targa, r.position.y + 15), largo_targa, fuori)
-		var riga_mano := _riquadro(mano, Vector2(r.position.x + 18, r.position.y + 56), Vector2(r.size.x - 36, 16), Stile.TESTO_XS,
-				Stile.SPENTO if fuori else Stile.CHIARO)
-		var riga_danni := _riquadro(danni, Vector2(r.position.x + 18, r.position.y + 74), Vector2(r.size.x - 36, 16), Stile.TESTO_XS,
-				Stile.PENNA_ROSSA_CHIARA)
-		if sinistra:
-			riga_mano.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			riga_danni.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		comando = Vector2(r.position.x + 14, r.position.y + 106) if sinistra else Vector2(r.end.x - 114, r.position.y + 106)
-		var x_righe := r.position.x + 124 + in_piu if sinistra else r.position.x + 14
-		righe = Rect2(x_righe, r.position.y + 204, r.size.x - 138 - in_piu, r.position.y + 100)
-	_ritratto_piccolo(id, ritratto)
-	_zona_comando(id, comando, LARGO_COMANDO_SETTORE, lato != "sinistra")
-	var centro := ritratto + Vector2(22, 22)
-	_posti_mucchi[id] = {"Library": centro, "Graveyard": centro, "Exile": centro, "Hand": centro,
+	if danni != "":
+		var riga := _riquadro(danni, Vector2(x, y), Vector2(COLONNA_SETTORE, 30), Stile.TESTO_XS, Stile.PENNA_ROSSA_CHIARA)
+		riga.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_fisso(riga)
+	var comando := Vector2(x, r.end.y - 136.0)
+	_zona_comando(id, comando, COLONNA_SETTORE)
+	_posti_mucchi[id] = {"Library": blocco, "Graveyard": blocco, "Exile": blocco, "Hand": blocco,
 		"Command": comando + Vector2(14, 6)}
-	# righe.position.y = fila delle terre, righe.size.y = fila delle creature (vedi _campo)
-	_campo(id, righe.position.y, righe.size.y, 0.0, posti, Rect2(righe.position.x, 0, righe.size.x, 0), MEDIA)
+	# Creature in alto, terre e il resto sotto (vedi _campo: prima la y delle terre, poi quella delle creature)
+	var x_righe := x + COLONNA_SETTORE + 14.0
+	_campo(id, r.position.y + 138.0, r.position.y + 16.0, 0.0, posti, Rect2(x_righe, 0, r.end.x - 14.0 - x_righe, 0), MEDIA)
 
 
 ## «Danni da comandante subiti: 4 da IA 2» (solo i comandanti che hanno fatto danno).
@@ -801,37 +779,67 @@ func _nome_breve(id: int) -> String:
 ## Monarca, iniziativa, emblemi ed effetti nella zona di comando: segnalini piccoli a sinistra del ritratto,
 ## con la spiegazione al passaggio del mouse (seconda prova del 10/12/2026).
 func _segni_effetti(id: int, dove: Vector2) -> void:
-	var comandanti := stato.comandanti(id)
 	var k := 0
+	for segno in _effetti_di(id):
+		var pillola := _pillola_effetto(segno)
+		var larga := Ui.larghezza(pillola.text, Stile.TESTO_XS) + 12.0
+		pillola.position = dove + Vector2(-larga - 4.0, k * 22.0)
+		k += 1
+
+
+## Gli stessi segnalini in fila da sinistra a destra, dentro una colonna larga «largo» (tappetini degli
+## avversari): va a capo se non ci stanno. Dice quanto spazio in altezza hanno preso.
+func _segni_effetti_in_fila(id: int, dove: Vector2, largo: float) -> float:
+	var x := 0.0
+	var y := 0.0
+	var presi := false
+	for segno in _effetti_di(id):
+		var pillola := _pillola_effetto(segno)
+		var larga := Ui.larghezza(pillola.text, Stile.TESTO_XS) + 12.0
+		if x > 0.0 and x + larga > largo:
+			x = 0.0
+			y += 22.0
+		pillola.position = dove + Vector2(x, y)
+		x += larga + 4.0
+		presi = true
+	return y + 24.0 if presi else 0.0
+
+
+## Le carte della zona di comando che non sono comandanti, con nome breve e spiegazione.
+func _effetti_di(id: int) -> Array:
+	var comandanti := stato.comandanti(id)
+	var r: Array = []
 	for c in stato.zona(id, "Command"):
 		if int(c) in comandanti:
 			continue
 		var segno := descrizione_effetto(stato.stato_carta(int(c)))
-		if segno.is_empty():
-			continue
-		var pillola := Label.new()
-		pillola.text = segno["nome"]
-		pillola.add_theme_font_size_override("font_size", Stile.TESTO_XS)
-		pillola.add_theme_color_override("font_color", Stile.MATITA)
-		# Etichetta di carta come i numeri delle pile (Fase 8): il giallo resta solo per «puoi agire»
-		var st := StyleBoxFlat.new()
-		st.bg_color = Stile.FOGLIO
-		st.border_color = Stile.CUCITURA
-		st.set_border_width_all(1)
-		st.set_corner_radius_all(Stile.RAGGIO_CARTA)
-		st.shadow_color = Color(Stile.OMBRA, 0.55)
-		st.shadow_offset = Vector2(1, 2)
-		st.shadow_size = 1
-		st.content_margin_left = 6
-		st.content_margin_right = 6
-		pillola.add_theme_stylebox_override("normal", st)
-		pillola.tooltip_text = segno["spiegazione"]
-		pillola.mouse_filter = Control.MOUSE_FILTER_STOP
-		var larga := Ui.larghezza(pillola.text, Stile.TESTO_XS) + 12.0
-		pillola.position = dove + Vector2(-larga - 4.0, k * 22.0)
-		_livello.add_child(pillola)
-		_segni_effetti_visti += 1
-		k += 1
+		if not segno.is_empty():
+			r.append(segno)
+	return r
+
+
+func _pillola_effetto(segno: Dictionary) -> Label:
+	var pillola := Label.new()
+	pillola.text = segno["nome"]
+	pillola.add_theme_font_size_override("font_size", Stile.TESTO_XS)
+	pillola.add_theme_color_override("font_color", Stile.MATITA)
+	# Etichetta di carta come i numeri delle pile (Fase 8): il giallo resta solo per «puoi agire»
+	var st := StyleBoxFlat.new()
+	st.bg_color = Stile.FOGLIO
+	st.border_color = Stile.CUCITURA
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(Stile.RAGGIO_CARTA)
+	st.shadow_color = Color(Stile.OMBRA, 0.55)
+	st.shadow_offset = Vector2(1, 2)
+	st.shadow_size = 1
+	st.content_margin_left = 6
+	st.content_margin_right = 6
+	pillola.add_theme_stylebox_override("normal", st)
+	pillola.tooltip_text = segno["spiegazione"]
+	pillola.mouse_filter = Control.MOUSE_FILTER_STOP
+	_livello.add_child(pillola)
+	_segni_effetti_visti += 1
+	return pillola
 
 
 ## Nome breve e spiegazione italiana di una carta della zona di comando che non è un comandante.
@@ -854,90 +862,83 @@ static func descrizione_effetto(s: Dictionary) -> Dictionary:
 	return {"nome": pulito, "spiegazione": testo if testo != "" else pulito}
 
 
-func _ritratto_piccolo(id: int, dove: Vector2) -> void:
-	var tondo := Panel.new()
-	tondo.add_theme_stylebox_override("panel", _stile_ritratto(id, false, 22))
-	tondo.size = Vector2(44, 44)
-	tondo.position = dove
-	_centri_giocatore[id] = dove + Vector2(22, 22)
+## Blocco di un avversario (terza prova del 10/12/2026: prima nome e vita in una targa e la sigla ripetuta in
+## un cerchio). Un solo foglietto: a sinistra il ritratto, cioè l'illustrazione del comandante (o una sagoma),
+## accanto il nome e le carte in mano, a destra la vita a pennarello. Si clicca tutto il blocco per sceglierlo
+## (bersaglio, avversario da attaccare) e ha gli stessi segni del segnapunti: giallo con la priorità, contorno
+## rosa se lo puoi scegliere. Dice dove sta il centro del ritratto (lì arrivano le frecce e le carte pescate).
+func _blocco_avversario(id: int, dove: Vector2, misura: Vector2, fuori: bool) -> Vector2:
+	var blocco := Panel.new()
+	var st := _stile_ritratto(id, false, Stile.RAGGIO)
+	if fuori:
+		st.bg_color = Stile.SPENTO
+	blocco.add_theme_stylebox_override("panel", st)
+	blocco.size = misura
+	blocco.position = dove
 	if stato.miei.is_empty():
-		tondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		blocco.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	else:
-		tondo.mouse_filter = Control.MOUSE_FILTER_STOP
-		tondo.gui_input.connect(_su_clic.bind(_clic_giocatore.bind(id)))
-	_livello.add_child(tondo)
-	var nome := _parola(stato.giocatore(id).get("Name"), "?")
-	var sigla := _testo("I" + nome.substr(3, 1) if nome.begins_with("IA ") else nome.left(2).to_upper(), Stile.TESTO_M, Stile.MATITA)
-	sigla.add_theme_font_override("font", Stile.CARATTERE_FORTE)
-	sigla.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sigla.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	sigla.size = tondo.size
-	tondo.add_child(sigla)
-	_segno_danno_in_arrivo(id, dove + Vector2(21, -10))
-	_segni_effetti(id, dove)
-
-
-## Pillola della vita, piccola (70×34), con lo stesso effetto quando la vita cambia.
-func _vita_piccola(id: int, dove: Vector2) -> void:
-	var vita := Panel.new()
-	var sv := StyleBoxFlat.new()
-	sv.bg_color = Stile.PANNELLO
-	sv.border_color = TESTO
-	sv.set_border_width_all(2)
-	sv.set_corner_radius_all(17)
-	vita.add_theme_stylebox_override("panel", sv)
-	vita.size = Vector2(70, 34)
-	vita.position = dove
-	vita.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_livello.add_child(vita)
+		blocco.mouse_filter = Control.MOUSE_FILTER_STOP
+		blocco.gui_input.connect(_su_clic.bind(_clic_giocatore.bind(id)))
+	_livello.add_child(blocco)
+	var lato := misura.y - 12.0
+	var ritratto := Panel.new()
+	var sr := StyleBoxFlat.new()
+	sr.bg_color = Stile.TAPPETINO
+	sr.set_corner_radius_all(Stile.RAGGIO_CARTA)
+	ritratto.add_theme_stylebox_override("panel", sr)
+	ritratto.size = Vector2(lato, lato)
+	ritratto.position = Vector2(6, 6)
+	ritratto.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	ritratto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	blocco.add_child(ritratto)
+	var comandanti := stato.comandanti(id)
+	var arte: Texture2D = null
+	if not comandanti.is_empty() and CartaVista.illustrazioni != null:
+		arte = CartaVista.illustrazioni.trama(_parola(stato.stato_carta(int(comandanti[0])).get("Scryfall")))
+	if arte != null:
+		var immagine := TextureRect.new()
+		immagine.texture = arte
+		immagine.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		immagine.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		immagine.size = ritratto.size
+		immagine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ritratto.add_child(immagine)
+	elif not comandanti.is_empty() and not stato.stato_carta(int(comandanti[0])).is_empty():
+		# Illustrazione non ancora sul PC: il colore del comandante, come le carte senza immagine
+		sr.bg_color = CartaVista.colore_di(stato.stato_carta(int(comandanti[0]))).darkened(0.45)
+	else:
+		ritratto.add_child(Casa.sagoma(ritratto.size))
+	var x_testo := lato + 14.0
+	var largo_vita := 0.0 if fuori else 48.0
+	var nome := _testo(_parola(stato.giocatore(id).get("Name"), "Giocatore %d" % id), Stile.TESTO_S, Stile.MATITA)
+	nome.add_theme_font_override("font", Stile.CARATTERE_FORTE)
+	nome.clip_text = true
+	nome.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	nome.size = Vector2(misura.x - x_testo - largo_vita - 4.0, 20)
+	nome.position = Vector2(x_testo, 7)
+	blocco.add_child(nome)
+	var mano := _testo("Eliminato" if fuori else "Mano %d" % stato.zona(id, "Hand").size(), Stile.TESTO_XS, Stile.MATITA)
+	mano.size = Vector2(misura.x - x_testo - largo_vita - 4.0, 16)
+	mano.position = Vector2(x_testo, 29)
+	blocco.add_child(mano)
 	var vita_ora := _numero(stato.giocatore(id).get("Life"))
-	var numero := _testo(str(vita_ora), 20, TESTO)
-	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	numero.size = vita.size
-	numero.position = Vector2(0, 2)
-	vita.add_child(numero)
-	_cambio_vita(id, vita_ora, vita, sv)
-
-
-## Targa di un avversario (prova del 09/12/2026): nome a sinistra e vita a destra nello stesso riquadro,
-## così si capisce subito di chi è la vita. Quando la vita cambia, la targa trema come la pillola.
-func _targa(id: int, dove: Vector2, largo: float, fuori: bool) -> void:
-	# Fase 8: una striscia di foglio del segnapunti, con la vita scritta a pennarello
-	var targa := Panel.new()
-	var st := StyleBoxFlat.new()
-	st.bg_color = Stile.SPENTO if fuori else Stile.FOGLIO
-	st.border_color = st.bg_color  # diventa rosso per un attimo quando la vita scende (_cambio_vita)
-	st.set_border_width_all(2)
-	st.set_corner_radius_all(Stile.RAGGIO_CARTA)
-	st.shadow_color = Color(Stile.OMBRA, 0.55)
-	st.shadow_offset = Vector2(2, 3)
-	st.shadow_size = 1
-	targa.add_theme_stylebox_override("panel", st)
-	targa.size = Vector2(largo, 34)
-	targa.position = dove
-	targa.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_livello.add_child(targa)
-	var vita_ora := _numero(stato.giocatore(id).get("Life"))
-	# Prova del 10/12/2026: chi è fuori dalla partita non mostra più la vita (spesso negativa, «-5»):
-	# resta il nome, e sotto la targa la scritta «Eliminato»
+	# Prova del 10/12/2026: chi è fuori dalla partita non mostra più la vita (spesso negativa, «-5»)
 	if not fuori:
 		var numero := _testo(str(vita_ora), Stile.TESTO_XL, Stile.MATITA)
 		numero.add_theme_font_override("font", Stile.CARATTERE_PENNA)
 		numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		numero.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		numero.size = Vector2(52, 34)
-		numero.position = Vector2(largo - 64, 1)
-		targa.add_child(numero)
-	var nome := _testo(_parola(stato.giocatore(id).get("Name"), "Giocatore %d" % id), Stile.TESTO_S, Stile.MATITA)
-	nome.add_theme_font_override("font", Stile.CARATTERE_FORTE)
-	nome.clip_text = true
-	nome.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	nome.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	nome.size = Vector2(largo - (28 if fuori else 76), 34)
-	nome.position = Vector2(14, 0)
-	targa.add_child(nome)
-	_fisso(targa)
-	_cambio_vita(id, vita_ora, targa, st)
+		numero.size = Vector2(largo_vita, misura.y)
+		numero.position = Vector2(misura.x - largo_vita - 8.0, 0)
+		blocco.add_child(numero)
+	_fisso(blocco)
+	_cambio_vita(id, vita_ora, blocco, st)
+	var centro := dove + Vector2(6, 6) + ritratto.size / 2.0
+	_centri_giocatore[id] = centro
+	# Il danno in arrivo sull'angolo in alto a destra, sopra la vita: non copre il nome
+	_segno_danno_in_arrivo(id, dove + Vector2(misura.x - 62.0, -14))
+	return centro
 
 
 ## Il tuo lato, a sinistra in basso: nome, danni da comandante subiti da ogni avversario, vita, ritratto,
@@ -947,22 +948,22 @@ func _pannello_mio(io: int) -> void:
 	var chi := "Tu" if sono_io else _parola(stato.giocatore(io).get("Name"), "?")
 	if stato.eliminato(io):
 		chi += " (eliminato)" if not sono_io else " (hai perso)"
-	_fisso(_scrivi(chi, Vector2(30, 408), Stile.TESTO_M, Stile.SPENTO if stato.eliminato(io) else Stile.CHIARO))
+	_fisso(_scrivi(chi, Vector2(30, 354), Stile.TESTO_M, Stile.SPENTO if stato.eliminato(io) else Stile.CHIARO))
 	# Danni da comandante: solo quando ci sono, in rosso (prova del 09/12/2026)
 	var danni := _testo_danni_subiti(io)
 	if danni != "":
-		_fisso(_riquadro(danni + "\n(si perde a 21 dallo stesso comandante)", Vector2(24, 426), Vector2(290, 52), Stile.TESTO_S,
+		_fisso(_riquadro(danni + "\n(si perde a 21 dallo stesso comandante)", Vector2(24, 374), Vector2(290, 52), Stile.TESTO_S,
 				Stile.PENNA_ROSSA_CHIARA))
-	_ritratto(io, Vector2(330, 400), true, true)
-	_zona_comando(io, Vector2(24, 506))
-	var grimorio := Vector2(150, 518)
-	var cimitero := Vector2(214, 518)
-	var esilio := Vector2(278, 518)
+	_ritratto(io, Vector2(330, 348), true, true)
+	_zona_comando(io, Vector2(24, 454))
+	var grimorio := Vector2(150, 466)
+	var cimitero := Vector2(214, 466)
+	var esilio := Vector2(278, 466)
 	var piccole := Vector2(50, 70)
 	_mucchio(io, "Library", grimorio, piccole)
 	_mucchio(io, "Graveyard", cimitero, piccole)
 	_mucchio(io, "Exile", esilio, piccole)
-	_posti_mucchi[io] = {"Library": grimorio, "Graveyard": cimitero, "Exile": esilio, "Command": Vector2(38, 512),
+	_posti_mucchi[io] = {"Library": grimorio, "Graveyard": cimitero, "Exile": esilio, "Command": Vector2(38, 460),
 		"Hand": Vector2(600, 760)}
 
 
@@ -3470,8 +3471,8 @@ func _pannello_azioni() -> void:
 		testo = "Tocca all'avversario…" if not _a_piu else "Sta giocando %s…" % _chi_agisce()
 	if titolo == "" and testo == "":
 		return
-	# Tavolo a più giocatori: sotto il riquadro dell'avversario di destra, più largo
-	var dove := Vector2(1040, 400) if _a_piu else Vector2(1150, 470)
+	# Tavolo a più giocatori: nella colonna di destra, sotto la pila, più largo
+	var dove := Vector2(1040, 584) if _a_piu else Vector2(1150, 470)
 	var misura := Vector2(380, 150) if _a_piu else Vector2(270, 150)
 	# Fase 8: un cartoncino a righe, come un appunto lasciato sul tavolo
 	var fondo := Casa.foglio(Rect2(dove, misura), false, 20.0)
@@ -3545,7 +3546,7 @@ func _riserva_mana(id: int) -> void:
 	var riserva := stato.riserva_mana(id)
 	var x := 1040.0 if _a_piu else 1270.0
 	for colore in riserva:
-		var b := _pulsante("     ×%d" % riserva[colore], Vector2(x, 700 if _a_piu else 650), Vector2(60, 26), 12,
+		var b := _pulsante("     ×%d" % riserva[colore], Vector2(x, 740 if _a_piu else 650), Vector2(60, 26), 12,
 				stato.tocca_a_me(), false, _comando.bind({"azione": "mana", "colore": colore}))
 		b.tooltip_text = "Usa questo mana %s dalla riserva" % Mana.NOMI.get(colore, colore)
 		# Il simbolo nostro al posto della lettera (Fase 7, Issue #26)
@@ -3560,7 +3561,7 @@ func _avviso() -> void:
 	if Time.get_ticks_msec() > _avviso_fino or _ultimo_avviso == "":
 		return
 	if _a_piu:
-		_riquadro(_ultimo_avviso, Vector2(440, 296), Vector2(320, 76), 13, TESTO)
+		_riquadro(_ultimo_avviso, Vector2(740, 8), Vector2(688, 68), 13, TESTO)
 	else:
 		_riquadro(_ultimo_avviso, COLONNA_SINISTRA + Vector2(0, 64), Vector2(250, 76), 13, TESTO)
 
@@ -3709,7 +3710,7 @@ func _carta_della_scelta_sul_tavolo() -> void:
 	var vista := CartaVista.dettaglio(s)
 	vista.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if _a_piu:
-		vista.scale = Vector2(0.75, 0.75)  # sotto la zona di comando (che finisce a y 630), fino al fondo
+		vista.scale = Vector2(0.75, 0.75)  # sotto la zona di comando (che finisce a y 578), fino al fondo
 		vista.position = Vector2(24, ALTEZZA - CartaVista.DETTAGLIO.y * 0.75 - 4)
 	else:
 		vista.position = _dettaglio.position
@@ -5295,7 +5296,7 @@ func _spento(testo: String) -> bool:
 
 
 ## Pila con molti oggetti (rara con i mazzi della CI): si disegna con righe inventate e si controlla
-## che si vedano 3 righe più «…e altri N sotto», tutte sopra il testo della richiesta (y 470).
+## che si vedano 3 righe più «…e altri N sotto», tutte sopra il testo della richiesta (y 470; a più giocatori y 584).
 func _verifica_pila() -> Array:
 	var errori: Array = []
 	var carte: Array = []
@@ -5322,7 +5323,7 @@ func _verifica_pila() -> Array:
 		var c: Control = _scritte[k]
 		if c is Label and (c as Label).text == "…e altri %d sotto" % (6 - (_righe_pila_max - 1)):
 			altri = true
-		if c.position.y + c.size.y > 466.0 or c.position.x + c.size.x > LARGHEZZA:
+		if c.position.y + c.size.y > (580.0 if _a_piu else 466.0) or c.position.x + c.size.x > LARGHEZZA:
 			errori.append("pila: «%s» esce dal suo spazio: %s" % [(c as Label).text if c is Label else "?", str(Rect2(c.position, c.size))])
 			break
 	if not altri:

@@ -2,6 +2,16 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.13 — 10/12/2026
+
+**Tavolo a 4 in ordine** (Issue #68, terza prova sul tavolo, punti 2 e 4).
+
+- **Tappetini uguali per tutti gli avversari**, in fila in alto nell'ordine di gioco: prima due erano larghi e uno quadrato in alto al centro. Dentro ognuno la stessa disposizione: a sinistra blocco, segnalini e zona di comando, a destra creature e, sotto, terre e artefatti.
+- **Un solo tappetino per te** al posto di due: segnapunti, comando e pile a sinistra, il campo a destra.
+- **Un solo blocco per avversario**: ritratto (l'illustrazione del comandante, o una sagoma se non c'è), nome, carte in mano e vita nello stesso foglietto. Prima la vita stava in una targa col nome e la sigla «I1» era ripetuta in un cerchio accanto. Si clicca tutto il blocco per scegliere o attaccare quel giocatore; il danno in arrivo sta sull'angolo in alto a destra.
+- «Giro» e nastro della fase in alto, accanto ai pulsanti; la pila nella colonna di destra, sopra la richiesta di Forge.
+- Misure scritte a mano: da 34 a 33 righe.
+
 ## 0.7.0-alpha.12 — 10/12/2026
 
 **Correzioni dalla terza prova sul tavolo** (Issue #68): ingrandimento fermo, attaccanti al loro posto, controlli dritti.

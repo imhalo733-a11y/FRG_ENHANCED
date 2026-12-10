@@ -56,6 +56,15 @@ static func cerchio(misura: Vector2, colore: Color = Stile.ROSA, spunta: bool = 
 	return c
 
 
+## Sagoma di una persona (testa e spalle): il ritratto di chi non ha un comandante da mostrare.
+static func sagoma(misura: Vector2, colore: Color = Stile.CUCITURA) -> Control:
+	var c := Sagoma.new()
+	c.size = misura
+	c.colore = colore
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+
 ## Barra rossa dritta sotto un rettangolo di misura «misura» (creatura che attacca).
 static func sottolineatura(misura: Vector2) -> Control:
 	var c := Sottolineatura.new()
@@ -190,6 +199,19 @@ class Foglio:
 			while x < size.x - 4.0:
 				draw_circle(Vector2(x, 6), 2.5, Stile.FOGLIO_BUCO)
 				x += 12.0
+
+
+class Sagoma:
+	extends Control
+	var colore := Stile.CUCITURA
+
+	func _draw() -> void:
+		draw_circle(Vector2(size.x / 2.0, size.y * 0.38), size.x * 0.18, colore)
+		var spalle := PackedVector2Array()
+		for i in 13:
+			var a := PI + PI * i / 12.0
+			spalle.append(Vector2(size.x / 2.0 + cos(a) * size.x * 0.34, size.y + sin(a) * size.y * 0.38))
+		draw_colored_polygon(spalle, colore)
 
 
 class Evidenziatore:
