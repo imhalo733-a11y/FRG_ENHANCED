@@ -1,6 +1,8 @@
 ## Simboli di mana disegnati da noi (Fase 7, Issue #26), come il mockup «Pile e mana» approvato il 09/12/2026:
 ## sole (bianco), goccia (blu), luna (nero), fiamma (rosso), foglia (verde), rombo (incolore); i numeri e la X
 ## in un tondo grigio. Niente simboli delle carte vere (PIANO §8): sono forme semplici disegnate a linee.
+## È anche l'unica definizione dei colori legati al mana (Issue #54): simboli, pallini dei mazzi, cornici
+## delle carte. Gli altri colori dell'interfaccia sono in stile.gd.
 class_name Mana
 extends RefCounted
 
@@ -13,7 +15,25 @@ const SEGNI := {
 	"R": Color("#5a1d12"), "G": Color("#1d4a22"), "C": Color("#5a6070"),
 }
 const GENERICO := Color("#c9c3b6")
-const INCHIOSTRO := Color("#1b1b1f")
+const INCHIOSTRO := Stile.INCHIOSTRO
+## Pallini dell'identità di colore di un mazzo (menu, «Nuova partita», «I miei mazzi», editor).
+## Uguali ai fondi dei simboli, salvo l'incolore, più scuro.
+const PALLINI := {
+	"W": FONDI["W"], "U": FONDI["U"], "B": FONDI["B"],
+	"R": FONDI["R"], "G": FONDI["G"], "C": Color("#b8b4aa"),
+}
+## Pallino di un mazzo con più colori.
+const PALLINO_MULTI := Color("#b59a5a")
+## Cornice delle carte, chiara, secondo il colore della carta.
+const CORNICI := {
+	"W": Color("#f3efe2"),
+	"U": Color("#cfe0f3"),
+	"B": Color("#cfcac6"),
+	"R": Color("#f1d3c6"),
+	"G": Color("#d3ead3"),
+}
+const CORNICE_MULTI := Color("#ead9a6")
+const CORNICE_INCOLORE := Color("#d9d5c9")
 const NOMI := {"W": "bianco", "U": "blu", "B": "nero", "R": "rosso", "G": "verde", "C": "incolore"}
 
 

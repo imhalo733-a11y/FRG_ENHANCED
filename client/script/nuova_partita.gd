@@ -13,21 +13,18 @@ signal scelta(dati: Dictionary)
 ## Fase 7: «‹ Menu» in alto a sinistra torna al menu iniziale.
 signal indietro
 
-const SFONDO := Color("#16251c")
-const PANNELLO := Color("#0f1a14")
-const RIGA_SCELTA := Color("#22392c")
-const ORO := Color("#f2b84b")
-const BORDO_SPENTO := Color("#5f6b8a")
-const TESTO := Color("#eef0f6")
-const TESTO_CHIARO := Color("#c9cfdd")
-const TESTO_SPENTO := Color("#8a93ad")
-const AZZURRO := Color("#7fb0d9")
-const INCHIOSTRO := Color("#1b1b1f")
+const SFONDO := Stile.SFONDO
+const PANNELLO := Stile.PANNELLO
+const RIGA_SCELTA := Stile.RIGA_SCELTA
+const ORO := Stile.ORO
+const BORDO_SPENTO := Stile.BORDO_SPENTO
+const TESTO := Stile.TESTO
+const TESTO_CHIARO := Stile.TESTO_CHIARO
+const TESTO_SPENTO := Stile.TESTO_SPENTO
+const AZZURRO := Stile.AZZURRO_TENUE
+const INCHIOSTRO := Stile.INCHIOSTRO
 ## Colori dei pallini, come nel mockup (lettere finché non arrivano le icone di mana, Fase 7)
-const PALLINI := {
-	"W": Color("#f3efe2"), "U": Color("#7fb0d9"), "B": Color("#8a8290"),
-	"R": Color("#e0735d"), "G": Color("#6fae6f"), "C": Color("#b9b4aa"),
-}
+const PALLINI := Mana.PALLINI
 const NOMI_COLORI := {"W": "Bianco", "U": "Blu", "B": "Nero", "R": "Rosso", "G": "Verde", "C": "Incolore"}
 const ALTEZZA_RIGA := 52.0
 const ELENCO := Rect2(74, 262, 680, 560)
@@ -429,7 +426,7 @@ func _riga(i: int) -> Control:
 	var stile := _stile(RIGA_SCELTA if (mia or sua) else Color.TRANSPARENT, ORO if mia else (AZZURRO if sua else Color.TRANSPARENT), 8)
 	stile.set_border_width_all(2 if (mia or sua) else 0)
 	r.add_theme_stylebox_override("normal", stile)
-	var sopra := _stile(Color("#1c2f24"), stile.border_color, 8)
+	var sopra := _stile(Stile.RIGA_SCELTA_SOPRA, stile.border_color, 8)
 	sopra.set_border_width_all(stile.border_width_left)
 	r.add_theme_stylebox_override("hover", sopra)
 	r.add_theme_stylebox_override("pressed", sopra)
@@ -608,7 +605,7 @@ func _costruisci_destra() -> void:
 			_destra.add_child(scegli)
 
 	if _avviso != "":
-		var av := _testo(_avviso, 13, Color("#ff9d8a"))
+		var av := _testo(_avviso, 13, Stile.ROSSO_AVVISO)
 		av.position = Vector2(812, 760)
 		av.size = Vector2(572, 20)
 		av.clip_text = true
@@ -627,11 +624,11 @@ func _costruisci_destra() -> void:
 	_inizia.add_theme_font_size_override("font_size", 21)
 	_inizia.add_theme_color_override("font_color", INCHIOSTRO)
 	_inizia.add_theme_color_override("font_hover_color", INCHIOSTRO)
-	_inizia.add_theme_color_override("font_disabled_color", Color("#5b5b63"))
+	_inizia.add_theme_color_override("font_disabled_color", Stile.TESTO_DISATTIVO)
 	_inizia.add_theme_stylebox_override("normal", _stile(ORO, ORO, 28))
 	_inizia.add_theme_stylebox_override("hover", _stile(ORO.lightened(0.12), ORO, 28))
 	_inizia.add_theme_stylebox_override("pressed", _stile(ORO.darkened(0.1), ORO, 28))
-	_inizia.add_theme_stylebox_override("disabled", _stile(Color("#3a3f4c"), Color("#3a3f4c"), 28))
+	_inizia.add_theme_stylebox_override("disabled", _stile(Stile.PULSANTE_DISATTIVO, Stile.PULSANTE_DISATTIVO, 28))
 	_inizia.size = Vector2(250, 56)
 	_inizia.position = Vector2(1384 - 250, 804)
 	_inizia.disabled = not puo_iniziare()
@@ -651,7 +648,7 @@ func _costruisci_posti() -> void:
 		var posto := k - 1
 		var scelgo := (io and _scelgo_per == "tu") or (not io and _scelgo_per == "ia" and _posto == posto)
 		var riquadro := Panel.new()
-		var bordo := ORO if io else (AZZURRO if scelgo else Color("#3a4a44"))
+		var bordo := ORO if io else (AZZURRO if scelgo else Stile.BORDO_RIQUADRO)
 		var st := _stile(PANNELLO, bordo, 12)
 		st.set_border_width_all(2 if (io or scelgo) else 1)
 		riquadro.add_theme_stylebox_override("panel", st)
@@ -659,7 +656,7 @@ func _costruisci_posti() -> void:
 		riquadro.size = Vector2(572, 74)
 		_destra.add_child(riquadro)
 		var ritratto := Panel.new()
-		var sr := _stile(Color("#7a3b3b") if io else Color("#3b4a7a"), ORO if io else TESTO_CHIARO, 24)
+		var sr := _stile(Stile.RITRATTO_TUO if io else Stile.RITRATTO_AVVERSARIO, ORO if io else TESTO_CHIARO, 24)
 		sr.set_border_width_all(3)
 		ritratto.add_theme_stylebox_override("panel", sr)
 		ritratto.position = Vector2(14, 13)
@@ -747,7 +744,7 @@ func _colore_mazzo(m: Dictionary) -> Color:
 	var c := String(m.get("colori", ""))
 	if c.length() == 1 and PALLINI.has(c):
 		return PALLINI[c]
-	return Color("#b59a5a") if c.length() > 1 else PALLINI["C"]
+	return Mana.PALLINO_MULTI if c.length() > 1 else PALLINI["C"]
 
 
 func _nomi_colori(colori: String) -> String:
@@ -792,7 +789,7 @@ func _pillola(t: String, acceso: bool, taglia: int) -> Button:
 	stile.content_margin_left = 20
 	stile.content_margin_right = 20
 	var sopra := stile.duplicate()
-	sopra.bg_color = ORO.lightened(0.1) if acceso else Color("#23332a")
+	sopra.bg_color = ORO.lightened(0.1) if acceso else Stile.PULSANTE_SOPRA
 	b.add_theme_stylebox_override("normal", stile)
 	b.add_theme_stylebox_override("hover", sopra)
 	b.add_theme_stylebox_override("pressed", sopra)

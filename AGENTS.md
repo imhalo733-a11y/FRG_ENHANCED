@@ -29,6 +29,7 @@ Valgono per qualunque assistente IA (Claude, Codex o altri) e per le persone.
 - Non conosce le regole: mostra solo lo stato e le opzioni valide ricevute dal ponte.
 - Ogni schermata nuova parte da un mockup in `docs/` approvato dal responsabile.
 - Seguire i principi di design di `docs/PIANO.md`, sezione 7.
+- I colori si scrivono solo in `client/script/stile.gd` (interfaccia) e `client/script/mana.gd` (mana); negli altri script si usa `Stile.NOME`. La CI lo controlla con `strumenti/controlla-colori.sh`.
 
 ## Legale
 - Repository GPL-3.0: ogni file nuovo è sotto la stessa licenza.

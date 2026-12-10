@@ -10,19 +10,13 @@ const DETTAGLIO := Vector2(250, 350)
 ## Altezza minima dell'illustrazione nella carta ingrandita, quando il testo è lungo
 const ARTE_MINIMA := 96.0
 
-const COLORI := {
-	"W": Color("#f3efe2"),
-	"U": Color("#cfe0f3"),
-	"B": Color("#cfcac6"),
-	"R": Color("#f1d3c6"),
-	"G": Color("#d3ead3"),
-}
-const MULTICOLORE := Color("#ead9a6")
-const INCOLORE := Color("#d9d5c9")
-const BORDO := Color("#2a2a33")
-const INCHIOSTRO := Color("#1b1b1f")
-const DORSO := Color("#2f3a5c")
-const BORDO_DORSO := Color("#9aa6c7")
+const COLORI := Mana.CORNICI
+const MULTICOLORE := Mana.CORNICE_MULTI
+const INCOLORE := Mana.CORNICE_INCOLORE
+const BORDO := Stile.CARTA_BORDO
+const INCHIOSTRO := Stile.INCHIOSTRO
+const DORSO := Stile.CARTA_DORSO
+const BORDO_DORSO := Stile.CARTA_BORDO_DORSO
 
 ## Fonte delle illustrazioni (la crea il tavolo); senza, le carte restano senza immagine.
 static var illustrazioni: Illustrazioni = null
@@ -106,7 +100,7 @@ static func fronte(stato: Dictionary, tappata: bool, misura: Vector2 = GRANDE) -
 	var artista := _testo_di(stato.get("Artista"))
 	if artista != "":
 		var ill := _etichetta("Ill. " + artista, 7, false)
-		ill.add_theme_color_override("font_color", Color("#3d3d46"))
+		ill.add_theme_color_override("font_color", Stile.INCHIOSTRO_TENUE)
 		ill.position = Vector2(5, BASE.y - 15)
 		ill.size = Vector2(BASE.x - 46 if not terra else BASE.x - 10, 12)
 		ill.clip_text = true
@@ -133,7 +127,7 @@ static func velo(misura: Vector2, terra: bool) -> Control:
 	var k := misura.x / BASE.x
 	for r in pezzi_velo(terra):
 		var pezzo := ColorRect.new()
-		pezzo.color = Color(0.06, 0.1, 0.08, 0.62)
+		pezzo.color = Color(Stile.RIQUADRO_FONDO, 0.62)
 		pezzo.position = r.position * k
 		pezzo.size = r.size * k
 		pezzo.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -218,7 +212,7 @@ static func dettaglio(stato: Dictionary) -> Control:
 	if artista != "":
 		credito = "Ill. %s · %s" % [artista, credito]
 	var ill := _etichetta(credito, 9, false)
-	ill.add_theme_color_override("font_color", Color("#3d3d46"))
+	ill.add_theme_color_override("font_color", Stile.INCHIOSTRO_TENUE)
 	ill.position = Vector2(10, DETTAGLIO.y - 20)
 	ill.size = Vector2(DETTAGLIO.x - 20, 14)
 	ill.clip_text = true

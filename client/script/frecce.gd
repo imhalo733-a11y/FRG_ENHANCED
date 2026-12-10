@@ -8,8 +8,8 @@
 class_name Frecce
 extends Control
 
-const ROSSO := Color("#e0533d")
-const AZZURRO := Color("#7fd3ff")
+const ROSSO := Stile.ROSSO
+const AZZURRO := Stile.AZZURRO
 
 ## Elenco di {da, a, tipo ("attacco", "blocco"), inizio (ms), durata (ms)}
 var frecce: Array = []
