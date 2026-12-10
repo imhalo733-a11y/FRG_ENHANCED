@@ -84,6 +84,9 @@ public final class ClientProva extends WebSocketClient {
         System.out.println("Illustrazioni: " + r.illustrazioni + " indirizzi, " + r.illustrazioniNonValide + " malformati"
                 + (r.primaIllustrazioneNonValida == null ? "" : " (primo: " + r.primaIllustrazioneNonValida + ")"));
         System.out.println("Informazioni nascoste ricevute: " + r.fughe + (r.primaFuga == null ? "" : " (prima: " + r.primaFuga + ")"));
+        if (r.erroreFormato != null) {
+            System.out.println("Errore nei messaggi: " + r.erroreFormato);
+        }
         c.close();
         System.exit(r.finita && r.fughe == 0 && r.erroreFormato == null ? 0 : 1);
     }
