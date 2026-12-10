@@ -14,6 +14,7 @@
 ##   (l'attaccante ha volare, minaccia...) prova con le altre, al massimo tre. Se Forge accetta la creatura
 ##   ma rifiuta il blocco all'OK (minaccia: ne servono due), dopo due OK la toglie e prova la successiva;
 ##   alla fine non blocca;
+## - se Forge rifiuta l'attacco per due giri interi, in quel turno non attacca (un giro sì e uno no);
 ## - alle richieste risponde con la scelta predefinita.
 class_name PilotaAutomatico
 extends RefCounted
@@ -151,11 +152,25 @@ func decidi(stato: StatoPartita) -> Dictionary:
 				return {"azione": "giocatore" if rif == "giocatore" else "carta", "id": int(b.get("id", -1))}
 
 	if ok_attivo:
-		if mio_turno and fase == "COMBAT_DECLARE_ATTACKERS" and _input_di_attacco(stato):
+		if mio_turno and fase == "COMBAT_DECLARE_ATTACKERS":
 			if _ok_in_attacco_turno != turno:
 				_ok_in_attacco_turno = turno
 				_ok_in_attacco = 0
 			_ok_in_attacco += 1
+			# Dopo due giri rifiutati (12 OK nello stesso turno) il pilota rinuncia ad attaccare: ritira gli
+			# attaccanti e conferma senza. Prova CI del 10/12/2026: Forge rifiutava ogni attacco (con una
+			# richiesta a ogni OK) e il pilota ricominciava il giro all'infinito, 1.800 OK in 15 minuti.
+			# Un giro sì e uno no, così un attacco obbligatorio ha ancora la sua strada (giro normale).
+			var giro := (_ok_in_attacco - 1) / 6
+			if giro >= 2 and giro % 2 == 0:
+				var annulla_attivo := bool(stato.pulsanti.get("annulla", {}).get("attivo", false))
+				if annulla_attivo and _mio_attaccante(stato):
+					attacchi_rifiutati += 1
+					conteggi["annulla"] += 1
+					return {"azione": "annulla"}
+				conteggi["ok"] += 1
+				return {"azione": "ok"}
+		if mio_turno and fase == "COMBAT_DECLARE_ATTACKERS" and _input_di_attacco(stato):
 			# 1-2: OK; 3: ritira gli attaccanti; 4: un altro avversario; 5: attacco totale di Forge
 			# (rispetta «provocata» e «deve attaccare»); 6: OK. Se Forge rifiuta ancora, si ricomincia.
 			var passo := (_ok_in_attacco - 1) % 6
@@ -186,6 +201,14 @@ func _input_di_attacco(stato: StatoPartita) -> bool:
 	for c in stato.selezione.get("agibili", []):
 		var carta := stato.carta(int(c))
 		if carta.get("Zone") == "Battlefield" and int(carta.get("Controller", -1)) == stato.io():
+			return true
+	return false
+
+
+## Una tua creatura in campo sta attaccando.
+func _mio_attaccante(stato: StatoPartita) -> bool:
+	for c in stato.zona(stato.io(), "Battlefield"):
+		if stato.carta(int(c)).get("Attacking") == true:
 			return true
 	return false
 
