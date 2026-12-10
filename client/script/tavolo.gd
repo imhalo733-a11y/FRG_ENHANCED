@@ -365,6 +365,36 @@ func _ready() -> void:
 	add_child(_connessione)
 
 
+## Protezione generale della prova (Issue #66): se il pilota risponde troppe volte di fila alla stessa domanda
+## di Forge (stesso turno, stessa fase, stesso testo), è in un ciclo che Forge rifiuta. La prova si ferma
+## subito, con la domanda e le ultime azioni, invece di aspettare i 15 minuti senza dire perché.
+const PILOTA_MAX_RIPETIZIONI := 250
+var _pilota_chiave := ""
+var _pilota_ripetizioni := 0
+var _pilota_ultime: Array = []
+
+
+func _pilota_in_ciclo(azione: Dictionary) -> bool:
+	if azione.is_empty():
+		return false
+	var chiave := "%s|%s|%s" % [str(stato.partita().get("Turn")), str(stato.partita().get("Phase")),
+		_parola(stato.prompt.get("testo"))]
+	if chiave != _pilota_chiave:
+		_pilota_chiave = chiave
+		_pilota_ripetizioni = 0
+		_pilota_ultime.clear()
+	_pilota_ripetizioni += 1
+	_pilota_ultime.append(String(azione.get("azione", "-")))
+	if _pilota_ultime.size() > 12:
+		_pilota_ultime.pop_front()
+	if _pilota_ripetizioni < PILOTA_MAX_RIPETIZIONI:
+		return false
+	print("PROVA CLIENT FALLITA: il pilota ha risposto %d volte di fila alla stessa domanda di Forge senza andare avanti (turno, fase, testo: %s; ultime azioni %s; azioni del pilota %s; richiesta %s)" % [
+		_pilota_ripetizioni, chiave, str(_pilota_ultime), str(_pilota.conteggi), str(stato.richiesta).left(300)])
+	get_tree().quit(2)
+	return true
+
+
 func _process(delta: float) -> void:
 	if _prova:
 		_tempo_prova += delta
@@ -2954,6 +2984,36 @@ func _verifica_pilota_blocco_rifiutato() -> Array:
 	return errori
 
 
+## Controllo fisso del pilota (Issue #66): Forge rifiuta ogni attacco (a 4, tutto il giro: OK, ritira, altro
+## avversario, attacco totale). Il pilota deve rinunciare e confermare senza attaccanti, non girare all'infinito.
+func _verifica_pilota_attacco_rifiutato() -> Array:
+	var s := StatoPartita.new()
+	var creatura := {"Controller": 1, "Zone": "Battlefield", "Attacking": false}
+	s.oggetti = {
+		"partita:1": {"Players": [1, 2, 3, 4], "Turn": 9, "Phase": "COMBAT_DECLARE_ATTACKERS", "PlayerTurn": 1, "Stack": []},
+		"giocatore:1": {"Battlefield": [10]}, "giocatore:2": {}, "giocatore:3": {}, "giocatore:4": {},
+		"carta:10": creatura,
+	}
+	s.miei = [1]
+	s.pulsanti = {"giocatore": 1, "ok": {"testo": "OK", "attivo": true}, "annulla": {"testo": "Ritira", "attivo": true}}
+	s.selezione = {"agibili": [10], "scelte": [{"rif": "giocatore", "id": 2}]}
+	var p := PilotaAutomatico.new()
+	var azioni: Array = []
+	for i in 60:
+		var a := p.decidi(s)
+		var nome := String(a.get("azione", "-"))
+		azioni.append(nome)
+		if nome in ["attaccaConTutti", "attaccoInDueClic"]:
+			creatura["Attacking"] = true
+		elif nome == "annulla":
+			creatura["Attacking"] = false
+		elif nome == "carta":
+			creatura["Attacking"] = not bool(creatura["Attacking"])
+		elif nome == "ok" and not bool(creatura["Attacking"]):
+			return []  # Forge accetta la dichiarazione senza attaccanti: il pilota ne è uscito
+	return ["pilota con attacco sempre rifiutato: dopo 60 azioni ancora nella dichiarazione (%s)" % str(azioni.slice(-14))]
+
+
 ## Controlli fissi delle illustrazioni, senza rete: indirizzi accettati, nomi dei file, lettura.
 func _verifica_illustrazioni() -> Array:
 	var errori: Array = []
@@ -4232,6 +4292,8 @@ func _guida_pilota(delta: float) -> void:
 		return
 	_versione_agita = stato.versione_richieste
 	var azione := _pilota.decidi(stato)
+	if _pilota_in_ciclo(azione):
+		return
 	match String(azione.get("azione", "")):
 		"carta":
 			# Il pilota manda il clic nativo di Forge: i blocchi in due clic sono per le persone
@@ -4826,6 +4888,7 @@ func _concludi_prova() -> void:
 				errori.append("suono mai partito: %s" % nome)
 	errori.append_array(_verifica_comandi_blocco())
 	errori.append_array(_verifica_pilota_blocco_rifiutato())
+	errori.append_array(_verifica_pilota_attacco_rifiutato())
 	errori.append_array(_verifica_illustrazioni())
 	var riepilogo := "messaggi %d, turno %d, vincitore %s, carte scoperte %d, elementi disegnati %d" % [
 		stato.messaggi_ricevuti, _numero(stato.partita().get("Turn")), str(stato.fine.get("vincitore")),
