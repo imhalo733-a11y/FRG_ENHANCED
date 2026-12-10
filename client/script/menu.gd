@@ -13,15 +13,15 @@ signal gioca_di_nuovo(dati: Dictionary)   ## manda di nuovo l'ultima «nuovaPart
 signal mazzi                        ## apre «I miei mazzi»
 signal impostazione(quale: String)  ## «animazioni», «suoni» o «priorita»: il tavolo cambia e salva
 
-const SFONDO := Stile.SFONDO
-const PANNELLO := Stile.PANNELLO
-const PANNELLO_ICONA := Stile.PANNELLO_ICONA
-const BORDO := Stile.BORDO
-const ORO := Stile.ORO
-const TESTO := Stile.TESTO
-const TESTO_CHIARO := Stile.TESTO_CHIARO
-const TESTO_SPENTO := Stile.TESTO_SPENTO
-const INCHIOSTRO := Stile.INCHIOSTRO
+const SFONDO := Stile.LEGNO
+const PANNELLO := Stile.TAPPETINO
+const PANNELLO_ICONA := Stile.TAPPETINO_SOPRA
+const BORDO := Stile.CUCITURA
+const ORO := Stile.EVIDENZIATORE
+const TESTO := Stile.CHIARO
+const TESTO_CHIARO := Stile.CHIARO
+const TESTO_SPENTO := Stile.SPENTO
+const INCHIOSTRO := Stile.MATITA
 const FILE_IMPOSTAZIONI := "user://impostazioni.cfg"
 const PALLINI := Mana.PALLINI
 
@@ -129,6 +129,10 @@ func _costruisci() -> void:
 	sfondo.color = SFONDO
 	sfondo.size = size
 	add_child(sfondo)
+	# Fase 8: il legno del tavolo di casa, come sotto la partita
+	var legno := Casa.legno()
+	legno.size = size
+	add_child(legno)
 
 	var titolo := _testo("FRG Enhanced", 52, TESTO, true)
 	titolo.position = Vector2(56, 48)

@@ -2,6 +2,14 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.5 — 10/12/2026
+
+**Fase 8: menu, «Nuova partita», «I miei mazzi» ed editor nello stile «Tavolo di casa»** (Issue #68).
+
+- Sotto ogni schermata c'è il **legno del tavolo**, come sotto la partita.
+- Riquadri e pulsanti sono **pezzi di tappetino** con il bordo cucito; l'azione principale («Gioca», «Inizia», «Salva») è **gialla evidenziatore** con la scritta scura; i testi sono color carta.
+- Le scelte in «Nuova partita» sono rosa come sul tavolo.
+
 ## 0.7.0-alpha.4 — 10/12/2026
 
 **Fase 8: finestre di scelta nello stile «Tavolo di casa»** (Issue #68).

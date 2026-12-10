@@ -413,6 +413,10 @@ func _costruisci() -> void:
 	sfondo.color = Ui.SFONDO
 	sfondo.size = size
 	add_child(sfondo)
+	# Fase 8: il legno del tavolo di casa, come sotto la partita
+	var legno := Casa.legno()
+	legno.size = size
+	add_child(legno)
 	_barra = Control.new()
 	add_child(_barra)
 	_banda = Control.new()

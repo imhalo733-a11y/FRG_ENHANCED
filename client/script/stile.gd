@@ -17,8 +17,8 @@ const SFONDO_TAVOLO := Color("#16261d")
 const SFONDO_CENTRO := Color("#24402f")  ## fascia centrale del tavolo
 const PANNELLO := Color("#0f1a14")  ## riquadri e finestre
 const PANNELLO_CHIARO := Color("#1d2a22")
-const PANNELLO_ICONA := Color("#1d3026")  ## tondo delle icone del menu
-const FONDO_SENZA_COLORI := Color("#2a3a32")  ## «ultima partita» del menu con un mazzo senza colori
+const PANNELLO_ICONA := Color("#36404a")  ## tondo delle icone del menu
+const FONDO_SENZA_COLORI := Color("#36404a")  ## «ultima partita» del menu con un mazzo senza colori
 const FINESTRA_FONDO := Color(0.05, 0.08, 0.07, 0.96)
 const AVVISO_FONDO := Color(0.04, 0.07, 0.06, 0.88)
 const RIQUADRO_FONDO := Color(0.06, 0.1, 0.08)  ## con trasparenza: riquadri dei giocatori, velo sulle carte
@@ -36,9 +36,9 @@ const ORO_SCURO := Color("#d6b25e")
 
 # --- Testi ---
 const TESTO := Color("#eef0f6")
-const TESTO_INFO := Color("#e3e6ee")
+const TESTO_INFO := Color("#efe8d8")
 const TESTO_CHIARO := Color("#c9cfdd")
-const TESTO_GRIGIO := Color("#a9b2c6")
+const TESTO_GRIGIO := Color("#cfc7b5")
 const TESTO_SPENTO := Color("#8a93ad")
 const TESTO_DISATTIVO := Color("#5b5b63")
 const TESTO_SU_ORO := Color("#3a2f12")  ## testo secondario sopra un fondo oro
@@ -66,13 +66,14 @@ const RITRATTO_TUO := Color("#7a3b3b")
 const RITRATTO_AVVERSARIO := Color("#3b4a7a")
 
 # --- Pulsanti e righe: fondo quando il mouse ci passa sopra ---
-const PULSANTE_SOPRA := Color("#23332a")
+# Fase 8: i valori sono già quelli del tappetino di «Tavolo di casa» (menu, «Nuova partita», «I miei mazzi»)
+const PULSANTE_SOPRA := Color("#36404a")
 const PULSANTE_DISATTIVO := Color("#3a3f4c")
-const RIGA_SOPRA := Color("#1a2a21")
-const RIQUADRO_SOPRA := Color("#14231b")
-const VOCE_SOPRA := Color("#2a3d31")
-const RIGA_SCELTA := Color("#22392c")
-const RIGA_SCELTA_SOPRA := Color("#1c2f24")
+const RIGA_SOPRA := Color("#36404a")
+const RIQUADRO_SOPRA := Color("#323b44")
+const VOCE_SOPRA := Color("#36404a")
+const RIGA_SCELTA := Color("#36404a")
+const RIGA_SCELTA_SOPRA := Color("#323b44")
 
 # --- Finestre di scelta sul tavolo ---
 const SCELTA_FONDO := Color("#1d3127")

@@ -176,6 +176,10 @@ func _costruisci() -> void:
 	sfondo.color = Ui.SFONDO
 	sfondo.size = size
 	add_child(sfondo)
+	# Fase 8: il legno del tavolo di casa, come sotto la partita
+	var legno := Casa.legno()
+	legno.size = size
+	add_child(legno)
 
 	var menu := Ui.pillola("‹ Menu", "", 13, 36)
 	menu.name = "torna_al_menu"
