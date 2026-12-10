@@ -38,7 +38,7 @@ static func foglio(r: Rect2, spirale: bool = false, interlinea: float = 16.0) ->
 	return c
 
 
-## Tratto di evidenziatore giallo, un po' storto, da mettere DIETRO una carta di misura «misura».
+## Bordo giallo dritto da mettere DIETRO una carta di misura «misura» (puoi agire su di lei).
 static func evidenziatore(misura: Vector2) -> Control:
 	var c := Evidenziatore.new()
 	c.size = misura
@@ -46,7 +46,7 @@ static func evidenziatore(misura: Vector2) -> Control:
 	return c
 
 
-## Cerchio a pennarello rosa attorno a un rettangolo di misura «misura» (bersaglio, scelta in corso).
+## Contorno rosa dritto attorno a un rettangolo di misura «misura» (bersaglio, scelta in corso).
 static func cerchio(misura: Vector2, colore: Color = Stile.ROSA, spunta: bool = false) -> Control:
 	var c := Cerchio.new()
 	c.size = misura
@@ -56,7 +56,7 @@ static func cerchio(misura: Vector2, colore: Color = Stile.ROSA, spunta: bool = 
 	return c
 
 
-## Sottolineatura a penna rossa sotto un rettangolo di misura «misura» (creatura che attacca).
+## Barra rossa dritta sotto un rettangolo di misura «misura» (creatura che attacca).
 static func sottolineatura(misura: Vector2) -> Control:
 	var c := Sottolineatura.new()
 	c.size = misura
@@ -196,22 +196,13 @@ class Evidenziatore:
 	extends Control
 
 	func _draw() -> void:
-		# Un tratto largo, più grande della carta, ruotato di −1,5° e con le estremità sfrangiate
-		var centro := size / 2.0
-		var mezzo := size / 2.0 + Vector2(8, 7)
-		var punti := PackedVector2Array()
-		var rng := RandomNumberGenerator.new()
-		rng.seed = int(size.x * 31.0 + size.y)
-		punti.append(Vector2(-mezzo.x, -mezzo.y))
-		punti.append(Vector2(mezzo.x, -mezzo.y))
-		for k in 6:
-			punti.append(Vector2(mezzo.x + rng.randf_range(-3.0, 2.0), -mezzo.y + mezzo.y * 2.0 * (k + 1) / 7.0))
-		punti.append(Vector2(mezzo.x, mezzo.y))
-		punti.append(Vector2(-mezzo.x, mezzo.y))
-		for k in 6:
-			punti.append(Vector2(-mezzo.x + rng.randf_range(-2.0, 3.0), mezzo.y - mezzo.y * 2.0 * (k + 1) / 7.0))
-		var ruota := Transform2D(deg_to_rad(-1.5), centro)
-		draw_colored_polygon(ruota * punti, Color(Stile.EVIDENZIATORE, 0.85))
+		# Prova sulla 0.7.0-alpha.11 («deve dare sensazione di solidità»): un bordo giallo dritto e pieno attorno
+		# alla carta, con gli angoli arrotondati come le carte; niente più tratto storto e sfrangiato
+		var fuori := Rect2(Vector2(-5, -5), size + Vector2(10, 10))
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color(Stile.EVIDENZIATORE, 0.95)
+		st.set_corner_radius_all(Stile.RAGGIO)
+		draw_style_box(st, fuori)
 
 
 class Cerchio:
@@ -220,18 +211,14 @@ class Cerchio:
 	var spunta := false
 
 	func _draw() -> void:
-		# Ellisse fatta a mano: un giro e un po', con il raggio che varia, così i capi si sovrappongono
-		var centro := size / 2.0
-		# Stretta attorno alla carta (taglia un po' gli angoli, come un cerchio fatto di fretta): due carte
-		# vicine non si accavallano
-		var raggi := size / 2.0 * 1.07 + Vector2(3, 5)
-		var punti := PackedVector2Array()
-		var passi := 48
-		for k in passi + 7:
-			var a := -2.2 + TAU * k / passi
-			var onda := 1.0 + 0.035 * sin(a * 3.0 + 0.7) + 0.02 * k / passi
-			punti.append(centro + Vector2(cos(a) * raggi.x, sin(a) * raggi.y) * onda)
-		draw_polyline(punti, colore, 2.5, true)
+		# Prova sulla 0.7.0-alpha.11: contorno dritto attorno alla carta o al ritratto (bersaglio, scelta in
+		# corso), come l'evidenziatore ma solo il bordo; la spunta resta il segno di «scelto»
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color.TRANSPARENT
+		st.border_color = colore
+		st.set_border_width_all(3)
+		st.set_corner_radius_all(Stile.RAGGIO)
+		draw_style_box(st, Rect2(Vector2(-5, -5), size + Vector2(10, 10)))
 		if spunta:
 			var p := Vector2(size.x - 4.0, -6.0)
 			draw_polyline(PackedVector2Array([p, p + Vector2(7, 8), p + Vector2(22, -12)]), colore, 4.0, true)
@@ -241,13 +228,8 @@ class Sottolineatura:
 	extends Control
 
 	func _draw() -> void:
-		var y := size.y + 8.0
-		var punti := PackedVector2Array()
-		var x := -6.0
-		while x <= size.x + 6.0:
-			punti.append(Vector2(x, y + sin(x * 0.09) * 1.6 + x * 0.025))
-			x += 6.0
-		draw_polyline(punti, Stile.PENNA_ROSSA, 3.0, true)
+		# Una barra rossa dritta sotto la creatura che attacca (prova sulla 0.7.0-alpha.11)
+		draw_line(Vector2(-4, size.y + 8.0), Vector2(size.x + 4.0, size.y + 8.0), Stile.PENNA_ROSSA, 3.0, true)
 
 
 class Nastro:

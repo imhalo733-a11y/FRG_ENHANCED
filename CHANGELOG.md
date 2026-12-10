@@ -2,6 +2,14 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.12 — 10/12/2026
+
+**Correzioni dalla terza prova sul tavolo** (Issue #68): ingrandimento fermo, attaccanti al loro posto, controlli dritti.
+
+- **La carta ingrandita resta aperta** finché il mouse è sopra la carta, anche se il tavolo si ridisegna perché le IA giocano. Si chiude quando il mouse va altrove o quando la carta sparisce dal tavolo. Prima bisognava muovere il mouse di continuo.
+- **Le creature che attaccano restano sul tappetino del loro padrone** nella partita a più giocatori: non entrano più nel tuo campo. Chi attacca chi lo dicono le frecce e la sottolineatura rossa. Le tue creature non avanzano più verso il centro.
+- **Controlli dritti**: il pulsante principale, i pulsanti delle finestre e il segno del turno non sono più storti; i contorni gialli delle carte giocabili, i cerchi rosa e la sottolineatura rossa sono rettangoli dritti con gli angoli arrotondati. Il tratto a mano resta solo nelle decorazioni (segnapunti, nastro della fase). Regola scritta in `docs/STILE_GRAFICO.md` («Solidità prima del gesto»).
+
 ## 0.7.0-alpha.11 — 10/12/2026
 
 **Fase 8: i segni nuovi delle correzioni nello stile «Tavolo di casa»** (Issue #68).

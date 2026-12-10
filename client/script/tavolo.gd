@@ -183,8 +183,6 @@ const MEDIA := Vector2(64, 90)  # carte degli avversari quando sono più di uno
 const SETTORI_3 := [{"r": Rect2(12, 84, 404, 300), "lato": "sinistra"}, {"r": Rect2(436, 8, 568, 212), "lato": "alto"},
 	{"r": Rect2(1024, 84, 404, 300), "lato": "destra"}]
 const SETTORI_2 := [{"r": Rect2(12, 84, 404, 300), "lato": "sinistra"}, {"r": Rect2(1024, 84, 404, 300), "lato": "destra"}]
-## Arena: dove avanzano le creature degli avversari che attaccano (al centro, sopra le tue creature)
-const ARENA := Rect2(440, 386, 330, 94)
 const LARGO_COMANDO_SETTORE := 128.0
 var _a_piu := false
 var _giocatori_attesi := 2
@@ -402,8 +400,12 @@ func _pilota_in_ciclo(azione: Dictionary) -> bool:
 
 
 func _process(delta: float) -> void:
+	_controlla_dettaglio()
 	if _dettaglio_fine_ms > 0 and Time.get_ticks_msec() >= _dettaglio_fine_ms:
-		_togli_dettaglio()
+		if _dettaglio_da_mouse and _carta_sotto_il_mouse(_dettaglio_id):
+			_dettaglio_fine_ms = 0
+		else:
+			_togli_dettaglio()
 	if _prova:
 		_tempo_prova += delta
 		if _tempo_prova > 900.0:
@@ -657,10 +659,10 @@ func _tavolo_a_piu(giocatori: Array, io: int, transito: Array, iniziale: bool) -
 	_calcola_attaccate(giocatori)
 	for k in mini(altri.size(), settori.size()):
 		_settore(altri[k], settori[k], posti)
-	_arena(altri, posti)
+	# Prova sulla 0.7.0-alpha.11: le creature che attaccano restano sul tappetino del loro padrone (prima
+	# avanzavano in un'«arena» dentro il tuo campo); chi attacca chi lo dicono le frecce e la sottolineatura rossa
 	# Le tue creature grandi; terre, artefatti e incantesimi piccoli come quelli degli avversari, sopra la mano
-	_campo(io, 640.0, 486.0, -28.0, posti, Rect2(440, 0, 580, 0), CartaVista.GRANDE, false, MEDIA)
-	_bloccanti_davanti(posti, io)
+	_campo(io, 640.0, 486.0, 0.0, posti, Rect2(440, 0, 580, 0), CartaVista.GRANDE, MEDIA)
 	posti = _metti_attaccate(posti)
 	for p in posti:
 		_metti_carta(p[0], p[1], p[2])
@@ -700,10 +702,7 @@ func _fase_a_piu(giocatori: Array, io: int) -> void:
 			chip.add_theme_font_override("font", Stile.CARATTERE_FORTE)
 		var st := StyleBoxFlat.new()
 		st.bg_color = Stile.EVIDENZIATORE if g == di_turno else Color.TRANSPARENT
-		st.corner_radius_top_left = Stile.ANGOLI_EVIDENZIATORE[0]
-		st.corner_radius_top_right = Stile.ANGOLI_EVIDENZIATORE[1]
-		st.corner_radius_bottom_right = Stile.ANGOLI_EVIDENZIATORE[2]
-		st.corner_radius_bottom_left = Stile.ANGOLI_EVIDENZIATORE[3]
+		st.set_corner_radius_all(Stile.RAGGIO)
 		st.content_margin_left = 7
 		st.content_margin_right = 7
 		chip.add_theme_stylebox_override("normal", st)
@@ -777,7 +776,7 @@ func _settore(id: int, settore: Dictionary, posti: Array) -> void:
 	_posti_mucchi[id] = {"Library": centro, "Graveyard": centro, "Exile": centro, "Hand": centro,
 		"Command": comando + Vector2(14, 6)}
 	# righe.position.y = fila delle terre, righe.size.y = fila delle creature (vedi _campo)
-	_campo(id, righe.position.y, righe.size.y, 0.0, posti, Rect2(righe.position.x, 0, righe.size.x, 0), MEDIA, true)
+	_campo(id, righe.position.y, righe.size.y, 0.0, posti, Rect2(righe.position.x, 0, righe.size.x, 0), MEDIA)
 
 
 ## «Danni da comandante subiti: 4 da IA 2» (solo i comandanti che hanno fatto danno).
@@ -939,17 +938,6 @@ func _targa(id: int, dove: Vector2, largo: float, fuori: bool) -> void:
 	targa.add_child(nome)
 	_fisso(targa)
 	_cambio_vita(id, vita_ora, targa, st)
-
-
-## Le creature degli avversari che attaccano avanzano nell'arena al centro, sopra le tue creature.
-## Le loro carte attaccate (equipaggiamenti, aure) le seguono.
-func _arena(altri: Array, posti: Array) -> void:
-	var attaccanti: Array = []
-	for g in altri:
-		for c in stato.zona(g, "Battlefield"):
-			if stato.carta(c).get("Attacking") == true and not _ospite.has(c):
-				attaccanti.append(c)
-	_fila(attaccanti, ARENA.position.y, ARENA.position.x, ARENA.size.x, 0.0, posti, -1, MEDIA, true)
 
 
 ## Il tuo lato, a sinistra in basso: nome, danni da comandante subiti da ogni avversario, vita, ritratto,
@@ -1244,8 +1232,7 @@ func _mucchio(id: int, zona: String, dove: Vector2, misura: Vector2) -> void:
 		cima.mouse_filter = Control.MOUSE_FILTER_STOP
 		cima.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		cima.tooltip_text = "%s: %d. Clic per vederle tutte" % [NOMI_MUCCHI[zona], n]
-		cima.mouse_entered.connect(_mostra_dettaglio.bind(c_cima))
-		cima.mouse_exited.connect(_nascondi_dettaglio)
+		_zoom_su(cima, c_cima)
 		cima.gui_input.connect(_su_clic.bind(_apri_fila.bind(id, zona)))
 		_livello.add_child(cima)
 	# Il numero, in alto a destra, su un'etichetta di carta (Fase 8: il giallo vuol dire solo «puoi agire»)
@@ -1353,8 +1340,7 @@ func _disegna_fila() -> void:
 		var v := _vista_mucchio(c, misura)
 		v.position = Vector2(12 + k * (misura.x + 6.0), 34)
 		v.mouse_filter = Control.MOUSE_FILTER_STOP
-		v.mouse_entered.connect(_mostra_dettaglio.bind(c))
-		v.mouse_exited.connect(_nascondi_dettaglio)
+		_zoom_su(v, c)
 		fondo.add_child(v)
 	if carte.size() > massime:
 		var altre := _testo("… altre %d" % (carte.size() - massime), 12, GRIGIO_CHIARO)
@@ -1437,17 +1423,14 @@ func _tassa(id: int, carta: int, dove: Vector2) -> void:
 ## Righe come in Arena (prova del responsabile del 08/12/2026): davanti le creature (e gli altri
 ## permanenti che combattono, come i planeswalker); dietro le terre e, dopo uno stacco, artefatti e
 ## incantesimi che non sono creature. Equipaggiamenti e aure attaccati a una carta stanno dietro di lei.
-## Tavolo a più giocatori: «spazio» dà x e larghezza delle file, «misura» la grandezza delle carte, «fermi»
-## lascia fuori le creature che attaccano (vanno nell'arena al centro).
+## Tavolo a più giocatori: «spazio» dà x e larghezza delle file, «misura» la grandezza delle carte.
 func _campo(id: int, y_terre: float, y_altro: float, avanti: float, posti: Array, spazio := Rect2(),
-		misura := CartaVista.GRANDE, fermi := false, misura_terre := Vector2.ZERO) -> void:
+		misura := CartaVista.GRANDE, misura_terre := Vector2.ZERO) -> void:
 	var terre: Array = []
 	var dietro: Array = []
 	var altro: Array = []
 	for c in stato.zona(id, "Battlefield"):
 		if _ospite.has(c):
-			continue
-		if fermi and stato.carta(c).get("Attacking") == true:
 			continue
 		var s := stato.stato_carta(c)
 		if CartaVista.e_terra(s):
@@ -1631,8 +1614,7 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2) -> void:
 	else:
 		vista = CartaVista.fronte(s, _tappata(id), misura)
 		vista.mouse_filter = Control.MOUSE_FILTER_STOP
-		vista.mouse_entered.connect(_mostra_dettaglio.bind(id))
-		vista.mouse_exited.connect(_nascondi_dettaglio)
+		_zoom_su(vista, id)
 		if not stato.miei.is_empty():
 			vista.gui_input.connect(_su_clic.bind(_clic_carta.bind(id)))
 			vista.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -1809,8 +1791,7 @@ func _riga_pila(r: Dictionary, i: int, dove: Vector2, vera: bool) -> void:
 	fondo.size = RIGA_PILA
 	fondo.mouse_filter = Control.MOUSE_FILTER_PASS
 	if c >= 0 and not stato.stato_carta(c).is_empty():
-		fondo.mouse_entered.connect(_mostra_dettaglio.bind(c))
-		fondo.mouse_exited.connect(_nascondi_dettaglio)
+		_zoom_su(fondo, c)
 	if vera and r["magia"] and stato.scelta_sul_tavolo() and stato.in_selezione("carte", c):
 		# Una magia sulla pila che puoi scegliere (per esempio da neutralizzare): la riga brilla e si tocca
 		st.border_color = Stile.ROSA
@@ -3531,14 +3512,10 @@ func _pulsante(testo: String, dove: Vector2, misura: Vector2, taglia: int, attiv
 	b.add_theme_font_size_override("font_size", taglia)
 	var st := StyleBoxFlat.new()
 	if principale:
-		# Fase 8: il pulsante principale è un tratto di evidenziatore, un po' storto
+		# Fase 8: il pulsante principale è giallo evidenziatore; dritto e con gli angoli uguali (prova sulla
+		# 0.7.0-alpha.11: «deve dare sensazione di solidità»; lo storto resta solo nelle decorazioni)
 		st.bg_color = Stile.EVIDENZIATORE
-		st.corner_radius_top_left = Stile.ANGOLI_EVIDENZIATORE[0]
-		st.corner_radius_top_right = Stile.ANGOLI_EVIDENZIATORE[1]
-		st.corner_radius_bottom_right = Stile.ANGOLI_EVIDENZIATORE[2]
-		st.corner_radius_bottom_left = Stile.ANGOLI_EVIDENZIATORE[3]
-		b.pivot_offset = misura / 2.0
-		b.rotation = deg_to_rad(-1.0)
+		st.set_corner_radius_all(Stile.RAGGIO)
 		b.add_theme_color_override("font_color", Stile.MATITA)
 		b.add_theme_color_override("font_hover_color", Stile.MATITA)
 		b.add_theme_color_override("font_pressed_color", Stile.MATITA)
@@ -4108,8 +4085,7 @@ func _cella_carta(opzione: Dictionary, i: int, scelta: bool, cliccabile: bool, m
 		vista = CartaVista.dorso(misura) if s.is_empty() else CartaVista.fronte(s, false, misura)
 		cella.set_meta("nome", _parola(s.get("Name"), _parola(opzione.get("testo"))))
 		if not s.is_empty():
-			cella.mouse_entered.connect(_mostra_dettaglio.bind(id))
-			cella.mouse_exited.connect(_nascondi_dettaglio)
+			_zoom_su(cella, id)
 	vista.position = Vector2(5, 5)
 	vista.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cella.add_child(vista)
@@ -4467,8 +4443,7 @@ func _riga_ordine(opzione: Dictionary, posto: int, quante: int, con_carta: bool,
 		figura.add_child(vista)
 		if not s.is_empty():
 			figura.mouse_filter = Control.MOUSE_FILTER_PASS
-			figura.mouse_entered.connect(_mostra_dettaglio.bind(carta))
-			figura.mouse_exited.connect(_nascondi_dettaglio)
+			_zoom_su(figura, carta)
 		dentro.add_child(figura)
 		larga_carta = CartaVista.PICCOLA.x + 12.0
 	var testo := _testo(testo_riga if testo_riga != "" else _parola(opzione.get("testo"), "?"), 15, TESTO)
@@ -4706,8 +4681,7 @@ func _riga_dividi(voce: Dictionary, i: int, resto: int, almeno: bool, danno: boo
 		figura.add_child(vista)
 		if not s.is_empty():
 			figura.mouse_filter = Control.MOUSE_FILTER_STOP
-			figura.mouse_entered.connect(_mostra_dettaglio.bind(id))
-			figura.mouse_exited.connect(_nascondi_dettaglio)
+			_zoom_su(figura, id)
 	elif voce.has("mana"):
 		# Un colore del mana: la nostra icona, accanto al nome del colore
 		riga.custom_minimum_size = Vector2(larghezza, ALTEZZA_RIGA_MANA)
@@ -4765,10 +4739,7 @@ func _pulsante_finestra(testo: String, attivo: bool, azione: Callable) -> Button
 	# Fase 8: tratto di evidenziatore, come «OK» sul tavolo
 	var st := StyleBoxFlat.new()
 	st.bg_color = Stile.EVIDENZIATORE
-	st.corner_radius_top_left = Stile.ANGOLI_EVIDENZIATORE[0]
-	st.corner_radius_top_right = Stile.ANGOLI_EVIDENZIATORE[1]
-	st.corner_radius_bottom_right = Stile.ANGOLI_EVIDENZIATORE[2]
-	st.corner_radius_bottom_left = Stile.ANGOLI_EVIDENZIATORE[3]
+	st.set_corner_radius_all(Stile.RAGGIO)  # dritto e con gli angoli uguali (prova sulla 0.7.0-alpha.11)
 	var spento := st.duplicate()
 	spento.bg_color = Color(Stile.EVIDENZIATORE, 0.3)
 	b.add_theme_stylebox_override("normal", st)
@@ -4917,24 +4888,75 @@ func _osserva() -> void:
 ## Seconda prova del 10/12/2026: a ogni mossa dell'IA il tavolo si ridisegna, la carta sotto il mouse sparisce
 ## e ricompare, e l'ingrandimento si spegneva e riaccendeva. Ora resta acceso se il mouse torna subito sulla
 ## stessa carta (è la stessa carta ridisegnata) e si rifà solo se la carta è cambiata.
+## Prova sulla 0.7.0-alpha.11: dopo un ridisegno la carta nuova sotto il mouse fermo non riceve
+## «mouse_entered» finché il mouse non si muove, e l'ingrandimento spariva. Ora si guarda la posizione del
+## mouse: resta aperto finché il mouse sta su una carta con lo stesso numero (anche ridisegnata), e si chiude
+## quando il mouse va altrove o la carta non c'è più.
 var _dettaglio_id := -1
 var _dettaglio_impronta := 0
 var _dettaglio_fine_ms := 0
+var _dettaglio_da_mouse := false
+var _dettaglio_controllo_ms := 0
+var _viste_zoom: Array = []  # [controllo, numero della carta]: dove il mouse fa comparire l'ingrandimento
 const ATTESA_FINE_DETTAGLIO_MS := 150
 
 
-func _mostra_dettaglio(id: int) -> void:
+## Il controllo «c» mostra la carta «id» ingrandita quando il mouse ci passa sopra.
+func _zoom_su(c: Control, id: int) -> void:
+	c.mouse_entered.connect(_mostra_dettaglio.bind(id))
+	c.mouse_exited.connect(_nascondi_dettaglio)
+	_viste_zoom.append([c, id])
+
+
+## Il mouse sta sopra una carta disegnata con questo numero?
+func _carta_sotto_il_mouse(id: int) -> bool:
+	var mouse := get_viewport().get_mouse_position()
+	var vive: Array = []
+	var trovata := false
+	for v in _viste_zoom:
+		var c: Variant = v[0]
+		if not is_instance_valid(c) or (c as Control).is_queued_for_deletion():
+			continue
+		vive.append(v)
+		var controllo := c as Control
+		if int(v[1]) == id and controllo.is_inside_tree() and controllo.is_visible_in_tree() \
+				and controllo.get_global_rect().has_point(mouse):
+			trovata = true
+	_viste_zoom = vive
+	return trovata
+
+
+func _mostra_dettaglio(id: int, da_mouse := true) -> void:
 	_dettaglio_fine_ms = 0
+	_dettaglio_da_mouse = da_mouse
 	var s := stato.stato_carta(id)
 	if s.is_empty():
 		_togli_dettaglio()
 		return
 	if id == _dettaglio_id and s.hash() == _dettaglio_impronta and _dettaglio.get_child_count() > 0:
 		return
-	_togli_dettaglio()
+	for f in _dettaglio.get_children():
+		f.queue_free()
 	_dettaglio.add_child(CartaVista.dettaglio(s))
 	_dettaglio_id = id
 	_dettaglio_impronta = s.hash()
+
+
+## Ogni 100 ms: l'ingrandimento aperto dal mouse resta se il mouse è ancora sulla carta (ridisegnata o no),
+## si aggiorna se la carta è cambiata (tappata, danno), si chiude se la carta non c'è più o il mouse è altrove.
+func _controlla_dettaglio() -> void:
+	if _dettaglio_id < 0 or not _dettaglio_da_mouse or Time.get_ticks_msec() < _dettaglio_controllo_ms:
+		return
+	_dettaglio_controllo_ms = Time.get_ticks_msec() + 100
+	var s := stato.stato_carta(_dettaglio_id)
+	if s.is_empty():
+		_togli_dettaglio()
+	elif _carta_sotto_il_mouse(_dettaglio_id):
+		_dettaglio_fine_ms = 0
+		if s.hash() != _dettaglio_impronta:
+			_mostra_dettaglio(_dettaglio_id)
+	elif _dettaglio_fine_ms == 0:
+		_dettaglio_fine_ms = Time.get_ticks_msec() + ATTESA_FINE_DETTAGLIO_MS
 
 
 ## Il mouse ha lasciato la carta: l'ingrandimento si toglie poco dopo, se il mouse non è tornato su di lei.
@@ -5017,7 +5039,7 @@ func _verifica_finestre() -> Array:
 				scelta = c
 				break
 		_ridisegna()
-		_mostra_dettaglio(scelta)
+		_mostra_dettaglio(scelta, false)
 		_da_ridisegnare = false
 		await _scatta("carta-ingrandita.png")
 		_togli_dettaglio()
