@@ -122,6 +122,7 @@ Ogni fase ha un criterio di riuscita verificabile. Non si passa alla successiva 
 6. **Commander a 4.** Il layout passa a quattro giocatori, come previsto dal design. Si comincia dalle tre richieste rimaste dalla Fase 5 (Issue #36), con finestre pensate per il tavolo a 4.
    - *Riuscita:* il responsabile gioca sul suo PC una partita Commander a 4 contro tre IA fino alla fine e in ogni momento sa di chi è il turno, la vita e i danni da comandante di ognuno, chi attacca chi e cosa c'è in pila, senza aprire Forge (criterio precisato l'08/12/2026; prima: «leggibile senza aiuti»).
    - *Ordine approvato l'08/12/2026 (Issue #40):* partita a 4 nel ponte e nella CI, invisibile; un solo mockup (tavolo a 4, giocatore da attaccare, divisione dei danni, «Nuova partita» con il numero di avversari); codice a blocchi; prova del responsabile.
+   - *Chiusa il 09/12/2026:* tre richieste rimaste dalla Fase 5, tavolo a 4, attacchi e blocchi a più giocatori, «Nuova partita» con 1, 2 o 3 avversari, correzioni dalle due prove (0.5.0-alpha.1…alpha.9); il responsabile ha giocato sul suo PC una partita a 4 fino alla fine. Prossimi passi: pila più leggibile nella Fase 7; cronistoria dei turni o riassunto delle azioni delle IA, funzione futura da progettare con un mockup.
 7. **Rifinitura.** Animazioni, effetti, suoni, schermate fuori dalla partita (menu iniziale, Issue #21 parte 2; veste grafica dell'editor di mazzi di Forge, Issue #22), installer.
 8. **Online.** Gioco in rete tra amici.
 

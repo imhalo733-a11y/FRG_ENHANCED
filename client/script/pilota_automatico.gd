@@ -29,6 +29,12 @@ var difensori_chiesti: Dictionary = {}
 var difensori_attaccati: Dictionary = {}
 var due_clic: Dictionary = {}  # creatura → avversario, attacchi dichiarati in due clic (prima la creatura)
 var _provate: Dictionary = {}
+## OK premuti nella dichiarazione degli attaccanti di questo turno. Se Forge rifiuta l'attacco
+## (una creatura «provocata» o che deve attaccare Gideon mandata contro un altro), il prompt resta:
+## dopo due rifiuti il pilota ritira tutto e usa «Attacco totale» di Forge, che rispetta gli obblighi.
+var _ok_in_attacco := 0
+var _ok_in_attacco_turno := -1
+var attacchi_rifiutati := 0
 
 ## Quante volte ha fatto ciascuna cosa, per i controlli di fine partita.
 var conteggi := {"terre": 0, "magie": 0, "attacchi": 0, "blocchi": 0, "richieste": 0, "danni": 0, "divisioni": 0, "scritte": 0, "selezioni": 0, "ok": 0, "annulla": 0, "comandante": 0}
@@ -127,6 +133,24 @@ func decidi(stato: StatoPartita) -> Dictionary:
 				return {"azione": "giocatore" if rif == "giocatore" else "carta", "id": int(b.get("id", -1))}
 
 	if ok_attivo:
+		if mio_turno and fase == "COMBAT_DECLARE_ATTACKERS" and _input_di_attacco(stato):
+			if _ok_in_attacco_turno != turno:
+				_ok_in_attacco_turno = turno
+				_ok_in_attacco = 0
+			_ok_in_attacco += 1
+			# 1-2: OK; 3: ritira gli attaccanti; 4: un altro avversario; 5: attacco totale di Forge
+			# (rispetta «provocata» e «deve attaccare»); 6: OK. Se Forge rifiuta ancora, si ricomincia.
+			var passo := (_ok_in_attacco - 1) % 6
+			if passo == 2:
+				attacchi_rifiutati += 1
+				conteggi["annulla"] += 1
+				return {"azione": "annulla"}
+			if passo == 3:
+				var altro := _altro_difensore(stato)
+				if altro >= 0:
+					return {"azione": "giocatore", "id": altro}
+			if passo == 4:
+				return {"azione": "attaccaConTutti"}
 		conteggi["ok"] += 1
 		return {"azione": "ok"}
 	conteggi["annulla"] += 1
