@@ -2908,6 +2908,52 @@ func _verifica_comandi_blocco() -> Array:
 	return errori
 
 
+## Controllo fisso del pilota (Issue #64): Forge accetta un bloccante al clic ma rifiuta il blocco all'OK
+## (minaccia). Il pilota deve togliere la creatura dopo due OK, provare la successiva e poi smettere,
+## mai premere OK all'infinito; e non deve toccare un blocco accettato.
+func _verifica_pilota_blocco_rifiutato() -> Array:
+	var s := StatoPartita.new()
+	var combattimento := {"attaccanti": [20], "difensore": {"rif": "giocatore", "id": 1}, "bloccanti": null, "bloccantiPrevisti": null}
+	s.oggetti = {
+		"partita:1": {"Players": [1, 2], "Turn": 5, "Phase": "COMBAT_DECLARE_BLOCKERS", "PlayerTurn": 2,
+			"Stack": [], "CombatView": [combattimento]},
+		"carta:10": {"Controller": 1, "Zone": "Battlefield"},
+		"carta:11": {"Controller": 1, "Zone": "Battlefield"},
+		"carta:20": {"Controller": 2, "Zone": "Battlefield", "Attacking": true},
+	}
+	s.miei = [1]
+	s.pulsanti = {"giocatore": 1, "ok": {"testo": "OK", "attivo": true}, "annulla": {"testo": "Annulla", "attivo": false}}
+	s.selezione = {"agibili": [10, 11]}
+	var p := PilotaAutomatico.new()
+	var azioni: Array = []
+	for i in 12:
+		var a := p.decidi(s)
+		azioni.append("%s%s" % [a.get("azione", "-"), (" " + str(a["id"])) if a.has("id") else ""])
+		# Forge: un clic sulla creatura la mette fra i previsti, un secondo clic la toglie; l'OK non passa mai
+		if a.get("azione") == "carta":
+			var id := int(a["id"])
+			var previsti: Variant = combattimento["bloccantiPrevisti"]
+			combattimento["bloccantiPrevisti"] = null if previsti is Array and previsti == [id] else [id]
+	var attese := ["carta 10", "ok", "ok", "carta 10", "carta 11", "ok", "ok", "carta 11", "ok", "ok", "ok", "ok"]
+	var errori: Array = []
+	if azioni != attese:
+		errori.append("pilota con blocco rifiutato all'OK: %s, attese %s" % [str(azioni), str(attese)])
+	if int(p.conteggi["blocchi"]) != 0:
+		errori.append("pilota con blocco rifiutato all'OK: %d blocchi contati, attesi 0" % int(p.conteggi["blocchi"]))
+	# Blocco accettato (bloccanti dichiarati): solo OK, nessun clic che lo tolga
+	combattimento["bloccantiPrevisti"] = [10]
+	combattimento["bloccanti"] = [10]
+	var dopo := PilotaAutomatico.new()
+	dopo._provate_in_blocco = [10]
+	dopo._blocco_nel_turno = 5
+	for i in 4:
+		var a := dopo.decidi(s)
+		if a.get("azione") != "ok":
+			errori.append("pilota con blocco accettato: %s invece di OK" % str(a))
+			break
+	return errori
+
+
 ## Controlli fissi delle illustrazioni, senza rete: indirizzi accettati, nomi dei file, lettura.
 func _verifica_illustrazioni() -> Array:
 	var errori: Array = []
@@ -4779,6 +4825,7 @@ func _concludi_prova() -> void:
 			if int(_suoni.conteggio[nome]) == 0:
 				errori.append("suono mai partito: %s" % nome)
 	errori.append_array(_verifica_comandi_blocco())
+	errori.append_array(_verifica_pilota_blocco_rifiutato())
 	errori.append_array(_verifica_illustrazioni())
 	var riepilogo := "messaggi %d, turno %d, vincitore %s, carte scoperte %d, elementi disegnati %d" % [
 		stato.messaggi_ricevuti, _numero(stato.partita().get("Turn")), str(stato.fine.get("vincitore")),
