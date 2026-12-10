@@ -366,7 +366,14 @@ func _process(delta: float) -> void:
 	if _prova:
 		_tempo_prova += delta
 		if _tempo_prova > 900.0:
-			print("PROVA CLIENT FALLITA: la partita non è finita entro 15 minuti")
+			# Dove si è fermata: turno, messaggi e azioni del pilota, e cosa chiedeva Forge in quel momento
+			var dove := "turno %d, messaggi %d, finita %s" % [_numero(stato.partita().get("Turn")),
+				stato.messaggi_ricevuti, str(stato.e_finita())]
+			if stato.io() >= 0:
+				dove += ", azioni del pilota %s, azioni non valide %d" % [str(_pilota.conteggi), stato.azioni_non_valide]
+			dove += ", prompt %s, pulsanti %s, richiesta %s" % [str(stato.prompt).left(200),
+				str(stato.pulsanti).left(200), str(stato.richiesta).left(300)]
+			print("PROVA CLIENT FALLITA: la partita non è finita entro 15 minuti (" + dove + ")")
 			get_tree().quit(2)
 	if _prova and stato.io() >= 0 and not stato.e_finita():
 		_guida_pilota(delta)
