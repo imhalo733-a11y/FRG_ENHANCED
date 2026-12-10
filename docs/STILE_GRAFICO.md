@@ -38,7 +38,7 @@ Il client costruisce tutta l'interfaccia da codice GDScript (nessuna scena diseg
 
 ### 2.2 Il file `client/script/stile.gd`
 
-Forma prevista (nomi definitivi; valori della direzione B come esempio):
+Forma prevista dopo la scelta della direzione (valori della direzione B come esempio). Oggi `stile.gd` usa ancora i nomi del passo 1 (`SFONDO_TAVOLO`, `ORO`…): diventeranno questi nomi semantici con il passo 2.
 
 ```gdscript
 ## Unica fonte dello stile grafico (docs/STILE_GRAFICO.md). Le schermate usano solo i nomi semantici.
