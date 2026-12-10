@@ -597,7 +597,7 @@ func _costruisci_destra() -> void:
 			var mi := _voce(String(_ie[0]))
 			spiega = "Tocca il mazzo dell'avversario nell'elenco a sinistra." if mi.is_empty() else \
 					"Avversario: %s (%s) · comandante %s" % [mi.get("titolo", ""), mi.get("set", ""), ", ".join(PackedStringArray(mi.get("comandanti", [])))]
-		var sp := _testo(spiega, 12, TESTO_SPENTO if _ie_a_caso[0] else AZZURRO)
+		var sp := _testo(spiega, 12, TESTO_SPENTO if _ie_a_caso[0] else TESTO)
 		sp.position = Vector2(x, y_avversario + 76)
 		sp.size = Vector2(572, 40)
 		sp.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
