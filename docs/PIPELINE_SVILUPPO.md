@@ -24,7 +24,7 @@ Il repository privato sul piano GitHub gratuito non permette protezioni del bran
 Il merge autonomo è consentito solo quando **tutte** le condizioni sono vere:
 
 - la PR riguarda una Issue o un obiettivo indicato dal responsabile e le scelte sono documentate nella PR;
-- il check `Verifica` ha esito `success` **sullo SHA esatto della testa della PR** e nessun altro check è fallito, annullato o in corso;
+- il check `Verifica` ha esito `success` **sullo SHA esatto della testa della PR** e nessun altro check è fallito, annullato o in corso, salvo `Foto (non bloccante)`, che serve solo alla revisione grafica e non si aspetta;
 - nessun conflitto e branch aggiornata rispetto a `main`;
 - diff controllato: niente modifiche dentro `forge/` (salvo lo spostamento del commit nelle PR di aggiornamento), niente segreti, niente modifiche estranee allo scope.
 
@@ -56,9 +56,11 @@ Con CI rossa, assente o non leggibile **non si esegue mai il merge**. Un nuovo a
 
 Workflow `.github/workflows/verifica.yml`, su Linux. Il job `Verifica` parte a ogni PR, a ogni push su `main` e ad avvio manuale, ma fa cose diverse per non sprecare minuti:
 
-- **PR che toccano codice, protocollo, CI o Forge** (prova completa): checkout con submodule; JDK 17; ripristino della cache Maven, che contiene anche i moduli di Forge già compilati per quel commit del submodule (la compilazione di Forge si rifà solo se il commit cambia); compilazione del ponte e partita IA contro IA (`PonteTest`); Godot (anche lui in cache); controllo degli script del client; partita spettatore; partita Umano contro IA col pilota automatico; foto del tavolo solo se la PR cambia `client/`; di nuovo il controllo che `forge/` non abbia modifiche.
+- **PR che toccano codice, protocollo, CI o Forge** (prova completa): checkout con submodule; JDK 17; ripristino della cache Maven, che contiene anche i moduli di Forge già compilati per quel commit del submodule (la compilazione di Forge si rifà solo se il commit cambia); compilazione del ponte e partita IA contro IA (`PonteTest`); Godot (anche lui in cache); controllo degli script del client; partita spettatore; partita Umano contro IA col pilota automatico; partita Commander; partita Commander a 4 col pilota; di nuovo il controllo che `forge/` non abbia modifiche. La lunga partita a 4 IA (spettatore con client di prova in Java) prova solo il ponte: gira solo se la PR cambia qualcosa oltre a `client/` e ai documenti.
 - **PR che toccano solo** `docs/`, file `.md`, `LICENSE`, file `.bat` (che la CI non può provare) o i modelli di Issue e PR: il job controlla `forge/` e finisce verde in pochi secondi. Vale comunque come `Verifica` verde per la regola di merge.
 - **Push su `main`**: nessuna prova (le ha già fatte la PR); il job prepara solo le cache (Forge compilato, dipendenze Maven, Godot), perché le cache create su una branch di PR non sono visibili alle altre PR, quelle di `main` sì.
-- **Avvio manuale** (`workflow_dispatch`): prova completa con le foto.
+- **Avvio manuale** (`workflow_dispatch`): prova completa, partita a 4 IA compresa.
+
+Le **foto del tavolo** sono in un workflow separato, `.github/workflows/foto.yml` (check `Foto (non bloccante)`): partono in parallelo alla `Verifica` quando la PR cambia `client/`, oppure ad avvio manuale, e finiscono nel registro come testo (`FOTO-RIGA`). Non bloccano il merge: prima, dentro la `Verifica`, costavano da 6 a 15 minuti a ogni PR del client.
 
 Le esecuzioni di una PR superate da un nuovo push sulla stessa PR vengono annullate; su `main` no, per non interrompere il salvataggio delle cache.

@@ -74,7 +74,12 @@ final class ComandiClient {
                 final byte colore = colore(d.get("colore").getAsString());
                 threadInterfaccia.accept(() -> c.useMana(colore));
             }
-            case "abbandona" -> threadInterfaccia.accept(c::concede);
+            case "abbandona" -> {
+                // Come quando il client si scollega: prima si sbloccano le richieste in attesa (per esempio la mano
+                // iniziale), altrimenti il motore resterebbe fermo ad aspettare e la resa non arriverebbe mai
+                richieste.chiudi();
+                threadInterfaccia.accept(c::concede);
+            }
             case "passaggioAutomatico" -> {
                 // Preferenza di Forge «passa se non hai azioni» (YIELD_AUTO_PASS_NO_ACTIONS), solo per
                 // questo giocatore. Forge decide da solo se hai qualcosa da giocare; accesa a priorità

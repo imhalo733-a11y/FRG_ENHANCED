@@ -10,7 +10,7 @@ Regole per disegnare l'interfaccia in modo coerente, dal menu al tavolo. Vale pe
 
 ### Perché serve adesso
 
-Fotografia del client al 09/12/2026 (branch della Fase 7, `funzione/26-pile-mana`):
+Fotografia del client al 09/12/2026, **prima del passo 1** (branch della Fase 7, `funzione/26-pile-mana`):
 
 | Cosa | Quanti valori diversi | Esempio di incoerenza |
 | --- | --- | --- |
@@ -19,6 +19,8 @@ Fotografia del client al 09/12/2026 (branch della Fase 7, `funzione/26-pile-mana
 | Raggi degli angoli | **13** | 8, 9, 10, 11, 12, 14 per pannelli simili |
 | Caratteri | 1, quello di riserva di Godot | il grassetto è simulato con un contorno (`Ui.testo`) |
 | Colori del mana | definiti 3 volte (`Mana.FONDI`, `Ui.PALLINI`, `CartaVista.COLORI`) | rischio di divergere alla prima modifica |
+
+Il passo 1 (PR #62, 10/12/2026) ha già portato tutti i colori in `stile.gd` e `mana.gd`, con i valori di prima. Restano da fare caratteri, taglie, raggi e il cambio di direzione.
 
 Nessuno di questi è un errore grave da solo. Insieme spiegano perché ogni schermata «sembra un po' diversa»: ogni nuova schermata ha copiato i colori della precedente e li ha ritoccati.
 
@@ -96,7 +98,7 @@ Due strumenti, ciascuno per il suo lavoro:
 
 ### 2.3 Il controllo in CI (cosa rende la regola vera)
 
-Un passo nuovo della CI `Verifica` fallisce se trova `Color("#` o `Color(0.` in un file di `client/script/` diverso da `stile.gd` e `mana.gd`. All'inizio della migrazione c'è un elenco di file ancora da convertire, che si accorcia a ogni PR e non si allunga mai. Questo **aggiunge** un controllo; non ne indebolisce nessuno.
+Fatto con la PR #62: `strumenti/controlla-colori.sh`, nella CI `Verifica`, fallisce se uno script del client scrive un colore a mano (`Color("#…")`, `Color(0.1, …)`, `Color8`, `Color.html`…) fuori da `stile.gd` e `mana.gd`. **Nessuna eccezione**: i colori fuori posto sono zero e devono restare zero.
 
 Stesso trattamento, più avanti, per le taglie di carattere scritte come numero (`"font_size", 13`).
 
@@ -158,7 +160,7 @@ Regola: **un significato, un colore.** `AZIONE` non si usa per decorare; `PERICO
 
 ### 4.2 Mana: uguale in tutte le direzioni
 
-Le icone di mana approvate il 09/12/2026 (sole, goccia, luna, fiamma, foglia, rombo) e i loro colori **non cambiano con la direzione**: sono informazione di gioco, non decorazione. Restano in `mana.gd` (unica eccezione al controllo CI), e `Ui.PALLINI` e `CartaVista.COLORI` li leggono da lì invece di ridefinirli.
+Le icone di mana approvate il 09/12/2026 (sole, goccia, luna, fiamma, foglia, rombo) e i loro colori **non cambiano con la direzione**: sono informazione di gioco, non decorazione. Stanno in `mana.gd` (l'altro file ammesso dal controllo CI); `Ui.PALLINI` e `CartaVista.COLORI` li leggono da lì (PR #62).
 
 Le tinte di cornice delle carte (`CartaVista.COLORI`) derivano dagli stessi colori, schiarite.
 
@@ -248,7 +250,7 @@ Strumenti già in Godot, senza librerie: `Tween` per i movimenti, `CPUParticles2
 
 Ordine scelto per non confondere un difetto con un cambio di stile:
 
-1. **Riordino senza cambi visibili.** `stile.gd` con i valori di oggi (unificando i quasi-doppioni), `Theme` alla radice, schermate convertite, controllo CI. Le foto della CI devono restare uguali a occhio.
+1. **Riordino senza cambi visibili.** Fatto per i colori con la PR #62 (`stile.gd`, `mana.gd`, controllo CI). Restano: unificare i quasi-doppioni, `Theme` alla radice, taglie e raggi come token. Le foto della CI devono restare uguali a occhio.
 2. **Cambio di direzione.** Si cambiano solo i valori in `stile.gd` e si aggiungono i caratteri. Una PR, una prova del responsabile.
 3. **Rifinitura** schermata per schermata, con le regole della sezione 6.
 
@@ -296,7 +298,7 @@ Stack: Godot 4.7, GDScript, renderer Compatibility, Windows. Licenza del progett
 | Rischio | Effetto | Contromisura |
 | --- | --- | --- |
 | Migrazione dello stile mentre si aggiungono funzioni | Correzioni e cambi di stile mescolati; difetti difficili da trovare | Migrazione solo dopo l'unione della Fase 7; prima il riordino invisibile, poi il cambio di valori |
-| «Un'eccezione sola» al controllo CI | In sei mesi si torna a 74 colori | L'elenco delle eccezioni può solo accorciarsi |
+| «Un'eccezione sola» al controllo CI | In sei mesi si torna a 74 colori | Il controllo non ha eccezioni e non ne deve avere |
 | Scegliere lo stile guardando solo un pannello | Sorprese sul tavolo a 4 pieno | Prima del cambio definitivo: una foto CI del tavolo a 4 nella direzione scelta |
 | Effetti che diventano la priorità | Interfaccia bella ma incompleta | Effetti in una fase propria, dopo la prova del nuovo stile |
 | Caratteri o icone senza licenza chiara | Problemi di distribuzione | Solo OFL, MIT, ISC, CC0; fonte annotata accanto ai file |

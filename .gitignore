@@ -19,3 +19,7 @@ Thumbs.db
 
 # Segreti
 .env
+
+# Strumento di prova dal vivo (strumenti/prova-dal-vivo)
+node_modules/
+.mcp/

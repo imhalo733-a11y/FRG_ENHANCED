@@ -76,7 +76,25 @@ final class FiltroVisibilita {
         final boolean pubblica = zona != null && !zona.isHidden() && !carta.isFaceDown();
         final Collection<PlayerView> chi = osservatori;
         if (!chi.isEmpty()) {
-            return pubblica || carta.canBeShownToAny(chi);
+            if (pubblica) {
+                return true;
+            }
+            // Issue #59: canBeShownToAny di Forge guarda la zona dell'oggetto vivo, che durante uno spostamento
+            // può essere ancora quella vecchia (una carta appena tornata in mano risultava ancora in campo,
+            // quindi visibile a tutti). Se la zona effettiva è un'altra ed è nascosta, la regola è quella di
+            // Forge per quella zona: la mano solo al suo proprietario, il resto solo a chi può guardarla.
+            if (zona != null && zona != carta.getZone() && zona.isHidden()) {
+                for (final PlayerView g : chi) {
+                    if (carta.mayPlayerLook(g)) {
+                        return true;
+                    }
+                    if (zona == ZoneType.Hand && carta.getOwner() != null && carta.getOwner().getId() == g.getId()) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            return carta.canBeShownToAny(chi);
         }
         return pubblica;
     }

@@ -11,7 +11,10 @@
 ##   a più giocatori attacca ogni volta, e prima sceglie un avversario diverso da quello proposto
 ##   da Forge, a rotazione, toccandone il ritratto;
 ## - nel turno dell'IA blocca con la prima creatura che Forge propone; se Forge non accetta il blocco
-##   (l'attaccante ha volare, minaccia...) prova con le altre, al massimo tre;
+##   (l'attaccante ha volare, minaccia...) prova con le altre, al massimo tre. Se Forge accetta la creatura
+##   ma rifiuta il blocco all'OK (minaccia: ne servono due), dopo due OK la toglie e prova la successiva;
+##   alla fine non blocca;
+## - se Forge rifiuta l'attacco per due giri interi, in quel turno non attacca (un giro sì e uno no);
 ## - alle richieste risponde con la scelta predefinita.
 class_name PilotaAutomatico
 extends RefCounted
@@ -27,7 +30,18 @@ var _cambio_nel_turno := -1
 ## in Forge quando ha attaccato (per i controlli di fine partita del tavolo).
 var difensori_chiesti: Dictionary = {}
 var difensori_attaccati: Dictionary = {}
+var due_clic: Dictionary = {}  # creatura → avversario, attacchi dichiarati in due clic (prima la creatura)
 var _provate: Dictionary = {}
+## OK premuti nella dichiarazione degli attaccanti di questo turno. Se Forge rifiuta l'attacco
+## (una creatura «provocata» o che deve attaccare Gideon mandata contro un altro), il prompt resta:
+## dopo due rifiuti il pilota ritira tutto e usa «Attacco totale» di Forge, che rispetta gli obblighi.
+var _ok_in_attacco := 0
+var _ok_in_attacco_turno := -1
+var attacchi_rifiutati := 0
+## Blocchi accettati al clic ma rifiutati da Forge all'OK (per esempio un solo bloccante contro minaccia)
+var _ok_in_blocco := 0
+var _ok_in_blocco_turno := -1
+var blocchi_rifiutati := 0
 
 ## Quante volte ha fatto ciascuna cosa, per i controlli di fine partita.
 var conteggi := {"terre": 0, "magie": 0, "attacchi": 0, "blocchi": 0, "richieste": 0, "danni": 0, "divisioni": 0, "scritte": 0, "selezioni": 0, "ok": 0, "annulla": 0, "comandante": 0}
@@ -35,6 +49,7 @@ var conteggi := {"terre": 0, "magie": 0, "attacchi": 0, "blocchi": 0, "richieste
 
 ## Restituisce l'azione da fare ora, oppure {} se non c'è nulla da fare.
 ## Forme: {"azione": "carta", "id"}, {"azione": "ok"}, {"azione": "annulla"}, {"azione": "attaccaConTutti"},
+## {"azione": "attaccoInDueClic", "carta", "giocatore"} (a più giocatori),
 ##        {"azione": "risposta", "scelte": [...]}, {"azione": "danno", "danni": [...]},
 ##        {"azione": "dividi", "quantita": [...]}, {"azione": "scrivi", "testo": "..."}
 func decidi(stato: StatoPartita) -> Dictionary:
@@ -76,6 +91,11 @@ func decidi(stato: StatoPartita) -> Dictionary:
 			var bersaglio := _altro_difensore(stato)
 			if bersaglio >= 0:
 				difensori_chiesti[bersaglio] = true
+				# Come una persona: una creatura, poi il ritratto; le altre attaccano lo stesso avversario
+				var creatura := _creatura_libera(stato)
+				if creatura >= 0:
+					due_clic[creatura] = bersaglio
+					return {"azione": "attaccoInDueClic", "carta": creatura, "giocatore": bersaglio}
 				return {"azione": "giocatore", "id": bersaglio}
 		if a_piu:
 			for g in stato.giocatori():
@@ -94,6 +114,18 @@ func decidi(stato: StatoPartita) -> Dictionary:
 			_blocco_nel_turno = turno
 			_provate_in_blocco = []
 			_blocco_contato = false
+		var in_sospeso := _bloccante_in_sospeso(stato)
+		if in_sospeso >= 0 and _ok_in_blocco_turno == turno and _ok_in_blocco >= 2:
+			# Due OK e il blocco è ancora solo «previsto»: Forge lo rifiuta (CombatUtil.validateBlocks).
+			# Un secondo clic sulla stessa creatura la toglie (InputBlock.onCardSelected); poi si prova la prossima.
+			# Prova CI del 10/12/2026: con un solo bloccante contro Noxious Gearhulk (minaccia) il pilota
+			# premeva OK all'infinito e la partita a 4 non finiva.
+			_ok_in_blocco = 0
+			blocchi_rifiutati += 1
+			if _blocco_contato:
+				_blocco_contato = false
+				conteggi["blocchi"] -= 1
+			return {"azione": "carta", "id": in_sospeso}
 		if _blocca_gia(stato):
 			if not _blocco_contato:
 				_blocco_contato = true
@@ -120,6 +152,43 @@ func decidi(stato: StatoPartita) -> Dictionary:
 				return {"azione": "giocatore" if rif == "giocatore" else "carta", "id": int(b.get("id", -1))}
 
 	if ok_attivo:
+		if mio_turno and fase == "COMBAT_DECLARE_ATTACKERS":
+			if _ok_in_attacco_turno != turno:
+				_ok_in_attacco_turno = turno
+				_ok_in_attacco = 0
+			_ok_in_attacco += 1
+			# Dopo due giri rifiutati (12 OK nello stesso turno) il pilota rinuncia ad attaccare: ritira gli
+			# attaccanti e conferma senza. Prova CI del 10/12/2026: Forge rifiutava ogni attacco (con una
+			# richiesta a ogni OK) e il pilota ricominciava il giro all'infinito, 1.800 OK in 15 minuti.
+			# Un giro sì e uno no, così un attacco obbligatorio ha ancora la sua strada (giro normale).
+			var giro := (_ok_in_attacco - 1) / 6
+			if giro >= 2 and giro % 2 == 0:
+				var annulla_attivo := bool(stato.pulsanti.get("annulla", {}).get("attivo", false))
+				if annulla_attivo and _mio_attaccante(stato):
+					attacchi_rifiutati += 1
+					conteggi["annulla"] += 1
+					return {"azione": "annulla"}
+				conteggi["ok"] += 1
+				return {"azione": "ok"}
+		if mio_turno and fase == "COMBAT_DECLARE_ATTACKERS" and _input_di_attacco(stato):
+			# 1-2: OK; 3: ritira gli attaccanti; 4: un altro avversario; 5: attacco totale di Forge
+			# (rispetta «provocata» e «deve attaccare»); 6: OK. Se Forge rifiuta ancora, si ricomincia.
+			var passo := (_ok_in_attacco - 1) % 6
+			if passo == 2:
+				attacchi_rifiutati += 1
+				conteggi["annulla"] += 1
+				return {"azione": "annulla"}
+			if passo == 3:
+				var altro := _altro_difensore(stato)
+				if altro >= 0:
+					return {"azione": "giocatore", "id": altro}
+			if passo == 4:
+				return {"azione": "attaccaConTutti"}
+		if not mio_turno and fase == "COMBAT_DECLARE_BLOCKERS" and _bloccante_in_sospeso(stato) >= 0:
+			if _ok_in_blocco_turno != turno:
+				_ok_in_blocco_turno = turno
+				_ok_in_blocco = 0
+			_ok_in_blocco += 1
 		conteggi["ok"] += 1
 		return {"azione": "ok"}
 	conteggi["annulla"] += 1
@@ -134,6 +203,24 @@ func _input_di_attacco(stato: StatoPartita) -> bool:
 		if carta.get("Zone") == "Battlefield" and int(carta.get("Controller", -1)) == stato.io():
 			return true
 	return false
+
+
+## Una tua creatura in campo sta attaccando.
+func _mio_attaccante(stato: StatoPartita) -> bool:
+	for c in stato.zona(stato.io(), "Battlefield"):
+		if stato.carta(int(c)).get("Attacking") == true:
+			return true
+	return false
+
+
+## Una tua creatura che può attaccare e non attacca ancora; -1 se non c'è.
+func _creatura_libera(stato: StatoPartita) -> int:
+	for c in stato.selezione.get("agibili", []):
+		var carta := stato.carta(int(c))
+		if carta.get("Zone") == "Battlefield" and int(carta.get("Controller", -1)) == stato.io() \
+				and carta.get("Attacking") != true:
+			return int(c)
+	return -1
 
 
 ## Un avversario ancora in gioco diverso da quello che Forge propone adesso, a rotazione; -1 se non c'è.
@@ -160,6 +247,31 @@ func _blocca_gia(stato: StatoPartita) -> bool:
 					if _provate_in_blocco.has(int(x)):
 						return true
 	return false
+
+
+## Una creatura provata in blocco che Forge ha messo fra i bloccanti previsti ma non ancora fra quelli
+## dichiarati: la dichiarazione dei bloccanti è aperta. Forge (GameView.updateCombat) riempie «bloccanti»
+## solo quando il gruppo risulta bloccato, cioè a dichiarazione accettata. -1 se non c'è.
+func _bloccante_in_sospeso(stato: StatoPartita) -> int:
+	var combattimento: Variant = stato.partita().get("CombatView")
+	if not combattimento is Array:
+		return -1
+	for gruppo in combattimento:
+		var previsti: Variant = gruppo.get("bloccantiPrevisti")
+		var dichiarati: Variant = gruppo.get("bloccanti")
+		if not previsti is Array:
+			continue
+		for x in previsti:
+			var id := int(x)
+			if not _provate_in_blocco.has(id):
+				continue
+			var dichiarato := false
+			if dichiarati is Array:
+				for y in dichiarati:
+					dichiarato = dichiarato or int(y) == id
+			if not dichiarato:
+				return id
+	return -1
 
 
 func _rispondi(r: Dictionary) -> Dictionary:

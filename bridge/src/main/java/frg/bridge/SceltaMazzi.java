@@ -11,8 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 /**
  * Schermata «Nuova partita» (Fase 5, Issue #21 parte 1), lato ponte: manda al client l'elenco dei mazzi
@@ -28,6 +26,9 @@ final class SceltaMazzi {
 
     static final int AVVERSARI_MAX = 3;
 
+    /** Quanto il ponte aspetta che un client scollegato torni, prima della scelta dei mazzi (Fase 7). */
+    static final int RICOLLEGAMENTO_SECONDI = 20;
+
     static final String SEMPLICE_TU = "Rosso semplice";
     static final String SEMPLICE_IA = "Bianco semplice";
 
@@ -42,8 +43,15 @@ final class SceltaMazzi {
                 + (System.currentTimeMillis() - inizio) + " ms; aspetto la scelta del client");
         final CompletableFuture<Scelta> scelta = new CompletableFuture<>();
         final Random caso = new Random(); // il mazzo «a caso» cambia a ogni partita, il resto della partita no
+        // Editor dei mazzi (Fase 7, Issue #22): prima della partita il client può anche aprire e salvare mazzi
+        final EditorMazzi editor = new EditorMazzi(EditorMazzi.archivio(), forgeDir);
         server.suMessaggio(testo -> {
-            final String errore = leggi(testo, voci, caso, scelta);
+            final EditorMazzi.Risposta r = editor(editor, testo);
+            if (r != null) {
+                remote.invia(r.tipo(), r.dati());
+                return;
+            }
+            final String errore = leggi(testo, voci, caso, scelta, editor);
             if (errore != null) {
                 System.err.println("[ponte] Scelta dei mazzi non valida: " + errore);
                 final JsonObject m = new JsonObject();
@@ -53,27 +61,76 @@ final class SceltaMazzi {
                 remote.invia("messaggio", m);
             }
         });
-        server.suChiusura(() -> scelta.complete(null));
-        remote.invia("mazzi", MazziPrecostruiti.messaggio(voci, SEMPLICE_TU, SEMPLICE_IA));
+        server.suChiusura(() -> { });
+        // Fase 7: il client può chiudersi e riaprirsi (per esempio tornando al menu a fine partita). Il ponte
+        // aspetta un po' che torni e gli rimanda l'elenco; se non torna, si chiude.
+        int collegamenti = -1;
+        long sparitoDa = -1;
+        final long limite = System.currentTimeMillis() + attesaMax * 1000;
         try {
-            final Scelta s = scelta.get(attesaMax, TimeUnit.SECONDS);
-            if (s == null) {
-                System.err.println("[ponte] Il client si è scollegato prima di scegliere i mazzi");
+            while (System.currentTimeMillis() < limite) {
+                if (scelta.isDone()) {
+                    return scelta.getNow(null);
+                }
+                if (server.haClient()) {
+                    sparitoDa = -1;
+                    if (server.collegamenti() != collegamenti) {
+                        collegamenti = server.collegamenti();
+                        final JsonObject elenco = MazziPrecostruiti.messaggio(voci, SEMPLICE_TU, SEMPLICE_IA);
+                        elenco.add("utente", editor.elenco().get("mazzi")); // Fase 7: anche i mazzi del giocatore
+                        remote.invia("mazzi", elenco);
+                    }
+                } else if (sparitoDa < 0) {
+                    sparitoDa = System.currentTimeMillis();
+                } else if (System.currentTimeMillis() - sparitoDa > RICOLLEGAMENTO_SECONDI * 1000L) {
+                    System.err.println("[ponte] Il client si è scollegato prima di scegliere i mazzi");
+                    return null;
+                }
+                Thread.sleep(100);
             }
-            return s;
-        } catch (final TimeoutException e) {
             System.err.println("[ponte] Nessuna scelta dei mazzi entro " + attesaMax + " secondi");
             return null;
-        } catch (final java.util.concurrent.ExecutionException e) {
-            return null;
         } finally {
-            server.suChiusura(() -> { });
+            server.suMessaggio(m -> System.out.println("[ponte] Messaggio dal client ignorato: " + m));
         }
+    }
+
+    /** La risposta dell'editor dei mazzi, o null se il messaggio non è dell'editor (o è illeggibile: ci pensa leggi). */
+    static EditorMazzi.Risposta editor(final EditorMazzi editor, final String testo) {
+        final JsonObject m;
+        try {
+            m = JsonParser.parseString(testo).getAsJsonObject();
+        } catch (final RuntimeException e) {
+            return null;
+        }
+        if (!m.has("tipo") || !m.has("v") || m.get("v").getAsInt() != JsonRemote.VERSIONE_PROTOCOLLO) {
+            return null;
+        }
+        final JsonObject d = m.has("dati") && m.get("dati").isJsonObject() ? m.getAsJsonObject("dati") : new JsonObject();
+        try {
+            return editor.rispondi(m.get("tipo").getAsString(), d);
+        } catch (final RuntimeException e) {
+            // Un messaggio malformato dell'editor non deve fermare il ponte: lo si dice al client e basta
+            System.err.println("[ponte] Richiesta dell'editor non valida: " + e);
+            final JsonObject r = new JsonObject();
+            r.addProperty("testo", "Richiesta non valida: " + e.getMessage());
+            r.addProperty("titolo", "Mazzi");
+            r.addProperty("errore", true);
+            return new EditorMazzi.Risposta("messaggio", r);
+        }
+    }
+
+    /** Prefisso interno del nome di un mazzo del giocatore, per distinguerlo da un precostruito con lo stesso nome. */
+    static final String UTENTE = "utente:";
+
+    static String leggi(final String testo, final List<MazziPrecostruiti.Voce> voci, final Random caso,
+                        final CompletableFuture<Scelta> scelta) {
+        return leggi(testo, voci, caso, scelta, null);
     }
 
     /** Legge un messaggio del client; restituisce l'errore, oppure null se la scelta è valida (o il messaggio è un altro). */
     static String leggi(final String testo, final List<MazziPrecostruiti.Voce> voci, final Random caso,
-                        final CompletableFuture<Scelta> scelta) {
+                        final CompletableFuture<Scelta> scelta, final EditorMazzi editor) {
         final JsonObject m;
         try {
             m = JsonParser.parseString(testo).getAsJsonObject();
@@ -96,10 +153,17 @@ final class SceltaMazzi {
         if (!"commander".equals(formato)) {
             return "formato sconosciuto «" + formato + "»";
         }
-        final String tu = testo(d, "tu");
-        if (!presente(voci, tu)) {
-            return "mazzo sconosciuto «" + tu + "»";
+        final String nomeTu = testo(d, "tu");
+        // Fase 7: il tuo mazzo può essere uno dei tuoi («origineTu»: «utente»), fatto con l'editor o con Forge
+        final boolean tuoMazzo = "utente".equals(testo(d, "origineTu"));
+        if (tuoMazzo) {
+            if (editor == null || !editor.contiene(nomeTu)) {
+                return "mazzo sconosciuto «" + nomeTu + "»";
+            }
+        } else if (!presente(voci, nomeTu)) {
+            return "mazzo sconosciuto «" + nomeTu + "»";
         }
+        final String tu = tuoMazzo ? UTENTE + nomeTu : nomeTu;
         // Fase 6: «avversari» (1-3) e «ie», un nome per posto ("" = a caso). Senza, un avversario con «ia».
         final int quanti = d.has("avversari") && d.get("avversari").isJsonPrimitive() ? intero(d.get("avversari")) : 1;
         if (quanti < 1 || quanti > AVVERSARI_MAX) {

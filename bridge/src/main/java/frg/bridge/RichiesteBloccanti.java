@@ -192,7 +192,7 @@ final class RichiesteBloccanti {
             case assignCombatDamage -> danno((CardView) a[0], (List<CardView>) a[1], (Integer) a[2],
                     (GameEntityView) a[3], (Boolean) a[4]);
             case order -> ordina(ev, a);
-            // manipulateCardList arriva solo con un'impostazione di Forge che il ponte non usa
+            // manipulateCardList arriva solo con FPref.UI_SELECT_FROM_CARD_DISPLAYS, che il ponte spegne (Ponte.preparaForge)
             case manipulateCardList -> {
                 final List<CardView> carte = new ArrayList<>();
                 ((Iterable<CardView>) a[1]).forEach(carte::add);
