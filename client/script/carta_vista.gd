@@ -172,6 +172,11 @@ static func dettaglio(stato: Dictionary) -> Control:
 	# Testo intero (prova del 08/12/2026): Forge separa i paragrafi con righe vuote («\r\n\r\n»), che qui
 	# diventano un solo a capo. Se il testo è lungo, l'illustrazione si accorcia e poi il carattere rimpicciolisce.
 	var regole := testo_regole(stato)
+	# Prova a 4 del 13/12/2026: le Sliver di IA 2 non morivano per i danni perché Sliver Hivelord dà loro
+	# indistruttibile, ma il testo stampato non lo dice. Le parole chiave ricevute da altre carte in una riga.
+	var ricevute := parole_ricevute(stato)
+	if not ricevute.is_empty():
+		regole = (regole + "\n" if regole != "" else "") + "Da altre carte: " + ", ".join(ricevute)
 	var alta := 240.0 if terra else 176.0
 	var taglia_testo := 11
 	while regole != "":
@@ -317,6 +322,28 @@ static func testo_regole(stato: Dictionary) -> String:
 	while t.contains("\n\n"):
 		t = t.replace("\n\n", "\n")
 	return t.strip_edges()
+
+
+## Le parole chiave che la carta ha adesso ma che il suo testo non dice: date da altre carte (Sliver Hivelord dà
+## «Indestructible» alle Sliver) o da effetti. Il ponte manda «Keywords» come elenco di {"keyword", "title", ...}.
+static func parole_ricevute(stato: Dictionary) -> PackedStringArray:
+	var r := PackedStringArray()
+	var parole: Variant = stato.get("Keywords")
+	if not parole is Array:
+		return r
+	var proprio := testo_regole(stato).to_lower()
+	for k in parole:
+		if not k is Dictionary:
+			continue
+		var nome := _testo_di(k.get("title")).strip_edges()
+		if nome == "":
+			nome = _testo_di(k.get("original")).strip_edges()
+		if nome == "" or nome.contains("$") or nome.contains("|") or nome in r:
+			continue
+		if proprio.contains(nome.to_lower()):
+			continue
+		r.append(nome)
+	return r
 
 
 static func costo_breve(v: Variant) -> String:

@@ -2,6 +2,16 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.15 — 13/12/2026
+
+**Correzioni dalla seconda prova a 4 del responsabile, sulla 0.7.0-alpha.14** (Issue #68).
+
+- **«Annulla» non riprende più le giocate risolte.** Con la priorità, il pulsante «Annulla» era il «Torna indietro» di Forge (in italiano Forge lo chiama così), che riavvolge la partita fino all'ultimo segreto rivelato: Dragon's Hoard, già sul campo, è tornata in mano. A un tavolo vero non si può, e online sarebbe un imbroglio: il ponte lo spegne. Con la priorità il secondo pulsante torna «Concludi il turno»; annullare un lancio mentre lo paghi resta possibile.
+- **Cambiare avversario con un clic**: dopo aver mandato una creatura contro un avversario, un clic su un altro avversario sposta lì l'attacco, senza «Ritira». La scorciatoia c'era dal 10/12 ma non funzionava mai: il tavolo dimenticava le creature appena mandate all'attacco al primo ridisegno, prima che Forge confermasse. Dopo «Alpha Strike», se tutte le creature attaccano lo stesso avversario, il clic su un altro le sposta tutte. Il pilota automatico ora lo prova in ogni partita a 4.
+- **Niente più avversario giallo durante le tue dichiarazioni**: IA 3 restava gialla («ha la priorità») mentre dichiaravi gli attacchi. Forge aggiorna quel segno solo quando la priorità passa e lo lasciava a chi l'aveva passata per ultimo; quando il motore aspetta te, nessun avversario è evidenziato.
+- **«Annulla» nella scelta dell'abilità** («Che cosa vuoi fare con questa carta?», per esempio War Room): prima non c'era modo di uscirne.
+- **Indistruttibile visibile**: le Sliver di IA 2 non morivano né con Lightning Bolt né con Magmaquake, ed era giusto (Sliver Hivelord dà indistruttibile a tutte le Sliver), ma il tavolo non lo diceva. Il pallino del danno diventa «3 danni · indistruttibile» quando il danno arriva alla costituzione, e lo zoom aggiunge «Da altre carte: …» con le parole chiave ricevute da altre carte.
+
 ## 0.7.0-alpha.14 — 13/12/2026
 
 **Correzioni dalla prova a 4 del responsabile sulla 0.7.0-alpha.13** (Issue #68): prima i difetti, poi la grafica.

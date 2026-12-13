@@ -31,6 +31,11 @@ var _cambio_nel_turno := -1
 var difensori_chiesti: Dictionary = {}
 var difensori_attaccati: Dictionary = {}
 var due_clic: Dictionary = {}  # creatura → avversario, attacchi dichiarati in due clic (prima la creatura)
+## Prova a 4 del 13/12/2026: dopo i due clic, un clic su un altro avversario sposta lì l'attacco.
+var spostamenti: Dictionary = {}  # creatura → avversario dove il pilota ha chiesto di spostarla
+var _ultima_due_clic := -1
+var _due_clic_nel_turno := -1
+var _spostamento_nel_turno := -1
 var _provate: Dictionary = {}
 ## OK premuti nella dichiarazione degli attaccanti di questo turno. Se Forge rifiuta l'attacco
 ## (una creatura «provocata» o che deve attaccare Gideon mandata contro un altro), il prompt resta:
@@ -49,7 +54,7 @@ var conteggi := {"terre": 0, "magie": 0, "attacchi": 0, "blocchi": 0, "richieste
 
 ## Restituisce l'azione da fare ora, oppure {} se non c'è nulla da fare.
 ## Forme: {"azione": "carta", "id"}, {"azione": "ok"}, {"azione": "annulla"}, {"azione": "attaccaConTutti"},
-## {"azione": "attaccoInDueClic", "carta", "giocatore"} (a più giocatori),
+## {"azione": "attaccoInDueClic", "carta", "giocatore"}, {"azione": "spostaAttacco", "giocatore"} (a più giocatori),
 ##        {"azione": "risposta", "scelte": [...]}, {"azione": "danno", "danni": [...]},
 ##        {"azione": "dividi", "quantita": [...]}, {"azione": "scrivi", "testo": "..."}
 func decidi(stato: StatoPartita) -> Dictionary:
@@ -95,8 +100,18 @@ func decidi(stato: StatoPartita) -> Dictionary:
 				var creatura := _creatura_libera(stato)
 				if creatura >= 0:
 					due_clic[creatura] = bersaglio
+					_ultima_due_clic = creatura
+					_due_clic_nel_turno = turno
 					return {"azione": "attaccoInDueClic", "carta": creatura, "giocatore": bersaglio}
 				return {"azione": "giocatore", "id": bersaglio}
+		# Come una persona che cambia idea: con la creatura già in attacco, un clic su un altro avversario
+		if a_piu and _due_clic_nel_turno == turno and _spostamento_nel_turno != turno \
+				and stato.carta(_ultima_due_clic).get("Attacking") == true:
+			_spostamento_nel_turno = turno
+			var nuovo := _altro_difensore(stato)
+			if nuovo >= 0 and nuovo != int(due_clic.get(_ultima_due_clic, -1)):
+				spostamenti[_ultima_due_clic] = nuovo
+				return {"azione": "spostaAttacco", "giocatore": nuovo}
 		if a_piu:
 			for g in stato.giocatori():
 				if stato.giocatore_in_selezione("scelte", int(g)):
