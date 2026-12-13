@@ -2,10 +2,32 @@
 ## i tappetini cuciti, il foglio del segnapunti, l'evidenziatore, il cerchio a pennarello, il nastro di
 ## carta e la sottolineatura a penna. Solo disegno, niente logica di gioco; colori e misure da stile.gd.
 ##
-## Tutto è disegnato dal codice (niente immagini): il legno è appena accennato, perché le carte e le
-## illustrazioni devono restare la cosa più leggibile del tavolo.
+## Legno, tappetini e fogli prendono la grana da tre foto (client/trame/, licenza CC0, fonti in FONTI.md),
+## già tinte con i colori di stile.gd: la foto dà solo la grana, il colore resta quello dello stile. Se una
+## trama manca, quel pezzo si disegna come prima, a tinta piatta. Il resto è disegnato dal codice.
 class_name Casa
 extends RefCounted
+
+## Le trame si caricano una volta, prima di qualsiasi disegno: una trama caricata dentro _draw() la prima volta
+## esce bianca e il pezzo non si ridisegna più.
+static var TRAMA_LEGNO: Texture2D = _trama("res://trame/legno.jpg")
+static var TRAMA_TAPPETINO: Texture2D = _trama("res://trame/tappetino.jpg")
+static var TRAMA_CARTA: Texture2D = _trama("res://trame/carta.jpg")
+
+
+static func _trama(percorso: String) -> Texture2D:
+	return load(percorso) as Texture2D if ResourceLoader.exists(percorso) else null
+
+
+## La trama copre il poligono `punti` (in coordinate di `dove`); `origine` è l'angolo da cui parte la trama.
+## Senza ripetizione: per pezzi più grandi della trama (1024 px) l'immagine si allarga appena, come un tessuto.
+static func copri(dove: CanvasItem, punti: PackedVector2Array, trama: Texture2D, origine: Vector2, misura: Vector2,
+		colore: Color = Color.WHITE) -> void:
+	var scala := Vector2(maxf(misura.x, trama.get_width()), maxf(misura.y, trama.get_height()))
+	var uv := PackedVector2Array()
+	for p in punti:
+		uv.append((p - origine) / scala)
+	dove.draw_colored_polygon(punti, colore, uv, trama)
 
 
 ## Il tavolo di noce, a tutto schermo, sotto ogni cosa.
@@ -136,6 +158,9 @@ class Legno:
 
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Stile.LEGNO)
+		if Casa.TRAMA_LEGNO != null:
+			_tavole_vere()
+			return
 		# Sempre lo stesso legno: il seme fisso evita che le venature cambino a ogni avvio
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 20261210
@@ -161,6 +186,23 @@ class Legno:
 			draw_line(Vector2(giunta, y), Vector2(giunta, y + alto), Color(Stile.LEGNO_FUGA, 0.55), 1.5)
 			y += alto
 
+	## Il legno della foto, ripetuto a piastrelle, con le fessure fra le tavole sempre negli stessi punti.
+	func _tavole_vere() -> void:
+		var trama := Casa.TRAMA_LEGNO
+		var x := 0.0
+		while x < size.x:
+			var y := 0.0
+			while y < size.y:
+				draw_texture(trama, Vector2(x, y))
+				y += trama.get_height()
+			x += trama.get_width()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 20261210
+		var fessura := 0.0
+		while fessura < size.y:
+			draw_line(Vector2(0, fessura), Vector2(size.x, fessura), Color(Stile.LEGNO_FUGA, 0.8), 2.0)
+			fessura += rng.randf_range(150.0, 190.0)
+
 
 class Tappetino:
 	extends Control
@@ -177,6 +219,8 @@ class Tappetino:
 		fondo.bg_color = Stile.TAPPETINO
 		fondo.set_corner_radius_all(raggio)
 		draw_style_box(fondo, r)
+		if Casa.TRAMA_TAPPETINO != null:
+			Casa.copri(self, Casa.contorno(r, raggio).slice(0, -1), Casa.TRAMA_TAPPETINO, Vector2.ZERO, size)
 		var rientro := 7.0 if raggio >= Stile.RAGGIO_TAPPETINO else 5.0
 		Casa.tratteggio(self, Casa.contorno(r.grow(-rientro), raggio - rientro), cucitura, 2.0)
 
@@ -189,6 +233,9 @@ class Foglio:
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2(2, 3), size), Color(Stile.OMBRA, 0.55))
 		draw_rect(Rect2(Vector2.ZERO, size), Stile.FOGLIO)
+		if Casa.TRAMA_CARTA != null:
+			var vista := Rect2(Vector2.ZERO, size.min(Vector2(Casa.TRAMA_CARTA.get_size())))
+			draw_texture_rect_region(Casa.TRAMA_CARTA, Rect2(Vector2.ZERO, size), vista)
 		var y := (14.0 if spirale else 6.0) + interlinea
 		while y < size.y - 4.0:
 			draw_line(Vector2(0, y), Vector2(size.x, y), Stile.FOGLIO_RIGA, 1.0)
@@ -269,4 +316,7 @@ class Nastro:
 		for p in punti:
 			ombra.append(p + Vector2(1, 2))
 		draw_colored_polygon(ombra, Color(Stile.OMBRA, 0.35))
-		draw_colored_polygon(punti, Color(Stile.FOGLIO, 0.94))
+		if Casa.TRAMA_CARTA != null:
+			Casa.copri(self, punti, Casa.TRAMA_CARTA, Vector2(-3, 0), size + Vector2(6, 0), Color(Color.WHITE, 0.94))
+		else:
+			draw_colored_polygon(punti, Color(Stile.FOGLIO, 0.94))

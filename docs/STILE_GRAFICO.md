@@ -113,6 +113,15 @@ Due famiglie con licenza **SIL OFL 1.1** in `client/caratteri/`, con la licenza 
 
 Scartati: Shantell Sans e Atkinson Hyperlegible Next («un po' bambinesco», 10/12/2026).
 
+### 2.5 Trame di legno, tappetino e carta
+
+Scelte dal responsabile l'11/12/2026 dopo il confronto con le foto del gioco vero (canvas «Tavolo con trame vere»): tre foto con licenza **CC0** in `client/trame/`, fonti e procedura in `client/trame/FONTI.md`.
+
+- **Una fonte per materiale**: legno da ambientCG (Wood051, venatura calma, le scritte sul legno restano leggibili), tappetino da Poly Haven (tessuto denim, sembra un playmat), carta da ambientCG (Paper001; Poly Haven non ha carta).
+- **Dalla foto si prende solo la grana, mai il colore**: `strumenti/trame/tingi.py` porta ogni foto al grigio e la tinge con il colore del materiale in `stile.gd` (`LEGNO`, `TAPPETINO`, `FOGLIO`). Cambiare un colore in `stile.gd` richiede di rilanciare lo script.
+- Dove: il legno del tavolo, i tappetini (anche le finestre e i pannelli disegnati come tappetini), i fogli (segnapunti, «Tocca a te») e il nastro della fase. I riquadri a tinta piatta disegnati in `tavolo.gd` (blocchi degli avversari, cartoncini della pila) restano senza trama.
+- Se un file manca, quel pezzo si disegna come prima, a tinta piatta: il gioco non dipende dalle trame.
+
 ## 3. Direzione: «Tavolo di casa»
 
 **L'idea.** Una partita Commander vera si gioca su un tavolo di casa: ognuno ha il suo tappetino di neoprene con il bordo cucito, la vita si segna a penna su un blocchetto, chi deve agire lo si capisce perché tutti guardano lui. L'interfaccia è quel tavolo visto dall'alto: non un'app con un tema «fantasy», ma oggetti che chiunque abbia giocato al tavolo riconosce.
@@ -137,7 +146,7 @@ Scelta dal responsabile il 10/12/2026 fra tre mondi (I Tavolo di casa, II Astrol
 
 **Cosa non cambia:** layout del tavolo, misure delle carte, cornice delle carte (approvata il 07/12), icone e colori del mana.
 
-**Cosa si evita** (i segni tipici della grafica generata, vedi la skill in sezione 11): texture fotografiche pesanti, ombre morbide grigie uguali dappertutto, etichette in MAIUSCOLO, carte-pannello tutte uguali, un solo colore acido su fondo nero.
+**Cosa si evita** (i segni tipici della grafica generata, vedi la skill in sezione 11): texture fotografiche pesanti o nei loro colori originali (le nostre trame danno solo la grana, sezione 2.5), ombre morbide grigie uguali dappertutto, etichette in MAIUSCOLO, carte-pannello tutte uguali, un solo colore acido su fondo nero.
 
 ## 4. Colori
 
@@ -307,5 +316,5 @@ Stack: Godot 4.7, GDScript, renderer Compatibility, Windows. Licenza del progett
 | Scegliere lo stile guardando solo un pannello | Sorprese sul tavolo a 4 pieno | Prima del cambio definitivo: una foto CI del tavolo a 4 nella direzione scelta |
 | Effetti che diventano la priorità | Interfaccia bella ma incompleta | Effetti in una fase propria, dopo la prova del nuovo stile |
 | Caratteri o icone senza licenza chiara | Problemi di distribuzione | Solo OFL, MIT, ISC, CC0; fonte annotata accanto ai file |
-| «Tavolo di casa» che scivola nel kitsch (legno fotografico, cuciture ovunque, scritte a mano dappertutto) | Effetto finto, peggio di oggi | Legno disegnato da codice e appena accennato; Kalam solo sul segnapunti e sul nastro; un solo elemento audace |
+| «Tavolo di casa» che scivola nel kitsch (legno fotografico, cuciture ovunque, scritte a mano dappertutto) | Effetto finto, peggio di oggi | Trame tinte nei colori dello stile e venature calme (sezione 2.5), scelte guardando il tavolo a 4 vero; Kalam solo sul segnapunti e sul nastro; un solo elemento audace |
 | Il legno caldo che litiga con le illustrazioni | Carte meno leggibili | Le carte stanno sempre sul tappetino scuro, mai direttamente sul legno |
