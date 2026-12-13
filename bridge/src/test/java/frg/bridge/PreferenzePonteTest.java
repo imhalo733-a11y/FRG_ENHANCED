@@ -1,5 +1,6 @@
 package frg.bridge;
 
+import forge.localinstance.properties.ForgeConstants;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
 import org.junit.jupiter.api.Test;
@@ -26,5 +27,15 @@ class PreferenzePonteTest {
     void nomiDelleCarteInOriginale() {
         Ponte.preparaForge();
         assertEquals("Lathliss, Dragon Queen", forge.util.CardTranslation.getTranslatedName("Lathliss, Dragon Queen"));
+    }
+
+    /**
+     * Prova a 4 del 13/12/2026: «Annulla» con la priorità riavvolgeva la partita (Dragon's Hoard già sul campo
+     * tornata in mano). Il «Torna indietro» di Forge resta spento.
+     */
+    @Test
+    void nienteTornaIndietroDopoUnaGiocata() {
+        Ponte.preparaForge();
+        assertEquals(ForgeConstants.UNDO_MODE_OFF, FModel.getPreferences().getPref(FPref.UI_UNDO_MODE));
     }
 }

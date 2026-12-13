@@ -164,12 +164,12 @@ Stessa busta, senza `n`: `{ "v": 1, "tipo": …, "dati": { … } }`.
 | `risposta` | `{"richiesta": 6, "quantita": [1, 2]}` | risposta a `dividi`, nell'ordine di `voci` (Fase 6) |
 | `risposta` | `{"richiesta": 7, "scelte": [10], "numero": 12}` | «Altro...» con il numero, a una `richiesta` con `altroNumero` (Fase 6) |
 | `risposta` | `{"richiesta": 8, "testo": "12"}` | risposta a `showInputDialog` senza opzioni; `"testo": null` = Annulla (Fase 6) |
-| `controllo` | `{"n": 523, "zone": {"57": ["Battlefield", 1]}, "pila": [57], "campo": [[57, 2, 2, 1]], "buchi": 0, "fughe": 0}` | nessuno: è per il registro della partita (dalla 0.7.0-alpha.15, vedi sotto) |
+| `controllo` | `{"n": 523, "zone": {"57": ["Battlefield", 1]}, "pila": [57], "campo": [[57, 2, 2, 1]], "buchi": 0, "fughe": 0}` | nessuno: è per il registro della partita (dalla 0.7.0-alpha.16, vedi sotto) |
 | `erroreClient` | `{"testo": "Invalid access…", "dove": "res://script/tavolo.gd:120 (_ridisegna)"}` | nessuno: un errore degli script del client, per il registro della partita |
 
 Il ponte esegue i comandi sul thread dell'interfaccia di Forge (rischio R6). Un comando non valido non fa danni: Forge lo ignora o manda `azioneNonValida`. Una risposta non valida (indici fuori elenco, troppe o troppo poche scelte, danno che non somma o che salta il letale, divisione che non somma o non rispetta minimo e massimo, «Altro...» senza un numero più grande, lettere al posto di un numero) produce `azioneNonValida` e **la stessa richiesta di nuovo**, con un nuovo numero.
 
-### Registro della partita (dalla 0.7.0-alpha.15)
+### Registro della partita (dalla 0.7.0-alpha.16)
 
 Il ponte scrive un file per partita nella cartella `registri/` del progetto (vedi `docs/PONTE.md`). Il client lo aiuta con due messaggi che non cambiano la partita:
 

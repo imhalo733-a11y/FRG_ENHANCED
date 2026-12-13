@@ -126,6 +126,12 @@ public final class Ponte {
             // dell'interfaccia desktop), che il ponte non gestisce: tutte le carte restavano in cima senza chiedere.
             // Così Forge usa le domande normali (carta per carta, o la scelta delle carte da mettere in fondo).
             prefs.setPref(FPref.UI_SELECT_FROM_CARD_DISPLAYS, false);
+            // Prova a 4 del 13/12/2026: con la priorità, «Annulla» di Forge è il suo «Torna indietro»
+            // (UndoManager, modo «Free»), che riavvolge la partita fino all'ultimo segreto rivelato: Dragon's Hoard,
+            // già risolta e sul campo, è tornata in mano. A un tavolo vero una magia risolta non si riprende, e in
+            // una partita online (Fase 9) sarebbe un imbroglio: il ponte lo spegne. Annullare un lancio mentre lo
+            // paghi resta possibile: quello è un altro «Annulla» di Forge (InputPayMana), non passa di qui.
+            prefs.setPref(FPref.UI_UNDO_MODE, ForgeConstants.UNDO_MODE_OFF);
             return null;
         });
         // Apostrofi italiani che Forge perde («Lintelligenza»): copia corretta dei testi (prova del 08/12/2026)

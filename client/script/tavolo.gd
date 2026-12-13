@@ -223,6 +223,7 @@ var _bloccanti_scelti: Array = []  # tue creature cliccate che aspettano l'attac
 var _attaccanti_scelti: Array = []  # a più giocatori: tue creature cliccate che aspettano chi attaccare
 var _bersaglio_di: Dictionary = {}  # creatura tolta dall'attacco → chi attaccava ({"rif", "id"}), in questa dichiarazione
 var _due_clic_riusciti: Dictionary = {}  # prova: creature del pilota arrivate in attacco con i due clic
+var _spostamenti_riusciti: Dictionary = {}  # prova: creature spostate con un clic su un altro avversario
 var illustrazioni: Illustrazioni
 var _suoni: Suoni
 var _pulsante_suoni: Button
@@ -694,13 +695,17 @@ func _tavolo_a_piu(giocatori: Array, io: int, transito: Array, iniziale: bool) -
 		_pila(transito)
 	if not _in_dichiarazione_blocchi():
 		_bloccanti_scelti.clear()
-	if not _attacco_in_due_clic():
+	# Prova a 4 del 13/12/2026: le creature appena mandate all'attacco si dimenticavano al primo ridisegno,
+	# quando Forge non aveva ancora confermato l'attacco, e il clic su un altro avversario non le spostava più.
+	# Ora le scelte valgono per tutta la sottofase dei tuoi attacchi, anche nei momenti in cui Forge non chiede.
+	if not _fase_dei_miei_attacchi():
 		_attaccanti_scelti.clear()
 		_bersaglio_di.clear()
 		_ultimi_attaccanti.clear()
 	else:
-		_ultimi_attaccanti = _ultimi_attaccanti.filter(func(c): return stato.carta(c).get("Attacking") == true)
-		_attaccanti_scelti = _attaccanti_scelti.filter(func(c): return stato.in_selezione("agibili", c) \
+		var in_campo := stato.zona(io, "Battlefield")
+		_ultimi_attaccanti = _ultimi_attaccanti.filter(func(c): return c in in_campo)
+		_attaccanti_scelti = _attaccanti_scelti.filter(func(c): return c in in_campo \
 				and stato.carta(c).get("Attacking") != true)
 	var posti: Array = []
 	_calcola_attaccate(giocatori)
@@ -1261,7 +1266,11 @@ func _scrivi_vita(id: int, riga: ColorRect, numero: Label) -> void:
 ## Che segno ha il segnapunti: evidenziato con la priorità, cerchiato se lo puoi scegliere, con la spunta
 ## se è scelto; a più giocatori, mentre dichiari gli attacchi, cerchiati tutti quelli che puoi attaccare.
 func _segno_giocatore(id: int, sono_io: bool) -> Dictionary:
-	var segno := {"priorita": stato.giocatore(id).get("HasPriority") == true, "cerchio": false, "spunta": false}
+	# Prova a 4 del 13/12/2026: mentre dichiari gli attacchi IA 3 era gialla. Forge aggiorna «HasPriority» solo
+	# quando passa la priorità, e durante le dichiarazioni nessuno ce l'ha: restava a chi l'aveva passata per
+	# ultimo. Se il motore aspetta te, nessun avversario sta agendo.
+	var priorita: bool = stato.giocatore(id).get("HasPriority") == true and (sono_io or not stato.tocca_a_me())
+	var segno := {"priorita": priorita, "cerchio": false, "spunta": false}
 	if stato.giocatore_in_selezione("bersagli", id):
 		segno["cerchio"] = true
 	elif _a_piu and _in_dichiarazione_attacchi() and not sono_io and not stato.eliminato(id):
@@ -2499,6 +2508,19 @@ static func testo_danno(danno: int) -> String:
 	return "1 danno" if danno == 1 else "%d danni" % danno
 
 
+## La carta ha la parola chiave di Forge (per esempio «INDESTRUCTIBLE»), anche data da un'altra carta.
+## Il ponte manda «Keywords» come elenco di {"keyword", "original", ...}; per sicurezza si accetta anche il testo.
+static func ha_parola_chiave(s: Dictionary, chiave: String) -> bool:
+	var parole: Variant = s.get("Keywords")
+	if parole is Array:
+		for k in parole:
+			if k is Dictionary and String(k.get("keyword", "")) == chiave:
+				return true
+			if k is String and k.to_upper().replace(" ", "").begins_with(chiave):
+				return true
+	return false
+
+
 func _danno_su_carta(vista: Control, id: int, misura: Vector2) -> void:
 	var danno := _numero(stato.carta(id).get("Damage"))
 	var prima := int(_danno_visto.get(id, 0))
@@ -2511,6 +2533,12 @@ func _danno_su_carta(vista: Control, id: int, misura: Vector2) -> void:
 	# che la creatura ha già preso in questo turno: si scrive in parole.
 	var l := _testo(testo_danno(danno), taglia, Color.WHITE)
 	l.tooltip_text = "Danno subito in questo turno: %d. Se arriva alla costituzione la creatura muore; Forge lo toglie a fine turno." % danno
+	# Prova a 4 del 13/12/2026: Capricious Sliver con 3 danni e costituzione 3 restava in campo. Era giusto
+	# (Sliver Hivelord dà indistruttibile a tutti i Sliver), ma il tavolo non lo diceva.
+	var s := stato.stato_carta(id)
+	if danno >= _numero(s.get("Toughness"), 999) and ha_parola_chiave(s, "INDESTRUCTIBLE"):
+		l.text = "%s · indistruttibile" % testo_danno(danno)
+		l.tooltip_text = "Danno subito in questo turno: %d, quanto la costituzione, ma la creatura è indistruttibile (anche se glielo dà un'altra carta): non muore per i danni." % danno
 	var st := StyleBoxFlat.new()
 	st.bg_color = ROSSO
 	st.border_color = Color.WHITE
@@ -3276,11 +3304,15 @@ func _attacca(quali: Array, d: Dictionary) -> void:
 
 ## Seconda prova del 10/12/2026: dopo aver scelto un avversario, un clic su un altro avversario (o su un suo
 ## planeswalker) sposta lì le creature appena mandate all'attacco, senza ricliccarle. Vero se le ha spostate.
+## Prova a 4 del 13/12/2026: senza un ultimo gruppo (dopo «Alpha Strike») si spostano tutte le tue creature che
+## attaccano, se attaccano tutte lo stesso avversario; se sono divise fra più avversari il clic non sposta niente.
 func _sposta_ultimi(d: Dictionary) -> bool:
 	if not _attaccanti_scelti.is_empty() or not _difensori_possibili().has(d):
 		return false
 	var da_spostare: Array = _ultimi_attaccanti.filter(func(c): return stato.carta(c).get("Attacking") == true \
 			and _difensore_di(int(c)) != d)
+	if da_spostare.is_empty():
+		da_spostare = _attacco_unico_da_spostare(d)
 	if da_spostare.is_empty():
 		return false
 	for c in da_spostare:
@@ -3289,6 +3321,25 @@ func _sposta_ultimi(d: Dictionary) -> bool:
 	_attacca(da_spostare, d)
 	_da_ridisegnare = true
 	return true
+
+
+## Le tue creature che attaccano, se attaccano tutte lo stesso difensore e non «d»; altrimenti nessuna.
+func _attacco_unico_da_spostare(d: Dictionary) -> Array:
+	var tutte: Array = []
+	var di_chi: Dictionary = {}
+	for c in stato.zona(stato.io(), "Battlefield"):
+		if stato.carta(int(c)).get("Attacking") == true:
+			var suo := _difensore_di(int(c))
+			if suo.is_empty():
+				return []
+			tutte.append(int(c))
+			di_chi = suo
+	if tutte.is_empty() or di_chi == d:
+		return []
+	for c in tutte:
+		if _difensore_di(int(c)) != di_chi:
+			return []
+	return tutte
 
 
 ## Chi sta attaccando la creatura (vuoto se non attacca).
@@ -3567,6 +3618,13 @@ func _difensori_possibili() -> Array:
 			if tipo.contains("Planeswalker") or tipo.contains("Battle"):
 				r.append({"rif": "carta", "id": int(c)})
 	return r
+
+
+## La sottofase della dichiarazione dei tuoi attacchi, anche nei momenti in cui Forge non aspetta te
+## (fra un clic e la sua conferma).
+func _fase_dei_miei_attacchi() -> bool:
+	return _a_piu and _parola(stato.partita().get("Phase")) == "COMBAT_DECLARE_ATTACKERS" \
+			and _numero(stato.partita().get("PlayerTurn"), -1) == stato.io()
 
 
 ## A più giocatori, con più di un possibile difensore, l'attacco si dichiara in due clic.
@@ -4014,6 +4072,14 @@ func _contenuto_domanda(r: Dictionary, colonna: VBoxContainer) -> void:
 	for i in opzioni.size():
 		colonna.add_child(_tessera(_parola(opzioni[i].get("testo"), "?"), i in _scelte_richiesta, colonna.size.x,
 				_rispondi.bind([i])))
+	if int(r.get("min", 1)) == 0:
+		# Prova a 4 del 13/12/2026 (War Room): «Che cosa vuoi fare con questa carta?» non si poteva chiudere.
+		# Con «una o nessuna» Forge accetta la risposta vuota: l'abilità non si attiva e torni alla priorità.
+		var pulsanti := HBoxContainer.new()
+		pulsanti.alignment = BoxContainer.ALIGNMENT_END
+		pulsanti.custom_minimum_size = Vector2(colonna.size.x, 0)
+		pulsanti.add_child(_pulsante_secondario("Annulla", func() -> void: _rispondi([])))
+		colonna.add_child(pulsanti)
 
 
 func _contenuto_numero(r: Dictionary, colonna: VBoxContainer) -> void:
@@ -5030,6 +5096,9 @@ func _guida_pilota(delta: float) -> void:
 			_bersaglio_di.erase(int(azione["carta"]))
 			_clic_carta(int(azione["carta"]))
 			_clic_giocatore(int(azione["giocatore"]))
+		"spostaAttacco":
+			# Lo stesso clic di una persona sul ritratto di un altro avversario, a creatura già in attacco
+			_clic_giocatore(int(azione["giocatore"]))
 		"risposta":
 			_rispondi(azione["scelte"])
 		"danno":
@@ -5075,6 +5144,12 @@ func _osserva() -> void:
 			for a in att:
 				if int(_pilota.due_clic.get(a, -2)) == int(d.get("id", -1)):
 					_due_clic_riusciti[a] = true
+					# Il combattimento mostra la creatura contro il ritratto toccato: Forge ha accettato
+					# quell'avversario anche se il pilota non torna più nella dichiarazione (prova locale del
+					# 13/12/2026: con una sola creatura, eliminato presto, il controllo falliva a torto)
+					_pilota.difensori_attaccati[int(d.get("id", -1))] = true
+				if int(_pilota.spostamenti.get(a, -2)) == int(d.get("id", -1)):
+					_spostamenti_riusciti[a] = true
 
 
 # ---------------------------------------------------------------- dettaglio al passaggio del mouse
@@ -5369,6 +5444,16 @@ func _verifica_finestre() -> Array:
 	_finestra_prova()
 	if _forma_vista != "domanda" or _conta_pulsanti("✓  Sì") != 1 or _conta_pulsanti("No") != 1:
 		errori.append("riquadro della domanda incompleto: forma %s" % _forma_vista)
+	if _conta_pulsanti("Annulla") != 0:
+		errori.append("la domanda sì/no ha «Annulla»: Forge vuole una risposta")
+
+	# Prova a 4 del 13/12/2026 (War Room): la scelta dell'abilità si può annullare
+	stato.richiesta = {"tipo": "richiesta", "richiesta": -27, "metodo": "getAbilityToPlay",
+		"testo": "Che cosa vuoi fare con questa carta?", "titolo": "", "carta": carte[0], "min": 0, "max": 1,
+		"predefinite": [0], "opzioni": [{"testo": "{T}: Add {C}."}, {"testo": "{3}, {T}: Draw a card."}]}
+	_finestra_prova()
+	if _forma_vista != "domanda" or _conta_pulsanti("Annulla") != 1:
+		errori.append("la scelta dell'abilità non si può annullare: forma %s" % _forma_vista)
 
 	# Ordinare tre abilità: ◀ ▶ e lo scambio (quello del trascinamento) cambiano l'ordine,
 	# «Ordine predefinito» lo rimette come lo propone Forge
@@ -5621,6 +5706,8 @@ func _verifica_attacchi_a_piu() -> Array:
 		errori.append("dichiarando gli attacchi non si è mai visto l'anello sugli avversari attaccabili")
 	if not _pilota.due_clic.is_empty() and _due_clic_riusciti.is_empty():
 		errori.append("attacco in due clic (creatura, poi avversario) mai riuscito: provate %s" % str(_pilota.due_clic))
+	if not _pilota.spostamenti.is_empty() and _spostamenti_riusciti.is_empty():
+		errori.append("il clic su un altro avversario non ha mai spostato l'attacco: provati %s" % str(_pilota.spostamenti))
 	if chiesti.is_empty():
 		return errori
 	var accettati := false
@@ -5747,6 +5834,7 @@ func _concludi_prova() -> void:
 		riepilogo += ", pillole dei segnalini %d" % _segnalini_disegnati
 		riepilogo += ", finestre carte fuori dal tavolo %d, attacchi in due clic %d su %d" % [_finestre_carte_fuori,
 				_due_clic_riusciti.size(), _pilota.due_clic.size()]
+		riepilogo += ", attacchi spostati con un clic %d su %d" % [_spostamenti_riusciti.size(), _pilota.spostamenti.size()]
 		riepilogo += ", carte attaccate disegnate %d, pedine con illustrazione %d su %d, illustrazioni da preparare %d (usate %d su %d)" % [_attaccate_disegnate, _pedine_viste.values().count(true), _pedine_viste.size(), _precarica_ricevute, _mie_con_percorso.values().count(true), _mie_con_percorso.size()]
 		riepilogo += ", mano iniziale disegnata %d, fila degli attaccanti mentre blocchi %d" % [_mano_iniziale_disegnata, _fila_attaccanti_disegnate]
 		if stato.e_commander():
@@ -6313,6 +6401,17 @@ func _verifica_prova_a_4() -> Array:
 	# Danno in parole e testo delle radiazioni
 	if testo_danno(1) != "1 danno" or testo_danno(3) != "3 danni":
 		errori.append("danno scritto male: %s, %s" % [testo_danno(1), testo_danno(3)])
+	# Indistruttibile (anche data da un'altra carta): la creatura con danni pari alla costituzione resta in campo
+	var sliver := {"Toughness": 3, "Keywords": [{"tipo": "DefaultKeywordView", "original": "Indestructible",
+			"keyword": "INDESTRUCTIBLE", "title": "Indestructible", "reminderText": ""}]}
+	if not ha_parola_chiave(sliver, "INDESTRUCTIBLE") or not ha_parola_chiave({"Keywords": ["Indestructible"]}, "INDESTRUCTIBLE") \
+			or ha_parola_chiave({"Keywords": [{"keyword": "FLYING"}]}, "INDESTRUCTIBLE") or ha_parola_chiave({}, "INDESTRUCTIBLE"):
+		errori.append("parola chiave «indistruttibile» letta male")
+	sliver["OracleText"] = "Sliver creatures you control have \"Whenever this creature deals combat damage to a player, exile the top card of your library.\""
+	var hivelord := {"OracleText": "Sliver creatures you control have indestructible.", "Keywords": sliver["Keywords"]}
+	if CartaVista.parole_ricevute(sliver) != PackedStringArray(["Indestructible"]) or not CartaVista.parole_ricevute(hivelord).is_empty() \
+			or not CartaVista.parole_ricevute({"OracleText": "Flying"}).is_empty():
+		errori.append("parole chiave da altre carte sbagliate: %s, %s" % [CartaVista.parole_ricevute(sliver), CartaVista.parole_ricevute(hivelord)])
 	var radiazioni := descrizione_effetto({"Name": "Radiation"})
 	if radiazioni.get("tipo") != "radiazioni" or not String(radiazioni.get("spiegazione")).contains("macina"):
 		errori.append("radiazioni senza spiegazione: %s" % str(radiazioni))

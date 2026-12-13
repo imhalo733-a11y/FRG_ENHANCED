@@ -238,7 +238,7 @@ jobs:
       - name: Registri delle partite di prova (riepiloghi in cima ai file)
         if: steps.cosa.outputs.modo == 'completa'
         run: |
-          # Un file per partita in registri/ (Telemetria del ponte, dalla 0.7.0-alpha.15): qui solo i riepiloghi.
+          # Un file per partita in registri/ (Telemetria del ponte, dalla 0.7.0-alpha.16): qui solo i riepiloghi.
           # Gli avvisi non bloccano ancora la CI; si controlla che il confronto tavolo/Forge sia davvero avvenuto.
           for f in registri/*.txt; do echo "=== $f"; sed -n '1,/^Come leggere/p' "$f" | head -n 40; done
           grep -Eq ' [1-9][0-9]* confronti tavolo/Forge' registri/*.txt

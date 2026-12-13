@@ -26,7 +26,7 @@ Il ponte avvia Forge senza finestre, gli fa giocare una partita, e manda tutto q
 | `Ponte.java` | Il programma: prepara Forge, apre il server, aspetta il client, avvia la partita, chiude | L'interruttore generale |
 | `RichiesteBloccanti.java` | Le domande di Forge che fermano la partita («quale abilità?», «sì o no?», «come dividi il danno?»): le trasforma in un elenco di opzioni, aspetta la risposta del client, la controlla e la riconsegna a Forge | Il cameriere che porta la domanda al tavolo e torna con l'ordinazione giusta |
 | `ComandiClient.java` | I clic del giocatore (carta, ritratto, OK, Annulla, attacca con tutti) diventano i comandi di Forge, eseguiti sul thread giusto | Il volante e i pedali |
-| `Telemetria.java`, `Riassunto.java` | Il registro di ogni partita in `registri/`: cronaca di Forge, messaggi in breve, errori, controlli automatici che scrivono «ATTENZIONE» (dalla 0.7.0-alpha.15) | La scatola nera dell'aereo, con la spia che si accende |
+| `Telemetria.java`, `Riassunto.java` | Il registro di ogni partita in `registri/`: cronaca di Forge, messaggi in breve, errori, controlli automatici che scrivono «ATTENZIONE» (dalla 0.7.0-alpha.16) | La scatola nera dell'aereo, con la spia che si accende |
 | `ClientProva.java` | Client a riga di comando: stampa la partita in modo leggibile e controlla che non arrivino carte nascoste | Il tester collegato al posto del cruscotto vero |
 | `PonteTest.java` | La prova automatica della Fase 2, eseguita dalla CI a ogni PR | Il collaudo di fine linea |
 | `RichiesteBloccantiTest.java` | Prove delle richieste senza partita: risposte valide e non valide, client assente, divisione del danno | Il banco prova del cameriere |
@@ -58,6 +58,7 @@ Altre scelte del ponte con un giocatore umano:
 - **Stop di fase come Forge.** Con l'interfaccia di rete, Forge legge gli stop da una copia che di solito riempie il client. Il ponte la riempie con le preferenze predefinite di Forge: ti fermi nelle tue fasi principali, nella dichiarazione dei bloccanti e, nel turno dell'IA, a inizio combattimento, attaccanti e fine turno.
 - **Testi in italiano** (rischio R7): Forge parte in `it-IT`. La traduzione di Forge non è completa: alcune voci restano in inglese (per esempio «Alpha Strike») e nel registro compaiono avvisi per chiavi mancanti, innocui. Dalla 0.4.0-alpha.9 il ponte carica una copia dei testi italiani e inglesi con gli apostrofi raddoppiati (`TestiItaliani`, Issue #38): Forge li passa a `MessageFormat`, che altrimenti toglie gli apostrofi («Lintelligenza») e lascia `{0}` al posto dei nomi. Dalla 0.5.0-alpha.8 la stessa copia cambia in `{0}`, `{1}`… i «%s» delle righe italiane il cui inglese usa le graffe (per esempio il lancio della moneta: «%s, hai vinto»), che `MessageFormat` non riempie. Da togliere quando Forge unisce la sua correzione (PR Card-Forge/forge#11913) e aggiorniamo il submodule.
 - **Carte giocabili evidenziate**: il ponte accende la preferenza di Forge che indica le carte su cui conviene agire.
+- **Niente «Torna indietro»** (0.7.0-alpha.15): con la priorità, il secondo pulsante di Forge era «Annulla» (in italiano Forge chiama così il suo *Undo*), che riavvolge la partita fino all'ultimo segreto rivelato, anche dopo che una magia si è risolta (Dragon's Hoard tornata in mano nella prova del 13/12/2026). Il ponte imposta `UI_UNDO_MODE` su *Off*: il pulsante torna «Concludi il turno». L'«Annulla» del pagamento (`InputPayMana`) è un'altra cosa e resta.
 - **Client che si chiude a metà partita**: il giocatore abbandona e il ponte si chiude. Per una nuova partita si riavvia il ponte.
 
 ## Tre problemi trovati costruendolo, e come sono risolti
@@ -91,7 +92,7 @@ Dalla 0.5.0-alpha.1 il ponte gioca anche Commander a 4: con `--avversari 3` tu g
 
 Prima misura (08/12/2026, seme 7, velocità rapida): 82 turni (circa 20 giri del tavolo) in 8 minuti; 1.357 messaggi, 4,7 MB in tutto; il più grande 148 KB (la nascita delle carte); nessuna informazione nascosta inviata. Con il pilota al posto tuo contro tre IA: 61 turni in 7 minuti, animazioni comprese; i turni delle IA non fanno aspettare. Il client di oggi però disegna un solo avversario: la stessa prova segnala le zone di comando mancanti degli altri due, una scritta dell'IA che copre una carta e blocchi non riusciti (si può bloccare solo chi attacca te). Forge fa attaccare il primo avversario finché non tocchi un altro giocatore (`InputAttack`): il tavolo a 4 dovrà mostrarlo.
 
-## Il registro della partita (dalla 0.7.0-alpha.15)
+## Il registro della partita (dalla 0.7.0-alpha.16)
 
 Regola del responsabile (13/12/2026): **a fine di ogni partita di prova si legge il registro**. Il ponte scrive un file per partita in `registri/` dentro la cartella del progetto (sul PC: `C:\ForgeSviluppo\FRG_ENHANCED\registri`). La cartella non va su GitHub (`.gitignore`) e tiene gli ultimi 30 registri.
 
