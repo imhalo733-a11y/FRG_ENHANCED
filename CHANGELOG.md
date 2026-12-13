@@ -2,6 +2,15 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.18 — 13/12/2026
+
+**Correzioni dalla partita a 4 del responsabile sulla 0.7.0-alpha.17 e dal suo registro** (Issue #68 e #86).
+
+- **L'ingrandimento non copre più i bersagli.** Mentre sceglievi un bersaglio, lo zoom di una carta si apriva sempre in alto a sinistra, sopra le carte valide di IA 1 (Gadrak). Durante una scelta sul tavolo ora si apre nel primo posto che non copre scelte valide né la carta che stai guardando: in alto a sinistra se è libero, altrimenti in un altro angolo o accanto alla carta.
+- **Quanto mana puoi pagare per X.** Con Leyline Tyrant («paga quanto {R} vuoi») Forge proponeva i numeri da 0 in su senza dire quanto rosso avevi: scelto 1 senza mana rosso, la finestra di pagamento restava aperta e l'unica uscita era «Annulla». Ora la finestra del numero dice quanto puoi ancora pagare di quel colore (con il mana già in riserva), che cosa ottieni con il numero scelto, avvisa se scegli più di quanto puoi pagare e ha il pulsante «Il massimo». Vale per ogni X annunciata (anche una magia con X: lì conta tutto il mana). Il calcolo è quello che Forge usa per accendere «Auto».
+- **«Auto» spento adesso si spiega.** Era giusto: Forge lo accende solo se il mana che hai basta a pagare il costo. Ora la nota a destra lo dice e suggerisce «Annulla».
+- **Registro più pulito.** Le 68 righe «ERRORE» della partita erano tutte chiacchiere dell'IA di Forge (decisioni predefinite, attacco corretto da Forge, simulazioni dell'IA fallite e sostituite): ora sono note, contate a parte nel riepilogo, e la traccia di una simulazione fallita non riempie più il file. Un errore vero resta errore.
+
 ## 0.7.0-alpha.17 — 13/12/2026
 
 **Trame vere per legno, tappetini e carta** (Issue #68), scelte dal responsabile sulle foto di prova dell'11/12/2026.

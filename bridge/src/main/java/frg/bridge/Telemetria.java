@@ -101,6 +101,32 @@ final class Telemetria {
     private final Map<Integer, String> nomi = new HashMap<>();
     private boolean chiuso;
     private boolean saltaTraccia;
+    private int righeRumore;
+
+    /**
+     * Righe di Forge che non dicono nulla della partita (la stessa idea di FlatMonteCarloVetoSweep.QuietStream nei
+     * test di Forge): l'IA che usa l'implementazione predefinita di una decisione, la dichiarazione d'attacco dell'IA
+     * corretta da Forge, una carta coperta senza costo né colore, una simulazione dell'IA fallita e sostituita
+     * dalla scelta normale (FlatMonteCarloPicker: stampa l'eccezione e la traccia, ma la partita va avanti).
+     */
+    static final String ROLLOUT_FALLITO = "Flat Monte Carlo rollout failed";
+    private static final List<String> RUMORE_DI_FORGE = List.of(
+            "Warning: default (ie. inherited from base class) implementation of",
+            "AI Attack declaration invalid, defaulting to",
+            "has neither ManaCost nor Color",
+            " Did not have activator set in ",
+            "Moving spell to Library",
+            ROLLOUT_FALLITO);
+
+    /** Il pezzo di rumore noto contenuto nella riga, o null se la riga va contata come errore. */
+    static String rumoreDiForge(final String testo) {
+        for (final String r : RUMORE_DI_FORGE) {
+            if (testo.contains(r)) {
+                return r;
+            }
+        }
+        return null;
+    }
 
     private static final class Avviso {
         final String codice;
@@ -643,6 +669,17 @@ final class Telemetria {
             riga("NOTA", testo, false);
             return;
         }
+        // Prova a 4 del 13/12/2026: 68 righe «ERRORE», tutte chiacchiere dell'IA di Forge e nessuna della partita.
+        // Diventano note (contate nel riepilogo); di un'eccezione già gestita dall'IA resta solo la prima riga.
+        final String rumore = rumoreDiForge(testo);
+        if (rumore != null) {
+            synchronized (this) {
+                righeRumore++;
+                saltaTraccia = rumore.equals(ROLLOUT_FALLITO);
+            }
+            riga("NOTA", testo, false);
+            return;
+        }
         final boolean grave = testo.startsWith("Exception") || testo.matches("^[\\w.$]+(Exception|Error)\\b.*")
                 || testo.startsWith("[ponte] Errore") || testo.startsWith("[ponte] Richiesta non ancora gestita");
         synchronized (this) {
@@ -812,7 +849,8 @@ final class Telemetria {
                 .append(confronti).append(" confronti tavolo/Forge (").append(confrontiSaltati)
                 .append(" saltati perché la partita stava cambiando)\n");
         b.append("Errori del client: ").append(erroriClient).append(" · righe di errore del ponte: ").append(righeErrore)
-                .append(righeErrore > MAX_RIGHE_ERRORE ? " (scritte solo le prime " + MAX_RIGHE_ERRORE + ")" : "").append('\n');
+                .append(righeErrore > MAX_RIGHE_ERRORE ? " (scritte solo le prime " + MAX_RIGHE_ERRORE + ")" : "")
+                .append(" · note di Forge (rumore noto dell'IA): ").append(righeRumore).append('\n');
         b.append('\n');
         if (avvisi.isEmpty()) {
             b.append("AVVISI: nessuno. I controlli non hanno trovato niente di strano.\n");

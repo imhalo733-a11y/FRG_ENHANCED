@@ -4,7 +4,7 @@ Fotografia aggiornata al 13/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.7.0-alpha.17** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
+- Versione: **0.7.0-alpha.18** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
 - **Lavoro corrente: Fase 8 — Veste grafica** (`docs/PIANO.md` sezione 6): stile «Tavolo di casa» su tutto il gioco (Issue #54), pila leggibile, animazioni ed effetti che spiegano cosa succede (Issue #68). La Fase 7 è chiusa (Issue #21 e #22): versioni da 0.6.0-alpha.1 a 0.6.0-alpha.7.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
@@ -12,6 +12,7 @@ Fotografia aggiornata al 13/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Fatto
 
+- 13/12/2026 — Versione 0.7.0-alpha.18 (Issue #68 e #86): correzioni dalla partita a 4 sulla 0.7.0-alpha.17: l'ingrandimento non copre i bersagli validi, la scelta di X dice quanto mana puoi pagare e che cosa ottieni, «Auto» spento spiegato, rumore dell'IA di Forge come nota nel registro.
 - 13/12/2026 — Versione 0.7.0-alpha.17 (Issue #68): trame vere (CC0, tinte nei colori dello stile) per il legno del tavolo, i tappetini e la carta di segnapunti, «Tocca a te» e nastro.
 - 13/12/2026 — Versione 0.7.0-alpha.16: registro della partita in `registri/`, con cronaca di Forge, messaggi, errori e controlli automatici «ATTENZIONE» (danno letale ancora in campo, tavolo diverso da Forge); a fine di ogni partita di prova si legge (regola del responsabile, Issue #86, `docs/PONTE.md`).
 - 13/12/2026 — Versione 0.7.0-alpha.15 (Issue #68): correzioni dalla seconda prova a 4: «Annulla» con la priorità non riavvolge più la partita (il «Torna indietro» di Forge è spento), un clic su un altro avversario sposta l'attacco, niente giallo di priorità vecchio sugli avversari, «Annulla» nella scelta dell'abilità, indistruttibile e parole chiave ricevute da altre carte visibili.

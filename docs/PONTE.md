@@ -98,7 +98,7 @@ Regola del responsabile (13/12/2026): **a fine di ogni partita di prova si legge
 
 - **Nome**: `data_ora_semeN` più l'esito: `_ok.txt` senza avvisi, `_3-avvisi.txt` con tre avvisi diversi, `_in-corso.txt` mentre si gioca (se resta così, il ponte si è chiuso a metà).
 - **In cima, a partita finita**: versione, seme, mazzi, durata, vincitore, quanti controlli sono stati fatti e l'elenco degli avvisi, ognuno con quante volte si è visto e quando la prima volta. Poi la legenda.
-- **Sotto, la cronaca**: una riga per fatto, con minuti dall'inizio, turno e fase di Forge. `GIOCO` = il registro di gioco di Forge (GameLog: lanci, danni, morti, cambi di zona); `→CLIENT` = ogni messaggio del ponte, in breve (degli aggiornamenti solo zona, controllore, tappata, danno, segnalini, forza, costituzione, vita, pila, turno e fase); `←CLIENT` = clic e risposte; `PONTE`, `ERRORE`, `NOTA` = righe stampate dal ponte o da Forge (le traduzioni italiane mancanti di Forge sono solo una nota).
+- **Sotto, la cronaca**: una riga per fatto, con minuti dall'inizio, turno e fase di Forge. `GIOCO` = il registro di gioco di Forge (GameLog: lanci, danni, morti, cambi di zona); `→CLIENT` = ogni messaggio del ponte, in breve (degli aggiornamenti solo zona, controllore, tappata, danno, segnalini, forza, costituzione, vita, pila, turno e fase); `←CLIENT` = clic e risposte; `PONTE`, `ERRORE`, `NOTA` = righe stampate dal ponte o da Forge (le traduzioni italiane mancanti di Forge e il rumore noto dell'IA di Forge, come «implementation of confirmAction», «AI Attack declaration invalid» o una simulazione dell'IA fallita, sono solo note, contate a parte nel riepilogo).
 
 ### I controlli automatici
 
