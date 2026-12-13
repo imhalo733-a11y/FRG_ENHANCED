@@ -4,7 +4,7 @@ Fotografia aggiornata al 13/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.7.0-alpha.14** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
+- Versione: **0.7.0-alpha.15** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
 - **Lavoro corrente: Fase 8 — Veste grafica** (`docs/PIANO.md` sezione 6): stile «Tavolo di casa» su tutto il gioco (Issue #54), pila leggibile, animazioni ed effetti che spiegano cosa succede (Issue #68). La Fase 7 è chiusa (Issue #21 e #22): versioni da 0.6.0-alpha.1 a 0.6.0-alpha.7.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
@@ -12,6 +12,7 @@ Fotografia aggiornata al 13/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Fatto
 
+- 13/12/2026 — Versione 0.7.0-alpha.15 (Issue #68): correzioni dalla seconda prova a 4: «Annulla» con la priorità non riavvolge più la partita (il «Torna indietro» di Forge è spento), un clic su un altro avversario sposta l'attacco, niente giallo di priorità vecchio sugli avversari, «Annulla» nella scelta dell'abilità, indistruttibile e parole chiave ricevute da altre carte visibili.
 - 13/12/2026 — Versione 0.7.0-alpha.14 (Issue #68): correzioni dalla prova a 4 del responsabile: ingrandimento stabile sulle carte tappate, niente carte fantasma «in pagamento» nella pila, pedine uguali sceglibili una per una, fila «Attaccanti» mentre blocchi, regola e segnalini delle radiazioni, danno scritto in parole, +1/+1 e −1/−1 sommati, danni da comandante che non coprono «Comando», copie di Squad illustrate.
 - 10/12/2026 — Versione 0.7.0-alpha.13 (Issue #68): tavolo a 4 con tappetini uguali per gli avversari, uno solo per te e un blocco unico ritratto-nome-vita.
 - 10/12/2026 — Versione 0.7.0-alpha.12 (Issue #68): terza prova sul tavolo, ingrandimento che resta aperto, attaccanti sul tappetino del padrone, controlli dritti.
