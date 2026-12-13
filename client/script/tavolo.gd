@@ -5710,13 +5710,17 @@ func _verifica_finestre_fase6(carte: Array) -> Array:
 		"testo": "Scegli any amount of red mana to pay per Leyline Tyrant", "titolo": "", "carta": carte[0],
 		"opzioni": con_mana, "min": 1, "max": 1, "predefinite": [], "altroNumero": true,
 		"mana": {"colore": "R", "puoi": 2, "riserva": 1, "effetto": "When you do, Leyline Tyrant deals that much damage to any target."}}
-	_scelte_richiesta = []
-	_numero_libero = -1
+	_finestra_prova()  # la richiesta nuova azzera il numero scelto: si sceglie dopo averla aperta
 	_imposta_numero(3)
 	_finestra_prova()
 	if not _testo_presente("Puoi pagare ancora al massimo 2 mana rosso (1 già nella tua riserva).") \
 			or not _testo_presente("Con 3 non riuscirai a pagare: il massimo è 2.") or _conta_pulsanti("Il massimo · 2") != 1:
-		errori.append("scelta di X: mancano il mana che puoi pagare, l'avviso o «Il massimo»")
+		var viste: Array = []
+		for l in _livello.find_children("*", "Label", true, false):
+			if (l as Label).text.contains("pagare") or (l as Label).text.contains("Paghi"):
+				viste.append((l as Label).text)
+		errori.append("scelta di X: mancano il mana che puoi pagare, l'avviso o «Il massimo» (forma %s, scritte %s, pulsanti %d)" % [
+				_forma_vista, str(viste), _conta_pulsanti("Il massimo · 2")])
 	_imposta_numero(2)
 	_finestra_prova()
 	if not _testo_presente("Paghi 2 mana rosso: X = 2 per «When you do, Leyline Tyrant deals that much damage to any target.»") \
