@@ -164,8 +164,17 @@ Stessa busta, senza `n`: `{ "v": 1, "tipo": …, "dati": { … } }`.
 | `risposta` | `{"richiesta": 6, "quantita": [1, 2]}` | risposta a `dividi`, nell'ordine di `voci` (Fase 6) |
 | `risposta` | `{"richiesta": 7, "scelte": [10], "numero": 12}` | «Altro...» con il numero, a una `richiesta` con `altroNumero` (Fase 6) |
 | `risposta` | `{"richiesta": 8, "testo": "12"}` | risposta a `showInputDialog` senza opzioni; `"testo": null` = Annulla (Fase 6) |
+| `controllo` | `{"n": 523, "zone": {"57": ["Battlefield", 1]}, "pila": [57], "campo": [[57, 2, 2, 1]], "buchi": 0, "fughe": 0}` | nessuno: è per il registro della partita (dalla 0.7.0-alpha.15, vedi sotto) |
+| `erroreClient` | `{"testo": "Invalid access…", "dove": "res://script/tavolo.gd:120 (_ridisegna)"}` | nessuno: un errore degli script del client, per il registro della partita |
 
 Il ponte esegue i comandi sul thread dell'interfaccia di Forge (rischio R6). Un comando non valido non fa danni: Forge lo ignora o manda `azioneNonValida`. Una risposta non valida (indici fuori elenco, troppe o troppo poche scelte, danno che non somma o che salta il letale, divisione che non somma o non rispetta minimo e massimo, «Altro...» senza un numero più grande, lettere al posto di un numero) produce `azioneNonValida` e **la stessa richiesta di nuovo**, con un nuovo numero.
+
+### Registro della partita (dalla 0.7.0-alpha.15)
+
+Il ponte scrive un file per partita nella cartella `registri/` del progetto (vedi `docs/PONTE.md`). Il client lo aiuta con due messaggi che non cambiano la partita:
+
+- **`controllo`**: dopo ogni `tocca` (Forge è fermo ad aspettare il giocatore), al primo ridisegno il client manda quello che il tavolo mostra: `n` = numero dell'ultimo messaggio applicato; `zone` = per ogni carta disegnata, zona (nomi di Forge, `"Pila"` per una carta in lancio) e giocatore, senza il grimorio; `pila` = id della carta di ogni riga della pila dall'alto, `null` se in quel momento la pila non è disegnata (mano iniziale, fila degli attaccanti); `campo` = `[id, forza, costituzione, danno]` delle carte scoperte in campo che mostrano forza e costituzione; `buchi` e `fughe` = i contatori di `StatoPartita`. Se dopo il `tocca` è arrivato altro dal ponte, il client non lo manda. Il ponte lo confronta con lo stato vero di Forge solo se `n` è l'ultimo messaggio inviato, l'ultimo cambio di stato è precedente al `tocca` e nessun comando è arrivato nel frattempo; altrimenti lo conta come saltato. Le differenze diventano righe «ATTENZIONE» nel registro.
+- **`erroreClient`**: un errore di Godot o di uno script del client (gli avvisi no), con il punto dello script. Al massimo 200 per sessione.
 
 ## Oggetti
 

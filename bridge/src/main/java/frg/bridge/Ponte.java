@@ -226,6 +226,7 @@ public final class Ponte {
                                  final List<String> nomiMazziIa, final boolean scelta, final int avversari)
             throws Exception {
         preparaForge();
+        Telemetria.copiaConsole();
         final ServerProtocollo server = new ServerProtocollo(porta);
         server.start();
         if (!server.attendiAvvio(30)) {
@@ -301,6 +302,27 @@ public final class Ponte {
         }
         MyRandom.setRandom(new Random(seme));
 
+        // Registro della partita (13/12/2026): un file per partita nella cartella «registri», da leggere a fine partita
+        final String descrizioneMazzi = (spettatore ? "da spettatore, " : "")
+                + (mazzoTu != null ? mazzoTu : spettatore ? "IA" : "Rosso semplice") + " contro "
+                + (mazziAvversari.isEmpty() ? (spettatore ? "IA" : "Bianco semplice") : String.join(", ", mazziAvversari));
+        final Telemetria registro = Telemetria.apri(seme, descrizioneMazzi);
+        remote.collegaTelemetria(registro);
+        Esito esito = null;
+        try {
+            esito = unaPartitaRegistrata(server, remote, registro, seme, veloce, durataMax, spettatore, mazzoTu, mazziAvversari);
+            return esito;
+        } finally {
+            registro.chiudi(esito, esito == null ? "interrotta da un errore del ponte"
+                    : esito.finita() ? null : "durata massima superata, partita non finita");
+        }
+    }
+
+    /** La partita vera e propria, con il registro già aperto. */
+    private static Esito unaPartitaRegistrata(final ServerProtocollo server, final JsonRemote remote, final Telemetria registro,
+                                              final long seme, final boolean veloce, final long durataMax,
+                                              final boolean spettatore, final String mazzoTu,
+                                              final List<String> mazziAvversari) throws Exception {
         final HostedMatch match = new HostedMatch();
         final GuiPonte gui = new GuiPonte(remote, match::getGame);
         SEGNAPOSTO.set(gui);
@@ -323,7 +345,12 @@ public final class Ponte {
             match.startMatch(regole, null, giocatori, (RegisteredPlayer) null, (forge.gui.interfaces.IGuiGame) null);
         } else {
             final ComandiClient comandi = new ComandiClient(gui, remote.getRichieste());
-            server.suMessaggio(comandi::ricevi);
+            // I messaggi per il registro («controllo», «erroreClient») non sono comandi
+            server.suMessaggio(m -> {
+                if (!registro.ricevuto(m)) {
+                    comandi.ricevi(m);
+                }
+            });
             // Se il client si chiude a metà partita, il giocatore abbandona: nessuno risponderebbe più a Forge
             server.suChiusura(() -> abbandona(gui, remote));
             final Deck du = mazzoTu == null ? mazzoUmano() : caricaMazzo(mazzoTu);
@@ -359,6 +386,10 @@ public final class Ponte {
                     + String.join(", ", di.stream().map(Deck::getName).toList()) + (commander ? " (Commander)" : ""));
             match.startMatch(r, null, giocatori, umano, gui);
         }
+        if (spettatore) {
+            server.suMessaggio(registro::ricevuto); // da spettatore il client manda solo i suoi errori
+        }
+        registro.collega(match.getGame());
 
         final long fine = System.currentTimeMillis() + durataMax * 1000;
         boolean velocita = spettatore ? !veloce : true;
