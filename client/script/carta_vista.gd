@@ -307,8 +307,13 @@ static func ha_forza(stato: Dictionary) -> bool:
 
 
 ## Testo delle regole da mostrare: paragrafi su righe singole, senza righe vuote.
+## Senza testo stampato (effetti della zona di comando, alcune pedine) si usa il testo delle abilità che
+## Forge scrive per la carta in gioco (prova a 4 del 13/12/2026: zoom di «Radiation» col riquadro vuoto).
 static func testo_regole(stato: Dictionary) -> String:
-	var t := _testo_di(stato.get("OracleText")).replace("\r\n", "\n").replace("\r", "\n").replace("\\n", "\n")
+	var grezzo := _testo_di(stato.get("OracleText"))
+	if grezzo.strip_edges() == "":
+		grezzo = _testo_di(stato.get("AbilityText"))
+	var t := grezzo.replace("\r\n", "\n").replace("\r", "\n").replace("\\n", "\n")
 	while t.contains("\n\n"):
 		t = t.replace("\n\n", "\n")
 	return t.strip_edges()

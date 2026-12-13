@@ -39,6 +39,31 @@ class ImmaginiScryfallTest {
         assertEquals("", ImmaginiScryfall.calcolaPedina("t:" + nome + "|ZZZ9")[0]);
     }
 
+    /** Prova a 4 del 13/12/2026: le copie di Squad hanno la chiave «t:squad_…» e prendono l'illustrazione della carta. */
+    @Test
+    void copieDiSquadConLIllustrazioneDellaCarta() {
+        final com.google.gson.JsonObject stato = new com.google.gson.JsonObject();
+        stato.addProperty("Name", "Gary Clone");
+        stato.addProperty("SetCode", "PIP");
+        stato.addProperty("ImageKey", "t:squad_gary_clone");
+        ImmaginiScryfall.aggiungi(stato);
+        final String percorso = stato.get(ImmaginiScryfall.PROPRIETA).getAsString();
+        assertTrue(percorso.startsWith("pip/"), percorso);
+        assertTrue(percorso.matches("^[a-z0-9]+/[^/?#\\s]+/en\\?format=image&version=art_crop(&face=(front|back))?$"), percorso);
+        assertTrue(stato.has(ImmaginiScryfall.ARTISTA));
+        // Senza set si cerca solo per nome; una pedina vera che Scryfall non ha resta senza immagine
+        final com.google.gson.JsonObject senzaSet = new com.google.gson.JsonObject();
+        senzaSet.addProperty("Name", "Wasteland Raider");
+        senzaSet.addProperty("ImageKey", "t:squad_wasteland_raider");
+        ImmaginiScryfall.aggiungi(senzaSet);
+        assertTrue(senzaSet.has(ImmaginiScryfall.PROPRIETA));
+        final com.google.gson.JsonObject altra = new com.google.gson.JsonObject();
+        altra.addProperty("Name", "Gary Clone");
+        altra.addProperty("ImageKey", "t:qualcosa_gary_clone");
+        ImmaginiScryfall.aggiungi(altra);
+        assertTrue(!altra.has(ImmaginiScryfall.PROPRIETA));
+    }
+
     @Test
     void illustrazioniDelMazzoDaPreparare() {
         final com.google.gson.JsonArray elenco = ImmaginiScryfall.delMazzo(Ponte.caricaMazzo("Arm for Battle [CMR] [2020]"))

@@ -2,6 +2,20 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.14 — 13/12/2026
+
+**Correzioni dalla prova a 4 del responsabile sulla 0.7.0-alpha.13** (Issue #68): prima i difetti, poi la grafica.
+
+- **L'ingrandimento non si spegne più** sulle creature tappate, per esempio gli attaccanti ammassati di un'IA. Una carta tappata è girata di 90 gradi e nelle file strette se ne vede solo la parte che sporge; il controllo «il mouse è ancora sulla carta?» guardava il rettangolo dritto, quindi lì il mouse risultava «altrove» e lo zoom si chiudeva dopo un quarto di secondo. Ora tiene conto della rotazione.
+- **Niente più carte fantasma «in pagamento» nella pila**: «The Wise Mothman, IA 1 — in pagamento» restava per sempre, anche dopo l'eliminazione di IA 1. Una carta in lancio si mostra solo nella fase in cui è partita e solo se il suo giocatore è ancora in partita.
+- **Mucchi di pedine uguali**: con «Dragon Token ×2» si poteva scegliere un solo bloccante, perché il clic sul mucchio prendeva sempre la stessa pedina. Ora la pedina scelta (o già in combattimento) esce dal mucchio e il clic seguente prende l'altra; vale anche per l'attacco.
+- **Fila «Attaccanti» mentre blocchi** (scelta del responsabile): con almeno due attaccanti contro di te, la colonna della pila, vuota in quel momento, mostra ogni attaccante in piccolo e separato. Si clicca come la carta sul tavolo, il mouse sopra apre l'ingrandimento, chi ha già un bloccante ha il cerchio con la spunta.
+- **Radiazioni (Fallout)**: lo zoom mostrava l'illustrazione con il riquadro del testo vuoto. Ora c'è la regola in italiano e quanti segnalini radiazione ha il giocatore; il segnalino sotto il giocatore si chiama «Radiazioni N». Le carte senza testo stampato usano il testo delle abilità di Forge.
+- **Danno subito scritto in parole**: il pallino rosso «−1» (su Lathliss, rimasta 6/6) sembrava un segnalino −1/−1; era il danno preso nel turno. Ora dice «1 danno», «3 danni».
+- **Segnalini +1/+1 e −1/−1 sommati** (deciso con il responsabile): «+2/+2», «−1/−1», senza il conteggio a parte che confondeva («+1/+1 1»). Gli altri segnalini restano nome e numero («Carica 2»).
+- **Danni da comandante degli avversari** in una riga fra le creature e le terre: sotto il blocco finivano sopra «Comando» quando c'era anche un segnalino.
+- **Copie create da Squad** (Gary Clone, Wasteland Raider) con l'illustrazione della carta: Forge dà loro una chiave d'immagine senza pedina su Scryfall e restavano grigie.
+
 ## 0.7.0-alpha.13 — 10/12/2026
 
 **Tavolo a 4 in ordine** (Issue #68, terza prova sul tavolo, punti 2 e 4).

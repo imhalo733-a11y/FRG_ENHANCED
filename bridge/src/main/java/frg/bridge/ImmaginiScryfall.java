@@ -46,7 +46,10 @@ final class ImmaginiScryfall {
         if (chiave == null || !chiave.isJsonPrimitive()) {
             return;
         }
-        final String[] dati = dati(chiave.getAsString());
+        String[] dati = dati(chiave.getAsString());
+        if (dati[0].isEmpty()) {
+            dati = copiaDiCarta(chiave.getAsString(), proprieta);
+        }
         if (!dati[0].isEmpty()) {
             proprieta.addProperty(PROPRIETA, dati[0]);
             if (!dati[1].isEmpty()) {
@@ -81,6 +84,50 @@ final class ImmaginiScryfall {
         final JsonObject d = new JsonObject();
         d.add("illustrazioni", elenco);
         return d;
+    }
+
+    /** Prefissi delle pedine che Forge crea come copia di una carta (CardFactory.getCloneStates). */
+    private static final String[] COPIE = {"squad_", "offspring_"};
+
+    /**
+     * Prova a 4 del 13/12/2026: le copie create da Squad (Gary Clone, Wasteland Raider) avevano
+     * l'illustrazione grigia. Forge dà loro la chiave «t:squad_gary_clone», che non ha una pedina su
+     * Scryfall né nell'elenco del set: sono copie esatte della carta, quindi si usa l'illustrazione della
+     * carta stessa, cercata per nome (e set, se c'è) fra le carte di Forge.
+     */
+    static String[] copiaDiCarta(final String chiaveImmagine, final JsonObject proprieta) {
+        if (chiaveImmagine == null || !chiaveImmagine.startsWith(ImageKeys.TOKEN_PREFIX)) {
+            return NESSUNA;
+        }
+        final String pedina = chiaveImmagine.substring(ImageKeys.TOKEN_PREFIX.length()).split("\\|")[0];
+        boolean copia = false;
+        for (final String prefisso : COPIE) {
+            copia |= pedina.startsWith(prefisso);
+        }
+        final JsonElement nome = proprieta.get("Name");
+        if (!copia || nome == null || !nome.isJsonPrimitive() || nome.getAsString().isBlank()) {
+            return NESSUNA;
+        }
+        final JsonElement set = proprieta.get("SetCode");
+        final String chiaveCopia = nome.getAsString() + "|" + (set != null && set.isJsonPrimitive() ? set.getAsString() : "");
+        return MEMORIA.computeIfAbsent("copia:" + chiaveCopia, k -> calcolaCopia(chiaveCopia));
+    }
+
+    private static String[] calcolaCopia(final String nomeESet) {
+        final String[] parti = nomeESet.split("\\|", -1);
+        try {
+            PaperCard carta = parti[1].isEmpty() ? null : StaticData.instance().getCommonCards().getCard(parti[0], parti[1]);
+            if (carta == null) {
+                carta = StaticData.instance().getCommonCards().getCard(parti[0]);
+            }
+            if (carta == null || carta.getCollectorNumber() == null || carta.getCollectorNumber().isEmpty()) {
+                return NESSUNA;
+            }
+            final String artista = carta.getArtist() == null ? "" : carta.getArtist().trim();
+            return new String[]{ImageUtil.getScryfallDownloadUrl(carta, "", null, "en", true), artista};
+        } catch (final RuntimeException e) {
+            return NESSUNA;
+        }
     }
 
     /** Percorso relativo, per esempio {@code m10/31/en?format=image&version=art_crop}; "" se non c'è. */
