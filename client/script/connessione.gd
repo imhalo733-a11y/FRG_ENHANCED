@@ -27,6 +27,10 @@ func chiudi() -> void:
 
 
 ## Manda un messaggio al ponte con la busta del protocollo. Restituisce false se il ponte non c'è.
+func collegato() -> bool:
+	return _ws.get_ready_state() == WebSocketPeer.STATE_OPEN
+
+
 func invia(tipo: String, dati: Dictionary) -> bool:
 	if _ws.get_ready_state() != WebSocketPeer.STATE_OPEN:
 		push_warning("Messaggio non inviato, ponte non collegato: " + tipo)

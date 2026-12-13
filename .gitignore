@@ -23,3 +23,6 @@ Thumbs.db
 # Strumento di prova dal vivo (strumenti/prova-dal-vivo)
 node_modules/
 .mcp/
+
+# Registri delle partite (Telemetria del ponte, uno per partita)
+registri/

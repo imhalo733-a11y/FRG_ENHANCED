@@ -2,6 +2,15 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.16 — 13/12/2026
+
+**Registro della partita** (Issue #86; richiesta del responsabile del 13/12/2026: a fine di ogni partita di prova si legge il registro).
+
+- **Un file per partita** in `registri/` dentro la cartella del progetto (sul PC `C:\ForgeSviluppo\FRG_ENHANCED\registri`): la cronaca di Forge (lanci, danni, morti, cambi di zona), i messaggi fra ponte e client in breve, i clic, gli errori del ponte e di Forge e quelli degli script del client. Il nome dice l'esito: `_ok` senza avvisi, `_N-avvisi` con avvisi. Restano gli ultimi 30.
+- **Controlli automatici con righe «ATTENZIONE»**: a ogni priorità, una creatura con danno letale o costituzione 0 ancora in campo (stesso criterio di Forge) e i valori che il ponte manda diversi da quelli veri; quando Forge aspetta il giocatore, il tavolo confrontato con Forge (zone, righe della pila, carte «in lancio» che non sono in pila, forza, costituzione e danno). Un controllo si fa solo a partita ferma, altrimenti si salta: niente falsi allarmi da tempi diversi.
+- **Riepilogo in cima** a partita finita: esito, quanti controlli, l'elenco degli avvisi con quante volte e quando la prima volta.
+- Protocollo: due messaggi nuovi dal client, `controllo` ed `erroreClient` (`protocol/README.md`).
+
 ## 0.7.0-alpha.15 — 13/12/2026
 
 **Correzioni dalla seconda prova a 4 del responsabile, sulla 0.7.0-alpha.14** (Issue #68).

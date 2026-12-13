@@ -39,6 +39,7 @@ public final class JsonRemote implements IRemote {
     private final RichiesteBloccanti richieste =
             new RichiesteBloccanti(this::invia, filtro::visibile, () -> invia("azioneNonValida", new JsonObject()));
     private volatile Supplier<GameView> partita = () -> null;
+    private volatile Telemetria telemetria;
 
     /** @param uscita dove vanno i messaggi JSON già pronti (il server WebSocket) */
     public JsonRemote(final Consumer<String> uscita) {
@@ -47,6 +48,11 @@ public final class JsonRemote implements IRemote {
 
     void collegaPartita(final Supplier<GameView> partita) {
         this.partita = partita;
+    }
+
+    /** Il registro della partita, che riceve in breve ogni messaggio inviato (13/12/2026). */
+    void collegaTelemetria(final Telemetria t) {
+        this.telemetria = t;
     }
 
     /** Richieste bloccanti di fasi successive, a cui il ponte ha dato la scelta predefinita di Forge. */
@@ -183,9 +189,14 @@ public final class JsonRemote implements IRemote {
     synchronized void invia(final String tipo, final JsonElement dati) {
         final JsonObject busta = new JsonObject();
         busta.addProperty("v", VERSIONE_PROTOCOLLO);
-        busta.addProperty("n", numero.incrementAndGet());
+        final int n = numero.incrementAndGet();
+        busta.addProperty("n", n);
         busta.addProperty("tipo", tipo);
         busta.add("dati", dati);
         uscita.accept(gson.toJson(busta));
+        final Telemetria t = telemetria;
+        if (t != null) {
+            t.inviato(n, tipo, dati);
+        }
     }
 }

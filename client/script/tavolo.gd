@@ -156,6 +156,10 @@ var _attaccanti_finti: Array = []  # solo per la foto della fila degli attaccant
 var _fila_attaccanti_disegnate := 0  # prova: quante volte si è vista la fila degli attaccanti mentre blocchi
 var _in_combattimento: Dictionary = {}  # carte che attaccano o bloccano, anche mentre si dichiara
 var _transito_dal: Dictionary = {}  # carta in lancio → «turno|fase» in cui è stata vista in lancio la prima volta
+# Registro della partita (13/12/2026): cosa ha mostrato l'ultimo ridisegno, da confrontare con Forge nel ponte
+var _zone_mostrate: Dictionary = {}
+var _pila_mostrata: Variant = null  # id delle righe della pila, o null se la pila non è disegnata
+var _controllo_dopo := -1  # numero del messaggio «tocca»: al prossimo ridisegno si manda il «controllo»
 ## Prova: ridisegni durante un pagamento con la carta visibile nella pila (true) o sparita (false)
 var _pagamenti := {true: 0, false: 0}
 ## id della carta rappresentante di un mucchio di terre -> tutte le carte del mucchio
@@ -253,6 +257,7 @@ func _ready() -> void:
 	var indirizzo := "ws://127.0.0.1:8765"
 	Movimenti.carica()
 	Suoni.carica()
+	Telemetria.installa()
 	_carica_priorita()
 	for a in OS.get_cmdline_user_args():
 		if a == "--prova":
@@ -443,6 +448,28 @@ func _process(delta: float) -> void:
 		_attesa_ridisegno = 0.0
 		_da_ridisegnare = false
 		_ridisegna()
+		_manda_controllo()
+	_manda_errori()
+
+
+## Registro della partita: dopo il ridisegno che segue un «tocca», quello che il tavolo mostra va al ponte.
+## Se nel frattempo è arrivato altro dal ponte, il confronto non varrebbe: si aspetta il prossimo «tocca».
+func _manda_controllo() -> void:
+	if _controllo_dopo < 0:
+		return
+	var n := _controllo_dopo
+	_controllo_dopo = -1
+	if stato.ultimo_numero() != n or stato.e_finita():
+		return
+	_connessione.invia("controllo", Telemetria.istantanea(stato, _zone_mostrate, _pila_mostrata))
+
+
+## Registro della partita: gli errori degli script del client finiscono nel file della partita.
+func _manda_errori() -> void:
+	if _connessione == null or not _connessione.collegato():
+		return
+	for e in Telemetria.errori_nuovi():
+		_connessione.invia("erroreClient", e)
 
 
 func _su_messaggio(m: Dictionary) -> void:
@@ -498,6 +525,9 @@ func _su_messaggio(m: Dictionary) -> void:
 		"delta":
 			_osserva()
 		"tocca":
+			# Forge è fermo ad aspettarti: il ponte confronta quello che il tavolo mostra con lo stato di Forge
+			if not stato.miei.is_empty():
+				_controllo_dopo = stato.ultimo_numero()
 			# Forge si ferma ad aspettare il giocatore: con una priorità, conta se aveva qualcosa da giocare.
 			# Si guarda il messaggio di Forge, non l'azione del pilota, che può partire da uno stato vecchio.
 			if _prova and String(stato.prompt.get("testo", "")).begins_with("Priorità:"):
@@ -532,6 +562,7 @@ func _ridisegna() -> void:
 	_viste.clear()
 	_membri.clear()
 	_righe_pila_dove.clear()
+	_pila_mostrata = null
 	_dove_prima = _dove.duplicate()
 	for figlio in _livello.get_children():
 		_livello.remove_child(figlio)
@@ -1845,6 +1876,7 @@ func _fase() -> void:
 func _pila(transito: Array) -> void:
 	var righe := _righe_pila(transito)
 	_disegna_pila(righe, true)
+	_pila_mostrata = righe.map(func(r: Dictionary) -> int: return int(r["carta"]))
 	if _prova and righe.size() >= 2:
 		_pila_piena_vista = maxi(_pila_piena_vista, righe.size())
 	_foto_pila(transito)
@@ -2895,6 +2927,7 @@ func _movimenti_di_zona(giocatori: Array, transito: Array) -> void:
 	for c in transito:
 		adesso[c] = {"zona": "Pila", "chi": _numero(stato.carta(c).get("Controller"), _numero(_zona_prima[c]["chi"]))}
 	var primo := _zona_prima.is_empty()
+	_zone_mostrate = adesso
 	for c in adesso:
 		var prima: Variant = _zona_prima.get(c)
 		_zona_prima[c] = adesso[c]
