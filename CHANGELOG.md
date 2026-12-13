@@ -2,6 +2,15 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.16 — 13/12/2026
+
+**Trame vere per legno, tappetini e carta** (Issue #68), scelte dal responsabile sulle foto di prova dell'11/12/2026.
+
+- **Il tavolo ha la grana di un legno vero**, i **tappetini quella di un tessuto** e **segnapunti, «Tocca a te» e nastro della fase quella della carta**. Prima erano tinte piatte con venature disegnate.
+- Dalle foto si prende **solo la grana**: i colori restano quelli dello stile (noce, neoprene ardesia, foglio crema), così cuciture, evidenziatore e segnapunti stanno ancora insieme. La venatura del legno è calma apposta: le scritte appoggiate sul legno («Giro 1», «Cimitero») restano leggibili.
+- Tre foto con licenza CC0 in `client/trame/` (circa 520 KB in tutto): legno e carta da ambientCG, tessuto da Poly Haven. Fonti in `client/trame/FONTI.md`; `strumenti/trame/tingi.py` le rifà da zero.
+- Se una trama manca, quel pezzo si disegna come prima. I blocchi degli avversari e i cartoncini della pila restano a tinta piatta, per ora.
+
 ## 0.7.0-alpha.15 — 13/12/2026
 
 **Correzioni dalla seconda prova a 4 del responsabile, sulla 0.7.0-alpha.14** (Issue #68).
