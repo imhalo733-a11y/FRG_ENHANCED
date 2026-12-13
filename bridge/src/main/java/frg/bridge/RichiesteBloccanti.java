@@ -72,6 +72,25 @@ final class RichiesteBloccanti {
         this.segnalaErrore = segnalaErrore;
     }
 
+    /** Quanto mana puoi pagare quando Forge chiede X (ManaPerX); null se il titolo non è un annuncio. */
+    private volatile java.util.function.Function<String, JsonObject> manaPerX = t -> null;
+
+    void collegaManaPerX(final java.util.function.Function<String, JsonObject> calcolo) {
+        this.manaPerX = calcolo == null ? t -> null : calcolo;
+    }
+
+    /** Aggiunge «mana» ai dati di una scelta di numeri; un errore del calcolo non deve mai fermare la partita. */
+    private void aggiungiMana(final JsonObject dati, final String titolo) {
+        try {
+            final JsonObject mana = manaPerX.apply(titolo);
+            if (mana != null) {
+                dati.add("mana", mana);
+            }
+        } catch (final RuntimeException e) {
+            System.err.println("ManaPerX: " + e);
+        }
+    }
+
     /** Chi sa dire quale carta si sta risolvendo adesso (il ponte la prende dalla pila di Forge). */
     void collegaFonte(final java.util.function.Supplier<CardView> fonte) {
         this.fonte = fonte == null ? () -> null : fonte;
@@ -185,7 +204,13 @@ final class RichiesteBloccanti {
                     // scegliere un numero più grande: il ponte risponde «Altro...» e poi quel numero.
                     final JsonObject dati = dati("getChoices", (String) a[0], null, null, opz, min, max, predefinite, List.of());
                     dati.addProperty("altroNumero", true);
+                    aggiungiMana(dati, (String) a[0]);
                     s = scegliNumero(dati, voci.size(), min, (Integer) voci.get(voci.size() - 2));
+                } else if (max == 1 && soloNumeri(voci)) {
+                    // chooseNumber di Forge (per esempio X di un costo obbligatorio): l'elenco intero dei numeri
+                    final JsonObject dati = dati("getChoices", (String) a[0], null, null, opz, min, max, predefinite, List.of());
+                    aggiungiMana(dati, (String) a[0]);
+                    s = attendiScelte(dati, opz.size(), dati.get("min").getAsInt(), dati.get("max").getAsInt());
                 } else {
                     s = scegli("getChoices", (String) a[0], null, null, opz, min, max, predefinite, List.of());
                 }
@@ -368,6 +393,19 @@ final class RichiesteBloccanti {
      * L'elenco di getInteger di Forge quando il numero può superare la soglia: numeri interi consecutivi,
      * poi una voce di testo («Altro...», AbstractGuiGame.getInteger).
      */
+    /** Un elenco di soli numeri interi consecutivi (chooseNumber di Forge). */
+    static boolean soloNumeri(final List<?> voci) {
+        if (voci.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < voci.size(); i++) {
+            if (!(voci.get(i) instanceof Integer n) || i > 0 && n != (Integer) voci.get(i - 1) + 1) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     static boolean numeriConAltro(final List<?> voci) {
         if (voci.size() < 2 || !(voci.get(voci.size() - 1) instanceof String)) {
             return false;

@@ -37,6 +37,7 @@ public final class GuiPonte extends ProtocolGuiGame {
         this.partitaInCorso = partitaInCorso;
         remote.collegaPartita(this::getGameView);
         remote.getRichieste().collegaFonte(this::fonteInRisoluzione);
+        remote.getRichieste().collegaManaPerX(titolo -> ManaPerX.calcola(partitaInCorso.get(), io, titolo));
     }
 
     /** La carta della magia o dell'abilità che Forge sta risolvendo adesso (MagicStack.getResolvingAbility). */

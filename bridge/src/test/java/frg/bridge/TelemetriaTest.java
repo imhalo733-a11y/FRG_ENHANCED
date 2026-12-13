@@ -74,6 +74,27 @@ class TelemetriaTest {
         assertTrue(testo.contains("←CLIENT   comando"), testo);
     }
 
+    /** Prova a 4 del 13/12/2026: le chiacchiere dell'IA di Forge sono note, non errori; un errore vero resta errore. */
+    @Test
+    void rumoreDellIaNonContaComeErrore() throws IOException {
+        Telemetria.copiaConsole();
+        final Telemetria t = Telemetria.apri(10, "prova");
+        System.err.println("Warning: default (ie. inherited from base class) implementation of confirmAction is used by"
+                + " Meren of Clan Nel Toth for forge.ai.ability.PermanentCreatureAi. Consider declaring an overloaded method");
+        System.err.println("Flat Monte Carlo rollout failed, using the heuristic choice instead: java.lang.RuntimeException:"
+                + " Couldn't map Meren of Clan Nel Toth (402)/891761660");
+        System.err.println("\tat forge.ai.simulation.GameCopier$CopiedGameObjectMap.map(GameCopier.java:610)");
+        System.err.println("\tat forge.ai.simulation.GameCopier.find(GameCopier.java:693)");
+        System.err.println("AI Attack declaration invalid, defaulting to: {Wood Elves (400)=Giocatore}");
+        System.err.println("hidden has neither ManaCost nor Color");
+        System.err.println("Qualcosa di strano nel ponte");
+        final String testo = Files.readString(t.chiudi(null, null), StandardCharsets.UTF_8);
+        assertTrue(testo.contains("righe di errore del ponte: 1 · note di Forge (rumore noto dell'IA): 4"), testo);
+        assertFalse(testo.contains("GameCopier"), "la traccia della simulazione fallita non riempie il registro");
+        assertTrue(testo.contains("ERRORE    Qualcosa di strano nel ponte"), testo);
+        assertEquals(null, Telemetria.rumoreDiForge("java.lang.NullPointerException"));
+    }
+
     @Test
     void senzaAvvisiIlNomeDiceOk() throws IOException {
         final Telemetria t = Telemetria.apri(8, "prova");

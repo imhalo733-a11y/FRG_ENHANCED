@@ -77,6 +77,8 @@ Dalla Fase 6, con `metodo` `order` e `min`/`max` diversi dal numero delle opzion
 
 **Numeri oltre l'elenco** (Fase 6). Per X e simili Forge manda un elenco di numeri consecutivi più una voce di testo, «Altro...» (`getInteger` oltre la soglia). Il ponte aggiunge `"altroNumero": true`: il client può rispondere con un numero dell'elenco, oppure con l'indice di «Altro...» e `numero`, un intero più grande dell'ultimo dell'elenco. Forge chiede poi il numero scritto (`showInputDialog` numerico): il ponte risponde da solo con `numero`, senza un'altra richiesta al client.
 
+**Quanto mana per X** (0.7.0-alpha.18). Quando la scelta di numeri è l'annuncio di X di Forge («Scegli X per …», o un titolo come «any amount of red mana to pay» con `XColor`), il ponte aggiunge `"mana": {"colore": "R", "puoi": 3, "riserva": 1, "effetto": "When you do, …"}`: il colore da pagare (`""` se è mana qualunque), quanto puoi ancora pagare (con il mana in riserva), quanto ne hai già in riserva e che cosa fa X, se Forge lo dice. Il calcolo è quello che Forge usa per accendere «Auto». Il campo è facoltativo: senza, la scelta funziona come prima.
+
 **Testo o numero scritto** (Fase 6): `metodo` `showInputDialog` senza `opzioni`, con `numerico` (sì/no) e `iniziale` (il testo proposto da Forge). Il client risponde con `testo`; `null` vuol dire Annulla. Un numero deve essere fatto di sole cifre, altrimenti la richiesta riparte; i limiti sono scritti nel `testo` di Forge e li controlla Forge, che in caso chiede di nuovo.
 
 **`assegnaDanno`**: dividere il danno di un attaccante bloccato da più creature (rischio R2). Se il primo bloccante assorbe tutto il danno, il ponte risponde da sé come l'interfaccia desktop di Forge e il client non riceve nulla.

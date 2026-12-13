@@ -129,6 +129,7 @@ var _testo_scritto := ""
 var _scrivi_attivo := false
 var _numero_libero := -1
 var _conferma_scritta: Button
+var _riga_mana: Label  # la riga «Paghi N mana…» di una scelta di X, aggiornata mentre scrivi il numero
 ## Fino a quando (ms) il testo della richiesta lampeggia in rosso dopo un'azione non valida
 var _lampeggio_fino := 0
 var _avviso_fino := 0
@@ -312,7 +313,7 @@ func _ready() -> void:
 	_effetti.add_child(_mira)
 
 	_dettaglio = Control.new()
-	_dettaglio.position = Vector2(40, 110)
+	_dettaglio.position = POSTO_DETTAGLIO
 	add_child(_dettaglio)
 
 	# Impostazione delle animazioni, in alto a sinistra: un clic passa alla velocità successiva
@@ -3717,6 +3718,8 @@ func _pannello_azioni() -> void:
 			titolo = "Tocca a te"
 		if stato.scelta_sul_tavolo():
 			testo += "\nLe scelte valide sono cerchiate in rosa."
+		if senza_pagamento_automatico(stato.pulsanti):
+			testo += "\n" + AVVISO_SENZA_MANA
 	elif not stato.e_finita():
 		titolo = "Attendi"
 		testo = "Tocca all'avversario…" if not _a_piu else "Sta giocando %s…" % _chi_agisce()
@@ -3853,6 +3856,10 @@ func _finestra_richiesta() -> void:
 	var bassa := grande and String(r.get("tipo")) == "richiesta" and _forma_richiesta(r) in ["numero", "domanda", "scrivi"]
 	riquadro.position = Vector2(340, 270) if bassa else (Vector2(340, 160) if grande else Vector2(440, 210))
 	riquadro.size = Vector2(760, 360) if bassa else (Vector2(760, 580) if grande else Vector2(560, 440))
+	# Scelta di X con il mana che puoi pagare (ManaPerX del ponte): due righe e «Il massimo» in più
+	if bassa and _forma_richiesta(r) == "numero" and r.get("mana") is Dictionary:
+		riquadro.size.y += 70.0
+		riquadro.position.y -= 35.0
 	# Carte solo da vedere («Ho visto»): finestra grande quanto il contenuto, con le carte più grandi
 	# (prova del 09/12/2026: finestra enorme e vuota con le carte piccole in un angolo)
 	if grande and String(r.get("tipo")) == "richiesta" and _forma_richiesta(r) == "rivela" \
@@ -3964,7 +3971,7 @@ func _carta_della_scelta_sul_tavolo() -> void:
 		vista.scale = Vector2(0.75, 0.75)  # sotto la zona di comando (che finisce a y 578), fino al fondo
 		vista.position = Vector2(24, ALTEZZA - CartaVista.DETTAGLIO.y * 0.75 - 4)
 	else:
-		vista.position = _dettaglio.position
+		vista.position = POSTO_DETTAGLIO
 	_livello.add_child(vista)
 	_carte_scelta_mostrate += 1
 
@@ -4107,7 +4114,11 @@ func _contenuto_numero(r: Dictionary, colonna: VBoxContainer) -> void:
 			if t.strip_edges().is_valid_int() and not t.strip_edges().begins_with("-") and not t.strip_edges().begins_with("+"):
 				_imposta_numero(clampi(int(t.strip_edges()), _valore_opzione(numeri[0]), NUMERO_MASSIMO))
 				if is_instance_valid(_conferma_scritta):
-					_conferma_scritta.text = "Conferma · %d" % _valore_numero())
+					_conferma_scritta.text = "Conferma · %d" % _valore_numero()
+				if is_instance_valid(_riga_mana) and r.get("mana") is Dictionary:
+					var righe := righe_mana(r.get("mana"), _valore_numero())
+					_riga_mana.text = righe["scelta"]
+					_riga_mana.add_theme_color_override("font_color", Stile.PENNA_ROSSA_CHIARA if righe["troppo"] else TESTO_SPENTO))
 		fila.add_child(campo)
 	else:
 		var cifra := _testo(str(valore), 56, TESTO)
@@ -4128,10 +4139,28 @@ func _contenuto_numero(r: Dictionary, colonna: VBoxContainer) -> void:
 	limiti.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	limiti.custom_minimum_size = Vector2(colonna.size.x, 0)
 	colonna.add_child(limiti)
+	var mana: Dictionary = r.get("mana") if r.get("mana") is Dictionary else {}
+	if not mana.is_empty():
+		var righe := righe_mana(mana, valore)
+		var disponibile := _testo(righe["disponibile"], 15, TESTO)
+		disponibile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		disponibile.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		disponibile.custom_minimum_size = Vector2(colonna.size.x, 0)
+		colonna.add_child(disponibile)
+		_riga_mana = _testo(righe["scelta"], 14, Stile.PENNA_ROSSA_CHIARA if righe["troppo"] else TESTO_SPENTO)
+		_riga_mana.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_riga_mana.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_riga_mana.custom_minimum_size = Vector2(colonna.size.x, 0)
+		colonna.add_child(_riga_mana)
 	var pulsanti := HBoxContainer.new()
 	pulsanti.alignment = BoxContainer.ALIGNMENT_END
 	pulsanti.add_theme_constant_override("separation", 12)
 	pulsanti.custom_minimum_size = Vector2(colonna.size.x, 0)
+	if not mana.is_empty() and _numero(mana.get("puoi")) > 0 and _numero(mana.get("puoi")) != valore:
+		var massimo := _numero(mana.get("puoi"))
+		pulsanti.add_child(_pulsante_secondario("Il massimo · %d" % massimo, func() -> void:
+			_imposta_numero(massimo)
+			_da_ridisegnare = true))
 	if int(r.get("min", 1)) == 0:
 		# «Uno o nessuno» di Forge: senza numero la magia o l'abilità si annulla
 		pulsanti.add_child(_pulsante_secondario("Annulla", func() -> void: _rispondi([])))
@@ -4141,6 +4170,40 @@ func _contenuto_numero(r: Dictionary, colonna: VBoxContainer) -> void:
 
 
 const NUMERO_MASSIMO := 999
+const NOMI_COLORI := {"W": "bianco", "U": "blu", "B": "nero", "R": "rosso", "G": "verde", "C": "incolore"}
+## Prova a 4 del 13/12/2026 (Leyline Tyrant): Forge accende «Auto» solo se il mana che hai basta a pagare il costo.
+## Spento voleva dire «non hai abbastanza mana», ma non lo diceva nessuno.
+const AVVISO_SENZA_MANA := "«Auto» è spento: con il mana che hai adesso il costo non si può pagare. Se non hai altro modo, premi «Annulla»."
+
+
+## Il pagamento è aperto («Auto» fra i pulsanti) ma Forge non trova il mana per pagarlo da solo.
+static func senza_pagamento_automatico(pulsanti: Dictionary) -> bool:
+	var ok: Dictionary = pulsanti.get("ok", {}) if pulsanti.get("ok") is Dictionary else {}
+	return _parola(ok.get("testo")) == "Auto" and ok.get("attivo") != true
+
+
+## Le righe sul mana di una scelta di X (dal ponte, ManaPerX): quanto puoi ancora pagare, quanto paghi e che cosa
+## ottieni. Prova a 4 del 13/12/2026: con Leyline Tyrant Forge proponeva numeri che non potevi pagare.
+static func righe_mana(mana: Dictionary, valore: int) -> Dictionary:
+	var colore := _parola(mana.get("colore"))
+	var nome := ("mana " + String(NOMI_COLORI.get(colore, ""))).strip_edges() if colore != "" else "mana"
+	var puoi := _numero(mana.get("puoi"))
+	var riserva := _numero(mana.get("riserva"))
+	var disponibile := "Puoi pagare ancora al massimo %d %s" % [puoi, nome]
+	if riserva > 0:
+		disponibile += " (%d già nella tua riserva)" % riserva
+	disponibile += "."
+	var scelta := ""
+	var troppo := valore > puoi
+	if troppo:
+		scelta = "Con %d non riuscirai a pagare: il massimo è %d." % [valore, puoi]
+	elif valore == 0:
+		scelta = "Con 0 non paghi niente: X vale 0."
+	else:
+		scelta = "Paghi %d %s" % [valore, nome]
+		var effetto := _parola(mana.get("effetto"))
+		scelta += (": X = %d per «%s»" % [valore, effetto]) if effetto != "" else "."
+	return {"disponibile": disponibile, "scelta": scelta, "troppo": troppo, "massimo": puoi}
 
 
 func _valore_opzione(i: int) -> int:
@@ -5215,9 +5278,75 @@ func _mostra_dettaglio(id: int, da_mouse := true) -> void:
 		return
 	for f in _dettaglio.get_children():
 		f.queue_free()
+	_dettaglio.position = _posto_dettaglio(id)
 	_dettaglio.add_child(CartaVista.dettaglio(s))
 	_dettaglio_id = id
 	_dettaglio_impronta = s.hash()
+
+
+const POSTO_DETTAGLIO := Vector2(40, 110)
+
+
+## Dove si apre l'ingrandimento. Prova a 4 del 13/12/2026 (Gadrak, IA 1): mentre sceglievi un bersaglio lo
+## zoom, sempre in alto a sinistra, copriva proprio le carte valide del settore di IA 1. Durante una scelta sul
+## tavolo si prova anche negli altri angoli e accanto alla carta guardata, e si prende il primo posto che non
+## copre scelte valide né la carta stessa; se nessuno è libero, quello che ne copre meno.
+func _posto_dettaglio(id: int) -> Vector2:
+	if not stato.scelta_sul_tavolo():
+		return POSTO_DETTAGLIO
+	return posto_libero(_posti_dettaglio(id), _ostacoli_dettaglio(id), CartaVista.DETTAGLIO)
+
+
+func _posti_dettaglio(id: int) -> Array:
+	var d := CartaVista.DETTAGLIO
+	var posti: Array = [POSTO_DETTAGLIO, Vector2(40, ALTEZZA - d.y - 8), Vector2(LARGHEZZA - d.x - 14, 110),
+			Vector2(LARGHEZZA - d.x - 14, ALTEZZA - d.y - 8)]
+	if _dove.has(id):
+		# Accanto alla carta guardata, a destra o a sinistra, alla sua altezza
+		var r := _rettangolo(id)
+		var y := clampf(r.position.y + r.size.y / 2.0 - d.y / 2.0, 8.0, ALTEZZA - d.y - 8.0)
+		posti.append(Vector2(minf(r.end.x + 12.0, LARGHEZZA - d.x - 8.0), y))
+		posti.append(Vector2(maxf(r.position.x - d.x - 12.0, 8.0), y))
+	return posti
+
+
+## I rettangoli che lo zoom non deve coprire: le scelte valide disegnate, i giocatori da scegliere e la carta
+## sotto il mouse (coperta, il mouse finirebbe sullo zoom).
+func _ostacoli_dettaglio(id: int) -> Array:
+	var ostacoli: Array = []
+	for chiave in ["carte", "bersagli", "scelte"]:
+		for x in stato.selezione.get(chiave, []):
+			if x is Dictionary:
+				if String(x.get("rif", "")) == "giocatore" and _centri_giocatore.has(int(x.get("id", -1))):
+					var centro: Vector2 = _centri_giocatore[int(x.get("id", -1))]
+					ostacoli.append(Rect2(centro - Vector2(40, 63), Vector2(80, 104)))
+					continue
+				x = int(x.get("id", -1))
+			var c := int(x)
+			if _disegnata(c):
+				ostacoli.append(_rettangolo(c))
+			elif _righe_pila_dove.has(c):
+				ostacoli.append(Rect2(Vector2(_righe_pila_dove[c]) - Vector2(0, RIGA_PILA.y / 2), RIGA_PILA))
+	if _dove.has(id):
+		ostacoli.append(_rettangolo(id))
+	return ostacoli
+
+
+## Il primo posto che non copre nessun ostacolo; se non c'è, quello che ne copre meno (a parità, il primo).
+static func posto_libero(posti: Array, ostacoli: Array, misura: Vector2) -> Vector2:
+	var migliore: Vector2 = posti[0]
+	var coperto_min := INF
+	for p in posti:
+		var area := Rect2(p, misura)
+		var coperto := 0.0
+		for o in ostacoli:
+			coperto += area.intersection(o as Rect2).get_area()
+		if coperto <= 0.0:
+			return p
+		if coperto < coperto_min:
+			coperto_min = coperto
+			migliore = p
+	return migliore
 
 
 ## Lo stato della carta come lo mostra l'ingrandimento. Prova a 4 del 13/12/2026: l'effetto «Radiation» (Fallout)
@@ -5574,6 +5703,36 @@ func _verifica_finestre_fase6(carte: Array) -> Array:
 		_finestra_prova()
 		await _scatta("riquadro-numero-oltre.png")
 
+	# X da pagare con il mana (Leyline Tyrant, prova a 4 del 13/12/2026): quanto puoi pagare, che cosa ottieni,
+	# avviso se scegli troppo e «Il massimo»
+	var con_mana := numeri.duplicate(true)
+	stato.richiesta = {"tipo": "richiesta", "richiesta": -24, "metodo": "getChoices",
+		"testo": "Scegli any amount of red mana to pay per Leyline Tyrant", "titolo": "", "carta": carte[0],
+		"opzioni": con_mana, "min": 1, "max": 1, "predefinite": [], "altroNumero": true,
+		"mana": {"colore": "R", "puoi": 2, "riserva": 1, "effetto": "When you do, Leyline Tyrant deals that much damage to any target."}}
+	_finestra_prova()  # la richiesta nuova azzera il numero scelto: si sceglie dopo averla aperta
+	_imposta_numero(3)
+	_finestra_prova()
+	if not _testo_presente("Puoi pagare ancora al massimo 2 mana rosso (1 già nella tua riserva).") \
+			or not _testo_presente("Con 3 non riuscirai a pagare: il massimo è 2.") or _conta_pulsanti("Il massimo · 2") != 1:
+		var viste: Array = []
+		for l in _livello.find_children("*", "Label", true, false):
+			if (l as Label).text.contains("pagare") or (l as Label).text.contains("Paghi"):
+				viste.append((l as Label).text)
+		errori.append("scelta di X: mancano il mana che puoi pagare, l'avviso o «Il massimo» (forma %s, scritte %s, pulsanti %d)" % [
+				_forma_vista, str(viste), _conta_pulsanti("Il massimo · 2")])
+	_imposta_numero(2)
+	_finestra_prova()
+	if not _testo_presente("Paghi 2 mana rosso: X = 2 per «When you do, Leyline Tyrant deals that much damage to any target.»") \
+			or _conta_pulsanti("Il massimo · 2") != 0:
+		errori.append("scelta di X: con 2 deve dire che cosa ottieni, senza «Il massimo»")
+	if _cartella_foto != "":
+		await _scatta("riquadro-numero-mana.png")
+	if not senza_pagamento_automatico({"ok": {"testo": "Auto", "attivo": false}}) \
+			or senza_pagamento_automatico({"ok": {"testo": "Auto", "attivo": true}}) \
+			or senza_pagamento_automatico({"ok": {"testo": "OK", "attivo": false}}):
+		errori.append("pagamento: l'avviso «Auto spento» non riconosce il pulsante")
+
 	# Numero scritto (dopo «Altro…», quando il ponte non lo conosce già)
 	stato.richiesta = {"tipo": "richiesta", "richiesta": -23, "metodo": "showInputDialog",
 		"testo": "Inserisci un numero compreso tra 0 e 30:", "titolo": "Quante volte?", "carta": null, "opzioni": [],
@@ -5666,6 +5825,14 @@ func _finestra_prova() -> void:
 	_ridisegna()
 	_finestra_richiesta()
 	_da_ridisegnare = false
+
+
+## C'è un'etichetta con proprio questo testo nella finestra o sul tavolo?
+func _testo_presente(testo: String) -> bool:
+	for l in _livello.find_children("*", "Label", true, false):
+		if (l as Label).text == testo:
+			return true
+	return false
 
 
 func _conta_pulsanti(testo: String, nodo: Node = null) -> int:
@@ -6352,6 +6519,20 @@ func _verifica_prova_a_4() -> Array:
 	if not contiene_punto(c, sporge) or contiene_punto(c, Vector2(300 + 2, 300 + 2)):
 		errori.append("zoom: la carta tappata non è riconosciuta dove sporge (o lo è dove non c'è)")
 	c.free()
+	# Zoom durante una scelta (Gadrak, 13/12/2026 sera): mai sopra un bersaglio valido, se c'è un posto libero
+	var dz := CartaVista.DETTAGLIO
+	var posti_zoom: Array = [POSTO_DETTAGLIO, Vector2(40, ALTEZZA - dz.y - 8), Vector2(LARGHEZZA - dz.x - 14, 110)]
+	var bersaglio := Rect2(Vector2(200, 130), MEDIA)
+	var scelto := posto_libero(posti_zoom, [bersaglio], dz)
+	if Rect2(scelto, dz).intersects(bersaglio) or scelto == POSTO_DETTAGLIO:
+		errori.append("zoom: copre il bersaglio valido in alto a sinistra (posto %s)" % str(scelto))
+	if posto_libero(posti_zoom, [], dz) != POSTO_DETTAGLIO:
+		errori.append("zoom: senza scelte non resta al suo posto in alto a sinistra")
+	# Tutti i posti coperti: quello che copre meno
+	var piccolo := Rect2(posti_zoom[1] + Vector2(10, 10), Vector2(20, 20))
+	var ovunque: Array = [Rect2(posti_zoom[0], dz), piccolo, Rect2(posti_zoom[2], dz)]
+	if posto_libero(posti_zoom, ovunque, dz) != posti_zoom[1]:
+		errori.append("zoom: con tutti i posti coperti non sceglie quello che copre meno")
 	# Carta in lancio: si vede nella fase in cui è partita, poi non più; mai se il suo giocatore è fuori
 	var finta := 990001
 	var fuori := 990009
