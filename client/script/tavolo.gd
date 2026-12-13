@@ -152,6 +152,10 @@ var _dove: Dictionary = {}
 var _attuale: Dictionary = {}
 ## id carta -> {zona, chi}: zona all'ultimo ridisegno (resta anche quando la carta è sulla pila)
 var _zona_prima: Dictionary = {}
+var _attaccanti_finti: Array = []  # solo per la foto della fila degli attaccanti (revisione grafica)
+var _fila_attaccanti_disegnate := 0  # prova: quante volte si è vista la fila degli attaccanti mentre blocchi
+var _in_combattimento: Dictionary = {}  # carte che attaccano o bloccano, anche mentre si dichiara
+var _transito_dal: Dictionary = {}  # carta in lancio → «turno|fase» in cui è stata vista in lancio la prima volta
 ## Prova: ridisegni durante un pagamento con la carta visibile nella pila (true) o sparita (false)
 var _pagamenti := {true: 0, false: 0}
 ## id della carta rappresentante di un mucchio di terre -> tutte le carte del mucchio
@@ -550,6 +554,10 @@ func _ridisegna() -> void:
 	# si vedono nella pila, non spariscono.
 	var transito := _in_transito(giocatori)
 	_controlla_pagamento(giocatori, transito)
+	_in_combattimento.clear()
+	for gruppo in _combattimento():
+		for c in _ids(gruppo.get("attaccanti")) + _ids(gruppo.get("bloccanti")) + _ids(gruppo.get("bloccantiPrevisti")):
+			_in_combattimento[c] = true
 	if _a_piu:
 		_tavolo_a_piu(giocatori, io, transito, iniziale)
 	else:
@@ -647,8 +655,11 @@ func _tavolo_a_piu(giocatori: Array, io: int, transito: Array, iniziale: bool) -
 	var cucitura := Stile.EVIDENZIATORE if _numero(stato.partita().get("PlayerTurn"), -1) == io else Stile.CUCITURA
 	_livello.add_child(Casa.tappetino(TAPPETINO_MIO, cucitura))
 	_fase_a_piu(giocatori, io)
-	# Durante la mano iniziale la pila è vuota e la finestra al centro arriva fin sopra la sua colonna
-	if not iniziale:
+	# Durante la mano iniziale la pila è vuota e la finestra al centro arriva fin sopra la sua colonna.
+	# Mentre blocchi la pila è vuota: al suo posto la fila degli attaccanti (prova a 4 del 13/12/2026)
+	if not iniziale and _mostra_fila_attaccanti():
+		_fila_attaccanti()
+	elif not iniziale:
 		_pila(transito)
 	if not _in_dichiarazione_blocchi():
 		_bloccanti_scelti.clear()
@@ -675,6 +686,88 @@ func _tavolo_a_piu(giocatori: Array, io: int, transito: Array, iniziale: bool) -
 	_pannello_mio(io)
 	if not iniziale:
 		_mano_mia_a_piu(io)
+
+
+## Prova a 4 del 13/12/2026: quando IA 3 attaccava con una dozzina di creature, sul suo tappetino erano così
+## ammassate che per bloccarle non si riusciva a cliccarle. Scelto dal responsabile: mentre dichiari i blocchi
+## (pila vuota, almeno due attaccanti contro di te) la colonna della pila diventa un tappetino «Attaccanti»
+## con ogni attaccante in piccolo, separato dagli altri: un clic vale come il clic sulla carta del tavolo,
+## il mouse sopra apre l'ingrandimento. Chi ha già un bloccante ha il cerchio con la spunta.
+const FILA_ATTACCANTI := Rect2(1040, 352, 380, 224)
+
+
+func _mostra_fila_attaccanti() -> bool:
+	if not _attaccanti_finti.is_empty():
+		return _a_piu
+	return _a_piu and not stato.miei.is_empty() and _in_dichiarazione_blocchi() and _attaccanti().size() > 1 \
+			and stato.pila().is_empty() and stato.richiesta.is_empty()
+
+
+func _fila_attaccanti() -> void:
+	var attaccanti := _attaccanti() if _attaccanti_finti.is_empty() else _attaccanti_finti
+	_livello.add_child(Casa.tappetino(FILA_ATTACCANTI, Stile.CUCITURA, Stile.RAGGIO_ZONA))
+	var titolo := _scrivi("Attaccanti contro di te: %d" % attaccanti.size(), FILA_ATTACCANTI.position + Vector2(10, -10),
+			Stile.TESTO_XS, Stile.CUCITURA)
+	var fondo := StyleBoxFlat.new()
+	fondo.bg_color = Stile.TAPPETINO
+	fondo.content_margin_left = 5
+	fondo.content_margin_right = 5
+	titolo.add_theme_stylebox_override("normal", fondo)
+	_fisso(titolo)
+	var bloccati := {}
+	for gruppo in _combattimento():
+		if not _bloccanti_di(gruppo).is_empty():
+			for a in _ids(gruppo.get("attaccanti")):
+				bloccati[a] = true
+	if not _attaccanti_finti.is_empty():
+		bloccati = {_attaccanti_finti[0]: true}
+	var posti := posti_fila_attaccanti(attaccanti.size(), FILA_ATTACCANTI.grow_individual(-12, -16, -12, -10))
+	for i in attaccanti.size():
+		var a: int = attaccanti[i]
+		var s := stato.stato_carta(a)
+		var posto: Rect2 = posti[i]
+		var vista := CartaVista.dorso(posto.size) if s.is_empty() else CartaVista.fronte(s, false, posto.size)
+		vista.position = posto.position
+		if not s.is_empty():
+			vista.mouse_filter = Control.MOUSE_FILTER_STOP
+			vista.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			vista.gui_input.connect(_su_clic.bind(_clic_carta.bind(a)))
+			_zoom_su(vista, a)
+			_segnalini(vista, a, posto.size)
+			_danno_su_carta(vista, a, posto.size)
+		if bloccati.has(a):
+			vista.add_child(Casa.cerchio(posto.size, Stile.ROSA, true))
+		else:
+			vista.add_child(Casa.sottolineatura(posto.size))
+		_livello.add_child(vista)
+	_fila_attaccanti_disegnate += 1
+
+
+## Posti delle carte nella fila «Attaccanti», a righe da sinistra: carte piccole (fino a 12), se non stanno
+## più piccole (fino a 24), e solo oltre si sovrappongono un poco (ne resta sempre visibile una parte larga).
+static func posti_fila_attaccanti(quanti: int, area: Rect2) -> Array:
+	var r: Array = []
+	if quanti <= 0:
+		return r
+	var stacco := 4.0  # spazio minimo fra due carte della stessa riga
+	var fra_righe := 8.0
+	for misura: Vector2 in [CartaVista.PICCOLA, MINI]:
+		var colonne := maxi(1, int(floor((area.size.x + stacco) / (misura.x + stacco))))
+		var righe_che_stanno := maxi(1, int(floor((area.size.y + fra_righe) / (misura.y + fra_righe))))
+		var righe := int(ceil(float(quanti) / colonne))
+		if righe > righe_che_stanno and misura != MINI:
+			continue
+		righe = mini(righe, righe_che_stanno)
+		var per_riga := int(ceil(float(quanti) / righe))
+		var passo: float = misura.x + 8.0
+		if per_riga > 1 and per_riga * passo - 8.0 > area.size.x:
+			passo = (area.size.x - misura.x) / (per_riga - 1)
+		for i in quanti:
+			var riga := floori(float(i) / per_riga)
+			var colonna := i % per_riga
+			r.append(Rect2(area.position + Vector2(colonna * passo, riga * (misura.y + fra_righe)), misura))
+		return r
+	return r
 
 
 ## Gli avversari nell'ordine in cui giocano dopo di te.
@@ -741,19 +834,24 @@ func _settore(id: int, r: Rect2, posti: Array) -> void:
 	_livello.add_child(fondo)
 	var x := r.position.x + 14.0
 	var blocco := _blocco_avversario(id, Vector2(x, r.position.y + 14), Vector2(COLONNA_SETTORE, 56), fuori)
-	var y := r.position.y + 78.0
-	y += _segni_effetti_in_fila(id, Vector2(x, y), COLONNA_SETTORE)
+	_segni_effetti_in_fila(id, Vector2(x, r.position.y + 78.0), COLONNA_SETTORE)
+	var x_righe := x + COLONNA_SETTORE + 14.0
+	# Prova a 4 del 13/12/2026: con un segnalino (Radiazioni) sotto il blocco, «Danni da comandante» finiva
+	# sopra «Comando». Ora è una riga sola nello spazio libero fra la fila delle creature (finisce a +106)
+	# e quella delle terre (comincia a +130 con i mucchi), dove c'è posto per il testo intero.
 	var danni := _testo_danni_subiti(id)
 	if danni != "":
-		var riga := _riquadro(danni, Vector2(x, y), Vector2(COLONNA_SETTORE, 30), Stile.TESTO_XS, Stile.PENNA_ROSSA_CHIARA)
-		riga.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_fisso(riga)
+		var riga := _riquadro(danni, Vector2(x_righe, r.position.y + 110.0), Vector2(r.end.x - 14.0 - x_righe, 18),
+				Stile.TESTO_XS, Stile.PENNA_ROSSA_CHIARA)
+		riga.autowrap_mode = TextServer.AUTOWRAP_OFF
+		riga.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		riga.tooltip_text = danni + "\nUn giocatore perde se riceve 21 danni dallo stesso comandante."
+		riga.mouse_filter = Control.MOUSE_FILTER_STOP
 	var comando := Vector2(x, r.end.y - 136.0)
 	_zona_comando(id, comando, COLONNA_SETTORE)
 	_posti_mucchi[id] = {"Library": blocco, "Graveyard": blocco, "Exile": blocco, "Hand": blocco,
 		"Command": comando + Vector2(14, 6)}
 	# Creature in alto, terre e il resto sotto (vedi _campo: prima la y delle terre, poi quella delle creature)
-	var x_righe := x + COLONNA_SETTORE + 14.0
 	_campo(id, r.position.y + 138.0, r.position.y + 16.0, 0.0, posti, Rect2(x_righe, 0, r.end.x - 14.0 - x_righe, 0), MEDIA)
 
 
@@ -813,6 +911,10 @@ func _effetti_di(id: int) -> Array:
 		if int(c) in comandanti:
 			continue
 		var segno := descrizione_effetto(stato.stato_carta(int(c)))
+		if segno.get("tipo") == "radiazioni":
+			var quanti := conta_segnalini(stato.giocatore(id).get("Counters"), "RAD")
+			segno["nome"] = "Radiazioni %d" % quanti
+			segno["spiegazione"] += "\nOra: %d segnalini radiazione." % quanti
 		if not segno.is_empty():
 			r.append(segno)
 	return r
@@ -842,13 +944,33 @@ func _pillola_effetto(segno: Dictionary) -> Label:
 	return pillola
 
 
+const REGOLA_RADIAZIONI := "All'inizio della prima fase principale del suo turno, chi ha segnalini radiazione macina tante carte quanti sono i segnalini. Per ogni carta non terra macinata perde 1 punto vita e un segnalino radiazione."
+const SPIEGAZIONE_RADIAZIONI := "Radiazioni. " + REGOLA_RADIAZIONI
+
+
+## Quanti segnalini di un tipo ci sono: Forge li manda come elenco, un elemento per segnalino
+## (["RAD", "RAD"]), oppure come dizionario tipo → quanti.
+static func conta_segnalini(segnalini: Variant, tipo: String) -> int:
+	if segnalini is Dictionary:
+		return int((segnalini as Dictionary).get(tipo, 0))
+	var n := 0
+	if segnalini is Array:
+		for x in segnalini:
+			if tipo_segnalino(x) == tipo:
+				n += 1
+	return n
+
+
 ## Nome breve e spiegazione italiana di una carta della zona di comando che non è un comandante.
 static func descrizione_effetto(s: Dictionary) -> Dictionary:
 	var nome := _parola(s.get("Name"))
 	if nome == "":
 		return {}
-	var testo := _parola(s.get("OracleText")).strip_edges()
+	var testo := CartaVista.testo_regole(s)
 	var pulito := RegEx.create_from_string(" \\(\\d+\\)").sub(nome, "", true)
+	if nome == "Radiation":
+		# Prova a 4 del 13/12/2026: l'effetto delle radiazioni (Fallout) non ha testo stampato
+		return {"nome": "Radiazioni", "tipo": "radiazioni", "spiegazione": SPIEGAZIONE_RADIAZIONI}
 	if nome == "The Monarch":
 		return {"nome": "Monarca", "spiegazione": "Monarca: alla fine del suo turno pesca una carta. Se una creatura gli infligge danno da combattimento, il controllore di quella creatura diventa il Monarca."}
 	if nome.contains("Initiative"):
@@ -1539,6 +1661,11 @@ func _chiave_mucchio(c: int) -> String:
 	var k := stato.carta(c)
 	var s := stato.stato_carta(c)
 	if k.get("Attacking") == true or k.get("Blocking") == true or _attaccate.has(c) or s.is_empty():
+		return ""
+	# Prova a 4 del 13/12/2026: nel mucchio «Dragon Token ×2» si poteva scegliere un solo bloccante, perché il
+	# clic sul mucchio sceglie sempre la stessa carta (quella in cima). Una pedina che hai appena scelto, o che
+	# blocca o attacca già mentre dichiari, esce dal mucchio: il clic seguente sul mucchio prende un'altra pedina.
+	if c in _bloccanti_scelti or c in _attaccanti_scelti or _in_combattimento.has(c):
 		return ""
 	return "|".join([_parola(s.get("Name")), str(_tappata(c)), str(s.get("Power")), str(s.get("Toughness")),
 		str(k.get("Counters")), str(k.get("Damage")), str(k.get("Sickness")), str(k.get("Token")),
@@ -2270,7 +2397,7 @@ static func tipo_segnalino(x: Variant) -> String:
 	return ""
 
 
-## «Oro 2», «+1/+1 3»: i segnalini su una carta, dal nome del tipo che manda Forge.
+## «Oro 2», «+3/+3»: i segnalini su una carta, dal nome del tipo che manda Forge.
 ## Forge tiene i segnalini in un Multiset: il ponte lo manda come elenco con un elemento per segnalino
 ## (["P1P1", "P1P1", "GOLD"]); si accetta anche un dizionario tipo → quanti.
 static func testi_segnalini(segnalini: Variant) -> Array:
@@ -2286,7 +2413,16 @@ static func testi_segnalini(segnalini: Variant) -> Array:
 		return r
 	var tipi: Array = (segnalini as Dictionary).keys()
 	tipi.sort()
+	# Deciso con il responsabile il 13/12/2026: «+1/+1 1» confondeva (il secondo numero era il conteggio).
+	# I +1/+1 e i −1/−1 si sommano nella scritta («+2/+2», «−1/−1»), senza conteggio; gli altri nome e numero.
+	var forza := int(segnalini.get("P1P1", 0)) - int(segnalini.get("M1M1", 0))
+	var forza_scritta := false
 	for tipo in tipi:
+		if str(tipo) in ["P1P1", "M1M1"]:
+			if not forza_scritta and forza != 0:
+				r.append(("+%d/+%d" if forza > 0 else "−%d/−%d") % [absi(forza), absi(forza)])
+			forza_scritta = true
+			continue
 		var quanti := int(segnalini[tipo])
 		if quanti <= 0:
 			continue
@@ -2321,10 +2457,14 @@ func _segnalini(vista: Control, id: int, misura: Vector2) -> void:
 
 
 ## Prova del 10/12/2026 («come Arena»): il danno che una creatura ha già preso in questo turno, in tempo reale,
-## anche nei combattimenti fra le IA. Pillola rossa «−N» in basso a sinistra, sopra l'illustrazione; quando il
+## anche nei combattimenti fra le IA. Pillola rossa «N danni» in basso a sinistra, sopra l'illustrazione; quando il
 ## danno sale la pillola pulsa una volta. Forge toglie il danno a fine turno, e la pillola sparisce con lui.
 var _danno_visto: Dictionary = {}  # id carta → danno all'ultimo disegno
 var _danni_disegnati := 0  # prova: pillole del danno disegnate
+
+
+static func testo_danno(danno: int) -> String:
+	return "1 danno" if danno == 1 else "%d danni" % danno
 
 
 func _danno_su_carta(vista: Control, id: int, misura: Vector2) -> void:
@@ -2335,8 +2475,10 @@ func _danno_su_carta(vista: Control, id: int, misura: Vector2) -> void:
 		return
 	var scala := misura.x / CartaVista.GRANDE.x
 	var taglia := maxi(9, int(round(13.0 * scala)))
-	var l := _testo("−%d" % danno, taglia, Color.WHITE)
-	l.tooltip_text = "Danno subito in questo turno: %d" % danno
+	# Prova a 4 del 13/12/2026: «−1» si leggeva come un segnalino −1/−1 (Lathliss restava 6/6). È il danno
+	# che la creatura ha già preso in questo turno: si scrive in parole.
+	var l := _testo(testo_danno(danno), taglia, Color.WHITE)
+	l.tooltip_text = "Danno subito in questo turno: %d. Se arriva alla costituzione la creatura muore; Forge lo toglie a fine turno." % danno
 	var st := StyleBoxFlat.new()
 	st.bg_color = ROSSO
 	st.border_color = Color.WHITE
@@ -2743,12 +2885,28 @@ func _in_transito(giocatori: Array) -> Array:
 	# Mentre paghi, Forge ha già tolto la carta dalla mano ma la segna sulla pila solo a
 	# pagamento finito: la carta di cui parla la richiesta in corso è già in lancio.
 	var in_lancio := _numero(stato.prompt.get("carta"), -1)
+	# Prova a 4 del 13/12/2026: «The Wise Mothman, IA 1 — in pagamento» restava nella pila per sempre, anche
+	# dopo l'eliminazione di IA 1. Forge aveva tolto la carta dal gioco senza cambiarne più la zona, che restava
+	# «Stack». Un lancio dura al massimo una fase: una carta ferma «in lancio» da una fase precedente, o di un
+	# giocatore che non è più in partita, non è un lancio ma un ricordo vecchio e non si mostra.
+	var fase := "%s|%s" % [str(stato.partita().get("Turn")), str(stato.partita().get("Phase"))]
+	for c in _transito_dal.keys():
+		if nelle_zone.has(c):
+			_transito_dal.erase(c)
 	var r: Array = []
 	for c in _zona_prima:
 		if nelle_zone.has(c) or String(_zona_prima[c]["zona"]) not in ["Hand", "Pila", "Command"]:
 			continue
-		if _parola(stato.carta(c).get("Zone")) == "Stack" or c == in_lancio:
-			r.append(c)
+		if _parola(stato.carta(c).get("Zone")) != "Stack" and c != in_lancio:
+			continue
+		var chi := _numero(stato.carta(c).get("Controller"), _numero(_zona_prima[c]["chi"], -1))
+		if stato.eliminato(chi) or stato.eliminato(_numero(stato.carta(c).get("Owner"), chi)):
+			continue
+		if not _transito_dal.has(c):
+			_transito_dal[c] = fase
+		elif String(_transito_dal[c]) != fase and c != in_lancio:
+			continue
+		r.append(c)
 	r.sort()
 	return r
 
@@ -3425,10 +3583,12 @@ func _pannello_azioni() -> void:
 	var lampeggia := Time.get_ticks_msec() < _lampeggio_fino
 	var titolo := ""
 	var testo := ""
+	# Con la fila «Attaccanti» nella colonna di destra (prova a 4 del 13/12/2026) l'attaccante si clicca anche lì
+	var anche_sopra := " (anche qui sopra)" if _mostra_fila_attaccanti() else ""
 	if not _bloccanti_scelti.is_empty():
 		titolo = "Blocco"
-		testo = "Ora clicca l'attaccante che vuoi bloccare con %s. Puoi aggiungere altre tue creature; un clic su una scelta la toglie." % \
-				_nomi_carte(_bloccanti_scelti)
+		testo = "Ora clicca l'attaccante%s da bloccare con %s. Puoi aggiungere altre tue creature; un clic su una scelta la toglie." % \
+				[anche_sopra, _nomi_carte(_bloccanti_scelti)]
 	elif not _attaccanti_scelti.is_empty():
 		titolo = "Attacco"
 		testo = "Ora clicca l'avversario (o il suo planeswalker) da attaccare con %s. Puoi aggiungere altre creature; un clic su una scelta la toglie." % \
@@ -3439,8 +3599,8 @@ func _pannello_azioni() -> void:
 				_parola(stato.pulsanti.get("ok", {}).get("testo"), "OK")
 	elif _in_dichiarazione_blocchi() and _attaccanti().size() > 1 and stato.richiesta.is_empty():
 		titolo = "Blocco"
-		testo = "Clicca le tue creature, poi l'attaccante da bloccare. Un clic su una creatura che blocca la toglie. Quando hai finito premi «%s»." % \
-				_parola(stato.pulsanti.get("ok", {}).get("testo"), "OK")
+		testo = "Clicca le tue creature, poi l'attaccante da bloccare%s. Un clic su una creatura che blocca la toglie. Quando hai finito premi «%s»." % \
+				[anche_sopra, _parola(stato.pulsanti.get("ok", {}).get("testo"), "OK")]
 	elif _in_dichiarazione_attacchi() and stato.richiesta.is_empty():
 		# 1 contro 1 (un solo avversario): mai il testo grezzo di Forge (seconda prova del 10/12/2026)
 		titolo = "Attacco"
@@ -4921,16 +5081,25 @@ func _carta_sotto_il_mouse(id: int) -> bool:
 		vive.append(v)
 		var controllo := c as Control
 		if int(v[1]) == id and controllo.is_inside_tree() and controllo.is_visible_in_tree() \
-				and controllo.get_global_rect().has_point(mouse):
+				and contiene_punto(controllo, mouse):
 			trovata = true
 	_viste_zoom = vive
 	return trovata
 
 
+## Il punto (in coordinate dello schermo) cade dentro il controllo così come è disegnato, anche ruotato.
+## Prova a 4 del 13/12/2026: «get_global_rect» ignora la rotazione. Una carta tappata è girata di 90 gradi,
+## e nelle file ammassate se ne vede solo la parte che sporge a sinistra, fuori dal rettangolo dritto:
+## il mouse fermo lì sembrava «altrove» e l'ingrandimento si chiudeva dopo un quarto di secondo.
+static func contiene_punto(c: Control, punto: Vector2) -> bool:
+	var locale: Vector2 = c.get_global_transform().affine_inverse() * punto
+	return Rect2(Vector2.ZERO, c.size).has_point(locale)
+
+
 func _mostra_dettaglio(id: int, da_mouse := true) -> void:
 	_dettaglio_fine_ms = 0
 	_dettaglio_da_mouse = da_mouse
-	var s := stato.stato_carta(id)
+	var s := _per_dettaglio(id)
 	if s.is_empty():
 		_togli_dettaglio()
 		return
@@ -4943,13 +5112,30 @@ func _mostra_dettaglio(id: int, da_mouse := true) -> void:
 	_dettaglio_impronta = s.hash()
 
 
+## Lo stato della carta come lo mostra l'ingrandimento. Prova a 4 del 13/12/2026: l'effetto «Radiation» (Fallout)
+## non ha testo stampato e lo zoom mostrava il riquadro vuoto: qui prende la regola in italiano e quanti
+## segnalini radiazione ha il suo giocatore.
+func _per_dettaglio(id: int) -> Dictionary:
+	var s := stato.stato_carta(id)
+	if s.is_empty() or descrizione_effetto(s).get("tipo") != "radiazioni":
+		return s
+	var d := s.duplicate()
+	var chi := _numero(stato.carta(id).get("Owner"), _numero(stato.carta(id).get("Controller"), -1))
+	var quanti := conta_segnalini(stato.giocatore(chi).get("Counters"), "RAD")
+	d["Type"] = "Effetto"
+	var di_chi := "I tuoi segnalini radiazione" if chi == stato.io() and not stato.miei.is_empty() \
+			else "Segnalini radiazione di %s" % _nome_breve(chi)
+	d["OracleText"] = REGOLA_RADIAZIONI + "\n\n%s: %d" % [di_chi, quanti]
+	return d
+
+
 ## Ogni 100 ms: l'ingrandimento aperto dal mouse resta se il mouse è ancora sulla carta (ridisegnata o no),
 ## si aggiorna se la carta è cambiata (tappata, danno), si chiude se la carta non c'è più o il mouse è altrove.
 func _controlla_dettaglio() -> void:
 	if _dettaglio_id < 0 or not _dettaglio_da_mouse or Time.get_ticks_msec() < _dettaglio_controllo_ms:
 		return
 	_dettaglio_controllo_ms = Time.get_ticks_msec() + 100
-	var s := stato.stato_carta(_dettaglio_id)
+	var s := _per_dettaglio(_dettaglio_id)
 	if s.is_empty():
 		_togli_dettaglio()
 	elif _carta_sotto_il_mouse(_dettaglio_id):
@@ -5044,6 +5230,13 @@ func _verifica_finestre() -> Array:
 		_da_ridisegnare = false
 		await _scatta("carta-ingrandita.png")
 		_togli_dettaglio()
+		# Foto della fila «Attaccanti» mentre blocchi (prova a 4 del 13/12/2026), con le carte del tavolo
+		if _a_piu:
+			_attaccanti_finti = carte.slice(0, mini(carte.size(), 12))
+			_ridisegna()
+			_da_ridisegnare = false
+			await _scatta("fila-attaccanti.png")
+			_attaccanti_finti = []
 
 	stato.richiesta = {"tipo": "assegnaDanno", "richiesta": -10, "attaccante": carte[0],
 		"bloccanti": [{"carta": carte[1], "letale": 2}, {"carta": carte[2], "letale": 1}],
@@ -5508,6 +5701,7 @@ func _concludi_prova() -> void:
 	errori.append_array(_verifica_pilota_blocco_rifiutato())
 	errori.append_array(_verifica_pilota_attacco_rifiutato())
 	errori.append_array(_verifica_illustrazioni())
+	errori.append_array(_verifica_prova_a_4())
 	var riepilogo := "messaggi %d, turno %d, vincitore %s, carte scoperte %d, elementi disegnati %d" % [
 		stato.messaggi_ricevuti, _numero(stato.partita().get("Turn")), str(stato.fine.get("vincitore")),
 		carte_viste, _livello.get_child_count()]
@@ -5521,7 +5715,7 @@ func _concludi_prova() -> void:
 		riepilogo += ", finestre carte fuori dal tavolo %d, attacchi in due clic %d su %d" % [_finestre_carte_fuori,
 				_due_clic_riusciti.size(), _pilota.due_clic.size()]
 		riepilogo += ", carte attaccate disegnate %d, pedine con illustrazione %d su %d, illustrazioni da preparare %d (usate %d su %d)" % [_attaccate_disegnate, _pedine_viste.values().count(true), _pedine_viste.size(), _precarica_ricevute, _mie_con_percorso.values().count(true), _mie_con_percorso.size()]
-		riepilogo += ", mano iniziale disegnata %d" % _mano_iniziale_disegnata
+		riepilogo += ", mano iniziale disegnata %d, fila degli attaccanti mentre blocchi %d" % [_mano_iniziale_disegnata, _fila_attaccanti_disegnate]
 		if stato.e_commander():
 			riepilogo += ", tassa più alta vista %d, danni da comandante ricevuti %d" % [
 				_tassa_vista, stato.danni_da_comandante(stato.io())]
@@ -5999,11 +6193,15 @@ func _verifica_testi_e_forza() -> Array:
 		errori.append("giro sbagliato senza il primo turno")
 	var segni := testi_segnalini({"P1P1": 3, "GOLD": 2, "MANABOOST": 1, "TIME": 0})
 	var dal_ponte := testi_segnalini(["P1P1", "GOLD", "P1P1", "GOLD", "MANABOOST", "P1P1"])
-	if segni != ["Oro 2", "Manaboost 1", "+1/+1 3"] or dal_ponte != segni:
+	if segni != ["Oro 2", "Manaboost 1", "+3/+3"] or dal_ponte != segni:
 		errori.append("segnalini scritti male: %s, %s" % [str(segni), str(dal_ponte)])
+	# +1/+1 e −1/−1 si sommano; se si annullano non resta niente
+	for prova in [[["M1M1"], ["−1/−1"]], [["P1P1", "P1P1", "M1M1"], ["+1/+1"]], [["P1P1", "M1M1", "CHARGE", "CHARGE"], ["Carica 2"]]]:
+		if testi_segnalini(prova[0]) != prova[1]:
+			errori.append("segnalini +1/+1 e −1/−1 sommati male: %s diventa %s" % [str(prova[0]), str(testi_segnalini(prova[0]))])
 	# Valori che non sono testo (segnalini-abilità come oggetto, null, numeri) non devono fermare il disegno
 	var misti := testi_segnalini(["P1P1", null, 3, {"keyword": {"original": "Vigilance"}}, &"GOLD", []])
-	if misti != ["Oro 1", "+1/+1 1", "Vigilance 1"]:
+	if misti != ["Oro 1", "+1/+1", "Vigilance 1"]:
 		errori.append("segnalini con valori non di testo letti male: %s" % str(misti))
 	var priorita := descrizione_forge("Priorità: Giocatore\nTurno: 11 (IA 2)\nFase: Mantenimento\nPila: Vuoto", 0, "OK")
 	if String(priorita["corpo"]).contains("Turno") or String(priorita["corpo"]).contains("Pila:"):
@@ -6015,6 +6213,80 @@ func _verifica_testi_e_forza() -> Array:
 		if not _contiene_testo(vista, "0/1"):
 			errori.append("Polygoyf senza «0/1» (forza 0 non mostrata)")
 		vista.free()
+	return errori
+
+
+## Difetti della prova a 4 del 13/12/2026, con dati inventati: zoom sulle carte tappate, carta «in pagamento»
+## rimasta nella pila, fila degli attaccanti, danno scritto in parole, testo delle radiazioni.
+func _verifica_prova_a_4() -> Array:
+	var errori: Array = []
+	# Zoom: una carta tappata (girata di 90 gradi attorno al centro) è sotto il mouse anche dove sporge
+	var c := Control.new()
+	c.size = MEDIA
+	c.position = Vector2(300, 300)
+	c.pivot_offset = MEDIA / 2.0
+	c.rotation_degrees = 90
+	add_child(c)
+	var sporge := Vector2(300, 300) + MEDIA / 2.0 + Vector2(-MEDIA.y / 2.0 + 4.0, 0)
+	if not contiene_punto(c, sporge) or contiene_punto(c, Vector2(300 + 2, 300 + 2)):
+		errori.append("zoom: la carta tappata non è riconosciuta dove sporge (o lo è dove non c'è)")
+	c.free()
+	# Carta in lancio: si vede nella fase in cui è partita, poi non più; mai se il suo giocatore è fuori
+	var finta := 990001
+	var fuori := 990009
+	var p := stato.partita()
+	var fase_vera: Variant = p.get("Phase")
+	var giocatori := stato.giocatori()
+	# A partita finita quasi tutti hanno perso: un giocatore finto ancora in gioco e uno eliminato
+	var chi := 990008
+	stato.oggetti["carta:%d" % finta] = {"Zone": "Stack", "Controller": chi, "Owner": chi}
+	stato.oggetti["giocatore:%d" % chi] = {"HasLost": false}
+	stato.oggetti["giocatore:%d" % fuori] = {"HasLost": true}
+	_zona_prima[finta] = {"zona": "Command", "chi": chi}
+	var vista_prima := finta in _in_transito(giocatori)
+	p["Phase"] = "PROVA_FASE_DOPO"
+	var vista_dopo := finta in _in_transito(giocatori)
+	p["Phase"] = fase_vera
+	_transito_dal.erase(finta)
+	stato.oggetti["carta:%d" % finta] = {"Zone": "Stack", "Controller": fuori, "Owner": fuori}
+	var vista_fuori := finta in _in_transito(giocatori)
+	stato.oggetti.erase("carta:%d" % finta)
+	stato.oggetti.erase("giocatore:%d" % fuori)
+	stato.oggetti.erase("giocatore:%d" % chi)
+	_zona_prima.erase(finta)
+	_transito_dal.erase(finta)
+	if not vista_prima or vista_dopo or vista_fuori:
+		errori.append("carta in lancio: nella pila %s, dopo un cambio di fase %s, con il giocatore eliminato %s" % [vista_prima, vista_dopo, vista_fuori])
+	# Fila degli attaccanti: tutti dentro il tappetino; fino a 24 senza sovrapporsi, oltre ne resta una parte larga
+	var area := FILA_ATTACCANTI.grow_individual(-12, -16, -12, -10)
+	if Rect2(posti_fila_attaccanti(12, area)[0]).size != CartaVista.PICCOLA:
+		errori.append("fila degli attaccanti: con 12 attaccanti le carte non sono di misura piccola")
+	for quanti in [2, 6, 10, 12, 21, 24, 30]:
+		var posti := posti_fila_attaccanti(quanti, area)
+		if posti.size() != quanti:
+			errori.append("fila degli attaccanti: %d posti per %d attaccanti" % [posti.size(), quanti])
+			continue
+		for i in quanti:
+			var r: Rect2 = posti[i]
+			if not area.grow(0.5).encloses(r):
+				errori.append("fila degli attaccanti: con %d attaccanti il %d° esce dal tappetino %s" % [quanti, i + 1, str(r)])
+				break
+			if i > 0:
+				var prima: Rect2 = posti[i - 1]
+				var visibile := r.position.x - prima.position.x if is_equal_approx(r.position.y, prima.position.y) else prima.size.x
+				if (quanti <= 24 and r.intersects(prima)) or visibile < 12.0:
+					errori.append("fila degli attaccanti: con %d attaccanti il %d° copre il precedente" % [quanti, i + 1])
+					break
+	# Danno in parole e testo delle radiazioni
+	if testo_danno(1) != "1 danno" or testo_danno(3) != "3 danni":
+		errori.append("danno scritto male: %s, %s" % [testo_danno(1), testo_danno(3)])
+	var radiazioni := descrizione_effetto({"Name": "Radiation"})
+	if radiazioni.get("tipo") != "radiazioni" or not String(radiazioni.get("spiegazione")).contains("macina"):
+		errori.append("radiazioni senza spiegazione: %s" % str(radiazioni))
+	if CartaVista.testo_regole({"OracleText": "", "AbilityText": "At the beginning of your precombat main phase, mill."}) == "":
+		errori.append("carta senza testo stampato: lo zoom non usa il testo delle abilità")
+	if conta_segnalini(["RAD", "RAD", "POISON"], "RAD") != 2 or conta_segnalini({"RAD": 4}, "RAD") != 4:
+		errori.append("segnalini radiazione contati male")
 	return errori
 
 
