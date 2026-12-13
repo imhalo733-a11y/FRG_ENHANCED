@@ -1,0 +1,868 @@
+package frg.bridge;
+
+import com.google.common.eventbus.Subscribe;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import forge.game.Game;
+import forge.game.GameLog;
+import forge.game.GameLogEntry;
+import forge.game.card.Card;
+import forge.game.card.CardView;
+import forge.game.event.GameEventPlayerPriority;
+import forge.game.keyword.Keyword;
+import forge.game.player.Player;
+import forge.game.spellability.SpellAbilityStackInstance;
+import forge.game.zone.ZoneType;
+
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.PrintStream;
+import java.io.UnsupportedEncodingException;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.Stream;
+
+/**
+ * Registro di una partita (13/12/2026, richiesta del responsabile): un file di testo per partita nella cartella
+ * {@code registri} accanto al progetto, da leggere a fine partita per scovare errori, anomalie e regole sbagliate.
+ *
+ * Dentro: la cronaca di Forge (il suo GameLog: lanci, danni, morti, cambi di zona), i messaggi fra ponte e client
+ * in breve, gli errori stampati dal ponte e quelli degli script del client. In più, dei controlli automatici
+ * scrivono una riga «ATTENZIONE» quando qualcosa non torna:
+ * - a ogni priorità (dopo le azioni di stato, regola 117.3): una creatura con danno letale o costituzione 0 ancora
+ *   in campo, con lo stesso criterio di GameAction.checkStateEffects di Forge; la vista di Forge (quello che il
+ *   ponte manda) diversa dallo stato vero delle carte;
+ * - quando Forge aspetta te (messaggio «tocca»): quello che il tavolo mostra (zone, righe della pila, forza,
+ *   costituzione, danno) confrontato con Forge. Il confronto vale solo se nel frattempo non è cambiato niente,
+ *   altrimenti si salta: meglio un controllo in meno che un falso allarme.
+ *
+ * In cima al file, a partita finita, un riepilogo con gli avvisi; il nome del file dice se ce ne sono.
+ * Il registro resta sul PC: non contiene dati personali, solo la partita.
+ */
+final class Telemetria {
+
+    /** Quanti registri tenere: i più vecchi si cancellano. */
+    static final int REGISTRI_DA_TENERE = 30;
+    /** Righe di errore del ponte scritte per partita, oltre si contano soltanto (una partita impazzita non riempie il disco). */
+    private static final int MAX_RIGHE_ERRORE = 3000;
+    private static final String UNICA_FONTE =
+            "CARDNAME can't be destroyed by lethal damage unless lethal damage dealt by a single source is marked on it.";
+    private static final List<ZoneType> ZONE_CONFRONTATE =
+            List.of(ZoneType.Hand, ZoneType.Battlefield, ZoneType.Graveyard, ZoneType.Exile, ZoneType.Command);
+    private static final Map<String, String> ZONE_ITALIANE = Map.of("Hand", "Mano", "Battlefield", "Campo",
+            "Graveyard", "Cimitero", "Exile", "Esilio", "Command", "Comando", "Library", "Grimorio", "Stack", "Pila",
+            "Pila", "Pila (in lancio)");
+
+    /** Il registro della partita in corso: lo usa la copia delle uscite di console. */
+    private static volatile Telemetria corrente;
+
+    private final BufferedWriter out;
+    private final Path inCorso;
+    private final Path cartella;
+    private final String nomeBase;
+    private final long inizio = System.currentTimeMillis();
+    private final String intestazione;
+    private long ultimoFlush;
+
+    private volatile Game partita;
+    private volatile int giaScritteDelLog;
+
+    // Per capire se il confronto con il tavolo è valido (vedi controllo)
+    private int ultimoN;
+    private int ultimoStato;
+    private int ultimoTocca;
+    private int comandiDopoTocca;
+
+    private int confronti;
+    private int confrontiSaltati;
+    private int controlliRegole;
+    private int righeErrore;
+    private int erroriClient;
+    private int buchiVisti;
+    private int fugheViste;
+    private final Map<String, Avviso> avvisi = new LinkedHashMap<>();
+    private final Map<Integer, String> nomi = new HashMap<>();
+    private boolean chiuso;
+    private boolean saltaTraccia;
+
+    private static final class Avviso {
+        final String codice;
+        final String testo;
+        final String quando;
+        int volte = 1;
+
+        Avviso(final String codice, final String testo, final String quando) {
+            this.codice = codice;
+            this.testo = testo;
+            this.quando = quando;
+        }
+    }
+
+    private Telemetria(final BufferedWriter out, final Path cartella, final Path inCorso, final String nomeBase,
+                       final String intestazione) {
+        this.out = out;
+        this.cartella = cartella;
+        this.inCorso = inCorso;
+        this.nomeBase = nomeBase;
+        this.intestazione = intestazione;
+    }
+
+    /** Registro spento (cartella non scrivibile, o -Dfrg.registri= vuoto): tutti i metodi non fanno nulla. */
+    private static final Telemetria SPENTA = new Telemetria(null, null, null, null, "");
+
+    /** La cartella dei registri: {@code -Dfrg.registri}, altrimenti {@code registri} accanto alla cartella forge. */
+    static Path cartella() {
+        final String p = System.getProperty("frg.registri");
+        if (p != null) {
+            return p.isBlank() ? null : Path.of(p).toAbsolutePath();
+        }
+        return Ponte.forgeDir().getParentFile().toPath().resolve("registri");
+    }
+
+    /**
+     * Apre il registro di una nuova partita. Non lancia mai: se la cartella non si può scrivere, la partita
+     * si gioca lo stesso, senza registro.
+     */
+    static Telemetria apri(final long seme, final String mazzi) {
+        final Path dir = cartella();
+        if (dir == null) {
+            return SPENTA;
+        }
+        try {
+            Files.createDirectories(dir);
+            final LocalDateTime ora = LocalDateTime.now();
+            final String nome = ora.format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss")) + "_seme" + seme;
+            final Path file = dir.resolve(nome + "_in-corso.txt");
+            final BufferedWriter w = Files.newBufferedWriter(file, StandardCharsets.UTF_8);
+            final String testa = "FRG_ENHANCED " + versione() + " · seme " + seme + " (per rigiocarla: --seme " + seme + ")"
+                    + " · iniziata il " + ora.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss")) + "\n"
+                    + "Mazzi: " + mazzi + "\n";
+            final Telemetria t = new Telemetria(w, dir, file, nome, testa);
+            w.write("=== CRONACA (riepilogo e avvisi in cima quando la partita finisce) ===\n");
+            w.write(testa);
+            w.flush();
+            corrente = t;
+            return t;
+        } catch (final IOException | RuntimeException e) {
+            System.err.println("[ponte] Registro della partita non scrivibile in " + dir + ": " + e);
+            return SPENTA;
+        }
+    }
+
+    private static String versione() {
+        try {
+            return Files.readString(Ponte.forgeDir().getParentFile().toPath().resolve("VERSION")).strip();
+        } catch (final IOException | RuntimeException e) {
+            return "(versione sconosciuta)";
+        }
+    }
+
+    boolean attiva() {
+        return out != null;
+    }
+
+    // ------------------------------------------------------------------------------------------- scrittura
+
+    private synchronized void riga(final String etichetta, final String testo, final boolean subito) {
+        if (out == null || chiuso) {
+            return;
+        }
+        try {
+            out.write(prefisso());
+            out.write(String.format("%-9s ", etichetta));
+            out.write(testo.replace("\r", "").replace("\n", "\n" + " ".repeat(28)));
+            out.write('\n');
+            final long ora = System.currentTimeMillis();
+            if (subito || ora - ultimoFlush > 1000) {
+                out.flush();
+                ultimoFlush = ora;
+            }
+        } catch (final IOException e) {
+            // Disco pieno o file tolto: la partita continua
+        }
+    }
+
+    /** «mm:ss T5 MAIN1»: da quanto dura la partita, turno e fase secondo Forge. */
+    private String prefisso() {
+        final long s = (System.currentTimeMillis() - inizio) / 1000;
+        String turno = "";
+        final Game g = partita;
+        if (g != null) {
+            try {
+                final var ph = g.getPhaseHandler();
+                turno = "T" + ph.getTurn() + " " + (ph.getPhase() == null ? "" : FASI.getOrDefault(ph.getPhase().name(), ph.getPhase().name()));
+            } catch (final RuntimeException e) {
+                turno = "";
+            }
+        }
+        return String.format("%02d:%02d %-15s ", s / 60, s % 60, turno);
+    }
+
+    private static final Map<String, String> FASI = Map.ofEntries(Map.entry("UNTAP", "stap"),
+            Map.entry("UPKEEP", "mantenimento"), Map.entry("DRAW", "pescata"), Map.entry("MAIN1", "principale1"),
+            Map.entry("COMBAT_BEGIN", "inizio-comb"), Map.entry("COMBAT_DECLARE_ATTACKERS", "attaccanti"),
+            Map.entry("COMBAT_DECLARE_BLOCKERS", "bloccanti"), Map.entry("COMBAT_FIRST_STRIKE_DAMAGE", "danno-primo"),
+            Map.entry("COMBAT_DAMAGE", "danno-comb"), Map.entry("COMBAT_END", "fine-comb"),
+            Map.entry("MAIN2", "principale2"), Map.entry("END_OF_TURN", "finale"), Map.entry("CLEANUP", "pulizia"));
+
+    private void avviso(final String codice, final Object chiave, final String testo) {
+        final String k = codice + ":" + chiave;
+        synchronized (this) {
+            final Avviso a = avvisi.get(k);
+            if (a != null) {
+                a.volte++;
+                return; // già scritto: si conta soltanto, il riepilogo dice quante volte
+            }
+            avvisi.put(k, new Avviso(codice, testo, prefisso().strip()));
+        }
+        riga("!! " + "ATTENZIONE", "[" + codice + "] " + testo, true);
+    }
+
+    // ------------------------------------------------------------------------------- collegamento a Forge
+
+    /** Da chiamare appena Forge ha creato la partita: cronaca di Forge e controlli a ogni priorità. */
+    void collega(final Game g) {
+        if (out == null || g == null) {
+            return;
+        }
+        partita = g;
+        final StringBuilder chi = new StringBuilder();
+        for (final Player p : g.getRegisteredPlayers()) {
+            chi.append(chi.length() == 0 ? "" : ", ").append(p.getName()).append(" (id ").append(p.getId()).append(")");
+        }
+        riga("PARTITA", "Giocatori: " + chi, true);
+        final GameLog log = g.getGameLog();
+        log.addObserver((o, arg) -> scriviLog(log));
+        scriviLog(log);
+        g.subscribeToEvents(this);
+    }
+
+    private void scriviLog(final GameLog log) {
+        final List<GameLogEntry> tutte = log.getAllEntries();
+        final List<GameLogEntry> nuove;
+        synchronized (this) {
+            if (tutte.size() < giaScritteDelLog) {
+                riga("GIOCO", "(Forge ha annullato le ultime " + (giaScritteDelLog - tutte.size()) + " voci: azione annullata)", false);
+                giaScritteDelLog = tutte.size();
+                return;
+            }
+            nuove = new ArrayList<>(tutte.subList(giaScritteDelLog, tutte.size()));
+            giaScritteDelLog = tutte.size();
+        }
+        for (final GameLogEntry e : nuove) {
+            riga("GIOCO", "[" + tipoLog(e) + "] " + e.message(), false);
+        }
+    }
+
+    private static String tipoLog(final GameLogEntry e) {
+        return switch (e.type()) {
+            case ZONE_CHANGE -> "zona";
+            case DAMAGE -> "danno";
+            case LIFE -> "vita";
+            case STACK_ADD -> "in pila";
+            case STACK_RESOLVE -> "si risolve";
+            case COMBAT -> "combattimento";
+            case TURN -> "turno";
+            case PHASE -> "fase";
+            case MANA -> "mana";
+            case LAND -> "terra";
+            case DISCARD -> "scarta";
+            case MULLIGAN -> "mulligan";
+            case EFFECT_REPLACED -> "sostituzione";
+            case PLAYER_CONTROL -> "controllo";
+            case GAME_OUTCOME, MATCH_RESULTS -> "esito";
+            default -> e.type().name().toLowerCase();
+        };
+    }
+
+    /**
+     * Forge dà la priorità a un giocatore solo dopo le azioni di stato (regola 117.3, PhaseHandler.mainLoopStep):
+     * qui una creatura con danno letale o costituzione 0 non può più essere in campo. Gira sul thread di gioco,
+     * quindi lo stato è fermo mentre lo si guarda.
+     */
+    @Subscribe
+    public void priorita(final GameEventPlayerPriority evento) {
+        final Game g = partita;
+        if (g == null || g.isGameOver() || g.getTracker().isFrozen()) {
+            return;
+        }
+        try {
+            controllaRegole(g);
+        } catch (final RuntimeException e) {
+            riga("ERRORE", "Controllo delle regole non riuscito: " + e, true);
+        }
+    }
+
+    private void controllaRegole(final Game g) {
+        synchronized (this) {
+            controlliRegole++;
+        }
+        for (final Player p : g.getPlayers()) {
+            if (p.getView().getLife() != p.getLife()) {
+                avviso("vista-vita", p.getId(), p.getName() + ": il ponte manda vita " + p.getView().getLife()
+                        + ", per Forge è " + p.getLife() + " (errore nella vista di Forge o del ponte).");
+            }
+            for (final Card c : p.getZone(ZoneType.Battlefield).getCards(false)) {
+                if (!c.isCreature() || c.isPhasedOut()) {
+                    continue;
+                }
+                final int forza = c.getNetPower();
+                final int costituzione = c.getNetToughness();
+                final int danno = c.getDamage();
+                // Stesso criterio di GameAction.checkStateEffects (regole 704.5f, 704.5g, 704.5h)
+                if (costituzione <= 0) {
+                    avviso("costituzione-zero", c.getId(), nome(c) + " di " + p.getName() + " ha costituzione "
+                            + costituzione + " ed è ancora in campo: le regole la mettono nel cimitero.");
+                } else if (!c.hasKeyword(Keyword.INDESTRUCTIBLE) && !c.hasKeyword(UNICA_FONTE)
+                        && danno > 0 && c.getLethal() <= danno) {
+                    avviso("danno-letale", c.getId(), nome(c) + " di " + p.getName() + " è " + forza + "/" + costituzione
+                            + " con " + danno + " danni ed è ancora in campo, senza indistruttibile: le regole la"
+                            + " distruggono (a meno che un effetto l'abbia sostituito).");
+                }
+                final CardView v = c.getView();
+                final CardView.CardStateView s = v.getCurrentState();
+                if (s != null && (s.getPower() != forza || s.getToughness() != costituzione || v.getDamage() != danno)) {
+                    avviso("vista-carta", c.getId(), nome(c) + ": il ponte manda " + s.getPower() + "/" + s.getToughness()
+                            + " con " + v.getDamage() + " danni, per le regole di Forge è " + forza + "/" + costituzione
+                            + " con " + danno + " danni.");
+                }
+            }
+        }
+    }
+
+    private String nome(final Card c) {
+        return c.getName() + " (" + c.getId() + ")";
+    }
+
+    // --------------------------------------------------------------------------- messaggi ponte ↔ client
+
+    /** Un messaggio partito verso il client (da JsonRemote.invia). */
+    void inviato(final int n, final String tipo, final JsonElement dati) {
+        if (out == null) {
+            return;
+        }
+        synchronized (this) {
+            ultimoN = n;
+            if (tipo.equals("delta") || tipo.equals("statoCompleto")) {
+                ultimoStato = n;
+            } else if (tipo.equals("tocca")) {
+                ultimoTocca = n;
+                comandiDopoTocca = 0;
+            }
+            if (dati != null && dati.isJsonObject()) {
+                ricordaNomi(dati.getAsJsonObject());
+            }
+        }
+        final String breve = Riassunto.uscita(tipo, dati, nomi);
+        if (breve != null) {
+            riga("→CLIENT", "#" + n + " " + breve, tipo.equals("fine"));
+        }
+    }
+
+    /**
+     * Un messaggio arrivato dal client. Restituisce true se era per il registro («controllo», «erroreClient»)
+     * e non va passato ai comandi.
+     */
+    boolean ricevuto(final String testo) {
+        if (out == null) {
+            return testo.contains("\"controllo\"") || testo.contains("\"erroreClient\"");
+        }
+        final JsonObject m;
+        try {
+            m = com.google.gson.JsonParser.parseString(testo).getAsJsonObject();
+        } catch (final RuntimeException e) {
+            riga("←CLIENT", Riassunto.taglia(testo, 300), false);
+            return false;
+        }
+        final String tipo = m.has("tipo") ? m.get("tipo").getAsString() : "";
+        final JsonObject dati = m.has("dati") && m.get("dati").isJsonObject() ? m.getAsJsonObject("dati") : new JsonObject();
+        switch (tipo) {
+            case "controllo" -> {
+                controllo(dati);
+                return true;
+            }
+            case "erroreClient" -> {
+                erroreClient(dati);
+                return true;
+            }
+            default -> {
+                synchronized (this) {
+                    comandiDopoTocca++;
+                }
+                riga("←CLIENT", Riassunto.taglia(tipo + " " + dati, 300), false);
+                return false;
+            }
+        }
+    }
+
+    private void erroreClient(final JsonObject d) {
+        synchronized (this) {
+            erroriClient++;
+        }
+        final String testo = d.has("testo") ? d.get("testo").getAsString() : "?";
+        final String dove = d.has("dove") ? d.get("dove").getAsString() : "";
+        avviso("errore-client", dove + " " + testo, "Errore nel client: " + testo + (dove.isEmpty() ? "" : " (" + dove + ")"));
+    }
+
+    private void ricordaNomi(final JsonObject dati) {
+        for (final String chiave : List.of("oggetti", "nuovi", "modificati")) {
+            if (!dati.has(chiave) || !dati.get(chiave).isJsonArray()) {
+                continue;
+            }
+            for (final JsonElement e : dati.getAsJsonArray(chiave)) {
+                final JsonObject o = e.getAsJsonObject();
+                if (!"statoCarta".equals(Riassunto.testo(o.get("tipo"))) || !o.has("proprieta")) {
+                    continue;
+                }
+                final JsonObject p = o.getAsJsonObject("proprieta");
+                if (p.has("Name") && p.get("Name").isJsonPrimitive()) {
+                    nomi.put(o.get("id").getAsInt() / 16, p.get("Name").getAsString());
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------------ confronto con il tavolo
+
+    /**
+     * Quello che il tavolo mostra, mandato dal client dopo un «tocca» (protocol/README.md, «controllo»).
+     * Vale solo se il client ha applicato tutti i messaggi, l'ultimo cambio di stato è arrivato prima del «tocca»
+     * (Forge è fermo ad aspettare il giocatore) e nessun comando è partito nel frattempo; lo si ricontrolla
+     * dopo il confronto. Altrimenti si salta.
+     */
+    private void controllo(final JsonObject d) {
+        final Game g = partita;
+        final int n = d.has("n") ? d.get("n").getAsInt() : -1;
+        final int statoPrima;
+        synchronized (this) {
+            final boolean valido = g != null && !g.isGameOver() && n == ultimoN && ultimoTocca > ultimoStato
+                    && n >= ultimoTocca && comandiDopoTocca == 0;
+            if (!valido) {
+                confrontiSaltati++;
+                return;
+            }
+            statoPrima = ultimoStato;
+        }
+        final List<String[]> trovate;
+        try {
+            trovate = confronta(g, d);
+        } catch (final RuntimeException e) {
+            riga("ERRORE", "Confronto con il tavolo non riuscito: " + e, true);
+            return;
+        }
+        synchronized (this) {
+            if (ultimoStato != statoPrima || comandiDopoTocca != 0) {
+                confrontiSaltati++;
+                return;
+            }
+            confronti++;
+        }
+        for (final String[] t : trovate) {
+            avviso(t[0], t[1], t[2]);
+        }
+        final int buchi = d.has("buchi") ? d.get("buchi").getAsInt() : 0;
+        final int fughe = d.has("fughe") ? d.get("fughe").getAsInt() : 0;
+        synchronized (this) {
+            if (buchi > buchiVisti) {
+                buchiVisti = buchi;
+                avviso("messaggi-persi", buchi, "Il client ha visto " + buchi + " buchi nella numerazione dei messaggi:"
+                        + " qualcosa del ponte non è arrivato.");
+            }
+            if (fughe > fugheViste) {
+                fugheViste = fughe;
+                avviso("informazione-nascosta", fughe, "Il client ha ricevuto " + fughe + " informazioni che dovevano restare coperte.");
+            }
+        }
+    }
+
+    /** Le differenze fra tavolo e Forge: {codice, chiave per non ripetersi, testo}. */
+    static List<String[]> confronta(final Game g, final JsonObject d) {
+        final List<String[]> r = new ArrayList<>();
+        final Map<Integer, String> zonaForge = new HashMap<>();
+        final Map<Integer, Card> carte = new HashMap<>();
+        final Set<Integer> inPartita = new HashSet<>();
+        final Set<Integer> nelGrimorio = new HashSet<>();
+        for (final Player p : g.getPlayers()) {
+            inPartita.add(p.getId());
+            for (final ZoneType z : ZONE_CONFRONTATE) {
+                for (final Card c : p.getZone(z).getCards(false)) {
+                    zonaForge.put(c.getId(), z.name());
+                    carte.put(c.getId(), c);
+                }
+            }
+            for (final Card c : p.getZone(ZoneType.Library).getCards()) {
+                nelGrimorio.add(c.getId());
+            }
+        }
+        final List<Integer> pilaForge = new ArrayList<>();
+        final List<String> nomiPila = new ArrayList<>();
+        for (final SpellAbilityStackInstance si : g.getStack()) {
+            final Card c = si.getSourceCard();
+            pilaForge.add(c == null ? -1 : c.getId());
+            nomiPila.add(c == null ? "?" : c.getName());
+            if (c != null) {
+                carte.putIfAbsent(c.getId(), c);
+            }
+        }
+
+        // Zone: ogni carta che il tavolo mostra è dove dice Forge
+        final Map<Integer, String> zonaTavolo = new HashMap<>();
+        final JsonObject zone = d.has("zone") && d.get("zone").isJsonObject() ? d.getAsJsonObject("zone") : new JsonObject();
+        for (final Map.Entry<String, JsonElement> e : zone.entrySet()) {
+            final int id = Integer.parseInt(e.getKey());
+            final JsonArray v = e.getValue().getAsJsonArray();
+            final String zona = v.get(0).getAsString();
+            final int chi = v.size() > 1 ? v.get(1).getAsInt() : -1;
+            if (zona.equals("Library") || !inPartita.contains(chi)) {
+                continue; // grimorio: solo coperte; giocatori eliminati: Forge ha tolto le loro carte dal gioco
+            }
+            zonaTavolo.put(id, zona);
+            final String nomeT = nomeCarta(id, carte);
+            if (zona.equals("Pila")) {
+                if (!pilaForge.contains(id)) {
+                    r.add(new String[] {"pila-fantasma", String.valueOf(id), nomeT + " è nella pila del tavolo come carta"
+                            + " «in lancio», ma per Forge non è in pila (è in " + dove(id, zonaForge, nelGrimorio, pilaForge) + ")."});
+                }
+                continue;
+            }
+            final String f = zonaForge.get(id);
+            if (!zona.equals(f)) {
+                r.add(new String[] {"zona", id + ">" + zona, nomeT + ": il tavolo la mostra in " + it(zona)
+                        + ", per Forge è in " + dove(id, zonaForge, nelGrimorio, pilaForge) + "."});
+            }
+        }
+        // ...e ogni carta che per Forge è in una zona visibile si vede sul tavolo. Non gli effetti tecnici di Forge
+        // («Commander Effect», immutabili): Forge non li mette fra le carte che il client riceve.
+        for (final Map.Entry<Integer, String> e : zonaForge.entrySet()) {
+            if (!zonaTavolo.containsKey(e.getKey()) && !carte.get(e.getKey()).isImmutable()) {
+                r.add(new String[] {"manca", e.getKey() + "<" + e.getValue(), nomeCarta(e.getKey(), carte) + " è in "
+                        + it(e.getValue()) + " per Forge, ma il tavolo non la mostra."});
+            }
+        }
+
+        // Pila: stesse righe, nello stesso ordine
+        final List<Integer> pilaTavolo = new ArrayList<>();
+        if (d.has("pila") && d.get("pila").isJsonArray()) {
+            d.getAsJsonArray("pila").forEach(x -> pilaTavolo.add(x.getAsInt()));
+        }
+        if (d.has("pila") && d.get("pila").isJsonArray() && !pilaTavolo.equals(pilaForge)) {
+            final List<String> nomiTavolo = pilaTavolo.stream().map(id -> nomeCarta(id, carte)).toList();
+            r.add(new String[] {"pila", pilaTavolo + "|" + pilaForge, "La pila del tavolo ha " + pilaTavolo.size()
+                    + " righe " + nomiTavolo + ", quella di Forge " + pilaForge.size() + " " + nomiPila + "."});
+        }
+
+        // Forza, costituzione e danno delle creature in campo
+        if (d.has("campo") && d.get("campo").isJsonArray()) {
+            for (final JsonElement e : d.getAsJsonArray("campo")) {
+                final JsonArray v = e.getAsJsonArray();
+                final int id = v.get(0).getAsInt();
+                final Card c = carte.get(id);
+                if (c == null || !"Battlefield".equals(zonaForge.get(id)) || !c.isCreature()) {
+                    continue;
+                }
+                final Integer forza = v.get(1).isJsonNull() ? null : v.get(1).getAsInt();
+                final Integer costituzione = v.get(2).isJsonNull() ? null : v.get(2).getAsInt();
+                final int danno = v.get(3).isJsonNull() ? 0 : v.get(3).getAsInt();
+                if (!Objects.equals(forza, c.getNetPower()) || !Objects.equals(costituzione, c.getNetToughness())
+                        || danno != c.getDamage()) {
+                    final CardView vista = c.getView();
+                    r.add(new String[] {"numeri", id + ":" + forza + "/" + costituzione + "/" + danno + ">"
+                            + c.getNetPower() + "/" + c.getNetToughness() + "/" + c.getDamage(),
+                            c.getName() + " (" + id + "): il tavolo mostra " + forza + "/" + costituzione + " con " + danno
+                            + " danni, per Forge è " + c.getNetPower() + "/" + c.getNetToughness() + " con " + c.getDamage()
+                            + " danni (il ponte ha mandato " + vista.getCurrentState().getPower() + "/"
+                            + vista.getCurrentState().getToughness() + " con " + vista.getDamage() + " danni)."});
+                }
+            }
+        }
+        return r;
+    }
+
+    private static String nomeCarta(final int id, final Map<Integer, Card> carte) {
+        final Card c = carte.get(id);
+        return (c == null ? "Carta" : c.getName()) + " (" + id + ")";
+    }
+
+    private static String dove(final int id, final Map<Integer, String> zonaForge, final Set<Integer> nelGrimorio,
+                               final List<Integer> pila) {
+        if (zonaForge.containsKey(id)) {
+            return it(zonaForge.get(id));
+        }
+        if (pila.contains(id)) {
+            return "Pila";
+        }
+        return nelGrimorio.contains(id) ? "Grimorio" : "nessuna zona (fuori dal gioco)";
+    }
+
+    private static String it(final String zona) {
+        return ZONE_ITALIANE.getOrDefault(zona, zona);
+    }
+
+    // --------------------------------------------------------------------------------------- console
+
+    private void console(final boolean errore, final String testo) {
+        if (out == null || testo.isBlank()) {
+            return;
+        }
+        if (!errore) {
+            if (testo.startsWith("[ponte]")) {
+                riga("PONTE", testo.substring(7).strip(), false);
+            }
+            return;
+        }
+        // Rumore noto di Forge, non della partita: le traduzioni italiane mancanti (Localizer) stampano
+        // l'eccezione con tutta la traccia; resta solo la riga «Translation missing», come nota.
+        synchronized (this) {
+            if (testo.contains("MissingResourceException")) {
+                saltaTraccia = true;
+                return;
+            }
+            if (saltaTraccia && (testo.startsWith("\t") || testo.startsWith("Caused by") || testo.strip().startsWith("..."))) {
+                return;
+            }
+            saltaTraccia = false;
+        }
+        if (testo.contains("Translation missing")) {
+            riga("NOTA", testo, false);
+            return;
+        }
+        final boolean grave = testo.startsWith("Exception") || testo.matches("^[\\w.$]+(Exception|Error)\\b.*")
+                || testo.startsWith("[ponte] Errore") || testo.startsWith("[ponte] Richiesta non ancora gestita");
+        synchronized (this) {
+            righeErrore++;
+            if (righeErrore > MAX_RIGHE_ERRORE) {
+                return;
+            }
+        }
+        if (grave) {
+            avviso("errore-ponte", testo.length() > 160 ? testo.substring(0, 160) : testo, "Errore nel ponte: " + testo);
+        } else {
+            riga("ERRORE", testo, false);
+        }
+    }
+
+    /**
+     * Copia nel registro le righe stampate dal ponte (System.out: solo «[ponte] …») e tutti gli errori
+     * (System.err, comprese le eccezioni di Forge), lasciandole anche nella finestra del ponte. Una volta sola.
+     */
+    static synchronized void copiaConsole() {
+        if (System.err instanceof Copia || System.out instanceof Copia) {
+            return;
+        }
+        try {
+            System.setOut(new Copia(System.out, false));
+            System.setErr(new Copia(System.err, true));
+        } catch (final UnsupportedEncodingException e) {
+            // Resta la console normale
+        }
+    }
+
+    /** Una PrintStream che manda i byte alla console di prima e le righe intere al registro corrente. */
+    private static final class Copia extends PrintStream {
+        Copia(final PrintStream prima, final boolean errore) throws UnsupportedEncodingException {
+            super(new Righe(prima, errore), true, codifica().name());
+        }
+    }
+
+    /** Stessa codifica della console di Java (JDK 17: sun.stdout.encoding o quella del sistema; dal 18: stdout.encoding). */
+    private static Charset codifica() {
+        try {
+            final String c = System.getProperty("stdout.encoding", System.getProperty("sun.stdout.encoding"));
+            return c == null ? Charset.defaultCharset() : Charset.forName(c);
+        } catch (final RuntimeException e) {
+            return Charset.defaultCharset();
+        }
+    }
+
+    private static final class Righe extends OutputStream {
+        private final PrintStream prima;
+        private final boolean errore;
+        private final java.io.ByteArrayOutputStream riga = new java.io.ByteArrayOutputStream();
+
+        Righe(final PrintStream prima, final boolean errore) {
+            this.prima = prima;
+            this.errore = errore;
+        }
+
+        @Override
+        public synchronized void write(final int b) {
+            prima.write(b);
+            if (b == '\n') {
+                fine();
+            } else {
+                riga.write(b);
+            }
+        }
+
+        @Override
+        public synchronized void write(final byte[] b, final int off, final int len) {
+            prima.write(b, off, len);
+            for (int i = off; i < off + len; i++) {
+                if (b[i] == '\n') {
+                    fine();
+                } else {
+                    riga.write(b[i]);
+                }
+            }
+        }
+
+        @Override
+        public void flush() {
+            prima.flush();
+        }
+
+        private void fine() {
+            final String testo = riga.toString(codifica()).replace("\r", "");
+            riga.reset();
+            final Telemetria t = corrente;
+            if (t != null) {
+                t.console(errore, testo);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------- chiusura
+
+    /**
+     * Fine della partita: riepilogo in cima, nome del file con l'esito degli avvisi, registri vecchi cancellati.
+     * @return il file finale, o null se il registro è spento
+     */
+    Path chiudi(final Ponte.Esito esito, final String nota) {
+        if (out == null) {
+            return null;
+        }
+        final Game g = partita;
+        if (g != null) {
+            scriviLog(g.getGameLog());
+        }
+        final String riepilogo;
+        final int quanti;
+        synchronized (this) {
+            if (chiuso) {
+                return null;
+            }
+            chiuso = true;
+            if (corrente == this) {
+                corrente = null;
+            }
+            quanti = avvisi.size();
+            riepilogo = riepilogo(esito, nota);
+            try {
+                out.close();
+            } catch (final IOException e) {
+                // Si prova comunque a comporre il file finale
+            }
+        }
+        final Path fine = cartella.resolve(nomeBase + (quanti == 0 ? "_ok" : "_" + quanti + "-avvisi") + ".txt");
+        try {
+            final Path tmp = cartella.resolve(nomeBase + "_tmp.txt");
+            try (BufferedWriter w = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
+                w.write(riepilogo);
+                w.write('\n');
+                try (Stream<String> righe = Files.lines(inCorso, StandardCharsets.UTF_8)) {
+                    for (final String r : (Iterable<String>) righe::iterator) {
+                        w.write(r);
+                        w.write('\n');
+                    }
+                }
+            }
+            Files.move(tmp, fine, StandardCopyOption.REPLACE_EXISTING);
+            Files.deleteIfExists(inCorso);
+        } catch (final IOException | RuntimeException e) {
+            System.err.println("[ponte] Riepilogo del registro non scritto: " + e);
+            return inCorso;
+        }
+        pulisci(cartella);
+        System.out.println("[ponte] Registro della partita: " + fine + (quanti == 0 ? " (nessun avviso)" : " (" + quanti + " avvisi)"));
+        return fine;
+    }
+
+    private String riepilogo(final Ponte.Esito esito, final String nota) {
+        final long s = (System.currentTimeMillis() - inizio) / 1000;
+        final StringBuilder b = new StringBuilder();
+        b.append("=== FRG_ENHANCED · REGISTRO DELLA PARTITA ===\n");
+        b.append(intestazione);
+        b.append("Durata: ").append(s / 60).append(" min ").append(s % 60).append(" s");
+        if (esito != null) {
+            b.append(" · turni ").append(esito.turno()).append(" · ")
+                    .append(esito.finita() ? "vince " + esito.vincitore() : "partita non finita");
+        }
+        if (nota != null && !nota.isBlank()) {
+            b.append(" · ").append(nota);
+        }
+        b.append('\n');
+        b.append("Controlli fatti: ").append(controlliRegole).append(" delle regole (a ogni priorità), ")
+                .append(confronti).append(" confronti tavolo/Forge (").append(confrontiSaltati)
+                .append(" saltati perché la partita stava cambiando)\n");
+        b.append("Errori del client: ").append(erroriClient).append(" · righe di errore del ponte: ").append(righeErrore)
+                .append(righeErrore > MAX_RIGHE_ERRORE ? " (scritte solo le prime " + MAX_RIGHE_ERRORE + ")" : "").append('\n');
+        b.append('\n');
+        if (avvisi.isEmpty()) {
+            b.append("AVVISI: nessuno. I controlli non hanno trovato niente di strano.\n");
+        } else {
+            b.append("AVVISI: ").append(avvisi.size()).append(" (cerca «ATTENZIONE» nella cronaca qui sotto per il contesto)\n");
+            final Map<String, Integer> perCodice = new TreeMap<>();
+            avvisi.values().forEach(a -> perCodice.merge(a.codice, 1, Integer::sum));
+            b.append("Per tipo: ").append(perCodice).append('\n');
+            int i = 0;
+            final List<Avviso> elenco = new ArrayList<>(avvisi.values());
+            elenco.sort(Comparator.comparing((Avviso a) -> a.codice));
+            for (final Avviso a : elenco) {
+                b.append(String.format("%3d. [%s] %s%s (prima volta: %s)%n", ++i, a.codice, a.testo,
+                        a.volte > 1 ? " · visto " + a.volte + " volte" : "", a.quando));
+            }
+        }
+        b.append('\n');
+        b.append(LEGENDA);
+        return b.toString();
+    }
+
+    private static final String LEGENDA = """
+            Come leggere la cronaca: «mm:ss turno fase» poi la fonte.
+              GIOCO      registro di Forge (lanci, danni, morti, cambi di zona)
+              →CLIENT    messaggio del ponte al client, in breve (#numero)
+              ←CLIENT    comando o risposta del giocatore
+              PONTE      note del ponte · ERRORE righe di errore del ponte o di Forge · NOTA rumore noto di Forge
+              !! ATTENZIONE  un controllo automatico ha trovato qualcosa che non torna
+            Codici degli avvisi: danno-letale, costituzione-zero = una creatura che le regole dovevano togliere;
+            vista-carta, vista-vita = quello che il ponte manda è diverso dallo stato vero di Forge;
+            zona, manca, pila, pila-fantasma, numeri = il tavolo mostra qualcosa di diverso da Forge;
+            messaggi-persi, informazione-nascosta, errore-client, errore-ponte = problemi tecnici.
+            """;
+
+    /** Tiene i REGISTRI_DA_TENERE registri più recenti. */
+    static void pulisci(final Path dir) {
+        try (Stream<Path> s = Files.list(dir)) {
+            final List<Path> registri = s.filter(p -> p.getFileName().toString().endsWith(".txt"))
+                    .sorted(Comparator.comparing((Path p) -> p.getFileName().toString()).reversed()).toList();
+            for (int i = REGISTRI_DA_TENERE; i < registri.size(); i++) {
+                Files.deleteIfExists(registri.get(i));
+            }
+        } catch (final IOException | RuntimeException e) {
+            // Non importa: si riprova alla prossima partita
+        }
+    }
+
+    /** Solo per i test: il file in scrittura. */
+    Path fileInCorso() {
+        return inCorso;
+    }
+
+}

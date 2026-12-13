@@ -2,7 +2,7 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
-## 0.7.0-alpha.16 — 13/12/2026
+## 0.7.0-alpha.17 — 13/12/2026
 
 **Trame vere per legno, tappetini e carta** (Issue #68), scelte dal responsabile sulle foto di prova dell'11/12/2026.
 
@@ -10,6 +10,15 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - Dalle foto si prende **solo la grana**: i colori restano quelli dello stile (noce, neoprene ardesia, foglio crema), così cuciture, evidenziatore e segnapunti stanno ancora insieme. La venatura del legno è calma apposta: le scritte appoggiate sul legno («Giro 1», «Cimitero») restano leggibili.
 - Tre foto con licenza CC0 in `client/trame/` (circa 520 KB in tutto): legno e carta da ambientCG, tessuto da Poly Haven. Fonti in `client/trame/FONTI.md`; `strumenti/trame/tingi.py` le rifà da zero.
 - Se una trama manca, quel pezzo si disegna come prima. I blocchi degli avversari e i cartoncini della pila restano a tinta piatta, per ora.
+
+## 0.7.0-alpha.16 — 13/12/2026
+
+**Registro della partita** (Issue #86; richiesta del responsabile del 13/12/2026: a fine di ogni partita di prova si legge il registro).
+
+- **Un file per partita** in `registri/` dentro la cartella del progetto (sul PC `C:\ForgeSviluppo\FRG_ENHANCED\registri`): la cronaca di Forge (lanci, danni, morti, cambi di zona), i messaggi fra ponte e client in breve, i clic, gli errori del ponte e di Forge e quelli degli script del client. Il nome dice l'esito: `_ok` senza avvisi, `_N-avvisi` con avvisi. Restano gli ultimi 30.
+- **Controlli automatici con righe «ATTENZIONE»**: a ogni priorità, una creatura con danno letale o costituzione 0 ancora in campo (stesso criterio di Forge) e i valori che il ponte manda diversi da quelli veri; quando Forge aspetta il giocatore, il tavolo confrontato con Forge (zone, righe della pila, carte «in lancio» che non sono in pila, forza, costituzione e danno). Un controllo si fa solo a partita ferma, altrimenti si salta: niente falsi allarmi da tempi diversi.
+- **Riepilogo in cima** a partita finita: esito, quanti controlli, l'elenco degli avvisi con quante volte e quando la prima volta.
+- Protocollo: due messaggi nuovi dal client, `controllo` ed `erroreClient` (`protocol/README.md`).
 
 ## 0.7.0-alpha.15 — 13/12/2026
 

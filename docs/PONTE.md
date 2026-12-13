@@ -26,6 +26,7 @@ Il ponte avvia Forge senza finestre, gli fa giocare una partita, e manda tutto q
 | `Ponte.java` | Il programma: prepara Forge, apre il server, aspetta il client, avvia la partita, chiude | L'interruttore generale |
 | `RichiesteBloccanti.java` | Le domande di Forge che fermano la partita («quale abilità?», «sì o no?», «come dividi il danno?»): le trasforma in un elenco di opzioni, aspetta la risposta del client, la controlla e la riconsegna a Forge | Il cameriere che porta la domanda al tavolo e torna con l'ordinazione giusta |
 | `ComandiClient.java` | I clic del giocatore (carta, ritratto, OK, Annulla, attacca con tutti) diventano i comandi di Forge, eseguiti sul thread giusto | Il volante e i pedali |
+| `Telemetria.java`, `Riassunto.java` | Il registro di ogni partita in `registri/`: cronaca di Forge, messaggi in breve, errori, controlli automatici che scrivono «ATTENZIONE» (dalla 0.7.0-alpha.16) | La scatola nera dell'aereo, con la spia che si accende |
 | `ClientProva.java` | Client a riga di comando: stampa la partita in modo leggibile e controlla che non arrivino carte nascoste | Il tester collegato al posto del cruscotto vero |
 | `PonteTest.java` | La prova automatica della Fase 2, eseguita dalla CI a ogni PR | Il collaudo di fine linea |
 | `RichiesteBloccantiTest.java` | Prove delle richieste senza partita: risposte valide e non valide, client assente, divisione del danno | Il banco prova del cameriere |
@@ -90,6 +91,27 @@ La partita con un umano la prova il client Godot, con un pilota automatico che u
 Dalla 0.5.0-alpha.1 il ponte gioca anche Commander a 4: con `--avversari 3` tu giochi contro tre IA, da spettatore (`--spettatore --avversari 3`) giocano quattro IA. I mazzi delle IA non indicati con `--mazzo-ia` (anche più nomi separati da `;`) sono precostruiti scelti a caso dal seme, diversi fra loro e dal tuo. La CI fa giocare quattro IA fino alla fine, in sottofondo mentre il client gioca le sue partite, e controlla con il client di prova che nessuna carta nascosta arrivi al client.
 
 Prima misura (08/12/2026, seme 7, velocità rapida): 82 turni (circa 20 giri del tavolo) in 8 minuti; 1.357 messaggi, 4,7 MB in tutto; il più grande 148 KB (la nascita delle carte); nessuna informazione nascosta inviata. Con il pilota al posto tuo contro tre IA: 61 turni in 7 minuti, animazioni comprese; i turni delle IA non fanno aspettare. Il client di oggi però disegna un solo avversario: la stessa prova segnala le zone di comando mancanti degli altri due, una scritta dell'IA che copre una carta e blocchi non riusciti (si può bloccare solo chi attacca te). Forge fa attaccare il primo avversario finché non tocchi un altro giocatore (`InputAttack`): il tavolo a 4 dovrà mostrarlo.
+
+## Il registro della partita (dalla 0.7.0-alpha.16)
+
+Regola del responsabile (13/12/2026): **a fine di ogni partita di prova si legge il registro**. Il ponte scrive un file per partita in `registri/` dentro la cartella del progetto (sul PC: `C:\ForgeSviluppo\FRG_ENHANCED\registri`). La cartella non va su GitHub (`.gitignore`) e tiene gli ultimi 30 registri.
+
+- **Nome**: `data_ora_semeN` più l'esito: `_ok.txt` senza avvisi, `_3-avvisi.txt` con tre avvisi diversi, `_in-corso.txt` mentre si gioca (se resta così, il ponte si è chiuso a metà).
+- **In cima, a partita finita**: versione, seme, mazzi, durata, vincitore, quanti controlli sono stati fatti e l'elenco degli avvisi, ognuno con quante volte si è visto e quando la prima volta. Poi la legenda.
+- **Sotto, la cronaca**: una riga per fatto, con minuti dall'inizio, turno e fase di Forge. `GIOCO` = il registro di gioco di Forge (GameLog: lanci, danni, morti, cambi di zona); `→CLIENT` = ogni messaggio del ponte, in breve (degli aggiornamenti solo zona, controllore, tappata, danno, segnalini, forza, costituzione, vita, pila, turno e fase); `←CLIENT` = clic e risposte; `PONTE`, `ERRORE`, `NOTA` = righe stampate dal ponte o da Forge (le traduzioni italiane mancanti di Forge sono solo una nota).
+
+### I controlli automatici
+
+Pochi e sicuri: un falso allarme insegna a ignorare gli avvisi, quindi ogni controllo guarda la partita solo quando è ferma.
+
+| Avviso | Quando | Cosa vuol dire |
+| --- | --- | --- |
+| `danno-letale`, `costituzione-zero` | A ogni priorità di qualunque giocatore (evento `GameEventPlayerPriority`, che Forge manda dopo le azioni di stato, regola 117.3) | Una creatura in campo ha danno ≥ costituzione senza indistruttibile, o costituzione 0: le regole dovevano toglierla. Il criterio è quello di `GameAction.checkStateEffects` di Forge. Se un effetto ha sostituito la distruzione lasciando il danno (raro) è un falso allarme, e il registro intorno lo mostra |
+| `vista-carta`, `vista-vita` | A ogni priorità | Forza, costituzione, danno o vita che il ponte manda (la «vista» di Forge) diversi dallo stato vero delle carte |
+| `zona`, `manca`, `pila`, `pila-fantasma`, `numeri` | Quando Forge aspetta te (messaggio `tocca`) e il client manda il `controllo` | Il tavolo mostra una carta in una zona diversa da Forge, non mostra una carta che Forge ha in una zona visibile, ha righe della pila diverse, mostra in lancio una carta che non è in pila, o mostra forza, costituzione o danno diversi. Il confronto vale solo se nel frattempo non è cambiato niente: altrimenti si salta e si conta («saltati») |
+| `errore-client`, `errore-ponte`, `messaggi-persi`, `informazione-nascosta` | Sempre | Errori degli script del client, eccezioni del ponte o di Forge, messaggi persi, carte coperte arrivate al client |
+
+Un avviso uguale (stesso codice e stessa carta) si scrive una volta e poi si conta. Il registro resta sul PC e contiene solo la partita, niente dati personali; contiene però anche carte coperte (la cronaca di Forge e i nomi nelle differenze): non va letto durante la partita.
 
 ## Come provarlo a mano
 

@@ -235,6 +235,14 @@ jobs:
           grep -q "PROVA CLIENT OK" godot-tavolo4.log
           ! grep -E "SCRIPT ERROR|Parse Error|Informazione nascosta" godot-tavolo4.log
 
+      - name: Registri delle partite di prova (riepiloghi in cima ai file)
+        if: steps.cosa.outputs.modo == 'completa'
+        run: |
+          # Un file per partita in registri/ (Telemetria del ponte, dalla 0.7.0-alpha.16): qui solo i riepiloghi.
+          # Gli avvisi non bloccano ancora la CI; si controlla che il confronto tavolo/Forge sia davvero avvenuto.
+          for f in registri/*.txt; do echo "=== $f"; sed -n '1,/^Come leggere/p' "$f" | head -n 40; done
+          grep -Eq ' [1-9][0-9]* confronti tavolo/Forge' registri/*.txt
+
       - name: Ponte - esito della partita Commander a 4 IA (Fase 6)
         if: steps.cosa.outputs.modo == 'completa' && steps.cosa.outputs.ponte == 'true'
         run: |

@@ -202,6 +202,11 @@ func giocatore(id: int) -> Dictionary:
 	return prendi("giocatore", id)
 
 
+## Numero dell'ultimo messaggio ricevuto dal ponte (registro della partita).
+func ultimo_numero() -> int:
+	return _ultimo_n
+
+
 func carta(id: int) -> Dictionary:
 	return prendi("carta", id)
 
