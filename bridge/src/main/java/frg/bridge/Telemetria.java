@@ -116,6 +116,10 @@ final class Telemetria {
             "has neither ManaCost nor Color",
             " Did not have activator set in ",
             "Moving spell to Library",
+            // Avvisi degli script delle carte di Forge (prova a 4 del 13/12/2026: Maddening Hex, Neverwinter Hydra,
+            // Wild Endeavor, 150 righe): Forge ripiega da solo sulla variabile della carta e la partita è giusta
+            "not found in ability, fallback to Card",
+            "' not defined in Card (",
             ROLLOUT_FALLITO);
 
     /** Il pezzo di rumore noto contenuto nella riga, o null se la riga va contata come errore. */
@@ -336,11 +340,72 @@ final class Telemetria {
         }
     }
 
+    /** Per giocatore: il turno e il limite di terre più alto visto in quel turno (vedi controllaTerre). */
+    private final Map<Integer, int[]> limiteTerre = new HashMap<>();
+
+    /**
+     * Terre giocate oltre il limite (prova a 4 del 13/12/2026: due terre nello stesso turno, giuste per Ghirapur
+     * Orrery di IA 3). Stesso criterio di Player.canPlayLand: terre giocate in questo turno contro il limite (1 più gli
+     * AdjustLandPlays degli effetti statici), niente limite con «terre illimitate». Il limite che conta è il più alto
+     * visto nel turno: se l'effetto lascia il campo dopo la seconda terra, la terra resta giusta.
+     * Una terra in più consentita da un effetto si scrive come nota, con le carte che la permettono.
+     */
+    private void controllaTerre(final Game g, final Player p) {
+        final int turno = g.getPhaseHandler().getTurn();
+        final int limite = p.getMaxLandPlays();
+        final int[] visto = limiteTerre.computeIfAbsent(p.getId(), k -> new int[] {-1, 0, 0});
+        if (visto[0] != turno) {
+            visto[0] = turno;
+            visto[1] = limite;
+            visto[2] = 0;
+        } else {
+            visto[1] = Math.max(visto[1], limite);
+        }
+        final int giocate = p.getLandsPlayedThisTurn();
+        if (giocate <= visto[2]) {
+            return; // già controllata
+        }
+        visto[2] = giocate;
+        final String esito = esitoTerre(giocate, visto[1], p.getMaxLandPlaysInfinite());
+        if (esito == null) {
+            return;
+        }
+        if (esito.equals("avviso")) {
+            avviso("terre-oltre-limite", p.getId() + ":" + turno, p.getName() + " ha giocato " + giocate
+                    + " terre nel turno " + turno + ", ma il limite è " + visto[1] + " (nessun effetto ne permette di più).");
+        } else {
+            riga("NOTA", p.getName() + " gioca la terra n. " + giocate + " del turno: consentito, limite " + visto[1]
+                    + (fontiTerreInPiu(g).isEmpty() ? "" : " per " + fontiTerreInPiu(g)) + ".", true);
+        }
+    }
+
+    /** «avviso» se le terre giocate superano il limite, «nota» se una terra in più è consentita, null se è la prima. */
+    static String esitoTerre(final int giocate, final int limite, final boolean illimitate) {
+        if (giocate <= 1) {
+            return null;
+        }
+        return !illimitate && giocate > limite ? "avviso" : "nota";
+    }
+
+    /** Le carte in campo con un effetto che dà terre in più (AdjustLandPlays), per la nota. */
+    private static String fontiTerreInPiu(final Game g) {
+        final List<String> fonti = new ArrayList<>();
+        for (final Card c : g.getCardsIn(ZoneType.Battlefield)) {
+            for (final forge.game.staticability.StaticAbility st : c.getStaticAbilities()) {
+                if (st.hasParam("AdjustLandPlays") && !fonti.contains(c.getName() + " di " + c.getController().getName())) {
+                    fonti.add(c.getName() + " di " + c.getController().getName());
+                }
+            }
+        }
+        return String.join(", ", fonti);
+    }
+
     private void controllaRegole(final Game g) {
         synchronized (this) {
             controlliRegole++;
         }
         for (final Player p : g.getPlayers()) {
+            controllaTerre(g, p);
             if (p.getView().getLife() != p.getLife()) {
                 avviso("vista-vita", p.getId(), p.getName() + ": il ponte manda vita " + p.getView().getLife()
                         + ", per Forge è " + p.getLife() + " (errore nella vista di Forge o del ponte).");
@@ -880,6 +945,7 @@ final class Telemetria {
               PONTE      note del ponte · ERRORE righe di errore del ponte o di Forge · NOTA rumore noto di Forge
               !! ATTENZIONE  un controllo automatico ha trovato qualcosa che non torna
             Codici degli avvisi: danno-letale, costituzione-zero = una creatura che le regole dovevano togliere;
+            terre-oltre-limite = più terre giocate in un turno di quante le regole e gli effetti in campo permettono;
             vista-carta, vista-vita = quello che il ponte manda è diverso dallo stato vero di Forge;
             zona, manca, pila, pila-fantasma, numeri = il tavolo mostra qualcosa di diverso da Forge;
             messaggi-persi, informazione-nascosta, errore-client, errore-ponte = problemi tecnici.

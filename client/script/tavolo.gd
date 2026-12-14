@@ -3716,6 +3716,14 @@ func _pannello_azioni() -> void:
 			titolo = _parola(stato.stato_carta(carta).get("Name")) if carta >= 0 else ""
 		if titolo == "":
 			titolo = "Tocca a te"
+		# Prova sulla 0.7.0-alpha.18: con l'attacco di un'IA appena dichiarato, «Tocca a te» generico faceva credere
+		# che non si potesse bloccare. In Forge i bloccanti si scelgono nel passo dopo: lo si dice chiaro.
+		var attacco := attacco_contro_di_me(_parola(stato.partita().get("Phase")),
+				_numero(stato.partita().get("PlayerTurn"), -1) != stato.io(), stato.pila().size(), _attaccanti().size(),
+				_chi_agisce(), _parola(stato.pulsanti.get("ok", {}).get("testo"), "OK"))
+		if not attacco.is_empty():
+			titolo = attacco["titolo"]
+			testo = attacco["corpo"]
 		if stato.scelta_sul_tavolo():
 			testo += "\nLe scelte valide sono cerchiate in rosa."
 		if senza_pagamento_automatico(stato.pulsanti):
@@ -4115,6 +4123,7 @@ func _contenuto_numero(r: Dictionary, colonna: VBoxContainer) -> void:
 				_imposta_numero(clampi(int(t.strip_edges()), _valore_opzione(numeri[0]), NUMERO_MASSIMO))
 				if is_instance_valid(_conferma_scritta):
 					_conferma_scritta.text = "Conferma · %d" % _valore_numero()
+					_conferma_scritta.disabled = not numero_pagabile(r.get("mana"), _valore_numero())
 				if is_instance_valid(_riga_mana) and r.get("mana") is Dictionary:
 					var righe := righe_mana(r.get("mana"), _valore_numero())
 					_riga_mana.text = righe["scelta"]
@@ -4164,7 +4173,8 @@ func _contenuto_numero(r: Dictionary, colonna: VBoxContainer) -> void:
 	if int(r.get("min", 1)) == 0:
 		# «Uno o nessuno» di Forge: senza numero la magia o l'abilità si annulla
 		pulsanti.add_child(_pulsante_secondario("Annulla", func() -> void: _rispondi([])))
-	_conferma_scritta = _pulsante_finestra("Conferma · %d" % valore, true, _conferma_numero)
+	# Prova sulla 0.7.0-alpha.18 (Magmaquake): un X che non si può pagare non si conferma
+	_conferma_scritta = _pulsante_finestra("Conferma · %d" % valore, numero_pagabile(mana, valore), _conferma_numero)
 	pulsanti.add_child(_conferma_scritta)
 	colonna.add_child(pulsanti)
 
@@ -4182,6 +4192,11 @@ static func senza_pagamento_automatico(pulsanti: Dictionary) -> bool:
 	return _parola(ok.get("testo")) == "Auto" and ok.get("attivo") != true
 
 
+## Il numero scelto si può pagare con il mana che hai (sempre vero senza il calcolo del ponte).
+static func numero_pagabile(mana: Variant, valore: int) -> bool:
+	return not (mana is Dictionary) or (mana as Dictionary).is_empty() or valore <= _numero(mana.get("puoi"))
+
+
 ## Le righe sul mana di una scelta di X (dal ponte, ManaPerX): quanto puoi ancora pagare, quanto paghi e che cosa
 ## ottieni. Prova a 4 del 13/12/2026: con Leyline Tyrant Forge proponeva numeri che non potevi pagare.
 static func righe_mana(mana: Dictionary, valore: int) -> Dictionary:
@@ -4189,12 +4204,24 @@ static func righe_mana(mana: Dictionary, valore: int) -> Dictionary:
 	var nome := ("mana " + String(NOMI_COLORI.get(colore, ""))).strip_edges() if colore != "" else "mana"
 	var puoi := _numero(mana.get("puoi"))
 	var riserva := _numero(mana.get("riserva"))
+	var troppo := valore > puoi
+	# X di una magia che stai lanciando (prova sulla 0.7.0-alpha.18, Magmaquake {X}{R}{R}): il ponte manda il
+	# massimo di X già tolta la parte fissa del costo e il mana che per questa magia non vale
+	if mana.has("fisso"):
+		var fisso := _parola(mana.get("fisso"))
+		var oltre := (" (paghi anche %s)" % fisso) if fisso != "" else ""
+		var riga_x := "Con il mana che hai X può valere al massimo %d%s." % [puoi, oltre]
+		var scelta_x := ""
+		if troppo:
+			scelta_x = "Con X = %d non riusciresti a pagare: il massimo è %d." % [valore, puoi]
+		else:
+			scelta_x = ("Paghi X = %d" % valore) + ((" più %s." % fisso) if fisso != "" else ".")
+		return {"disponibile": riga_x, "scelta": scelta_x, "troppo": troppo, "massimo": puoi}
 	var disponibile := "Puoi pagare ancora al massimo %d %s" % [puoi, nome]
 	if riserva > 0:
 		disponibile += " (%d già nella tua riserva)" % riserva
 	disponibile += "."
 	var scelta := ""
-	var troppo := valore > puoi
 	if troppo:
 		scelta = "Con %d non riuscirai a pagare: il massimo è %d." % [valore, puoi]
 	elif valore == 0:
@@ -5288,13 +5315,68 @@ const POSTO_DETTAGLIO := Vector2(40, 110)
 
 
 ## Dove si apre l'ingrandimento. Prova a 4 del 13/12/2026 (Gadrak, IA 1): mentre sceglievi un bersaglio lo
-## zoom, sempre in alto a sinistra, copriva proprio le carte valide del settore di IA 1. Durante una scelta sul
-## tavolo si prova anche negli altri angoli e accanto alla carta guardata, e si prende il primo posto che non
-## copre scelte valide né la carta stessa; se nessuno è libero, quello che ne copre meno.
+## zoom, sempre in alto a sinistra, copriva proprio le carte valide del settore di IA 1. Prova sulla
+## 0.7.0-alpha.18: anche fuori dalle scelte lo zoom copriva le carte di IA 1. Ora, sempre: si cercano i posti del
+## tavolo (gli angoli, accanto alla carta guardata e una griglia su tutto il tavolo) e si prende quello che copre
+## meno carte; le scelte valide e la carta guardata pesano molto di più. Fra i posti liberi, il più vicino
+## alla carta guardata, così lo zoom compare accanto a lei.
 func _posto_dettaglio(id: int) -> Vector2:
-	if not stato.scelta_sul_tavolo():
-		return POSTO_DETTAGLIO
-	return posto_libero(_posti_dettaglio(id), _ostacoli_dettaglio(id), CartaVista.DETTAGLIO)
+	var ostacoli: Array = []
+	var pesi: Array = []
+	for r in _ostacoli_dettaglio(id):
+		ostacoli.append(r)
+		pesi.append(PESO_SCELTA)
+	for k in _dove:
+		if k != id and _disegnata(int(k)):
+			ostacoli.append(_rettangolo(int(k)))
+			pesi.append(1.0)
+	for k in _righe_pila_dove:
+		ostacoli.append(Rect2(Vector2(_righe_pila_dove[k]) - Vector2(0, RIGA_PILA.y / 2), RIGA_PILA))
+		pesi.append(1.0)
+	var vicino := _centro_carta(id) if _dove.has(id) else POSTO_DETTAGLIO
+	return posto_migliore(_posti_dettaglio(id) + griglia_posti(CartaVista.DETTAGLIO), ostacoli, pesi,
+			CartaVista.DETTAGLIO, vicino)
+
+
+## Quanto pesa coprire una scelta valida o la carta guardata rispetto a una carta qualunque.
+const PESO_SCELTA := 50.0
+const PASSO_GRIGLIA_ZOOM := 24.0
+
+
+## Tutti i posti del tavolo per un riquadro di questa misura, ogni PASSO_GRIGLIA_ZOOM punti, dentro i bordi.
+static func griglia_posti(misura: Vector2) -> Array:
+	var posti: Array = []
+	var y := 8.0
+	while y <= ALTEZZA - misura.y - 8.0:
+		var x := 8.0
+		while x <= LARGHEZZA - misura.x - 8.0:
+			posti.append(Vector2(x, y))
+			x += PASSO_GRIGLIA_ZOOM
+		y += PASSO_GRIGLIA_ZOOM
+	return posti
+
+
+## Il posto che copre meno (area coperta × peso dell'ostacolo); a parità, il più vicino a «vicino» (il centro
+## dello zoom il più possibile vicino a lui).
+static func posto_migliore(posti: Array, ostacoli: Array, pesi: Array, misura: Vector2, vicino: Vector2) -> Vector2:
+	var migliore: Vector2 = posti[0]
+	var costo_min := INF
+	var distanza_min := INF
+	for p in posti:
+		var area := Rect2(p, misura)
+		var costo := 0.0
+		for i in ostacoli.size():
+			var o: Rect2 = ostacoli[i]
+			if area.intersects(o):
+				costo += area.intersection(o).get_area() * float(pesi[i])
+				if costo > costo_min:
+					break
+		var distanza := (area.get_center()).distance_squared_to(vicino)
+		if costo < costo_min - 0.5 or (absf(costo - costo_min) <= 0.5 and distanza < distanza_min):
+			costo_min = costo
+			distanza_min = distanza
+			migliore = p
+	return migliore
 
 
 func _posti_dettaglio(id: int) -> Array:
@@ -6392,6 +6474,17 @@ func _chi_agisce() -> String:
 	return "un avversario"
 
 
+## Il riquadro della descrizione quando un avversario ti ha appena attaccato e Forge ti dà la priorità nella sua
+## dichiarazione degli attaccanti (pila vuota): i bloccanti si scelgono dopo «OK». Vuoto negli altri casi.
+static func attacco_contro_di_me(fase: String, turno_altrui: bool, in_pila: int, attaccanti: int, chi: String,
+		pulsante_ok: String) -> Dictionary:
+	if fase != "COMBAT_DECLARE_ATTACKERS" or not turno_altrui or in_pila > 0 or attaccanti <= 0:
+		return {}
+	var quante := "una creatura" if attaccanti == 1 else "%d creature" % attaccanti
+	return {"titolo": "%s ti attacca" % chi,
+		"corpo": "%s ti attacca con %s. Premi «%s» per scegliere chi blocca: le tue creature si scelgono nel passo dopo. Prima puoi ancora giocare un istantaneo o un'abilità." % [chi, quante, pulsante_ok]}
+
+
 ## Il testo di una richiesta di Forge diviso in titolo e corpo, per il riquadro della descrizione.
 ## Toglie i numeri interni delle carte («Poggio Spina Rocciosa (85)») e le righe con il solo trattino;
 ## il riepilogo tecnico della priorità («Priorità: … Turno: … Fase: … Pila: …») diventa una frase.
@@ -6491,6 +6584,21 @@ func _verifica_testi_e_forza() -> Array:
 	var misti := testi_segnalini(["P1P1", null, 3, {"keyword": {"original": "Vigilance"}}, &"GOLD", []])
 	if misti != ["Oro 1", "+1/+1", "Vigilance 1"]:
 		errori.append("segnalini con valori non di testo letti male: %s" % str(misti))
+	# X di Magmaquake (prova sulla 0.7.0-alpha.18): massimo di X già senza {R}{R}, e oltre non si conferma
+	var magma := {"colore": "", "puoi": 9, "riserva": 0, "effetto": "", "fisso": "{R}{R}"}
+	var righe_magma := righe_mana(magma, 11)
+	if not String(righe_magma["disponibile"]).contains("X può valere al massimo 9 (paghi anche {R}{R})") \
+			or not righe_magma["troppo"] or numero_pagabile(magma, 11) or not numero_pagabile(magma, 9) \
+			or not numero_pagabile({}, 50) or String(righe_mana(magma, 4)["scelta"]) != "Paghi X = 4 più {R}{R}.":
+		errori.append("scelta di X di una magia spiegata male: %s" % str(righe_magma))
+	# Attacco di un'IA (prova sulla 0.7.0-alpha.18): il riquadro dice che i bloccanti si scelgono dopo «OK»
+	var attacco := attacco_contro_di_me("COMBAT_DECLARE_ATTACKERS", true, 0, 2, "IA 2", "OK")
+	if not String(attacco.get("corpo", "")).contains("scegliere chi blocca") or attacco.get("titolo") != "IA 2 ti attacca" \
+			or not attacco_contro_di_me("COMBAT_DECLARE_ATTACKERS", false, 0, 2, "IA 2", "OK").is_empty() \
+			or not attacco_contro_di_me("COMBAT_DECLARE_ATTACKERS", true, 1, 2, "IA 2", "OK").is_empty() \
+			or not attacco_contro_di_me("COMBAT_DECLARE_ATTACKERS", true, 0, 0, "IA 2", "OK").is_empty() \
+			or not attacco_contro_di_me("MAIN1", true, 0, 2, "IA 2", "OK").is_empty():
+		errori.append("attacco di un'IA spiegato male: %s" % str(attacco))
 	var priorita := descrizione_forge("Priorità: Giocatore\nTurno: 11 (IA 2)\nFase: Mantenimento\nPila: Vuoto", 0, "OK")
 	if String(priorita["corpo"]).contains("Turno") or String(priorita["corpo"]).contains("Pila:"):
 		errori.append("il riepilogo tecnico della priorità resta nella descrizione")
@@ -6533,6 +6641,17 @@ func _verifica_prova_a_4() -> Array:
 	var ovunque: Array = [Rect2(posti_zoom[0], dz), piccolo, Rect2(posti_zoom[2], dz)]
 	if posto_libero(posti_zoom, ovunque, dz) != posti_zoom[1]:
 		errori.append("zoom: con tutti i posti coperti non sceglie quello che copre meno")
+	# Zoom fuori dalle scelte (prova sulla 0.7.0-alpha.18): mai sopra le carte di IA 1 in alto a sinistra, se c'è posto
+	var carte_ia1: Array = [Rect2(Vector2(150, 120), MEDIA), Rect2(Vector2(220, 120), MEDIA), Rect2(Vector2(150, 220), MEDIA)]
+	var pesi_ia1: Array = [1.0, 1.0, 1.0]
+	var guardata := Vector2(200, 160)
+	var posto_zoom := posto_migliore([POSTO_DETTAGLIO] + griglia_posti(dz), carte_ia1, pesi_ia1, dz, guardata)
+	for r in carte_ia1:
+		if Rect2(posto_zoom, dz).intersects(r):
+			errori.append("zoom: copre le carte di IA 1 anche se c'è un posto libero (posto %s)" % str(posto_zoom))
+			break
+	if Rect2(posto_zoom, dz).end.x > LARGHEZZA or Rect2(posto_zoom, dz).end.y > ALTEZZA:
+		errori.append("zoom: esce dal tavolo (posto %s)" % str(posto_zoom))
 	# Carta in lancio: si vede nella fase in cui è partita, poi non più; mai se il suo giocatore è fuori
 	var finta := 990001
 	var fuori := 990009
@@ -6593,6 +6712,11 @@ func _verifica_prova_a_4() -> Array:
 	if CartaVista.parole_ricevute(sliver) != PackedStringArray(["Indestructible"]) or not CartaVista.parole_ricevute(hivelord).is_empty() \
 			or not CartaVista.parole_ricevute({"OracleText": "Flying"}).is_empty():
 		errori.append("parole chiave da altre carte sbagliate: %s, %s" % [CartaVista.parole_ricevute(sliver), CartaVista.parole_ricevute(hivelord)])
+	# Ingenious Prodigy (prova sulla 0.7.0-alpha.18): la voce interna «etbCounter:P1P1:X» non va nello zoom
+	var prodigio := {"OracleText": "Skulk", "Keywords": [{"original": "etbCounter:P1P1:X", "title": "etbCounter:P1P1:X"}]}
+	if not CartaVista.parole_ricevute(prodigio).is_empty() or CartaVista.voce_interna("Protection: red") \
+			or CartaVista.voce_interna("Ward 2") or not CartaVista.voce_interna("etbCounter:P1P1:X"):
+		errori.append("voci interne di Forge nello zoom: %s" % str(CartaVista.parole_ricevute(prodigio)))
 	var radiazioni := descrizione_effetto({"Name": "Radiation"})
 	if radiazioni.get("tipo") != "radiazioni" or not String(radiazioni.get("spiegazione")).contains("macina"):
 		errori.append("radiazioni senza spiegazione: %s" % str(radiazioni))
