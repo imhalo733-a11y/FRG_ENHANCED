@@ -93,6 +93,10 @@ class TelemetriaTest {
         assertFalse(testo.contains("GameCopier"), "la traccia della simulazione fallita non riempie il registro");
         assertTrue(testo.contains("ERRORE    Qualcosa di strano nel ponte"), testo);
         assertEquals(null, Telemetria.rumoreDiForge("java.lang.NullPointerException"));
+        // Prova sulla 0.7.0-alpha.18: 150 righe di avvisi degli script delle carte di Forge
+        assertEquals("not found in ability, fallback to Card",
+                Telemetria.rumoreDiForge("SVar 'X' not found in ability, fallback to Card (Maddening Hex). Ability is (   )"));
+        assertEquals("' not defined in Card (", Telemetria.rumoreDiForge("SVar 'Result' not defined in Card (Neverwinter Hydra)"));
     }
 
     @Test
@@ -124,5 +128,14 @@ class TelemetriaTest {
             assertEquals(Telemetria.REGISTRI_DA_TENERE, rimasti.size());
             assertEquals("2026-12-06_10-00-00_seme1_ok.txt", rimasti.get(0), "spariscono i più vecchi");
         }
+    }
+
+    @Test
+    void terreOltreIlLimite() {
+        // Prova sulla 0.7.0-alpha.18: due terre nello stesso turno con Ghirapur Orrery (limite 2) sono giuste
+        assertEquals(null, Telemetria.esitoTerre(1, 1, false));
+        assertEquals("nota", Telemetria.esitoTerre(2, 2, false));
+        assertEquals("avviso", Telemetria.esitoTerre(2, 1, false));
+        assertEquals("nota", Telemetria.esitoTerre(5, 1, true));
     }
 }

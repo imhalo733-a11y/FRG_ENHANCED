@@ -49,12 +49,23 @@ final class ManaPerX {
 
     /** Che cosa si annuncia («X», «any amount of red mana to pay»...), o null se il titolo non è un annuncio. */
     static String annuncio(final String titolo) {
+        final Matcher m = annuncioCompleto(titolo);
+        return m == null ? null : m.group(1);
+    }
+
+    /** Il nome della carta dell'annuncio («Magmaquake» in «Scegli X per Magmaquake»), o null. */
+    static String cartaDellAnnuncio(final String titolo) {
+        final Matcher m = annuncioCompleto(titolo);
+        return m == null ? null : m.group(2).strip();
+    }
+
+    private static Matcher annuncioCompleto(final String titolo) {
         final Pattern p = titoloAnnuncio();
         if (p == null || titolo == null) {
             return null;
         }
         final Matcher m = p.matcher(titolo.strip());
-        return m.matches() ? m.group(1) : null;
+        return m.matches() ? m : null;
     }
 
     /** La lettera del colore di XColor («R», «Red»...), o "" se manca o se i colori sono più d'uno. */
@@ -83,7 +94,67 @@ final class ManaPerX {
         if (chi == null) {
             return null;
         }
-        return calcola(chi, abilitaConX(partita.getStack().getResolvingAbility(), annuncio), annuncio);
+        final SpellAbility daAbilita = abilitaConX(partita.getStack().getResolvingAbility(), annuncio);
+        if (daAbilita == null && "X".equals(annuncio)) {
+            final SpellAbility magia = magiaInLancio(chi, cartaDellAnnuncio(titolo));
+            if (magia != null) {
+                return calcolaMagia(chi, magia);
+            }
+        }
+        return calcola(chi, daAbilita, annuncio);
+    }
+
+    /**
+     * La magia con X che stai lanciando (prova a 4 del 13/12/2026, Magmaquake {X}{R}{R}: «al massimo 11», ma il
+     * pagamento non riusciva). Quando Forge chiede X per una magia (PlaySpellAbility.announceValuesLikeX) la carta
+     * è già nella zona Pila (moveToStack viene prima) ma non è ancora un oggetto della pila: si cerca lì, per nome.
+     */
+    static SpellAbility magiaInLancio(final Player chi, final String nomeCarta) {
+        if (nomeCarta == null) {
+            return null;
+        }
+        for (final Card c : chi.getGame().getStackZone().getCards()) {
+            if (chi.getGame().getStack().getSpellMatchingHost(c) != null
+                    || !(nomeCarta.equals(c.getTranslatedName()) || nomeCarta.equals(c.getName()))) {
+                continue;
+            }
+            for (final SpellAbility sa : c.getSpells()) {
+                if (sa.getPayCosts() != null && sa.getPayCosts().hasXInAnyCostPart()) {
+                    return sa;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Il massimo X di una magia che stai lanciando: lo stesso pianificatore di «Auto» (determineLeftoverMana), ma con
+     * il costo vero della magia. Così conta la parte fissa ({R}{R} di Magmaquake), toglie il mana vincolato che per
+     * questa magia non vale (Haven of the Spirit Dragon: solo per i draghi) e tiene conto delle X doppie ({X}{X}).
+     * «puoi» qui è il massimo di X, non il mana; «fisso» è la parte del costo senza X, da pagare comunque.
+     */
+    static JsonObject calcolaMagia(final Player chi, final SpellAbility magia) {
+        // Su una copia con te come chi lancia: il calcolo di prova cambia X e nella copia non tocca la magia vera
+        final SpellAbility prova = magia.copy(chi);
+        prova.setXManaCostPaid(null);
+        final int massimo = ComputerUtilMana.determineLeftoverMana(prova, chi, false);
+        final JsonObject dati = new JsonObject();
+        dati.addProperty("colore", "");
+        dati.addProperty("puoi", massimo);
+        dati.addProperty("riserva", chi.getManaPool().totalMana());
+        dati.addProperty("effetto", "");
+        dati.addProperty("fisso", parteFissa(magia));
+        return dati;
+    }
+
+    /** Il costo in mana senza le X («{R}{R}» per {X}{R}{R}), o "" se non c'è altro. */
+    static String parteFissa(final SpellAbility magia) {
+        final forge.game.cost.CostPartMana parte = magia.getPayCosts().getCostMana();
+        if (parte == null) {
+            return "";
+        }
+        final String fisso = parte.getMana().toString().replace("{X}", "").strip();
+        return fisso.equals("{0}") || fisso.equals("no cost") ? "" : fisso;
     }
 
     /** Come sopra, con il giocatore e l'abilità che annuncia X (null se Forge non la dice: X di una magia). */

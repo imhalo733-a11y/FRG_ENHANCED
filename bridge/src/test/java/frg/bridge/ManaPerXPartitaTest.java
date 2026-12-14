@@ -87,6 +87,7 @@ class ManaPerXPartitaTest {
         final AtomicReference<JsonObject> rosso = new AtomicReference<>();
         final AtomicReference<JsonObject> qualunque = new AtomicReference<>();
         final AtomicReference<SpellAbility> annuncio = new AtomicReference<>();
+        final AtomicReference<JsonObject> magmaquake = new AtomicReference<>();
         game.getAction().invoke(() -> {
             // Via le terre e gli artefatti già in campo: contano solo quelli messi qui
             for (final Card c : io.getCardsIn(ZoneType.Battlefield)) {
@@ -106,6 +107,20 @@ class ManaPerXPartitaTest {
                 rosso.set(ManaPerX.calcola(io, annuncio.get(), "any amount of red mana to pay"));
             }
             qualunque.set(ManaPerX.calcola(io, null, "X"));
+            // Prova sulla 0.7.0-alpha.18: Magmaquake {X}{R}{R} con 3 Mountain, un'isola e Haven of the Spirit Dragon
+            // (il suo mana colorato vale solo per i draghi, {C} per tutto). Forge chiede X con la carta già nella zona
+            // Pila ma non ancora nella pila: il massimo è 5 fonti meno {R}{R} = 3, non 5.
+            metti(io, "Haven of the Spirit Dragon");
+            final Card magma = Card.fromPaperCard(FModel.getMagicDb().getCommonCards().getCard("Magmaquake"), io);
+            magma.setGameTimestamp(game.getNextTimestamp());
+            game.getAction().moveToHand(magma, null);
+            final Card inLancio = game.getAction().moveToStack(magma, null);
+            final SpellAbility magia = ManaPerX.magiaInLancio(io, ManaPerX.cartaDellAnnuncio(
+                    forge.util.Localizer.getInstance().getMessage("lblChooseAnnounceForCard", "X", inLancio.getTranslatedName())));
+            if (magia != null) {
+                magmaquake.set(ManaPerX.calcolaMagia(io, magia));
+            }
+            game.getAction().exile(inLancio, null, null);
         });
         final long fine = System.currentTimeMillis() + 30_000;
         while (qualunque.get() == null && System.currentTimeMillis() < fine) {
@@ -120,6 +135,10 @@ class ManaPerXPartitaTest {
         assertNotNull(qualunque.get());
         assertEquals("", qualunque.get().get("colore").getAsString());
         assertEquals(4, qualunque.get().get("puoi").getAsInt(), "X di una magia: tutto il mana, isola compresa: " + qualunque.get());
+        assertNotNull(magmaquake.get(), "la magia Magmaquake in lancio non è stata trovata nella zona Pila");
+        assertEquals(3, magmaquake.get().get("puoi").getAsInt(),
+                "5 fonti (3 Mountain, isola, Haven solo {C}) meno {R}{R}: " + magmaquake.get());
+        assertEquals("{R}{R}", magmaquake.get().get("fisso").getAsString());
         rispondi(comandi.get(), "comando", "abbandona", 0);
     }
 

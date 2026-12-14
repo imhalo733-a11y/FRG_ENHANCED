@@ -2,6 +2,16 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.19 — 14/12/2026
+
+**Correzioni dalla partita a 4 del responsabile sulla 0.7.0-alpha.18 e dal suo registro** (Issue #68 e #86).
+
+- **X di una magia: il massimo è quello vero.** Con Magmaquake ({X}{R}{R}) la finestra diceva «al massimo 11», ma con 11 il pagamento non riusciva. Il conto prendeva tutto il mana, senza togliere {R}{R} e contando anche il mana che vale solo per i draghi (Haven of the Spirit Dragon). Ora il ponte trova la magia che stai lanciando e calcola il massimo di X con il suo costo vero: «Con il mana che hai X può valere al massimo 9 (paghi anche {R}{R})». Un X più alto non si può confermare.
+- **Lo zoom non copre più le carte dei giocatori.** Anche fuori dalle scelte l'ingrandimento si apriva in alto a sinistra, sopra le carte di IA 1. Ora si apre nel punto del tavolo che copre meno carte (di solito nessuna), il più vicino possibile alla carta che guardi; le scelte valide e la carta stessa contano molto di più.
+- **Niente codici di Forge nello zoom.** «Da altre carte: etbCounter:P1P1:X» (Ingenious Prodigy) era una voce interna di Forge («entra con X segnalini +1/+1», già scritto sulla carta): queste voci non si mostrano più.
+- **Attacco di un'IA spiegato.** Quando un'IA dichiara l'attacco contro di te, la nota a destra dice «IA 2 ti attacca… Premi «OK» per scegliere chi blocca» invece del generico «Tocca a te».
+- **Registro: terre oltre il limite.** Un nuovo controllo scrive ATTENZIONE («terre-oltre-limite») se qualcuno gioca più terre di quante le regole e gli effetti in campo permettono; una terra in più consentita (Ghirapur Orrery) diventa una nota con la carta che la permette. Le due terre del giro 14 erano giuste: Ghirapur Orrery di IA 3 dà a tutti una terra in più. Gli avvisi degli script delle carte di Forge («SVar … fallback to Card») sono note, non errori. Il file `VERSION` (la versione scritta nel registro) era rimasto alla 0.7.0-alpha.17: ora è aggiornato.
+
 ## 0.7.0-alpha.18 — 13/12/2026
 
 **Correzioni dalla partita a 4 del responsabile sulla 0.7.0-alpha.17 e dal suo registro** (Issue #68 e #86).

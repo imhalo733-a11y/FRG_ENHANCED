@@ -340,10 +340,23 @@ static func parole_ricevute(stato: Dictionary) -> PackedStringArray:
 			nome = _testo_di(k.get("original")).strip_edges()
 		if nome == "" or nome.contains("$") or nome.contains("|") or nome in r:
 			continue
+		# Voci interne di Forge, non parole chiave da leggere (prova sulla 0.7.0-alpha.18, Ingenious Prodigy:
+		# «etbCounter:P1P1:X», cioè «entra con X segnalini +1/+1», che il testo della carta dice già)
+		if voce_interna(nome):
+			continue
 		if proprio.contains(nome.to_lower()):
 			continue
 		r.append(nome)
 	return r
+
+
+## Una voce interna di Forge scritta come «nome:valore:...» (etbCounter:P1P1:X, ecc.): una parola attaccata ai
+## due punti, senza spazio dopo. Le parole chiave vere non sono scritte così.
+static func voce_interna(nome: String) -> bool:
+	var due_punti := nome.find(":")
+	if due_punti <= 0 or due_punti == nome.length() - 1 or nome[due_punti + 1] == " ":
+		return false
+	return not nome.substr(0, due_punti).contains(" ")
 
 
 static func costo_breve(v: Variant) -> String:
