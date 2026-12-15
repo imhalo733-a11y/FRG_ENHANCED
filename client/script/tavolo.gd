@@ -50,10 +50,11 @@ const RIGA_PILA := Vector2(236, 68)
 const PASSO_PILA := 72.0
 const RIGHE_PILA := 3
 ## Prova del 15/12/2026 (mockup approvato): la colonna di destra dall'alto è pila su un tappetino, foglietto
-## della richiesta e foglio delle ultime azioni; sotto, mana in riserva e pulsanti.
+## della richiesta e foglio delle ultime azioni, che finisce sopra la mano (y 762); il mana in riserva sta a
+## destra del segnapunti.
 const PILA_A_PIU := Rect2(1048, 332, 376, 196)
-const RICHIESTA_A_PIU := Rect2(1048, 534, 376, 126)
-const AZIONI_A_PIU := Rect2(1048, 666, 376, 102)
+const RICHIESTA_A_PIU := Rect2(1048, 534, 376, 120)
+const AZIONI_A_PIU := Rect2(1048, 660, 376, 98)
 const PILA_1V1 := Rect2(1174, 138, 254, 268)
 const RICHIESTA_1V1 := Rect2(1174, 412, 254, 122)
 const AZIONI_1V1 := Rect2(1174, 540, 254, 96)
@@ -3902,16 +3903,16 @@ func _ultime_azioni() -> void:
 	var aiuto := _testo("clic per ingrandire", Stile.TESTO_XS, Stile.MATITA_TENUE)
 	aiuto.position = r.position + Vector2(r.size.x - 10 - aiuto.get_minimum_size().x, 3)
 	_livello.add_child(aiuto)
-	var quante := int((r.size.y - 22.0) / 20.0)
+	var quante := int((r.size.y - 18.0) / 20.0)
 	var voci: Array = _cronistoria.voci.slice(maxi(0, _cronistoria.voci.size() - quante))
 	if voci.is_empty():
 		var vuoto := _testo("Ancora niente.", Stile.TESTO_S, Stile.MATITA_TENUE)
-		vuoto.position = r.position + Vector2(22, 21)
+		vuoto.position = r.position + Vector2(22, 19)
 		_livello.add_child(vuoto)
 		return
 	for i in voci.size():
 		var riga := _riga_cronistoria(voci[i], r.size.x - 26.0)
-		riga.position = r.position + Vector2(22, 21 + i * 20)
+		riga.position = r.position + Vector2(22, 19 + i * 20)
 		_livello.add_child(riga)
 
 
@@ -4237,9 +4238,10 @@ func _riserva_mana(id: int) -> void:
 	var riserva := stato.riserva_mana(id)
 	var x := 1040.0 if _a_piu else 1270.0
 	for colore in riserva:
-		# A più giocatori, a sinistra dei pulsanti, due per riga (sopra ci sono le ultime azioni)
+		# A più giocatori, in fila a destra del segnapunti: la colonna di destra (pila, richiesta, ultime azioni)
+		# arriva fino alla mano e sotto ci sono la mano e i pulsanti
 		var k := riserva.keys().find(colore)
-		var posto := Vector2(1052.0 + (k % 2) * 70.0, 776.0 + floorf(k / 2.0) * 30.0) if _a_piu else Vector2(x, 650)
+		var posto := Vector2(428.0 + k * 66.0, 352.0) if _a_piu else Vector2(x, 650)
 		var b := _pulsante("     ×%d" % riserva[colore], posto, Vector2(60, 26), 12,
 				stato.tocca_a_me(), false, _comando.bind({"azione": "mana", "colore": colore}))
 		b.tooltip_text = "Usa questo mana %s dalla riserva" % Mana.NOMI.get(colore, colore)
