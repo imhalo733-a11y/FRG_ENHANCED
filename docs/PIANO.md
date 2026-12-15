@@ -33,7 +33,7 @@ Il progetto riguarda solo l'interfaccia. Tutto ciò che è regole di gioco resta
 | Layout pensato per 4 giocatori (Commander) | Deck editor con funzioni nuove, diverse da quelle di Forge | Scrittura degli script delle carte |
 | Veste grafica nuova dell'editor di mazzi di Forge, con le sue funzioni (Fase 7, Issue #22) | | |
 | Menu iniziale e schermata «Nuova partita» (Issue #21) | Musica | |
-| Veste grafica unica «Tavolo di casa», pila leggibile, animazioni ed effetti da un elenco chiuso (Fase 8, Issue #54 e #68) | Cronistoria dei turni o riassunto delle azioni delle IA (da progettare con un mockup) | |
+| Veste grafica unica «Tavolo di casa», pila leggibile, animazioni ed effetti da un elenco chiuso (Fase 8, Issue #54 e #68); cronistoria della partita e riquadro «ti ha preso di mira» (chiesti dal responsabile il 15/12/2026, mockup approvato) | | |
 | Primo prototipo 1 contro 1 | Modalità Adventure, Quest, Draft | Vendita, pubblicità, donazioni |
 | Ponte Java tra Forge e il client | Installer con Java incluso | Grafica, suoni o layout copiati da prodotti commerciali |
 | Client Godot per Windows | Altri sistemi operativi | |

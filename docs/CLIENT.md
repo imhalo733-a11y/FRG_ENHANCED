@@ -19,6 +19,7 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 | `script/illustrazioni.gd` | Scarica le illustrazioni da Scryfall e le tiene sul PC |
 | `script/suoni.gd` e `suoni/` | I sei suoni base e il loro volume; fonti e licenze in `suoni/FONTI.md` |
 | `script/tavolo.gd` | Il tavolo: avversario in alto, tu in basso, fase in corso al centro, pila a destra, carta ingrandita al passaggio del mouse; dalla Fase 4 i clic, i pulsanti e i riquadri delle richieste |
+| `script/cronistoria.gd` | Dalla 0.7.0-alpha.20: la cronistoria della partita (magie, abilità e bersagli, terre, pedine, carte che cambiano zona, attacchi, punti vita, combattimento saltato) e i riquadri «IA N ha preso di mira…». Legge solo i messaggi che il client riceve già; il tavolo la disegna nella colonna di destra, grande al clic, e mette il riquadro al centro finché premi OK |
 | `script/nuova_partita.gd` | Schermata «Nuova partita» (Fase 5): formato, elenco dei mazzi con ricerca e colori, mazzo dell'avversario a caso o scelto, «Inizia la partita»; dalla Fase 6 da 1 a 3 avversari, ognuno a caso o scelto |
 | `script/pilota_automatico.gd` | Solo per la prova della CI: gioca al posto della persona usando gli stessi comandi dei clic |
 

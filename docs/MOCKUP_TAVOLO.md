@@ -3,6 +3,8 @@
 > Approvata dal responsabile il 29/11/2026 per la Fase 3 (Issue #4). Canvas condiviso: https://claude.ai/artifact/ERUgudSWNbxzkknwziDFWu
 > Copia dei sorgenti in `docs/mockup/` (formato del canvas di design, apribili in un browser solo dal canvas).
 >
+> **Azioni delle IA (Issue #68), approvata il 15/12/2026** dopo due giri di modifiche del responsabile: riquadro «IA N ha preso di mira una tua carta» **al centro**, con la carta dell'IA, una freccia rosa verso il bersaglio, un foglio con chi l'ha giocata, il bersaglio e com'è finita, e il pulsante **OK giallo**; non ferma il gioco e si toglie da solo se Forge ti chiede una scelta sul tavolo. Colonna di destra dall'alto: **pila su un tappetino**, foglietto della richiesta, foglio **«Ultime azioni»** (un clic apre tutta la cronistoria, divisa per giri, con la barra per scorrere e la carta al passaggio del mouse). Quando il tuo combattimento salta perché nessuna creatura può attaccare, un foglietto sotto il nastro della fase dice perché. Le foto del mockup sono fatte su una schermata di partita con le illustrazioni delle carte, quindi restano nei file del progetto e non nel repository (niente immagini di carte qui).
+>
 > **Leggibilità (Issue #13), approvata il 07/12/2026:** tavole «Combattimento con le frecce» e «Animazioni di gioco» dello stesso canvas, copie in `docs/mockup/leggibilita-*.dc.html`. Spiegazione in `docs/CLIENT.md`, sezione «Frecce e movimenti».
 
 ## Decisioni
