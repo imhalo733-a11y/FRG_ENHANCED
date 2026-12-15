@@ -2,6 +2,15 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.20 — 15/12/2026
+
+**Capire cosa fanno le IA** (Issue #68), dalla partita a 4 del responsabile sulla 0.7.0-alpha.19: «non si capisce mai perché una carta è stata esiliata, la carta che esilia viene mostrata per troppo poco tempo». Mockup approvato dal responsabile lo stesso giorno.
+
+- **Riquadro «ti ha preso di mira».** Quando la magia o l'abilità di un'IA ha come bersaglio te o una tua carta, al centro compare un riquadro con la carta dell'IA, una freccia rosa verso il bersaglio e un foglio che dice chi l'ha giocata, il bersaglio e com'è finita («Lathliss: finita in esilio», «hai perso 3 punti vita»; «in attesa sulla pila» finché puoi ancora rispondere). **Il gioco non si ferma**: il riquadro resta finché premi OK. Se Forge ti chiede di scegliere qualcosa sul tavolo (bersagli, attacchi, blocchi) il riquadro si toglie da solo per non coprire le carte; se più IA ti colpiscono, dice «1 di 2» e passa al successivo.
+- **Cronistoria della partita.** Nella colonna di destra, sotto il foglietto della richiesta, il foglio «Ultime azioni» mostra le ultime quattro: magie e abilità (con i bersagli), terre giocate, pedine create, carte che cambiano zona (al cimitero, in esilio, in mano, nella zona di comando), attacchi e punti vita. Un clic apre **tutta la partita**, divisa per giri, con la barra per scorrere; il mouse su una riga mostra la carta. Si chiude con «Chiudi» o con Esc. La cronistoria usa solo quello che il client riceve già: niente di nuovo dal ponte e niente carte coperte.
+- **Combattimento saltato, spiegato.** Al giro 5 Lathliss era appena entrata e non poteva attaccare: Forge ha saltato gli attaccanti (giusto) senza dire niente. Ora un foglietto sotto il nastro della fase lo dice per qualche secondo («nessuna creatura può attaccare, Lathliss è appena entrata in campo»), e la riga resta nella cronistoria. Se non hai creature non compare.
+- **La pila sta su un tappetino**, come le cose dei giocatori; a 4 giocatori mostra due righe piene e sotto «…e altri N».
+
 ## 0.7.0-alpha.19 — 14/12/2026
 
 **Correzioni dalla partita a 4 del responsabile sulla 0.7.0-alpha.18 e dal suo registro** (Issue #68 e #86).

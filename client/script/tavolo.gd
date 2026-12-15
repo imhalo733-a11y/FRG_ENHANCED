@@ -48,7 +48,17 @@ const X_PILA := 1176.0
 ## Fase 5 (mockup approvato l'8/12/2026): righe della pila e zona di comando
 const RIGA_PILA := Vector2(236, 68)
 const PASSO_PILA := 72.0
-const RIGHE_PILA := 4
+const RIGHE_PILA := 3
+## Prova del 15/12/2026 (mockup approvato): la colonna di destra dall'alto è pila su un tappetino, foglietto
+## della richiesta e foglio delle ultime azioni; sotto, mana in riserva e pulsanti.
+const PILA_A_PIU := Rect2(1048, 332, 376, 196)
+const RICHIESTA_A_PIU := Rect2(1048, 534, 376, 126)
+const AZIONI_A_PIU := Rect2(1048, 666, 376, 102)
+const PILA_1V1 := Rect2(1174, 138, 254, 268)
+const RICHIESTA_1V1 := Rect2(1174, 412, 254, 122)
+const AZIONI_1V1 := Rect2(1174, 540, 254, 96)
+## Mentre blocchi a più giocatori la fila degli attaccanti prende il posto della pila: la richiesta resta sotto
+const RICHIESTA_CON_FILA := Rect2(1040, 584, 380, 150)
 const MINI := Vector2(40, 56)
 const COMANDO := Vector2(72, 100)
 const ORO := Stile.ORO_SCURO
@@ -251,6 +261,21 @@ var _righe_pila_dove := {}
 var _scelte_tavolo_disegnate := 0
 var _segni_sbagliati := {}
 var _tap_prima := {}
+## Cronistoria e riquadri «ti ha preso di mira» (prova del 15/12/2026, mockup approvato dal responsabile)
+var _cronistoria := Cronistoria.new()
+## Livello sopra il tavolo che non si ridisegna: la cronistoria grande (si scorre, non deve ripartire da capo)
+var _sopra: Control
+var _cronistoria_grande: Control = null
+var _righe_grandi: VBoxContainer
+var _scorri_grande: ScrollContainer
+var _voci_grandi := 0
+var _giro_grande := -1
+## Prova: riquadri disegnati, cronistoria grande aperta, avvisi del combattimento saltato disegnati
+var _riquadri_disegnati := 0
+var _riquadro_area := Rect2()
+var _riquadri_chiusi_dal_pilota := 0  # dove è disegnato il riquadro «ti ha preso di mira», vuoto se non c'è
+var _cronistoria_aperta_vista := false
+var _avvisi_combattimento_disegnati := 0
 var _conteggio_animazioni := {"gioca": 0, "pesca": 0, "tappa": 0, "rivela": 0, "freccia": 0, "danno": 0, "cimitero": 0, "pila": 0}
 
 
@@ -311,6 +336,11 @@ func _ready() -> void:
 
 	_mira = Frecce.new()
 	_effetti.add_child(_mira)
+
+	_sopra = Control.new()
+	_sopra.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_sopra.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_sopra)
 
 	_dettaglio = Control.new()
 	_dettaglio.position = POSTO_DETTAGLIO
@@ -475,6 +505,9 @@ func _manda_errori() -> void:
 
 func _su_messaggio(m: Dictionary) -> void:
 	stato.applica(m)
+	_cronistoria.osserva(m, stato, _giro())
+	if String(m.get("tipo", "")) == "statoCompleto":
+		_chiudi_cronistoria()
 	# Prova del 08/12/2026: l'elenco iniziale delle carte che l'IA gioca male non deve più arrivare
 	if _prova and String(m.get("tipo", "")) == "richiesta":
 		var d: Dictionary = m.get("dati", {})
@@ -578,9 +611,11 @@ func _ridisegna() -> void:
 	var avversario: int = giocatori[1] if giocatori[0] == io else giocatori[0]
 	_basso = io
 	_a_piu = giocatori.size() > 2
-	_x_pila = 1040.0 if _a_piu else X_PILA
-	_y_pila = 338.0 if _a_piu else Y_PILA
-	_righe_pila_max = 3 if _a_piu else RIGHE_PILA
+	_x_pila = PILA_A_PIU.position.x + 14.0 if _a_piu else PILA_1V1.position.x + 14.0
+	_y_pila = PILA_A_PIU.position.y + 8.0 if _a_piu else PILA_1V1.position.y + 8.0
+	_righe_pila_max = 2 if _a_piu else RIGHE_PILA
+	if _in_dichiarazione_attacchi():
+		_cronistoria.attacco_chiesto_al_turno = _numero(stato.partita().get("Turn"))
 	_posti_mucchi.clear()
 	var iniziale := _in_mano_iniziale()
 	# Le carte in lancio (tolte dalla mano ma non ancora risolte, anche mentre paghi il mana)
@@ -608,12 +643,18 @@ func _ridisegna() -> void:
 	elif not stato.miei.is_empty():
 		_pannello_azioni()
 		_riserva_mana(io)
+	if not iniziale:
+		_ultime_azioni()
+		_avviso_combattimento()
 	_avviso()
 	_disegna_fila()
 	if stato.richiesta.is_empty() and not iniziale:
 		_carta_della_scelta_sul_tavolo()
+	if not iniziale and not stato.e_finita():
+		_riquadro_bersaglio()
 	if not stato.richiesta.is_empty() and not stato.e_finita():
 		_finestra_richiesta()
+	_aggiorna_cronistoria_grande()
 
 	if _prova:
 		_controlla_scritte()
@@ -1875,6 +1916,8 @@ func _fase() -> void:
 ## Pila leggibile (mockup Fase 5): una riga per oggetto, dall'alto, cioè nell'ordine in cui si risolve.
 ## Ogni riga ha la carta in piccolo, chi l'ha giocata e cosa fa. La carta che stai pagando va in cima.
 func _pila(transito: Array) -> void:
+	# Prova del 15/12/2026: la pila sta su un tappetino, come le cose dei giocatori
+	_livello.add_child(Casa.tappetino(PILA_A_PIU if _a_piu else PILA_1V1, Stile.CUCITURA, Stile.RAGGIO_ZONA))
 	var righe := _righe_pila(transito)
 	_disegna_pila(righe, true)
 	_pila_mostrata = righe.map(func(r: Dictionary) -> int: return int(r["carta"]))
@@ -1933,7 +1976,8 @@ func _disegna_pila(righe: Array, vere: bool) -> int:
 	if righe.is_empty():
 		_fisso(_scrivi("Vuota", Vector2(_x_pila, _y_pila + 22), Stile.TESTO_S, Stile.SPENTO))
 		return 0
-	var quante: int = righe.size() if righe.size() <= _righe_pila_max else _righe_pila_max - 1
+	# Prova del 15/12/2026: la riga «…e altri N sotto» ha il suo posticino sotto le righe piene
+	var quante: int = mini(righe.size(), _righe_pila_max)
 	for i in quante:
 		_riga_pila(righe[i], i, Vector2(_x_pila, _y_pila + 22 + i * PASSO_PILA), vere)
 	if righe.size() > quante:
@@ -3661,6 +3705,11 @@ func _premi(quale: String) -> void:
 
 
 func _unhandled_input(evento: InputEvent) -> void:
+	# Esc chiude la cronistoria grande
+	if evento is InputEventKey and evento.pressed and evento.keycode == KEY_ESCAPE and _cronistoria_grande != null:
+		_chiudi_cronistoria()
+		get_viewport().set_input_as_handled()
+		return
 	# Barra spaziatrice o Invio: il pulsante principale, come nei client digitali
 	if evento is InputEventKey and evento.pressed and not evento.echo \
 			and evento.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
@@ -3733,9 +3782,10 @@ func _pannello_azioni() -> void:
 		testo = "Tocca all'avversario…" if not _a_piu else "Sta giocando %s…" % _chi_agisce()
 	if titolo == "" and testo == "":
 		return
-	# Tavolo a più giocatori: nella colonna di destra, sotto la pila, più largo
-	var dove := Vector2(1040, 584) if _a_piu else Vector2(1150, 470)
-	var misura := Vector2(380, 150) if _a_piu else Vector2(270, 150)
+	# Colonna di destra: sotto la pila, sopra le ultime azioni (mentre blocchi, sotto la fila degli attaccanti)
+	var r := _rettangolo_richiesta()
+	var dove := r.position
+	var misura := r.size
 	# Fase 8: un cartoncino a righe, come un appunto lasciato sul tavolo
 	var fondo := Casa.foglio(Rect2(dove, misura), false, 20.0)
 	_livello.add_child(fondo)
@@ -3803,12 +3853,394 @@ func _pulsante(testo: String, dove: Vector2, misura: Vector2, taglia: int, attiv
 	return b
 
 
+# ---------------------------------------------------------------- cronistoria e riquadri (15/12/2026)
+
+## Dove sta il foglietto della richiesta nella colonna di destra.
+func _rettangolo_richiesta() -> Rect2:
+	if not _a_piu:
+		return RICHIESTA_1V1
+	return RICHIESTA_CON_FILA if _mostra_fila_attaccanti() else RICHIESTA_A_PIU
+
+
+## Chi ha fatto un'azione, in breve: «Tu» o il nome del giocatore; niente per gli avvisi.
+func _chi_breve(chi: int) -> String:
+	if chi < 0:
+		return ""
+	if chi == stato.io() and not stato.miei.is_empty():
+		return "Tu"
+	return _parola(stato.giocatore(chi).get("Name"), "?")
+
+
+## Il testo di una voce visto da te: «Tu lancia» diventa «Tu lanci», «te» resta com'è.
+static func testo_voce(voce: Dictionary, mio: bool) -> String:
+	var t := String(voce.get("testo", ""))
+	if not mio:
+		return t
+	for verbo in [["lancia ", "lanci "], ["attiva ", "attivi "], ["innesca ", "inneschi "], ["gioca ", "giochi "],
+			["crea ", "crei "], ["scarta ", "scarti "], ["attacca ", "attacchi "], ["mette ", "metti "]]:
+		if t.begins_with(verbo[0]):
+			return verbo[1] + t.substr(verbo[0].length())
+	return t
+
+
+## Foglio «Ultime azioni» sotto la richiesta: le ultime righe della cronistoria; un clic la apre grande.
+func _ultime_azioni() -> void:
+	if _a_piu and _mostra_fila_attaccanti():
+		return
+	var r: Rect2 = AZIONI_A_PIU if _a_piu else AZIONI_1V1
+	var fondo := Casa.foglio(r, false, 20.0)
+	fondo.mouse_filter = Control.MOUSE_FILTER_STOP
+	fondo.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	fondo.tooltip_text = "Clic: tutta la cronistoria della partita"
+	fondo.gui_input.connect(_su_clic.bind(_apri_cronistoria))
+	_livello.add_child(fondo)
+	_fisso(fondo)
+	var titolo := _testo("Ultime azioni", Stile.TESTO_S, Stile.MATITA)
+	titolo.add_theme_font_override("font", Stile.CARATTERE_FORTE)
+	titolo.position = r.position + Vector2(22, 1)
+	_livello.add_child(titolo)
+	var aiuto := _testo("clic per ingrandire", Stile.TESTO_XS, Stile.MATITA_TENUE)
+	aiuto.position = r.position + Vector2(r.size.x - 10 - aiuto.get_minimum_size().x, 3)
+	_livello.add_child(aiuto)
+	var quante := int((r.size.y - 22.0) / 20.0)
+	var voci: Array = _cronistoria.voci.slice(maxi(0, _cronistoria.voci.size() - quante))
+	if voci.is_empty():
+		var vuoto := _testo("Ancora niente.", Stile.TESTO_S, Stile.MATITA_TENUE)
+		vuoto.position = r.position + Vector2(22, 21)
+		_livello.add_child(vuoto)
+		return
+	for i in voci.size():
+		var riga := _riga_cronistoria(voci[i], r.size.x - 26.0)
+		riga.position = r.position + Vector2(22, 21 + i * 20)
+		_livello.add_child(riga)
+
+
+## Una riga della cronistoria: chi (in grassetto) e cosa; il mouse sopra apre la carta.
+func _riga_cronistoria(voce: Dictionary, largo: float) -> Control:
+	var riga := Panel.new()
+	riga.size = Vector2(largo, 20)
+	riga.custom_minimum_size = riga.size
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color.TRANSPARENT
+	riga.add_theme_stylebox_override("panel", st)
+	riga.mouse_filter = Control.MOUSE_FILTER_PASS
+	var chi := int(voce.get("chi", -1))
+	var avviso: bool = voce.get("avviso", false)
+	var colore := Stile.PENNA_ROSSA if avviso else Stile.MATITA
+	var nome := _testo(_chi_breve(chi), Stile.TESTO_S, colore)
+	nome.add_theme_font_override("font", Stile.CARATTERE_FORTE)
+	nome.position = Vector2(0, 0)
+	nome.size = Vector2(40, 20)
+	nome.clip_text = true
+	nome.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	riga.add_child(nome)
+	var cosa := _testo(testo_voce(voce, chi == stato.io() and not stato.miei.is_empty()), Stile.TESTO_S, colore)
+	var x := 0.0 if avviso else 44.0
+	cosa.position = Vector2(x, 0)
+	cosa.size = Vector2(largo - x, 20)
+	cosa.clip_text = true
+	cosa.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	cosa.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	riga.add_child(cosa)
+	riga.tooltip_text = cosa.text if cosa.text.length() > 40 else ""
+	var carta := int(voce.get("carta", -1))
+	if carta >= 0 and not stato.stato_carta(carta).is_empty():
+		_zoom_su(riga, carta)
+		riga.mouse_entered.connect(func() -> void: st.bg_color = Color(Stile.EVIDENZIATORE, 0.75))
+		riga.mouse_exited.connect(func() -> void: st.bg_color = Color.TRANSPARENT)
+	return riga
+
+
+## Riga della cronistoria grande: come quella piccola, ma il testo lungo va a capo invece di finire con i puntini.
+func _riga_grande(voce: Dictionary, largo: float) -> Control:
+	var riga := PanelContainer.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color.TRANSPARENT
+	st.content_margin_top = 1
+	st.content_margin_bottom = 1
+	riga.add_theme_stylebox_override("panel", st)
+	riga.custom_minimum_size = Vector2(largo, 20)
+	riga.mouse_filter = Control.MOUSE_FILTER_PASS
+	var fila := HBoxContainer.new()
+	fila.add_theme_constant_override("separation", 4)
+	fila.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	riga.add_child(fila)
+	var chi := int(voce.get("chi", -1))
+	var avviso: bool = voce.get("avviso", false)
+	var colore := Stile.PENNA_ROSSA if avviso else Stile.MATITA
+	if not avviso:
+		var nome := _testo(_chi_breve(chi), Stile.TESTO_S, colore)
+		nome.add_theme_font_override("font", Stile.CARATTERE_FORTE)
+		nome.custom_minimum_size = Vector2(40, 0)
+		fila.add_child(nome)
+	var cosa := _testo(testo_voce(voce, chi == stato.io() and not stato.miei.is_empty()), Stile.TESTO_S, colore)
+	cosa.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cosa.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cosa.custom_minimum_size = Vector2(largo - (0.0 if avviso else 44.0), 0)
+	fila.add_child(cosa)
+	var carta := int(voce.get("carta", -1))
+	if carta >= 0 and not stato.stato_carta(carta).is_empty():
+		_zoom_su(riga, carta)
+		riga.mouse_entered.connect(func() -> void: st.bg_color = Color(Stile.EVIDENZIATORE, 0.75))
+		riga.mouse_exited.connect(func() -> void: st.bg_color = Color.TRANSPARENT)
+	return riga
+
+
+## Cronistoria grande: tutta la partita, divisa per giri, con la barra per scorrere. Resta aperta finché non
+## la chiudi; non sta sul livello del tavolo, così non riparte dall'inizio a ogni ridisegno.
+func _rettangolo_cronistoria() -> Rect2:
+	return Rect2(596, 88, 432, 680) if _a_piu else Rect2(690, 40, 450, 720)
+
+
+func _apri_cronistoria() -> void:
+	if _cronistoria_grande != null:
+		return
+	var r := _rettangolo_cronistoria()
+	_cronistoria_grande = Control.new()
+	_cronistoria_grande.position = r.position
+	_cronistoria_grande.size = r.size
+	_cronistoria_grande.mouse_filter = Control.MOUSE_FILTER_STOP
+	var fondo := Casa.foglio(Rect2(Vector2.ZERO, r.size), false, 22.0)
+	_cronistoria_grande.add_child(fondo)
+	var titolo := _testo("Cronistoria della partita", Stile.TESTO_L, Stile.MATITA)
+	titolo.add_theme_font_override("font", Stile.CARATTERE_FORTE)
+	titolo.position = Vector2(26, 6)
+	_cronistoria_grande.add_child(titolo)
+	var chiudi := Button.new()
+	chiudi.text = "Chiudi ×"
+	chiudi.flat = true
+	chiudi.focus_mode = Control.FOCUS_NONE
+	chiudi.position = Vector2(r.size.x - 96, 6)
+	chiudi.size = Vector2(86, 26)
+	chiudi.add_theme_color_override("font_color", Stile.MATITA_TENUE)
+	chiudi.add_theme_color_override("font_hover_color", Stile.MATITA)
+	chiudi.pressed.connect(_chiudi_cronistoria)
+	_cronistoria_grande.add_child(chiudi)
+	_scorri_grande = ScrollContainer.new()
+	_scorri_grande.position = Vector2(22, 40)
+	_scorri_grande.size = r.size - Vector2(30, 50)
+	_scorri_grande.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scorri_grande.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+	_cronistoria_grande.add_child(_scorri_grande)
+	_righe_grandi = VBoxContainer.new()
+	_righe_grandi.add_theme_constant_override("separation", 2)
+	_righe_grandi.custom_minimum_size = Vector2(r.size.x - 64, 0)
+	_scorri_grande.add_child(_righe_grandi)
+	_voci_grandi = 0
+	_giro_grande = -1
+	_sopra.add_child(_cronistoria_grande)
+	_cronistoria_aperta_vista = true
+	_aggiorna_cronistoria_grande()
+
+
+func _chiudi_cronistoria() -> void:
+	if _cronistoria_grande != null:
+		_cronistoria_grande.queue_free()
+	_cronistoria_grande = null
+	_righe_grandi = null
+	_scorri_grande = null
+
+
+## Aggiunge le voci nuove; se eri in fondo all'elenco, resta in fondo.
+func _aggiorna_cronistoria_grande() -> void:
+	if _cronistoria_grande == null or _righe_grandi == null:
+		return
+	var voci := _cronistoria.voci
+	if _voci_grandi > voci.size():
+		for f in _righe_grandi.get_children():
+			f.queue_free()
+		_voci_grandi = 0
+		_giro_grande = -1
+	if _voci_grandi == voci.size():
+		return
+	var barra := _scorri_grande.get_v_scroll_bar()
+	var in_fondo := _voci_grandi == 0 or barra.value + barra.page >= barra.max_value - 4.0
+	var largo := _righe_grandi.custom_minimum_size.x
+	for i in range(_voci_grandi, voci.size()):
+		var voce: Dictionary = voci[i]
+		if int(voce.get("giro", 0)) != _giro_grande:
+			_giro_grande = int(voce.get("giro", 0))
+			var giro := _testo("giro %d" % _giro_grande, Stile.TESTO_L, Stile.MATITA_TENUE)
+			giro.add_theme_font_override("font", Stile.CARATTERE_PENNA_LEGGERO)
+			giro.custom_minimum_size = Vector2(largo, 26)
+			_righe_grandi.add_child(giro)
+		_righe_grandi.add_child(_riga_grande(voce, largo))
+	_voci_grandi = voci.size()
+	if in_fondo:
+		_scorri_in_fondo.call_deferred()
+
+
+func _scorri_in_fondo() -> void:
+	await get_tree().process_frame
+	if _scorri_grande != null:
+		_scorri_grande.scroll_vertical = int(_scorri_grande.get_v_scroll_bar().max_value)
+
+
+## Il combattimento del tuo turno è saltato perché nessuna creatura poteva attaccare: lo si dice per qualche
+## secondo su un foglietto sotto il nastro della fase (resta anche nella cronistoria).
+const DURATA_AVVISO_COMBATTIMENTO_MS := 8000
+
+
+func _avviso_combattimento() -> void:
+	var voce := _cronistoria.ultimo_avviso()
+	if voce.is_empty() or Time.get_ticks_msec() - int(voce.get("ms", 0)) > DURATA_AVVISO_COMBATTIMENTO_MS:
+		return
+	# A più giocatori sfiora il bordo dei tappetini avversari: è un foglietto appoggiato sopra, per pochi secondi
+	var r := Rect2(384, 72, 470, 22) if _a_piu else Rect2(COLONNA_SINISTRA + Vector2(0, 60), Vector2(250, 44))
+	var scritte_prima := _scritte.size()
+	var fondo := Casa.foglio(r, false, 100.0)
+	_livello.add_child(fondo)
+	_fisso(fondo)
+	var segno := ColorRect.new()
+	segno.color = Stile.ROSA
+	segno.position = r.position
+	segno.size = Vector2(5, r.size.y)
+	_livello.add_child(segno)
+	var t := _riquadro(String(voce.get("testo", "")), r.position + Vector2(12, 2), r.size - Vector2(16, 4), Stile.TESTO_S, Stile.MATITA)
+	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_avvisi_combattimento_disegnati += 1
+	_scritte.resize(scritte_prima)
+	_ridisegna_tra(DURATA_AVVISO_COMBATTIMENTO_MS + 100)
+
+
+## Riquadro al centro: una magia o un'abilità di un avversario ha preso di mira te o una tua carta. Non ferma
+## il gioco: resta finché premi OK. Se Forge ti chiede di scegliere qualcosa sul tavolo (bersagli, attacchi,
+## blocchi) si toglie da solo per non coprire le scelte; se c'è una finestra di scelta aspetta che finisca.
+func _rettangolo_riquadro() -> Rect2:
+	return Rect2(220, 356, 600, 372) if _a_piu else Rect2(450, 250, 600, 372)
+
+
+func _riquadro_bersaglio() -> void:
+	_riquadro_area = Rect2()
+	if stato.miei.is_empty():
+		return
+	if stato.scelta_sul_tavolo() or _in_dichiarazione_attacchi() or _in_dichiarazione_blocchi():
+		_cronistoria.chiudi_tutti()
+		return
+	if not stato.richiesta.is_empty():
+		return
+	var r := _cronistoria.riquadro_attuale()
+	if r.is_empty():
+		return
+	var area := _rettangolo_riquadro()
+	# Il riquadro sta sopra le carte di proposito: le sue scritte non vanno nel controllo «scritta sopra una carta»
+	var scritte_prima := _scritte.size()
+	_riquadro_area = area
+	_livello.add_child(Casa.tappetino(area, Stile.ROSA))
+	var bordo := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color.TRANSPARENT
+	sb.border_color = Stile.ROSA
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(Stile.RAGGIO_TAPPETINO)
+	bordo.add_theme_stylebox_override("panel", sb)
+	bordo.position = area.position
+	bordo.size = area.size
+	bordo.mouse_filter = Control.MOUSE_FILTER_STOP  # i clic sul riquadro non arrivano alle carte sotto
+	_livello.add_child(bordo)
+	_fisso(bordo)
+	var chi := _parola(stato.giocatore(int(r["chi"])).get("Name"), "Un avversario")
+	var carte: Array = r.get("carte", [])
+	var cosa := "una tua carta" if carte.size() == 1 else "%d tue carte" % carte.size()
+	if r.get("te", false):
+		cosa = "te" if carte.is_empty() else "te e " + cosa
+	var titolo := _testo("%s ha preso di mira %s" % [chi, cosa], Stile.TESTO_L, Stile.CHIARO)
+	titolo.add_theme_font_override("font", Stile.CARATTERE_FORTE)
+	titolo.position = area.position + Vector2(26, 16)
+	_livello.add_child(titolo)
+	_fisso(titolo)
+	if _cronistoria.riquadri.size() > 1:
+		var conta := _testo("1 di %d" % _cronistoria.riquadri.size(), Stile.TESTO_S, Stile.SPENTO)
+		conta.position = area.position + Vector2(area.size.x - 76, 19)
+		_livello.add_child(conta)
+	var misura := Vector2(150, 210)
+	var y := area.position.y + 54
+	var fonte := int(r["fonte"])
+	var s := stato.stato_carta(fonte)
+	var vista_fonte := CartaVista.dorso(misura) if s.is_empty() else CartaVista.fronte(s, false, misura)
+	vista_fonte.position = Vector2(area.position.x + 26, y)
+	if not s.is_empty():
+		_zoom_su(vista_fonte, fonte)
+	_livello.add_child(vista_fonte)
+	# Freccia rosa dalla carta dell'IA al bersaglio
+	var freccia := Polygon2D.new()
+	var x0 := area.position.x + 26 + misura.x + 8
+	var ym := y + misura.y / 2
+	freccia.polygon = PackedVector2Array([Vector2(x0, ym - 3), Vector2(x0 + 18, ym - 3), Vector2(x0 + 18, ym - 10),
+			Vector2(x0 + 30, ym), Vector2(x0 + 18, ym + 10), Vector2(x0 + 18, ym + 3), Vector2(x0, ym + 3)])
+	freccia.color = Stile.ROSA
+	_livello.add_child(freccia)
+	var x_bersaglio := x0 + 38
+	if not carte.is_empty():
+		var b := int(carte[0])
+		var sb2 := stato.stato_carta(b)
+		var vista_b := CartaVista.dorso(misura) if sb2.is_empty() else CartaVista.fronte(sb2, false, misura)
+		vista_b.position = Vector2(x_bersaglio, y)
+		if not sb2.is_empty():
+			_zoom_su(vista_b, b)
+		_livello.add_child(vista_b)
+		var dove := String(stato.carta(b).get("Zone", ""))
+		if dove != String(r["zone"].get(b, "")) and Cronistoria.DOVE.has(dove):
+			var striscia := _riquadro("ora " + String(Cronistoria.DOVE[dove]).trim_prefix("finita ").trim_prefix("tornata "),
+					Vector2(x_bersaglio + 6, y + misura.y - 34), Vector2(misura.x - 12, 24), Stile.TESTO_S, Stile.FOGLIO)
+			var st_s := StyleBoxFlat.new()
+			st_s.bg_color = Stile.MATITA
+			st_s.set_corner_radius_all(Stile.RAGGIO_CARTA)
+			striscia.add_theme_stylebox_override("normal", st_s)
+			striscia.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			striscia.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	else:
+		var te := Casa.foglio(Rect2(Vector2(x_bersaglio, y), misura), false, 22.0)
+		_livello.add_child(te)
+		var scritta := _riquadro("Te\n\nvita %d" % _numero(stato.giocatore(stato.io()).get("Life")),
+				Vector2(x_bersaglio + 20, y + 40), misura - Vector2(30, 60), Stile.TESTO_L, Stile.MATITA)
+		scritta.add_theme_font_override("font", Stile.CARATTERE_FORTE)
+	# Il foglio: cosa fa, a chi, com'è finita
+	var foglio_r := Rect2(Vector2(x_bersaglio + misura.x + 16, y), Vector2(area.end.x - (x_bersaglio + misura.x + 16) - 26, misura.y))
+	_livello.add_child(Casa.foglio(foglio_r, false, 20.0))
+	var nome_fonte := _parola(s.get("Name"), "Una carta coperta")
+	var come: String = {"lancia": "lanciata da %s", "attiva": "abilità attivata da %s", "innesca": "abilità innescata di %s"} \
+			.get(String(r.get("verbo", "lancia")), "di %s") % chi
+	var bersagli: Array = []
+	for c in carte:
+		bersagli.append(_parola(stato.stato_carta(int(c)).get("Name"), "una tua carta"))
+	if r.get("te", false):
+		bersagli.append("te")
+	var nome_l := _testo(nome_fonte, Stile.TESTO_S, Stile.MATITA)
+	nome_l.add_theme_font_override("font", Stile.CARATTERE_FORTE)
+	nome_l.position = foglio_r.position + Vector2(22, 1)
+	nome_l.size = Vector2(foglio_r.size.x - 26, 20)
+	nome_l.clip_text = true
+	nome_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_livello.add_child(nome_l)
+	var corpo := _riquadro("%s\n\nBersaglio: %s" % [come, ", ".join(bersagli)], foglio_r.position + Vector2(22, 21),
+			Vector2(foglio_r.size.x - 26, 100), Stile.TESTO_S, Stile.MATITA)
+	corpo.add_theme_constant_override("line_spacing", int(20.0 - Stile.CARATTERE.get_height(Stile.TESTO_S)))
+	var esito := _riquadro(Cronistoria.esito_riquadro(r, stato), foglio_r.position + Vector2(22, 141),
+			Vector2(foglio_r.size.x - 26, 66), Stile.TESTO_S, Stile.PENNA_ROSSA)
+	esito.add_theme_constant_override("line_spacing", int(20.0 - Stile.CARATTERE.get_height(Stile.TESTO_S)))
+	var nota := _riquadro("Il gioco va avanti mentre leggi.\nSe Forge ti chiede di scegliere sul tavolo, questo riquadro si toglie.",
+			Vector2(area.position.x + 26, area.end.y - 66), Vector2(360, 44), Stile.TESTO_S, Stile.SPENTO)
+	nota.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_pulsante("OK", Vector2(area.end.x - 176, area.end.y - 66), Vector2(150, 44), Stile.TESTO_L, true, true, _chiudi_riquadro)
+	_scritte.resize(scritte_prima)
+	_riquadri_disegnati += 1
+
+
+func _chiudi_riquadro() -> void:
+	_cronistoria.chiudi_riquadro()
+	_da_ridisegnare = true
+
+
 ## Mana nella riserva, accanto al ritratto: un clic lo usa per pagare.
 func _riserva_mana(id: int) -> void:
 	var riserva := stato.riserva_mana(id)
 	var x := 1040.0 if _a_piu else 1270.0
 	for colore in riserva:
-		var b := _pulsante("     ×%d" % riserva[colore], Vector2(x, 740 if _a_piu else 650), Vector2(60, 26), 12,
+		# A più giocatori, a sinistra dei pulsanti, due per riga (sopra ci sono le ultime azioni)
+		var k := riserva.keys().find(colore)
+		var posto := Vector2(1052.0 + (k % 2) * 70.0, 776.0 + floorf(k / 2.0) * 30.0) if _a_piu else Vector2(x, 650)
+		var b := _pulsante("     ×%d" % riserva[colore], posto, Vector2(60, 26), 12,
 				stato.tocca_a_me(), false, _comando.bind({"azione": "mana", "colore": colore}))
 		b.tooltip_text = "Usa questo mana %s dalla riserva" % Mana.NOMI.get(colore, colore)
 		# Il simbolo nostro al posto della lettera (Fase 7, Issue #26)
@@ -5143,6 +5575,17 @@ func _guida_pilota(delta: float) -> void:
 	if _quiete >= 2.0:
 		_versione_agita = -1
 		_quiete = 0.0
+	# Riquadro «ti ha preso di mira»: il pilota lo legge e preme OK, come farebbe il responsabile (con le foto,
+	# prima lo fotografa). Il riquadro non ferma Forge, ma copre il tuo campo.
+	if not _cronistoria.riquadri.is_empty() and _riquadro_area.has_area():
+		if _cartella_foto != "" and not _foto_animazioni.has("riquadro-vero.png"):
+			if _quiete > 0.6:
+				_foto_una("riquadro-vero.png")
+			return
+		if _quiete > (1.5 if _cartella_foto != "" else 0.3):
+			_riquadri_chiusi_dal_pilota += 1
+			_chiudi_riquadro()
+		return
 	# Con le foto attive il pilota paga con calma la prima volta, per fotografare la pila
 	var attesa := 0.15
 	if _cartella_foto != "" and not _foto_animazioni.has("pila-pagamento.png") \
@@ -5411,6 +5854,11 @@ func _ostacoli_dettaglio(id: int) -> Array:
 				ostacoli.append(Rect2(Vector2(_righe_pila_dove[c]) - Vector2(0, RIGA_PILA.y / 2), RIGA_PILA))
 	if _dove.has(id):
 		ostacoli.append(_rettangolo(id))
+	# Lo zoom aperto dalla cronistoria grande o dal riquadro «ti ha preso di mira» va accanto, non sopra
+	if _cronistoria_grande != null:
+		ostacoli.append(_rettangolo_cronistoria())
+	if _riquadro_area.has_area():
+		ostacoli.append(_riquadro_area)
 	return ostacoli
 
 
@@ -5868,18 +6316,19 @@ func _verifica_pila() -> Array:
 	var prima := _righe_pila_disegnate
 	var scritte_prima := _scritte.size()
 	var quante := _disegna_pila(righe, false)
-	if quante != _righe_pila_max - 1 or _righe_pila_disegnate - prima != _righe_pila_max - 1:
-		errori.append("pila con 6 oggetti: righe disegnate %d invece di %d" % [quante, _righe_pila_max - 1])
+	if quante != _righe_pila_max or _righe_pila_disegnate - prima != _righe_pila_max:
+		errori.append("pila con 6 oggetti: righe disegnate %d invece di %d" % [quante, _righe_pila_max])
 	var altri := false
 	for k in range(scritte_prima, _scritte.size()):
 		var c: Control = _scritte[k]
-		if c is Label and (c as Label).text == "…e altri %d sotto" % (6 - (_righe_pila_max - 1)):
+		if c is Label and (c as Label).text == "…e altri %d sotto" % (6 - _righe_pila_max):
 			altri = true
-		if c.position.y + c.size.y > (580.0 if _a_piu else 466.0) or c.position.x + c.size.x > LARGHEZZA:
+		var fondo_pila: Rect2 = PILA_A_PIU if _a_piu else PILA_1V1
+		if c.position.y + c.size.y > fondo_pila.end.y or c.position.x + c.size.x > LARGHEZZA:
 			errori.append("pila: «%s» esce dal suo spazio: %s" % [(c as Label).text if c is Label else "?", str(Rect2(c.position, c.size))])
 			break
 	if not altri:
-		errori.append("pila con 6 oggetti: manca «…e altri %d sotto»" % (6 - (_righe_pila_max - 1)))
+		errori.append("pila con 6 oggetti: manca «…e altri %d sotto»" % (6 - _righe_pila_max))
 	if _cartella_foto != "":
 		_da_ridisegnare = false
 		await _scatta("pila-piena.png")
@@ -6060,6 +6509,7 @@ func _concludi_prova() -> void:
 		if int(_pilota.conteggi["selezioni"]) > 0 and _scelte_tavolo_disegnate == 0:
 			errori.append("il pilota ha scelto carte sul tavolo ma il tavolo non ha mai mostrato la scelta")
 		errori.append_array(await _verifica_attacco_ripetuto())
+		errori.append_array(await _verifica_cronistoria())
 		# Suoni base: tutti caricati e ognuno partito almeno una volta (anche a volume spento si contano)
 		if _suoni.caricati() != Suoni.ELENCO.size():
 			errori.append("suoni caricati %d su %d" % [_suoni.caricati(), Suoni.ELENCO.size()])
@@ -6086,6 +6536,8 @@ func _concludi_prova() -> void:
 		riepilogo += ", attacchi spostati con un clic %d su %d" % [_spostamenti_riusciti.size(), _pilota.spostamenti.size()]
 		riepilogo += ", carte attaccate disegnate %d, pedine con illustrazione %d su %d, illustrazioni da preparare %d (usate %d su %d)" % [_attaccate_disegnate, _pedine_viste.values().count(true), _pedine_viste.size(), _precarica_ricevute, _mie_con_percorso.values().count(true), _mie_con_percorso.size()]
 		riepilogo += ", mano iniziale disegnata %d, fila degli attaccanti mentre blocchi %d" % [_mano_iniziale_disegnata, _fila_attaccanti_disegnate]
+		riepilogo += ", cronistoria: voci %d, riquadri veri %d (chiusi dal pilota %d), combattimenti saltati spiegati %d" % [
+			_cronistoria.voci.size(), _cronistoria.riquadri_creati, _riquadri_chiusi_dal_pilota, _cronistoria.avvisi_creati]
 		if stato.e_commander():
 			riepilogo += ", tassa più alta vista %d, danni da comandante ricevuti %d" % [
 				_tassa_vista, stato.danni_da_comandante(stato.io())]
@@ -6099,6 +6551,77 @@ func _concludi_prova() -> void:
 		for e in errori.slice(0, 20):
 			print("  - " + str(e))
 		get_tree().quit(1)
+
+
+## Prova del 15/12/2026: la cronistoria si è riempita con la partita vera; riquadro «ti ha preso di mira»,
+## avviso del combattimento saltato e cronistoria grande si disegnano e si chiudono (con dati veri della partita,
+## perché nelle partite della CI le IA possono non prendere mai di mira il pilota).
+func _verifica_cronistoria() -> Array:
+	var errori: Array = []
+	var io := stato.io()
+	var voci := _cronistoria.voci
+	if voci.is_empty():
+		return ["cronistoria vuota a fine partita"]
+	var mie := {"gioca": false, "lancia": false}
+	for v in voci:
+		if int(v.get("chi", -2)) == io:
+			for k in mie:
+				if String(v.get("testo", "")).begins_with(k + " "):
+					mie[k] = true
+	for k in mie:
+		if not mie[k]:
+			errori.append("cronistoria: nessuna riga «%s» del pilota" % k)
+	if testo_voce({"testo": "lancia Despark su Lathliss"}, true) != "lanci Despark su Lathliss":
+		errori.append("cronistoria: il verbo non passa alla seconda persona")
+	# Riquadro con una carta vera di un avversario contro una tua carta vera
+	var fonte := -1
+	var bersaglio := -1
+	for g in stato.giocatori():
+		for zona in ZONE:
+			for c in stato.zona(g, zona):
+				if stato.stato_carta(c).is_empty():
+					continue
+				if g == io and bersaglio < 0:
+					bersaglio = c
+				elif g != io and fonte < 0:
+					fonte = c
+	if fonte < 0 or bersaglio < 0:
+		return errori + ["cronistoria: niente carte scoperte per provare il riquadro"]
+	_cronistoria.riquadri.append({"pila": -1, "fonte": fonte, "chi": _numero(stato.carta(fonte).get("Controller"), -1),
+		"verbo": "lancia", "carte": [bersaglio], "te": true,
+		"zone": {bersaglio: "Battlefield"}, "vita": _numero(stato.giocatore(io).get("Life")) + 3, "descrizione": ""})
+	_cronistoria._aggiungi(_giro(), -1, "Combattimento saltato: nessuna creatura può attaccare (prova).", -1, true)
+	var prima := _riquadri_disegnati
+	var avvisi_prima := _avvisi_combattimento_disegnati
+	_ridisegna()
+	_riquadro_bersaglio()
+	if _riquadri_disegnati == prima:
+		errori.append("riquadro «ti ha preso di mira» non disegnato")
+	if _avvisi_combattimento_disegnati == avvisi_prima:
+		errori.append("avviso del combattimento saltato non disegnato")
+	if not _livello.find_children("*", "Label", true, false).any(func(l: Node) -> bool: return (l as Label).text.contains("ha preso di mira")):
+		errori.append("riquadro senza il titolo «ha preso di mira»")
+	if _conta_pulsanti("OK") < 1:
+		errori.append("riquadro senza il pulsante OK")
+	if _cartella_foto != "":
+		await _scatta("riquadro-bersaglio.png")
+	_chiudi_riquadro()
+	if not _cronistoria.riquadri.is_empty():
+		errori.append("OK non ha chiuso il riquadro")
+	_apri_cronistoria()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if _righe_grandi == null or _righe_grandi.get_child_count() < voci.size():
+		errori.append("cronistoria grande: righe %d per %d voci" % [
+			-1 if _righe_grandi == null else _righe_grandi.get_child_count(), voci.size()])
+	elif _scorri_grande.get_v_scroll_bar().max_value > _scorri_grande.size.y \
+			and _scorri_grande.scroll_vertical < _scorri_grande.get_v_scroll_bar().max_value - _scorri_grande.size.y - 30:
+		errori.append("cronistoria grande: non parte dall'ultima azione (scorrimento %d di %d)" % [
+			_scorri_grande.scroll_vertical, _scorri_grande.get_v_scroll_bar().max_value])
+	if _cartella_foto != "":
+		await _scatta("cronistoria-grande.png")
+	_chiudi_cronistoria()
+	return errori
 
 
 # ---------------------------------------------------------------- menu iniziale (Fase 7)
