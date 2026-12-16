@@ -132,6 +132,8 @@ static func intera(stato: Dictionary, misura: Vector2 = GRANDE) -> Control:
 		attesa.size = misura
 		attesa.percorso = Illustrazioni.intera(_testo_di(stato.get("Scryfall")))
 		attesa.cornice = fronte(stato, false, misura, false)
+		# Il mouse lo gestisce chi usa la carta (clic, «tieni premuto»): la cornice dentro non deve prenderselo
+		attesa.cornice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		attesa.add_child(attesa.cornice)
 		return attesa
 	var radice := Control.new()
