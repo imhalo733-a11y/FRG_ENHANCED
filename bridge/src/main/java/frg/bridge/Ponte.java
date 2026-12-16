@@ -134,6 +134,14 @@ public final class Ponte {
             // una partita online (Fase 9) sarebbe un imbroglio: il ponte lo spegne. Annullare un lancio mentre lo
             // paghi resta possibile: quello è un altro «Annulla» di Forge (InputPayMana), non passa di qui.
             prefs.setPref(FPref.UI_UNDO_MODE, ForgeConstants.UNDO_MODE_OFF);
+            // Pacchetto per il beta tester (16/12/2026): su un PC senza Forge il nome del giocatore è vuoto e alla
+            // prima partita Forge lo chiede con una finestra (HostedMatch → GamePlayerUtil.setPlayerName), che il
+            // ponte non mostra: due righe ERRORE nel primo registro e le preferenze scritte in %APPDATA%\Forge.
+            // Il nome vero al tavolo lo dà già il ponte («Giocatore»): basta che non sia vuoto.
+            final String nome = prefs.getPref(FPref.PLAYER_NAME);
+            if (nome == null || nome.isBlank()) {
+                prefs.setPref(FPref.PLAYER_NAME, "Giocatore");
+            }
             return null;
         });
         // Apostrofi italiani che Forge perde («Lintelligenza»): copia corretta dei testi (prova del 08/12/2026)
