@@ -52,7 +52,7 @@ const RIGHE_PILA := 3
 ## Prova del 15/12/2026 (mockup approvato): la colonna di destra dall'alto è pila su un tappetino, foglietto
 ## della richiesta e foglio delle ultime azioni, che finisce sopra la mano (y 762); il mana in riserva sta a
 ## destra del segnapunti.
-const PILA_A_PIU := Rect2(1048, 338, 376, 190)  # bordo alto come TAPPETINO_MIO (prova sulla 0.7.0-alpha.20)
+const PILA_A_PIU := Rect2(1048, 338, 376, 194)  # bordo alto come TAPPETINO_MIO (prova sulla 0.7.0-alpha.20)
 const RICHIESTA_A_PIU := Rect2(1048, 534, 376, 120)
 const AZIONI_A_PIU := Rect2(1048, 660, 376, 98)
 const PILA_1V1 := Rect2(1174, 138, 254, 268)
@@ -6740,6 +6740,14 @@ func _verifica_cronistoria() -> Array:
 					bersaglio = c
 				elif g != io and fonte < 0:
 					fonte = c
+	# Pilota eliminato a più giocatori: Forge toglie le sue carte dalla partita (prima CI della 0.7.0-alpha.21).
+	# Per provare il disegno del riquadro basta un'altra carta scoperta come bersaglio.
+	if bersaglio < 0 and fonte >= 0:
+		for g in stato.giocatori():
+			for zona in ZONE:
+				for c in stato.zona(g, zona):
+					if bersaglio < 0 and c != fonte and not stato.stato_carta(c).is_empty():
+						bersaglio = c
 	if fonte < 0 or bersaglio < 0:
 		return errori + ["cronistoria: niente carte scoperte per provare il riquadro"]
 	_cronistoria.riquadri.append({"pila": -1, "fonte": fonte, "chi": _numero(stato.carta(fonte).get("Controller"), -1),
