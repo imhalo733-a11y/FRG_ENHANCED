@@ -3730,9 +3730,14 @@ func _verifica_illustrazioni() -> Array:
 	var senza_intera := CartaVista.intera(finta)
 	if senza_intera.has_meta("intera"):
 		errori.append("carta intera: disegnata senza l'immagine")
-	senza_intera.free()
+	add_child(senza_intera)
 	var trama_tutta := ImageTexture.create_from_image(prova)
 	illustrazioni._memoria[tutta] = trama_tutta
+	# Quando l'immagine arriva, la cornice in attesa diventa la carta intera da sola
+	illustrazioni.pronta.emit(tutta)
+	if not senza_intera.has_meta("intera"):
+		errori.append("carta intera: la cornice in attesa non diventa carta intera quando l'immagine arriva")
+	senza_intera.free()
 	var vista_tutta := CartaVista.intera(finta)
 	var immagini := vista_tutta.find_children("*", "TextureRect", true, false)
 	if not vista_tutta.has_meta("intera") or immagini.size() != 1 or (immagini[0] as TextureRect).texture != trama_tutta:

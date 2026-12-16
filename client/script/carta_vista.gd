@@ -125,8 +125,15 @@ static func fronte(stato: Dictionary, tappata: bool, misura: Vector2 = GRANDE, s
 static func intera(stato: Dictionary, misura: Vector2 = GRANDE) -> Control:
 	var t := trama_intera(stato)
 	if t == null:
-		# In attesa della carta intera: la cornice, con il ritaglio solo se è già sul PC (non si scarica due volte)
-		return fronte(stato, false, misura, false)
+		# In attesa della carta intera: la cornice, con il ritaglio solo se è già sul PC (non si scarica due volte).
+		# Quando l'immagine arriva prende il posto della cornice da sola: le finestre di scelta non si ridisegnano.
+		var attesa := InteraInAttesa.new()
+		attesa.custom_minimum_size = misura
+		attesa.size = misura
+		attesa.percorso = Illustrazioni.intera(_testo_di(stato.get("Scryfall")))
+		attesa.cornice = fronte(stato, false, misura, false)
+		attesa.add_child(attesa.cornice)
+		return attesa
 	var radice := Control.new()
 	radice.custom_minimum_size = misura
 	radice.size = misura
@@ -479,3 +486,35 @@ static func _stile(sfondo: Color, bordo: Color, raggio: int) -> StyleBoxFlat:
 	s.set_border_width_all(2)
 	s.set_corner_radius_all(raggio)
 	return s
+
+
+## Una carta intera che aspetta la sua immagine: intanto mostra la cornice, poi la sostituisce senza toccare
+## quello che il tavolo ci ha messo sopra (segni, segnalini, alone). Il collegamento al segnale «pronta» si
+## scioglie da solo quando la carta sparisce.
+class InteraInAttesa:
+	extends Control
+	var percorso := ""
+	var cornice: Control
+
+	func _ready() -> void:
+		if CartaVista.illustrazioni != null and percorso != "":
+			CartaVista.illustrazioni.pronta.connect(_arrivata)
+
+	func _arrivata(arrivato: String) -> void:
+		if arrivato != percorso or cornice == null:
+			return
+		var t: Texture2D = CartaVista.illustrazioni.trama(percorso)
+		if t == null:
+			return
+		CartaVista.illustrazioni.pronta.disconnect(_arrivata)
+		# La cornice e il suo eventuale velo: la carta intera non si scurisce mai
+		var velo := get_node_or_null("Velo")
+		if velo != null:
+			velo.queue_free()
+		cornice.queue_free()
+		cornice = null
+		var immagine := CartaVista._immagine_intera(t, size)
+		add_child(immagine)
+		move_child(immagine, 0)
+		set_meta("intera", true)
+		CartaVista.disegnate_intere += 1
