@@ -177,6 +177,36 @@ final class TestiItaliani {
         }
     }
 
+    /** Zone di Forge al maschile (al femminile le altre), come le scrive in minuscolo la traduzione italiana. */
+    private static final java.util.Map<String, String> ZONE_DI_TU = java.util.Map.of(
+            "grimorio", "tuo grimorio", "cimitero", "tuo cimitero", "campo di battaglia", "tuo campo di battaglia",
+            "esilio", "tuo esilio", "mano", "tua mano", "comando", "tua zona di comando", "posta", "tua posta");
+    private static final Pattern ZONA_DI_TU = Pattern.compile(
+            "\\b(in )?(grimorio|cimitero|campo di battaglia|esilio|mano|comando|posta) di tu\\b");
+
+    /**
+     * «le carte in grimorio di tu» → «le carte nel tuo grimorio» (prova del 16/12/2026, Chaos Warp). Forge mette
+     * «tu» al posto del nome quando la zona è tua, ma il testo italiano dice «{zona} di {giocatore}»: per gli
+     * altri giocatori va bene («in grimorio di IA 2»), per te no. Si corregge il testo già pronto, prima di
+     * mandarlo al client.
+     */
+    static String diTu(final String testo) {
+        if (testo == null || !testo.contains(" di tu")) {
+            return testo;
+        }
+        final java.util.regex.Matcher m = ZONA_DI_TU.matcher(testo);
+        final StringBuilder r = new StringBuilder();
+        while (m.find()) {
+            final String tuo = ZONE_DI_TU.get(m.group(2));
+            final String articolo = m.group(1) != null
+                    ? (tuo.startsWith("tuo") ? "nel " : "nella ")
+                    : (tuo.startsWith("tuo") ? "il " : "la ");
+            m.appendReplacement(r, java.util.regex.Matcher.quoteReplacement(articolo + tuo));
+        }
+        m.appendTail(r);
+        return r.toString();
+    }
+
     /** «IA 2» resta «IA 2»: il «di» lo mette già il testo italiano. */
     static final class PossessivoItaliano extends forge.util.lang.LangItalian {
         @Override

@@ -2,6 +2,14 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.28 — 16/12/2026
+
+**Correzioni dalla lettura del registro della partita alpha.27** (Issue #107). Il registro non aveva avvisi né errori.
+
+- **Avviso «Adesso non farà nulla» più visibile.** Spinerock Knoll era stata attivata due volte senza i 7 danni a un avversario: l'avviso c'era solo nel foglietto a destra e non si notava. Adesso, mentre paghi un'abilità la cui condizione non è soddisfatta, compare anche al centro del tavolo il riquadro rosa (lo stesso di «ti ha preso di mira») con il testo dell'abilità, **«Lascia stare»** in giallo e «Paga lo stesso». Non blocca: puoi comunque pagare toccando le terre. Anche in basso a destra il pulsante giallo diventa «Lascia stare», e la barra spaziatrice/Invio premono quello.
+- **«Stai guardando le carte nel tuo grimorio»** invece di «in grimorio di tu» (Chaos Warp). Il testo italiano di Forge dice «{zona} di {giocatore}» e quando la zona è tua mette «tu»: il ponte corregge il testo prima di mandarlo al client (`TestiItaliani.diTu`), anche per «Non ci sono carte nella tua mano». Per gli altri giocatori resta «in grimorio di IA 2». La cartella `forge/` non si tocca.
+- Chaos Warp sulla propria Anger, rientrata subito: **non è un difetto**. Il registro mostra il mescolamento e poi la carta rivelata; Forge mescola davvero (`Collections.shuffle` con il generatore della partita) e il trucco che sistema il mazzo esiste solo per l'IA. Con circa 87 carte nel grimorio capita circa una volta su 87.
+
 ## 0.7.0-alpha.27 — 16/12/2026
 
 **Scegliere la versione grafica delle carte** nell'editor dei mazzi, chiesto dal responsabile (mockup approvato il 16/12).
