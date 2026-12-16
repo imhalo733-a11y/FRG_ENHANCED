@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# FRG_ENHANCED — prepara il pacchetto «clicchi e giochi» per Windows, tranne Java (docs/PACCHETTO.md). GPL-3.0.
+#
+# Gira su Linux (CI «Pacchetto», job «prepara»). Mette in USCITA/FRG_ENHANCED-<versione>/:
+#   GIOCA.exe            il client Godot esportato per Windows, con grafica, suoni e caratteri dentro
+#   LEGGIMI.txt IDEE.txt per chi prova il gioco
+#   registri/            vuota: la riempiono il ponte e il client
+#   gioco/ponte.cfg      come GIOCA.exe avvia il ponte (client/script/avvio_ponte.gd)
+#   gioco/ponte/         il ponte e tutte le sue librerie, Forge compreso
+#   gioco/forge/         i dati di Forge che il ponte usa (strumenti/pacchetto/dati_forge.py)
+#   gioco/LICENZE/       licenze e provenienza di ogni parte
+#   gioco/runtime/       Java 17 ridotto per Windows (runtime.sh)
+# e accanto lo zip da consegnare, USCITA/FRG_ENHANCED-<versione>-windows.zip (comprimi.py).
+#
+# Prerequisiti: moduli di Forge già installati nel repository Maven locale (come per il ponte), GODOT con il percorso
+# di Godot 4.7.1 per Linux e il modello di esportazione windows_release_x86_64.exe installato per quella versione.
+# I JDK Temurin per Java li scarica runtime.sh (in JDK_CACHE, predefinita ~/.cache/frg-temurin).
+# Uso, dalla radice del repository: GODOT=/percorso/godot strumenti/pacchetto/prepara.sh USCITA
+set -euo pipefail
+
+RADICE="$(cd "$(dirname "$0")/../.." && pwd)"
+cd "$RADICE"
+USCITA="${1:?Uso: prepara.sh CARTELLA_USCITA}"
+: "${GODOT:?Imposta GODOT con il percorso di Godot 4.7.1 per Linux}"
+MVN="${MVN:-$RADICE/mvnw}"
+QUI="$RADICE/strumenti/pacchetto"
+VERSIONE="$(tr -d '[:space:]' < VERSION)"
+NOME="FRG_ENHANCED-$VERSIONE"
+P="$(mkdir -p "$USCITA" && cd "$USCITA" && pwd)/$NOME"
+COMMIT="$(git rev-parse HEAD)"
+FORGE_COMMIT="$(git rev-parse HEAD:forge)"
+GODOT_VERSIONE="$("$GODOT" --version | sed -E 's/^([0-9]+\.[0-9]+(\.[0-9]+)?)\.stable.*/\1-stable/')"
+DATA="$(date +%d/%m/%Y)"
+
+echo "== Pacchetto $NOME (commit ${COMMIT:0:7}, Forge ${FORGE_COMMIT:0:7}, Godot $GODOT_VERSIONE)"
+rm -rf "$P"
+mkdir -p "$P/registri" "$P/gioco/ponte" "$P/gioco/forge/forge-gui" "$P/gioco/LICENZE"
+
+echo "== 1. Ponte e librerie"
+(cd bridge && "$MVN" -B -q -DskipTests package dependency:copy-dependencies \
+  -DincludeScope=runtime -DoutputDirectory=target/librerie)
+cp "bridge/target/frg-bridge-$VERSIONE.jar" "$P/gioco/ponte/"
+cp bridge/target/librerie/*.jar "$P/gioco/ponte/"
+cp "$QUI/ponte.cfg" VERSION "$P/gioco/"
+
+echo "== 2. Dati di Forge"
+python3 "$QUI/dati_forge.py" forge/forge-gui/res "$P/gioco/forge/forge-gui/res"
+
+echo "== 3. Client esportato per Windows"
+# Godot vuole il modello in client/export_presets.cfg, nome che .gitignore esclude ovunque: sta qui con un altro nome
+cp "$QUI/modello-windows.cfg" client/export_presets.cfg
+trap 'rm -f "$RADICE/client/export_presets.cfg"' EXIT
+"$GODOT" --headless --path client --import > "$USCITA/godot-import.log" 2>&1 || true
+"$GODOT" --headless --path client --export-release "Windows" "$P/GIOCA.exe" 2>&1 | tee "$USCITA/godot-esporta.log"
+if grep -E "SCRIPT ERROR|Parse Error|ERROR:" "$USCITA/godot-import.log" "$USCITA/godot-esporta.log"; then
+  echo "Errori di Godot nell'importazione o nell'esportazione"; exit 1
+fi
+test -s "$P/GIOCA.exe"
+
+echo "== 4. File per chi prova e licenze"
+# Testi per il Blocco note di Windows: a capo CRLF e firma UTF-8, così gli accenti si leggono su ogni versione
+per_windows() {
+  sed -e "s|@VERSIONE@|$VERSIONE|g" -e "s|@COMMIT@|$COMMIT|g" -e "s|@FORGE_COMMIT@|$FORGE_COMMIT|g" -e "s|@DATA@|$DATA|g" "$1" \
+    | sed 's/$/\r/' | { printf '\xef\xbb\xbf'; cat; } > "$2"
+}
+per_windows "$QUI/LEGGIMI.txt" "$P/LEGGIMI.txt"
+per_windows "$QUI/IDEE.txt" "$P/IDEE.txt"
+L="$P/gioco/LICENZE"
+per_windows "$QUI/LICENZE.txt" "$L/LICENZE.txt"
+cp LICENSE "$L/GPL-3.0.txt"
+cp forge/LICENSE "$L/Forge-LICENSE.txt"
+cp client/caratteri/OFL-SourceSans3.md client/caratteri/OFL-Kalam.txt "$L/"
+cp client/caratteri/FONTI.md "$L/caratteri-FONTI.md"
+cp client/suoni/FONTI.md "$L/suoni-FONTI.md"
+cp client/trame/FONTI.md "$L/trame-FONTI.md"
+for f in LICENSE.txt COPYRIGHT.txt; do
+  curl -sSfL --retry 4 -o "$L/Godot-$f" "https://raw.githubusercontent.com/godotengine/godot/$GODOT_VERSIONE/$f"
+done
+python3 "$QUI/licenze.py" "$P/gioco/ponte" "$L"
+
+echo "== 5. Java ridotto per Windows"
+"$QUI/runtime.sh" "$P" "${JDK_CACHE:-$HOME/.cache/frg-temurin}"
+
+echo "== 6. Zip"
+du -sh "$P/GIOCA.exe" "$P/gioco/runtime" "$P/gioco/ponte" "$P/gioco/forge" "$P"
+python3 "$QUI/comprimi.py" "$P" "$(dirname "$P")/$NOME-windows.zip"
+echo "== Fatto: $(dirname "$P")/$NOME-windows.zip"

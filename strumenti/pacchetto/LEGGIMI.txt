@@ -1,0 +1,80 @@
+FRG_ENHANCED @VERSIONE@ - versione di prova per Windows
+=====================================================
+
+Un tavolo per giocare a Commander contro il computer, costruito sopra Forge (il motore
+che conosce le regole di Magic). È un progetto gratuito e non ufficiale.
+Grazie per provarlo!
+
+
+COME SI GIOCA
+-------------
+1. Estrai tutto lo zip: clic destro sullo zip, «Estrai tutto...», poi «Estrai».
+   Meglio in una cartella tua, per esempio Desktop o Documenti (non in «Programmi»).
+   Non aprire il gioco da dentro lo zip: non funziona.
+
+2. Apri GIOCA.exe con un doppio clic.
+   La prima volta Windows può mostrare «Windows ha protetto il PC»: succede con tutti
+   i programmi che non hanno una firma digitale a pagamento. Fai clic su
+   «Ulteriori informazioni» e poi su «Esegui comunque».
+
+3. Aspetta il menu. La prima volta il gioco prepara tutte le carte e può volerci
+   un minuto: al centro dello schermo vedi «Preparo il tavolo...». Poi è più veloce.
+
+4. «Gioca»: scegli il tuo mazzo e quanti avversari vuoi (da 1 a 3), e si parte.
+   In «I miei mazzi» puoi copiare un mazzo precostruito, cambiarlo o farne uno nuovo.
+
+Non devi installare niente: Java, il motore delle regole e i dati delle carte sono già
+nella cartella «gioco». Serve internet solo per le illustrazioni delle carte: si
+scaricano da Scryfall la prima volta e poi restano sul PC. Senza internet si gioca lo
+stesso, con le carte senza disegno.
+
+Per uscire chiudi la finestra (o «Esci» nel menu): il gioco chiude tutto da solo.
+
+
+SE TROVI UN PROBLEMA
+--------------------
+Ogni partita lascia da sola un registro nella cartella «registri», qui accanto: un
+file .txt per partita, con data e ora nel nome (si tengono gli ultimi 30). Dentro ci
+sono solo le mosse della partita, nessun tuo dato.
+
+Quando qualcosa va storto:
+1. scrivi in IDEE.txt che cosa è successo (più o meno a che turno, con che carta);
+2. manda a Dani IDEE.txt e il registro di quella partita. Se non sai quale, manda
+   tutta la cartella «registri»: clic destro, «Comprimi in file ZIP» (su Windows 11
+   «Comprimi in» e poi «File ZIP»).
+
+Se il gioco non parte proprio, nella cartella «registri» c'è anche ponte-avvio.log:
+manda quello, con una foto dello schermo.
+
+
+IDEE E CAMBIAMENTI
+------------------
+Apri IDEE.txt con il Blocco note, scrivi, salva. Va bene tutto: cose che non capisci,
+cose che non ti piacciono, cose che ti mancano. Mandalo a Dani quando vuoi.
+
+
+COSA C'È NELLA CARTELLA
+-----------------------
+GIOCA.exe        il gioco
+LEGGIMI.txt      questo file
+IDEE.txt         le tue note per Dani
+registri\        i registri delle partite (si riempie da sola)
+gioco\           Java, Forge e i dati delle carte: non spostare e non cambiare niente
+gioco\LICENZE\   licenze e provenienza di tutto quello che c'è nel pacchetto
+
+Per togliere il gioco basta cancellare la cartella. Impostazioni, mazzi salvati e
+illustrazioni scaricate restano anche in queste cartelle, da cancellare se vuoi
+togliere proprio tutto (scrivile nella barra degli indirizzi di Esplora file):
+  %APPDATA%\Godot\app_userdata\FRG_ENHANCED
+  %APPDATA%\Forge
+  %LOCALAPPDATA%\Forge
+
+
+NOTE
+----
+Versione @VERSIONE@, preparata il @DATA@ dal codice di FRG_ENHANCED al commit @COMMIT@.
+FRG_ENHANCED è un client non ufficiale per Forge (https://github.com/Card-Forge/forge),
+gratuito, con licenza GPL-3.0: il codice è su https://github.com/imhalo733-a11y/FRG_ENHANCED.
+Non è affiliato a Wizards of the Coast né al team di Forge. Magic: The Gathering, i nomi
+delle carte e le illustrazioni appartengono a Wizards of the Coast; le illustrazioni
+arrivano da Scryfall (https://scryfall.com). Dettagli in gioco\LICENZE\LICENZE.txt.

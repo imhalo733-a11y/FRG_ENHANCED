@@ -26,6 +26,11 @@ func chiudi() -> void:
 	_ws.close()
 
 
+## Fa avanzare il collegamento fuori da _process: all'uscita, per mandare la chiusura al ponte del pacchetto.
+func aggiorna() -> void:
+	_ws.poll()
+
+
 ## Manda un messaggio al ponte con la busta del protocollo. Restituisce false se il ponte non c'è.
 func collegato() -> bool:
 	return _ws.get_ready_state() == WebSocketPeer.STATE_OPEN

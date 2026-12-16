@@ -1,0 +1,44 @@
+LICENZE E PROVENIENZA DEL PACCHETTO FRG_ENHANCED @VERSIONE@
+============================================================
+
+Questo pacchetto si regala e si copia gratis. Ogni parte ha la sua licenza, riassunta qui;
+i testi completi sono nei file di questa cartella.
+
+FRG_ENHANCED (GIOCA.exe e gioco\ponte\frg-bridge-*.jar)
+  GPL-3.0 (GPL-3.0.txt). Codice sorgente esatto di questa versione:
+  https://github.com/imhalo733-a11y/FRG_ENHANCED/tree/@COMMIT@
+  Client non ufficiale; non affiliato a Wizards of the Coast né al team di Forge.
+
+Forge (gioco\ponte\forge-*.jar e gioco\forge\forge-gui\res)
+  GPL-3.0 (Forge-LICENSE.txt). Codice sorgente del commit usato:
+  https://github.com/Card-Forge/forge/tree/@FORGE_COMMIT@
+  I dati delle carte sono quelli di Forge; nel pacchetto mancano solo le parti che
+  FRG_ENHANCED non usa (modalità Avventura, Conquista e Quest, musica, grafica di Forge,
+  lingue diverse da italiano e inglese) e le carte stanno in cardsfolder.zip.
+
+Godot Engine (il motore di GIOCA.exe)
+  Licenza MIT, (c) Godot Engine contributors e Juan Linietsky, Ariel Manzur
+  (Godot-LICENSE.txt; componenti di terze parti in Godot-COPYRIGHT.txt).
+
+Java (gioco\runtime)
+  Eclipse Temurin (OpenJDK), ridotto con jlink: GPL-2.0 con Classpath Exception.
+  Testi in gioco\runtime\legal.
+
+Librerie Java (gioco\ponte)
+  Elenco e licenze in LIBRERIE_JAVA.txt e nella cartella librerie.
+
+Caratteri (dentro GIOCA.exe)
+  Source Sans 3 (Adobe) e Kalam (Indian Type Foundry), SIL Open Font License 1.1
+  (OFL-SourceSans3.md, OFL-Kalam.txt).
+
+Suoni (dentro GIOCA.exe)
+  Kenney Vleugels (kenney.nl), Creative Commons Zero 1.0: pubblico dominio.
+
+Trame del tavolo (dentro GIOCA.exe)
+  ambientCG (Wood051, Paper001) e Poly Haven (Denim Fabric 05), CC0: pubblico dominio,
+  ritinte nei colori del gioco.
+
+Illustrazioni delle carte
+  Non sono nel pacchetto: il gioco le scarica da Scryfall (https://scryfall.com) mentre
+  giochi e le tiene sul PC. Illustrazioni, nomi e testi delle carte appartengono a
+  Wizards of the Coast. FRG_ENHANCED è gratuito e non commerciale.

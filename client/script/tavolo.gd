@@ -13,6 +13,10 @@
 ##   --prova-giocatori=4               con --prova: quanti giocatori deve avere la partita (predefinito 2)
 ##   --prova-editor                    con --prova: prima passa da «I miei mazzi», copia il primo mazzo di --prova-mazzi,
 ##                                     lo cambia, lo salva come «Prova FRG» e gioca con quella copia (Fase 7)
+##   --pacchetto=CARTELLA              finge il pacchetto per Windows in CARTELLA: avvia da sé il ponte di
+##                                     CARTELLA/gioco e lo chiude all'uscita (docs/PACCHETTO.md); nel GIOCA.exe del
+##                                     pacchetto succede da solo
+##   --ponte-argomenti="--seme 7 …"    nel pacchetto: argomenti in più per il ponte avviato dal client
 extends Control
 
 const FASI := {
@@ -286,6 +290,8 @@ var _conteggio_animazioni := {"gioca": 0, "pesca": 0, "tappa": 0, "rivela": 0, "
 
 func _ready() -> void:
 	var indirizzo := "ws://127.0.0.1:8765"
+	var indirizzo_scelto := false
+	var argomenti_ponte := PackedStringArray()
 	Movimenti.carica()
 	Suoni.carica()
 	Telemetria.installa()
@@ -297,6 +303,9 @@ func _ready() -> void:
 			priorita_automatica = true
 		elif a.begins_with("--indirizzo="):
 			indirizzo = a.trim_prefix("--indirizzo=")
+			indirizzo_scelto = true
+		elif a.begins_with("--ponte-argomenti="):
+			argomenti_ponte = a.trim_prefix("--ponte-argomenti=").split(" ", false)
 		elif a.begins_with("--foto="):
 			_cartella_foto = a.trim_prefix("--foto=")
 		elif a.begins_with("--animazioni=") and a.trim_prefix("--animazioni=") in Movimenti.SCELTE:
@@ -416,6 +425,14 @@ func _ready() -> void:
 	_connessione.messaggio.connect(_su_messaggio)
 	_connessione.stato_cambiato.connect(func(t: String) -> void: _stato_rete.text = t)
 	add_child(_connessione)
+
+	# Pacchetto per Windows (docs/PACCHETTO.md): GIOCA.exe avvia da sé il ponte e lo chiude all'uscita.
+	# Con un indirizzo scelto a mano il ponte è già di qualcun altro: niente avvio.
+	var pacchetto := AvvioPonte.cartella_pacchetto(OS.get_cmdline_user_args())
+	if pacchetto != "" and not indirizzo_scelto:
+		var avvio := AvvioPonte.new()
+		add_child(avvio)
+		avvio.avvia(pacchetto, _connessione, argomenti_ponte)
 
 
 ## Protezione generale della prova (Issue #66): se il pilota risponde troppe volte di fila alla stessa domanda

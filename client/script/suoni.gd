@@ -46,8 +46,7 @@ static func prossima() -> void:
 func _ready() -> void:
 	for nome in ELENCO:
 		conteggio[nome] = 0
-		# Lettura diretta del file: funziona anche prima che Godot importi i suoni
-		var flusso := AudioStreamOggVorbis.load_from_file("res://suoni/%s.ogg" % nome)
+		var flusso := _flusso("res://suoni/%s.ogg" % nome)
 		if flusso != null:
 			_flussi[nome] = flusso
 	# Pochi lettori a turno: suoni diversi si possono sovrapporre
@@ -55,6 +54,15 @@ func _ready() -> void:
 		var l := AudioStreamPlayer.new()
 		add_child(l)
 		_lettori.append(l)
+
+
+## Il suono importato da Godot quando c'è (il gioco esportato, GIOCA.exe del pacchetto,
+## contiene solo quello: il file .ogg originale non c'è più); altrimenti si legge il file
+## direttamente, che funziona anche prima che Godot importi i suoni.
+static func _flusso(percorso: String) -> AudioStream:
+	if ResourceLoader.exists(percorso):
+		return load(percorso) as AudioStream
+	return AudioStreamOggVorbis.load_from_file(percorso)
 
 
 func caricati() -> int:

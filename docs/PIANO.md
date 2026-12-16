@@ -35,7 +35,8 @@ Il progetto riguarda solo l'interfaccia. Tutto ciò che è regole di gioco resta
 | Menu iniziale e schermata «Nuova partita» (Issue #21) | Musica | |
 | Veste grafica unica «Tavolo di casa», pila leggibile, animazioni ed effetti da un elenco chiuso (Fase 8, Issue #54 e #68); cronistoria della partita e riquadro «ti ha preso di mira» (chiesti dal responsabile il 15/12/2026, mockup approvato) | | |
 | Primo prototipo 1 contro 1 | Modalità Adventure, Quest, Draft | Vendita, pubblicità, donazioni |
-| Ponte Java tra Forge e il client | Installer con Java incluso | Grafica, suoni o layout copiati da prodotti commerciali |
+| Pacchetto zip per Windows con Java incluso, senza installazione, con registri e file delle idee (chiesto dal responsabile il 16/12/2026 per un beta tester, `docs/PACCHETTO.md`) | | |
+| Ponte Java tra Forge e il client | Installer vero (icone, menu Start, aggiornamenti automatici) | Grafica, suoni o layout copiati da prodotti commerciali |
 | Client Godot per Windows | Altri sistemi operativi | |
 
 Una funzione non elencata nella colonna «Dentro» non si implementa senza aggiornare prima questa tabella.
@@ -56,6 +57,7 @@ Ogni riga è chiusa. Si riapre solo con un motivo nuovo, scritto qui.
 | Sviluppo | Codice delegato a Claude con pipeline autonoma (`docs/PIPELINE_SVILUPPO.md`) | Il responsabile dà direzione e verifica i risultati | Sviluppo manuale |
 | Online | Ultima fase | Già abbastanza ambizioso così | Online dall'inizio |
 | Ordine delle ultime fasi (10/12/2026) | Prima la veste grafica (Fase 8), poi l'online (Fase 9). Il pacchetto installabile va con l'online | Scelta del responsabile: la grafica si vede subito e non tocca il protocollo; il pacchetto serve solo quando arrivano gli amici | Online prima e grafica dopo (consigliato da Claude perché più rischioso); Fase 7 aperta fino allo stile |
+| Pacchetto per un beta tester (16/12/2026) | Uno zip per Windows «clicchi e giochi» subito, prima della Fase 9: client esportato che avvia da sé il ponte, Java ridotto incluso, dati di Forge alleggeriti, costruito e provato su Windows dalla CI (`docs/PACCHETTO.md`) | Il responsabile dà il gioco a un amico: il motivo per cui il pacchetto aspettava l'online («serve solo quando arrivano gli amici», 10/12/2026) è arrivato prima | Far installare Java, Godot e git all'amico; un installatore vero (più lavoro, firma digitale, niente in più per una prova) |
 | Grafica (6/12/2026) | Prima le fasi difficili (4, 5, 6), poi illustrazioni e rifinitura (Fase 7) | Se l'interazione non regge, una bella grafica non serve; il rischio tecnico si scopre presto | Illustrazioni delle carte prima della Fase 4 |
 | Leggibilità (6/12/2026) | Frecce di combattimento e animazioni di gioco prima della Fase 5, con mockup da approvare | Con pila, trigger e 4 giocatori un tavolo che non mostra chi fa cosa diventa illeggibile | Rimandare tutto alla Fase 7 |
 | Piano grafico (7/12/2026) | Prima della Fase 5: leggibilità (Issue #13), poi illustrazioni delle carte da Scryfall e circa 6 suoni liberi dei gesti. Rifinitura, musica ed eventuali artisti alla Fase 7. Criterio: chi gioca ad Arena guarda due minuti di partita e capisce ogni azione senza leggere | Illustrazioni e movimenti servono anche alle Fasi 5 e 6; la rifinitura cambierebbe di nuovo con il tavolo a 4 | Tutta la grafica subito; obiettivo «bello come Arena» |
