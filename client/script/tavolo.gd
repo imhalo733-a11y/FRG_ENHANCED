@@ -178,6 +178,7 @@ var _pila_mostrata: Variant = null  # id delle righe della pila, o null se la pi
 var _controllo_dopo := -1  # numero del messaggio «tocca»: al prossimo ridisegno si manda il «controllo»
 ## Prova: ridisegni durante un pagamento con la carta visibile nella pila (true) o sparita (false)
 var _pagamenti := {true: 0, false: 0}
+var _pagamento_sparito := ""  ## la prima carta sparita durante un pagamento, per il messaggio della prova
 ## id della carta rappresentante di un mucchio di terre -> tutte le carte del mucchio
 var _membri: Dictionary = {}
 ## Carte che stanno volando sul livello degli effetti: la carta vera resta invisibile
@@ -3093,7 +3094,18 @@ func _controlla_pagamento(giocatori: Array, transito: Array) -> void:
 		for z in ZONE:
 			if c in stato.zona(g, z):
 				return
+	# Issue #99 e #102: chi ha perso non riceve più richieste da Forge, quindi la sua ultima resta quella di prima, anche
+	# per tutto il resto della partita. Le sue carte escono dal gioco (regola 800.4a) e il tavolo non le mostra apposta
+	# (_in_transito): non c'è nessun pagamento in corso e nessuna carta sparita.
+	var carta := stato.carta(c)
+	var chi := _numero(carta.get("Controller"), _numero(_zona_prima[c]["chi"], -1))
+	if stato.eliminato(chi) or stato.eliminato(_numero(carta.get("Owner"), chi)):
+		return
 	_pagamenti[c in transito] = int(_pagamenti[c in transito]) + 1
+	if not c in transito and _pagamento_sparito.is_empty():
+		_pagamento_sparito = "la prima: %s (#%d, era in %s, ora %s) al turno %s, richiesta «%s»" % [
+			str(carta.get("Name", "?")), c, String(_zona_prima[c]["zona"]), str(carta.get("Zone")),
+			str(stato.partita().get("Turn")), String(stato.prompt.get("testo", "")).left(120)]
 
 
 func _cambio_zona(c: int, da: String, a: String, chi: int) -> void:
@@ -6724,8 +6736,8 @@ func _concludi_prova() -> void:
 			errori.append("priorità automatica: fermate senza niente da giocare %d (con qualcosa: %d)" % [
 				_fermate["inutili"], _fermate["utili"]])
 		if int(_pagamenti[false]) > 0 or int(_pagamenti[true]) == 0:
-			errori.append("carta lanciata durante il pagamento: nella pila %d volte, sparita %d volte" % [
-				_pagamenti[true], _pagamenti[false]])
+			errori.append("carta lanciata durante il pagamento: nella pila %d volte, sparita %d volte %s" % [
+				_pagamenti[true], _pagamenti[false], _pagamento_sparito])
 		if not _visto["attacco_mio"]:
 			errori.append("il giocatore non ha mai attaccato")
 		if _pilota.conteggi["blocchi"] > 0 and not _visto["blocco_mio"]:
@@ -7692,6 +7704,29 @@ func _verifica_prova_a_4() -> Array:
 	_transito_dal.erase(finta)
 	stato.oggetti["carta:%d" % finta] = {"Zone": "Stack", "Controller": fuori, "Owner": fuori}
 	var vista_fuori := finta in _in_transito(giocatori)
+	# Issue #99 e #102: la richiesta resta quella di prima anche quando il suo giocatore ha perso (Forge non ne manda
+	# altre a chi è fuori). La carta di cui parlava è uscita dal gioco con lui (regola 800.4a) e il tavolo, giustamente,
+	# non la mostra: per la prova del pagamento non è una carta «sparita». Con il giocatore in gioco invece sì che conta.
+	var pagamenti_veri := _pagamenti.duplicate()
+	var prompt_vero := stato.prompt
+	var prova_vera := _prova
+	_prova = true
+	_pagamenti = {true: 0, false: 0}
+	stato.prompt = {"carta": finta}
+	_zona_prima[finta] = {"zona": "Hand", "chi": fuori}
+	_controlla_pagamento(giocatori, _in_transito(giocatori))
+	var contati_fuori := _pagamenti.duplicate()
+	_pagamenti = {true: 0, false: 0}
+	stato.oggetti["carta:%d" % finta] = {"Zone": "Stack", "Controller": chi, "Owner": chi}
+	_zona_prima[finta] = {"zona": "Hand", "chi": chi}
+	_controlla_pagamento(giocatori, _in_transito(giocatori))
+	var contati_in_gioco := _pagamenti.duplicate()
+	_pagamenti = pagamenti_veri
+	stato.prompt = prompt_vero
+	_prova = prova_vera
+	if int(contati_fuori[false]) + int(contati_fuori[true]) != 0 or int(contati_in_gioco[true]) != 1:
+		errori.append("pagamento: con il giocatore eliminato contati %s (attesi nessuno), in gioco %s (atteso 1 nella pila)" % [
+			str(contati_fuori), str(contati_in_gioco)])
 	stato.oggetti.erase("carta:%d" % finta)
 	stato.oggetti.erase("giocatore:%d" % fuori)
 	stato.oggetti.erase("giocatore:%d" % chi)
