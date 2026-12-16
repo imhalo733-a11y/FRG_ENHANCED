@@ -21,10 +21,11 @@ title FRG_ENHANCED - avvio
   git pull --ff-only
   if errorlevel 1 (
     echo.
-    echo [ATTENZIONE] Aggiornamento non riuscito: gioco con la versione gia' presente sul PC.
-    echo Se succede ogni volta, copia le righe qui sopra e mandale a Claude.
+    echo [ERRORE] Aggiornamento non riuscito: il gioco NON parte, altrimenti useresti una versione vecchia.
+    echo Copia le righe qui sopra e mandale a Claude.
     echo.
-    timeout /t 10
+    pause
+    exit /b 1
   ) else (
     git submodule update --init --depth 1
   )
