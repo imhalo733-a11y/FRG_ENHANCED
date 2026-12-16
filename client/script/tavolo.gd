@@ -273,6 +273,7 @@ var _segni_sbagliati := {}
 var _tap_prima := {}
 ## Cronistoria e riquadri «ti ha preso di mira» (prova del 15/12/2026, mockup approvato dal responsabile)
 var _cronistoria := Cronistoria.new()
+var _avvisi_condizione_disegnati := 0  # per le prove: quante volte è comparso l'avviso al centro
 ## Livello sopra il tavolo che non si ridisegna: la cronistoria grande (si scorre, non deve ripartire da capo)
 var _sopra: Control
 var _cronistoria_grande: Control = null
@@ -692,6 +693,7 @@ func _ridisegna() -> void:
 		_carta_della_scelta_sul_tavolo()
 	if not iniziale and not stato.e_finita():
 		_riquadro_bersaglio()
+		_avviso_condizione_al_centro()
 	if not stato.richiesta.is_empty() and not stato.e_finita():
 		_finestra_richiesta()
 	_aggiorna_cronistoria_grande()
@@ -3890,7 +3892,8 @@ func _unhandled_input(evento: InputEvent) -> void:
 	# Barra spaziatrice o Invio: il pulsante principale, come nei client digitali
 	if evento is InputEventKey and evento.pressed and not evento.echo \
 			and evento.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
-		_premi("ok")
+		# Con un'abilità che adesso non farebbe nulla il pulsante principale è «Lascia stare» (prova del 16/12/2026)
+		_premi("annulla" if _condizione_pagamento() != "" else "ok")
 		get_viewport().set_input_as_handled()
 
 
@@ -3960,8 +3963,7 @@ func _pannello_azioni() -> void:
 			testo += "\nLe scelte valide sono cerchiate in rosa."
 		if senza_pagamento_automatico(stato.pulsanti):
 			testo += "\n" + avviso_senza_mana(etichette["ok"], etichette["annulla"])
-		var condizione := _parola(stato.prompt.get("pagamento", {}).get("condizione")) \
-				if stato.prompt.get("pagamento") is Dictionary else ""
+		var condizione := _condizione_pagamento()
 		if condizione != "":
 			titolo = "Adesso non farà nulla"
 			testo = avviso_condizione(condizione, etichette["annulla"])
@@ -3996,6 +3998,8 @@ func _pannello_azioni() -> void:
 	var ok: Dictionary = stato.pulsanti.get("ok", {})
 	var annulla: Dictionary = stato.pulsanti.get("annulla", {})
 	var evidenziato := String(stato.pulsanti.get("evidenziato", "ok"))
+	if _condizione_pagamento() != "":
+		evidenziato = "annulla"  # giallo su «Lascia stare»: pagando non succederebbe nulla
 	if _parola(ok.get("testo")) != "":
 		_pulsante(etichette["ok"], Vector2(1190, 770), Vector2(220, 54), 20, bool(ok.get("attivo", false)),
 				evidenziato == "ok", _premi.bind("ok"))
@@ -4414,6 +4418,67 @@ func _riquadro_bersaglio() -> void:
 	_pulsante("OK", Vector2(area.end.x - 176, area.end.y - 66), Vector2(150, 44), Stile.TESTO_L, true, true, _chiudi_riquadro)
 	_scritte.resize(scritte_prima)
 	_riquadri_disegnati += 1
+
+
+## Testo dell'abilità che si sta pagando se la sua condizione adesso non è soddisfatta (il ponte lo manda nel
+## prompt come pagamento.condizione), altrimenti "".
+func _condizione_pagamento(anche_fuori_turno := false) -> String:
+	if not (anche_fuori_turno or stato.tocca_a_me()) or not (stato.prompt.get("pagamento") is Dictionary):
+		return ""
+	return _parola(stato.prompt.get("pagamento", {}).get("condizione"))
+
+
+## Prova del 16/12/2026: Spinerock Knoll attivata due volte senza i 7 danni. L'avviso c'era solo nel foglietto a
+## destra e non si notava: adesso compare anche al centro, nel riquadro rosa (come «ti ha preso di mira»), con
+## «Lascia stare» in giallo. Non blocca: puoi comunque pagare toccando le terre o con «Paga lo stesso».
+## Rettangolo più basso del riquadro del bersaglio, nello stesso punto (quello resta sopra il tavolo già oggi).
+func _rettangolo_avviso_condizione() -> Rect2:
+	var r := _rettangolo_riquadro()
+	return Rect2(r.position, Vector2(r.size.x, 236))
+
+
+## «prova»: disegna anche se non tocca a te (la prova lo chiama a partita finita).
+func _avviso_condizione_al_centro(prova := false) -> void:
+	var condizione := _condizione_pagamento(prova)
+	if condizione == "" or not stato.richiesta.is_empty() or _riquadro_area.has_area():
+		return
+	var etichette := _etichette()
+	var area := _rettangolo_avviso_condizione()
+	var scritte_prima := _scritte.size()
+	_livello.add_child(Casa.tappetino(area, Stile.ROSA))
+	var bordo := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color.TRANSPARENT
+	sb.border_color = Stile.ROSA
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(Stile.RAGGIO_TAPPETINO)
+	bordo.add_theme_stylebox_override("panel", sb)
+	bordo.position = area.position
+	bordo.size = area.size
+	bordo.mouse_filter = Control.MOUSE_FILTER_STOP
+	_livello.add_child(bordo)
+	_fisso(bordo)
+	var titolo := _testo("Adesso non farà nulla", Stile.TESTO_L, Stile.CHIARO)
+	titolo.add_theme_font_override("font", Stile.CARATTERE_FORTE)
+	titolo.position = area.position + Vector2(26, 16)
+	_livello.add_child(titolo)
+	_fisso(titolo)
+	var foglio_r := Rect2(area.position + Vector2(26, 54), Vector2(area.size.x - 52, 110))
+	_livello.add_child(Casa.foglio(foglio_r, false, 20.0))
+	var corpo := _riquadro("La condizione di questa abilità adesso non è soddisfatta: se paghi spendi il mana e non succede niente.\n«%s»" % condizione,
+			foglio_r.position + Vector2(18, 4), foglio_r.size - Vector2(24, 8), Stile.TESTO_S, Stile.PENNA_ROSSA)
+	corpo.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var annulla: Dictionary = stato.pulsanti.get("annulla", {})
+	var ok: Dictionary = stato.pulsanti.get("ok", {})
+	var y := area.end.y - 58
+	if _parola(annulla.get("testo")) != "":
+		_pulsante(etichette["annulla"], Vector2(area.end.x - 196, y), Vector2(170, 44), Stile.TESTO_L,
+				bool(annulla.get("attivo", false)), true, _premi.bind("annulla"))
+	if _parola(ok.get("testo")) != "":
+		_pulsante("Paga lo stesso", Vector2(area.end.x - 376, y + 6), Vector2(164, 34), 13,
+				bool(ok.get("attivo", false)), false, _premi.bind("ok"))
+	_scritte.resize(scritte_prima)
+	_avvisi_condizione_disegnati += 1
 
 
 func _chiudi_riquadro() -> void:
@@ -6882,6 +6947,24 @@ func _verifica_cronistoria() -> Array:
 	_chiudi_riquadro()
 	if not _cronistoria.riquadri.is_empty():
 		errori.append("OK non ha chiuso il riquadro")
+	# Prova del 16/12/2026 (Spinerock Knoll): un'abilità che adesso non farebbe nulla si dice anche al centro
+	var prompt_prima := stato.prompt
+	var pulsanti_prima := stato.pulsanti
+	stato.prompt = {"testo": "Spinerock Knoll - Paga il costo in mana: {R}", "pagamento": {"tipo": "abilita",
+		"condizione": "{R}, {T}: You may play the exiled card without paying its mana cost if an opponent was dealt 7 or more damage this turn"}}
+	stato.pulsanti = {"ok": {"testo": "Auto", "attivo": true}, "annulla": {"testo": "Annulla", "attivo": true}, "evidenziato": "ok"}
+	_ridisegna()
+	var condizioni_prima := _avvisi_condizione_disegnati
+	_riquadro_area = Rect2()  # il riquadro del bersaglio è appena stato chiuso
+	_avviso_condizione_al_centro(true)
+	if _avvisi_condizione_disegnati == condizioni_prima:
+		errori.append("avviso «Adesso non farà nulla» al centro non disegnato")
+	elif _conta_pulsanti("Lascia stare") < 1 or _conta_pulsanti("Paga lo stesso") < 1:
+		errori.append("avviso al centro senza «Lascia stare» o «Paga lo stesso»")
+	if _cartella_foto != "":
+		await _scatta("avviso-condizione.png")
+	stato.prompt = prompt_prima
+	stato.pulsanti = pulsanti_prima
 	_apri_cronistoria()
 	await get_tree().process_frame
 	await get_tree().process_frame
