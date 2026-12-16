@@ -6,7 +6,9 @@ extends RefCounted
 const GRANDE := Vector2(96, 134)
 const PICCOLA := Vector2(56, 78)
 const BASE := GRANDE
-const DETTAGLIO := Vector2(250, 350)
+## Prova del responsabile del 16/12/2026 con le carte intere: a 250×350 il testo si leggeva a fatica, ora 300×419
+## (le proporzioni di una carta vera, 63×88 mm).
+const DETTAGLIO := Vector2(300, 419)
 ## Altezza minima dell'illustrazione nella carta ingrandita, quando il testo è lungo
 const ARTE_MINIMA := 96.0
 
@@ -240,7 +242,7 @@ static func dettaglio(stato: Dictionary, in_gioco: bool = true) -> Control:
 	var ricevute := parole_ricevute(stato)
 	if not ricevute.is_empty():
 		regole = (regole + "\n" if regole != "" else "") + "Da altre carte: " + ", ".join(ricevute)
-	var alta := 240.0 if terra else 176.0
+	var alta := (240.0 if terra else 176.0) * DETTAGLIO.y / 350.0
 	var taglia_testo := 11
 	while regole != "":
 		var spazio_testo := DETTAGLIO.y - (32.0 + alta + 6.0) - 20 - 44
