@@ -17,7 +17,7 @@
 
 Un client grafico desktop **non ufficiale** per [Forge](https://github.com/Card-Forge/forge), il motore di regole open source per Magic: The Gathering. Forge resta intatto e gioca la partita; un ponte Java traduce le sue richieste in JSON; un client Godot le disegna. Obiettivo: un'interfaccia che un giocatore alle prime armi con Commander capisca senza manuale. Dettagli in `docs/PIANO.md`.
 
-Non è affiliato a Wizards of the Coast né al team di Forge. È gratuito e non commerciale. Licenza GPL-3.0.
+Non è affiliato a Wizards of the Coast né al team di Forge. È gratuito e non commerciale. Licenze (`LICENZE.md`): client Godot di Daniele Diciolla, tutti i diritti riservati; ponte e resto del repository GPL-3.0, come Forge.
 
 ## 3. Regole che non si devono perdere
 

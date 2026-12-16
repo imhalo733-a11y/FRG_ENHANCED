@@ -62,7 +62,7 @@ Ogni riga è chiusa. Si riapre solo con un motivo nuovo, scritto qui.
 | Leggibilità (6/12/2026) | Frecce di combattimento e animazioni di gioco prima della Fase 5, con mockup da approvare | Con pila, trigger e 4 giocatori un tavolo che non mostra chi fa cosa diventa illeggibile | Rimandare tutto alla Fase 7 |
 | Piano grafico (7/12/2026) | Prima della Fase 5: leggibilità (Issue #13), poi illustrazioni delle carte da Scryfall e circa 6 suoni liberi dei gesti. Rifinitura, musica ed eventuali artisti alla Fase 7. Criterio: chi gioca ad Arena guarda due minuti di partita e capisce ogni azione senza leggere | Illustrazioni e movimenti servono anche alle Fasi 5 e 6; la rifinitura cambierebbe di nuovo con il tavolo a 4 | Tutta la grafica subito; obiettivo «bello come Arena» |
 | Editor di mazzi (8/12/2026) | Solo la veste grafica nuova dell'editor di Forge, in Godot sopra la logica dei mazzi di Forge esposta dal ponte, alla Fase 7 insieme al menu iniziale (Issue #21 e #22) | Le funzioni di Forge bastano; Swing non si ridipinge da Godot, quindi è comunque un'interfaccia da costruire, grande quanto una fase, che non serve per giocare | Editor nuovo con funzioni proprie; farlo subito dopo la Fase 5 |
-| Licenza | GPL-3.0 per tutto il repository, come Forge | Volontà del responsabile di restare in linea con i creatori; il ponte vive dentro Forge e deve esserlo | Licenza proprietaria come Cardalyst |
+| Licenza (16/12/2026, cambia la scelta del 6/12) | Client Godot (`client/`) di Daniele Diciolla, tutti i diritti riservati, con il nome dell'autore nel gioco («Riconoscimenti»); ponte, protocollo e resto GPL-3.0 come Forge (`LICENZE.md`) | Il responsabile vuole la paternità del lavoro sul client; il client è un programma separato che parla col ponte solo via WebSocket, quindi non deriva da Forge; il ponte vive dentro Forge e deve restare GPL-3.0 | Tutto GPL-3.0 (scelta del 6/12/2026, valida fino alla 0.7.0-alpha.24); client in un repository privato separato (da decidere) |
 
 ## 4. Architettura
 
@@ -100,7 +100,8 @@ FRG_ENHANCED/
 ├── .github/          ← modelli di Issue e PR, workflow CI
 ├── EMERGENCY.md, AGENTS.md, CLAUDE.md
 ├── VERSION, CHANGELOG.md
-├── LICENSE           ← GPL-3.0
+├── LICENSE           ← le licenze in breve (dettagli in LICENZE.md)
+├── COPYING           ← testo della GPL-3.0
 └── README.md
 ```
 
@@ -163,7 +164,7 @@ Prima di ogni schermata nuova: un mockup in `docs/`, approvato dal responsabile,
 
 **Vincoli legali** (quadro generale, non consulenza legale):
 
-- Forge e questo progetto sono GPL-3.0: mantenere licenza e note di copyright, indicare le modifiche, fornire il sorgente a chiunque riceva una versione compilata (anche gli amici del responsabile).
+- Forge, il ponte e il resto del repository sono GPL-3.0 (il client Godot no, `LICENZE.md`): mantenere licenza e note di copyright, indicare le modifiche, fornire il sorgente a chiunque riceva una versione compilata (anche gli amici del responsabile).
 - Magic, nomi, testi e illustrazioni delle carte appartengono a Wizards of the Coast. Il progetto è gratuito e non commerciale: niente vendita, pubblicità o donazioni.
 - Niente «Magic», «MTG» o nomi di prodotti Wizards nel nome o nel logo. Nessun asset, suono o layout copiato da prodotti commerciali.
 - Dichiararsi progetto non ufficiale, non affiliato né a Wizards of the Coast né al team di Forge.

@@ -26,4 +26,7 @@ Progetto gratuito e non commerciale. Non è affiliato a Wizards of the Coast né
 
 ## Licenza
 
-GNU General Public License v3.0, la stessa di Forge (vedi [`LICENSE`](LICENSE)).
+Due licenze, una per parte (dettagli in [`LICENZE.md`](LICENZE.md)):
+
+- **client Godot** (`client/`): © 2026 Daniele Diciolla, **tutti i diritti riservati** ([`client/LICENZA.md`](client/LICENZA.md)); fino alla 0.7.0-alpha.24 compresa era GPL-3.0;
+- **ponte Java, protocollo, strumenti e documenti**: GNU General Public License v3.0, la stessa di Forge ([`COPYING`](COPYING)).
