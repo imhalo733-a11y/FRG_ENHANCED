@@ -46,6 +46,8 @@ public final class Ponte {
     private Ponte() { }
 
     public static void main(final String[] args) throws Exception {
+        // Pacchetto per Windows: senza finestra la console va nel file -Dfrg.console (registri/ponte-avvio.log)
+        ConsoleSuFile.installa();
         int porta = 8765;
         Long seme = null; // senza --seme, uno nuovo a ogni partita (prova del 08/12/2026: mano sempre uguale)
         boolean veloce = false;

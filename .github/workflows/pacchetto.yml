@@ -1,0 +1,189 @@
+name: Pacchetto
+
+# Pacchetto «clicchi e giochi» per Windows (docs/PACCHETTO.md): uno zip con GIOCA.exe, un Java ridotto, il ponte e i
+# dati di Forge, che si estrae e si gioca senza installare nulla. Si costruisce su Linux (job «prepara») e si prova
+# su una macchina Windows vera (job «windows»): lo zip si estrae in una cartella con spazio e accento, GIOCA.exe
+# avvia da solo il ponte e il pilota automatico gioca due partite.
+#
+# Quando gira:
+# - workflow_dispatch: a mano, per avere il pacchetto di un ramo (di solito main);
+# - push su main che non tocca solo documenti: l'ultimo pacchetto corrisponde sempre a main;
+# - pull_request che cambia il pacchetto stesso (strumenti/pacchetto, questo file, l'avvio del ponte dal client).
+# Lo zip finale si carica come artifact non compresso (FRG_ENHANCED-<versione>-windows.zip). Lo spazio per gli
+# artifact dell'account a volte è esaurito: il caricamento non fa fallire la prova. Fra i due job lo zip passa
+# dalla cache di GitHub (che non usa quello spazio) e la voce si cancella alla fine.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "LICENSE"
+      - "**/*.bat"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/pull_request_template.md"
+  pull_request:
+    paths:
+      - "strumenti/pacchetto/**"
+      - ".github/workflows/pacchetto.yml"
+      - "client/script/avvio_ponte.gd"
+      - "client/script/connessione.gd"
+      - "bridge/src/main/java/frg/bridge/ConsoleSuFile.java"
+
+concurrency:
+  group: pacchetto-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSIONE: "4.7.1-stable"
+  TEMURIN: "17.0.21+9"
+
+jobs:
+  prepara:
+    name: Pacchetto - preparazione (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      nome: ${{ steps.nome.outputs.nome }}
+      chiave: ${{ steps.nome.outputs.chiave }}
+    steps:
+      - name: Checkout con submodule di Forge
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Nome del pacchetto
+        id: nome
+        run: |
+          echo "nome=FRG_ENHANCED-$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
+          echo "chiave=pacchetto-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+          echo "forge_sha=$(git rev-parse HEAD:forge)" >> "$GITHUB_OUTPUT"
+
+      - name: JDK 17 (per compilare)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Stessa cache della Verifica: dipendenze Maven e moduli di Forge già compilati
+      - name: Cache Maven con Forge compilato
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-forge-${{ steps.nome.outputs.forge_sha }}-${{ hashFiles('bridge/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-forge-${{ steps.nome.outputs.forge_sha }}-
+            maven-${{ runner.os }}-
+
+      - name: Compilazione dei moduli di Forge usati dal ponte (solo se non già in cache)
+        working-directory: forge
+        env:
+          FORGE_SHA: ${{ steps.nome.outputs.forge_sha }}
+        run: |
+          segno="$HOME/.m2/repository/forge/.frg-forge-sha"
+          if [ -f "$segno" ] && [ "$(cat "$segno")" = "$FORGE_SHA" ]; then
+            echo "Forge $FORGE_SHA già compilato e in cache: salto la compilazione."
+          else
+            mvn -B -pl forge-gui -am flatten:flatten install -DskipTests
+            mkdir -p "$(dirname "$segno")"
+            echo "$FORGE_SHA" > "$segno"
+          fi
+
+      - name: Cache di Godot
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/godot
+          key: godot-${{ runner.os }}-${{ env.GODOT_VERSIONE }}
+
+      - name: Cache del modello di esportazione Windows di Godot
+        id: modello
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/modello-windows
+          key: godot-modello-windows-${{ env.GODOT_VERSIONE }}
+
+      - name: Cache dei JDK Temurin per il Java del pacchetto
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/frg-temurin
+          key: temurin-${{ env.TEMURIN }}-linux-windows
+
+      - name: Godot e modello di esportazione Windows
+        run: |
+          if ! ls "$RUNNER_TEMP"/godot/Godot_v*_linux.x86_64 > /dev/null 2>&1; then
+            curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSIONE}/Godot_v${GODOT_VERSIONE}_linux.x86_64.zip"
+            unzip -q godot.zip -d "$RUNNER_TEMP/godot"
+            rm godot.zip
+          fi
+          echo "GODOT=$(ls "$RUNNER_TEMP"/godot/Godot_v*_linux.x86_64)" >> "$GITHUB_ENV"
+          # Il file dei modelli pesa 1,3 GB: se ne tiene solo quello per Windows a 64 bit (110 MB), in cache
+          if [ ! -f "$RUNNER_TEMP/modello-windows/windows_release_x86_64.exe" ]; then
+            curl -sSL -o modelli.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSIONE}/Godot_v${GODOT_VERSIONE}_export_templates.tpz"
+            unzip -q -j modelli.tpz templates/windows_release_x86_64.exe templates/version.txt -d "$RUNNER_TEMP/modello-windows"
+            rm modelli.tpz
+          fi
+          dove="$HOME/.local/share/godot/export_templates/$(cat "$RUNNER_TEMP/modello-windows/version.txt")"
+          mkdir -p "$dove"
+          cp "$RUNNER_TEMP"/modello-windows/* "$dove/"
+
+      - name: Pacchetto (client esportato, ponte, dati di Forge, Java ridotto, zip)
+        env:
+          MVN: mvn
+        run: strumenti/pacchetto/prepara.sh "$RUNNER_TEMP/pacchetto"
+
+      - name: Zip pronto per la prova su Windows
+        run: |
+          mkdir -p pacchetto-zip
+          mv "$RUNNER_TEMP/pacchetto/${{ steps.nome.outputs.nome }}-windows.zip" pacchetto-zip/
+
+      - name: Passaggio dello zip al job Windows (cache, non artifact)
+        uses: actions/cache/save@v6
+        with:
+          path: pacchetto-zip
+          key: ${{ steps.nome.outputs.chiave }}
+          enableCrossOsArchive: true
+
+  windows:
+    name: Pacchetto - prova su Windows
+    needs: prepara
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: write  # per cancellare alla fine la voce di cache usata per passare lo zip
+    steps:
+      - name: Checkout (solo gli script)
+        uses: actions/checkout@v4
+
+      - name: Zip preparato su Linux
+        uses: actions/cache/restore@v6
+        with:
+          path: pacchetto-zip
+          key: ${{ needs.prepara.outputs.chiave }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+
+      - name: Prova come chi riceve lo zip (estrai, apri GIOCA.exe, due partite col pilota)
+        shell: pwsh
+        run: strumenti/pacchetto/prova-windows.ps1 -Zip "pacchetto-zip/${{ needs.prepara.outputs.nome }}-windows.zip"
+
+      - name: Zip da scaricare (artifact non compresso)
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          path: pacchetto-zip/${{ needs.prepara.outputs.nome }}-windows.zip
+          archive: false
+          retention-days: 30
+          overwrite: true
+
+      - name: Pulizia della voce di cache usata per il passaggio
+        if: always()
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh cache delete "${{ needs.prepara.outputs.chiave }}" --repo "${{ github.repository }}" || true

@@ -1,0 +1,76 @@
+# Il pacchetto «clicchi e giochi» per Windows
+
+Dalla 0.7.0-alpha.23 (16/12/2026, Issue #95). Richiesta del responsabile per dare il gioco a un amico beta tester: una versione che si apre senza installare nulla (niente Java, Maven, Godot o git), con il registro della partita salvato da solo e un file dove scrivere le idee.
+
+## In una frase
+
+Uno zip da circa 125 MB: lo si estrae, si apre `GIOCA.exe` e si gioca. `GIOCA.exe` è il client Godot esportato per Windows; avvia da solo il ponte (con il Java che sta nel pacchetto), mostra «Preparo il tavolo…» mentre Forge carica le carte e chiude il ponte quando si chiude la finestra.
+
+## Cosa c'è dentro
+
+```
+FRG_ENHANCED-<versione>\
+  GIOCA.exe        client Godot per Windows, con grafica, suoni e caratteri dentro (~108 MB)
+  LEGGIMI.txt      come si gioca, cosa fare se Windows avvisa, cosa mandare per i problemi
+  IDEE.txt         modulo da compilare con idee e problemi
+  registri\        i registri delle partite (Telemetria del ponte) e ponte-avvio.log
+  gioco\
+    ponte.cfg      come GIOCA.exe avvia il ponte (letto da client/script/avvio_ponte.gd)
+    VERSION
+    runtime\       Java 17 Temurin per Windows ridotto con jlink (~49 MB, con le DLL di Visual C++)
+    ponte\         il ponte e tutte le sue librerie, Forge compreso (~28 MB)
+    forge\forge-gui\res\  i dati di Forge che il ponte usa, carte in cardsfolder.zip (~75 MB)
+    LICENZE\       licenze e provenienza di ogni parte
+```
+
+## Come si costruisce
+
+Tutto con la CI, workflow `.github/workflows/pacchetto.yml` (check «Pacchetto»), oppure a mano su Linux con gli stessi script in `strumenti/pacchetto/`:
+
+| File | A cosa serve |
+| --- | --- |
+| `prepara.sh` | Fa tutto il pacchetto e lo zip: compila il ponte con le librerie, copia i dati di Forge, esporta il client per Windows, aggiunge i testi, le licenze e Java |
+| `export_presets.cfg` | Il modello di esportazione «Windows» di Godot con la funzione `pacchetto`; si copia in `client/` solo per esportare (lì `.gitignore` lo esclude) |
+| `dati_forge.py` | Copia `forge/forge-gui/res` senza le parti che il ponte non usa e mette le 34.000 carte in un solo `cardsfolder.zip` |
+| `runtime.sh` | Java ridotto per Windows: il `jlink` del JDK Temurin per Linux legge i moduli del JDK Temurin per Windows della stessa versione (scaricati da GitHub) |
+| `licenze.py` | Elenco delle librerie Java con le loro licenze, e i testi che ciascuna porta con sé |
+| `comprimi.py` | Lo zip, con la cartella del pacchetto come radice e la cartella vuota `registri\` |
+| `prova-windows.ps1` | La prova sulla macchina Windows della CI |
+| `ponte.cfg`, `LEGGIMI.txt`, `IDEE.txt`, `LICENZE.txt` | I file che finiscono nel pacchetto (`@VERSIONE@`, `@COMMIT@`, `@DATA@` si sostituiscono; a capo e codifica per il Blocco note) |
+
+A mano, dalla radice del repository, con Forge già compilato nel repository Maven locale e il modello `windows_release_x86_64.exe` di Godot installato:
+
+```bash
+GODOT=/percorso/Godot_v4.7.1-stable_linux.x86_64 strumenti/pacchetto/prepara.sh /tmp/pacchetto
+```
+
+## Le scelte, e perché
+
+- **Il client avvia il ponte, non un file .bat.** Un solo file da aprire, niente finestre nere, e il client sa se il ponte è partito: può dire che cosa fare se manca qualcosa. `client/script/avvio_ponte.gd` si attiva solo nel gioco esportato con la funzione `pacchetto`; dal progetto aperto con Godot (`GIOCA.bat` sul PC di sviluppo, la CI) non fa nulla. Il ponte parte con `javaw.exe` (Java senza finestra) e argomenti presi da `gioco\ponte.cfg`.
+- **Chiusura.** Chiudendo la finestra il client stacca il collegamento: se c'è una partita in corso il ponte abbandona e chiude il registro (il client aspetta al massimo 3 secondi che sparisca il file `_in-corso`), poi il client ferma il ponte. Se il client si chiudesse di colpo, il ponte si chiude da solo dopo 20 secondi senza client (regola già esistente di `SceltaMazzi`).
+- **Messaggi chiari.** `GIOCA.exe` aperto da dentro lo zip (Windows lo copia da solo in una cartella temporanea): «Manca la cartella "gioco"» con le istruzioni. Java mancante, Java che non parte, ponte che si chiude prima o durante la partita: un cartello che dice che cosa fare e quale file mandare.
+- **Console del ponte in un file.** Con `-Dfrg.console=FILE` (`ConsoleSuFile.java`) la console del ponte va in `registri\ponte-avvio.log`: un errore prima della partita, quando il registro non è ancora aperto, resta lì. Il file dell'apertura precedente diventa `ponte-avvio-precedente.log`.
+- **Java ridotto.** `java.se` più i moduli `jdk.*` che servono (rete, zip, lingue it ed en), misurati con `jdeps` sulle librerie del ponte. Il runtime porta `vcruntime140.dll`, `msvcp140.dll` e `ucrtbase.dll`: niente «Visual C++ Redistributable» da installare. Godot per Windows non ne ha bisogno.
+- **Dati di Forge alleggeriti, misurando.** Due partite di prova (Commander con l'editor dei mazzi e Commander a 4) seguite con `strace` sui file aperti: Forge non tocca mai modalità Avventura, Conquista, mondi di Quest, musica, grafica di Forge e lingue diverse da italiano e inglese. Si tolgono quelle (da 481 a 75 MB); la musica Forge la cerca ma regge la cartella mancante. Le carte vanno in `cardsfolder.zip`, come nelle versioni ufficiali di Forge: «Estrai tutto…» di Windows con 56.000 file piccoli impiegherebbe minuti, con 7.000 pochi secondi.
+- **Registri.** Il ponte li scrive in `registri\` accanto a `GIOCA.exe` (`-Dfrg.registri`), uno per partita, come sul PC di sviluppo; si tengono gli ultimi 30.
+- **Niente firma digitale.** Costa e serve un'identità verificata: al primo avvio Windows SmartScreen avvisa («Windows ha protetto il PC»), il LEGGIMI spiega «Ulteriori informazioni» → «Esegui comunque».
+- **Dove resta qualcosa fuori dal pacchetto.** Impostazioni del client e illustrazioni scaricate in `%APPDATA%\Godot\app_userdata\FRG_ENHANCED`; mazzi salvati in `%APPDATA%\Forge\decks\commander`; cache di Forge in `%LOCALAPPDATA%\Forge`. Il LEGGIMI lo dice.
+
+## La prova su Windows (CI)
+
+Il job «windows» del workflow fa quello che farà chi riceve lo zip, su una macchina Windows vera di GitHub:
+
+1. estrae lo zip con lo strumento di Windows in una cartella con uno spazio e una lettera accentata nel nome;
+2. apre `GIOCA.exe` da solo, senza la cartella `gioco`: deve dire che cosa manca;
+3. apre `GIOCA.exe` con il pilota automatico (mazzi semplici): il client avvia il ponte con il Java del pacchetto, la partita finisce, il registro è in `registri\`, il ponte si chiude con il client;
+4. lo riapre per una partita Commander passando dall'editor dei mazzi: mazzi salvati, `ponte-avvio-precedente.log` conservato.
+
+La macchina della CI ha già Java e Visual C++: che il pacchetto non ne abbia bisogno lo garantiscono il controllo delle DLL in `runtime.sh` e il fatto che il ponte parte dal Java del pacchetto (`ponte-avvio.log` dice «Java 17.0.21»).
+
+Lo zip si scarica dall'esecuzione del workflow, come artifact non compresso, per 30 giorni. Non è una «release» pubblica: darlo ad altre persone è una decisione del responsabile (`EMERGENCY.md`, sezione 5).
+
+## Limiti noti
+
+- Solo Windows 10 e 11 a 64 bit.
+- Le illustrazioni vogliono internet (Scryfall); senza, le carte restano senza disegno.
+- Un aggiornamento è un nuovo zip: niente aggiornamento automatico (i mazzi salvati restano, sono fuori dal pacchetto).

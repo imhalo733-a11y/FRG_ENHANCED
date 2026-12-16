@@ -1,0 +1,109 @@
+# FRG_ENHANCED — prova del pacchetto su una macchina Windows vera (CI «Pacchetto», docs/PACCHETTO.md). GPL-3.0.
+#
+# Fa quello che farà chi riceve lo zip: lo estrae con lo strumento di Windows in una cartella con uno spazio e una
+# lettera accentata nel nome (come C:\Users\Niccolò\Desktop) e apre GIOCA.exe, che avvia da solo il ponte con il
+# Java del pacchetto. Le prove:
+#   1. GIOCA.exe da solo, senza la cartella «gioco» (come se lo si aprisse da dentro lo zip): deve dire che cosa manca.
+#   2. Partita col pilota automatico e i mazzi semplici: deve finire, lasciare il registro in «registri» e chiudere
+#      il ponte all'uscita.
+#   3. Partita Commander passando dall'editor dei mazzi: seconda apertura di fila (resta ponte-avvio-precedente.log),
+#      mazzi salvati nella cartella di Forge.
+# La macchina della CI ha già Java e Visual C++ installati: che il pacchetto non ne abbia bisogno lo controlla
+# runtime.sh (le DLL devono stare nel Java del pacchetto) e qui si controlla che parta il Java del pacchetto.
+# Uso: pwsh strumenti/pacchetto/prova-windows.ps1 -Zip FRG_ENHANCED-<versione>-windows.zip
+param([Parameter(Mandatory = $true)][string]$Zip)
+$ErrorActionPreference = 'Stop'
+
+$temp = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { $env:TEMP }
+$base = Join-Path $temp 'prova pacchetto'
+$dove = Join-Path $base ('Citt' + [char]0x00E0)
+Remove-Item -Recurse -Force $base -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force $dove | Out-Null
+Expand-Archive -Path $Zip -DestinationPath $dove
+$cartella = (Get-ChildItem $dove -Directory | Select-Object -First 1).FullName
+$gioca = Join-Path $cartella 'GIOCA.exe'
+$registri = Join-Path $cartella 'registri'
+$logGodot = Join-Path $env:APPDATA 'Godot\app_userdata\FRG_ENHANCED\logs\godot.log'
+Write-Host "Pacchetto estratto in: $cartella"
+Get-ChildItem $cartella | ForEach-Object { Write-Host ('  ' + $_.Name) }
+$errori = @()
+
+function Avvia([string]$exe, [string]$argomenti, [int]$secondi, [string]$nome) {
+  Remove-Item $logGodot -ErrorAction SilentlyContinue
+  $out = Join-Path $temp "$nome.out.txt"
+  $err = Join-Path $temp "$nome.err.txt"
+  # La cartella di lavoro NON è quella del gioco: GIOCA.exe deve trovare «gioco» accanto a sé, non dove lo si apre
+  $p = Start-Process -FilePath $exe -ArgumentList $argomenti -PassThru -WorkingDirectory $temp `
+    -RedirectStandardOutput $out -RedirectStandardError $err
+  $null = $p.Handle  # senza questo PowerShell perde il codice di uscita
+  $finito = $p.WaitForExit($secondi * 1000)
+  if (-not $finito) { Stop-Process -Id $p.Id -Force }
+  Start-Sleep -Seconds 1
+  $testo = ''
+  foreach ($f in @($out, $err, $logGodot)) {
+    if (Test-Path $f) { $testo += "`n" + (Get-Content $f -Raw -Encoding utf8) }
+  }
+  $righe = ($testo -split "`n") | Where-Object { $_ -notmatch '^\[client\] comando' }
+  Write-Host "--- $nome (finito: $finito, codice: $(if ($finito) { $p.ExitCode } else { 'fermato' }))"
+  $righe | Select-Object -Last 25 | ForEach-Object { Write-Host "  $_" }
+  return @{ Finito = $finito; Codice = $(if ($finito) { $p.ExitCode } else { -1 }); Testo = $testo }
+}
+
+function PonteChiuso([string]$quando) {
+  Start-Sleep -Seconds 3
+  $rimasti = @(Get-Process javaw, java -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$cartella*" })
+  if ($rimasti.Count -gt 0) {
+    $script:errori += "$quando il ponte è rimasto aperto: $($rimasti | ForEach-Object { $_.Id })"
+    $rimasti | Stop-Process -Force
+  }
+}
+
+# 1. GIOCA.exe da solo
+$solo = Join-Path $base 'solo'
+New-Item -ItemType Directory -Force $solo | Out-Null
+Copy-Item $gioca $solo
+$r = Avvia (Join-Path $solo 'GIOCA.exe') '--headless -- --prova' 60 'solo'
+if (-not $r.Finito -or $r.Codice -ne 3 -or $r.Testo -notmatch 'Manca la cartella') {
+  $errori += 'GIOCA.exe senza la cartella «gioco» non ha detto che cosa manca'
+}
+
+# 2. Partita con i mazzi semplici
+$r = Avvia $gioca '--headless -- --prova --prova-mazzi=semplici "--ponte-argomenti=--seme 7 --durata-max 900"' 1200 'semplici'
+if (-not $r.Finito -or $r.Codice -ne 0 -or $r.Testo -notmatch 'PROVA CLIENT OK') { $errori += 'la partita con i mazzi semplici non è finita bene' }
+if ($r.Testo -match 'SCRIPT ERROR|Parse Error|Informazione nascosta') { $errori += 'errori di script nella partita con i mazzi semplici' }
+if ($r.Testo -notmatch '\[pacchetto\] ponte chiuso') { $errori += 'il client non ha chiuso il ponte all''uscita' }
+PonteChiuso 'dopo la partita semplice'
+$avvio = Join-Path $registri 'ponte-avvio.log'
+if (-not (Test-Path $avvio)) { $errori += 'manca registri\ponte-avvio.log' }
+else {
+  $console = Get-Content $avvio -Raw -Encoding utf8
+  if ($console -notmatch 'Java 17\.') { $errori += 'il ponte non è partito con il Java 17 del pacchetto' }
+  if ($console -notmatch 'archived files') { $errori += 'Forge non ha letto le carte da cardsfolder.zip' }
+  ($console -split "`n") | Select-Object -First 8 | ForEach-Object { Write-Host "  ponte-avvio.log: $_" }
+}
+
+# 3. Partita Commander con l'editor dei mazzi (seconda apertura)
+$mazzi = '"--prova-mazzi=Arm for Battle [CMR] [2020];Arcane Maelstrom [C20] [2020]"'
+$r = Avvia $gioca "--headless -- --prova --prova-editor $mazzi `"--ponte-argomenti=--seme 7 --durata-max 900`"" 1200 'commander'
+if (-not $r.Finito -or $r.Codice -ne 0 -or $r.Testo -notmatch 'PROVA CLIENT OK') { $errori += 'la partita Commander non è finita bene' }
+if ($r.Testo -notmatch 'fatto con i clic, 100 carte, salvato') { $errori += 'l''editor dei mazzi non ha salvato il mazzo nuovo' }
+if ($r.Testo -match 'SCRIPT ERROR|Parse Error|Informazione nascosta') { $errori += 'errori di script nella partita Commander' }
+PonteChiuso 'dopo la partita Commander'
+if (-not (Test-Path (Join-Path $registri 'ponte-avvio-precedente.log'))) { $errori += 'la seconda apertura ha perso ponte-avvio.log della prima' }
+$salvati = Join-Path $env:APPDATA 'Forge\decks\commander'
+Write-Host "Mazzi salvati in ${salvati}:"
+Get-ChildItem $salvati -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ('  ' + $_.Name) }
+
+# I registri delle partite: devono essere chiusi (niente «_in-corso»), con il riepilogo in cima
+$finiti = @(Get-ChildItem $registri -Filter '*.txt' | Where-Object { $_.Name -notmatch '_in-corso' })
+if ($finiti.Count -lt 2) { $errori += "registri delle partite chiusi: $($finiti.Count) invece di 2" }
+foreach ($f in Get-ChildItem $registri) {
+  Write-Host "=== registri\$($f.Name) ($($f.Length) byte)"
+  if ($f.Extension -eq '.txt') { Get-Content $f.FullName -Encoding utf8 -TotalCount 8 | ForEach-Object { Write-Host "  $_" } }
+}
+
+if ($errori.Count -gt 0) {
+  $errori | ForEach-Object { Write-Host "ERRORE: $_" }
+  exit 1
+}
+Write-Host 'PACCHETTO OK su Windows: si apre senza installare nulla, gioca, scrive i registri e chiude il ponte.'

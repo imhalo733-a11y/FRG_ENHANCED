@@ -1,0 +1,51 @@
+IDEE E PROBLEMI PER FRG_ENHANCED @VERSIONE@
+==============================================
+
+Scrivi qui sotto, salva (Ctrl+S) e manda questo file a Dani.
+Una voce per ogni idea o problema: copia il modello quante volte vuoi.
+Per un problema manda anche il registro della partita (cartella «registri»):
+il nome del file comincia con la data e l'ora della partita.
+
+Nessuna risposta è sbagliata: anche «non ho capito cosa dovevo fare» è utilissimo.
+
+
+--- MODELLO: copialo sotto ------------------------------------------------
+
+Data e ora:
+Tipo: problema / idea / non capisco / mi piace
+Dove: menu / nuova partita / i miei mazzi / editor del mazzo / tavolo / altro
+Che cosa è successo, o che cosa vorresti:
+
+Quanto conta per te: poco / abbastanza / tanto
+Registro della partita (solo per i problemi, il nome del file):
+
+---------------------------------------------------------------------------
+
+
+1)
+Data e ora:
+Tipo:
+Dove:
+Che cosa è successo, o che cosa vorresti:
+
+Quanto conta per te:
+Registro della partita:
+
+
+2)
+Data e ora:
+Tipo:
+Dove:
+Che cosa è successo, o che cosa vorresti:
+
+Quanto conta per te:
+Registro della partita:
+
+
+IMPRESSIONE GENERALE (quando hai giocato un po')
+-------------------------------------------------
+Che cosa ti è piaciuto di più:
+
+Che cosa cambieresti per primo:
+
+Lo useresti al posto di Forge, o di un altro modo di giocare? Perché:

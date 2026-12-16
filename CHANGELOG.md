@@ -2,6 +2,19 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.23 — 16/12/2026
+
+**Pacchetto «clicchi e giochi» per Windows** (Issue #95), chiesto dal responsabile per dare il gioco a un amico beta tester (`docs/PACCHETTO.md`).
+
+- **Uno zip, niente da installare.** Dentro: `GIOCA.exe` (il client esportato per Windows), un Java 17 ridotto (con le librerie di Visual C++ che gli servono), il ponte con Forge e i dati delle carte, `LEGGIMI.txt`, `IDEE.txt` e la cartella `registri`. Circa 125 MB da scaricare, 260 MB estratto, 7.000 file.
+- **`GIOCA.exe` avvia da solo il motore delle regole** (il ponte, con `javaw.exe`, senza finestre nere) e lo chiude quando chiudi il gioco; se c'è una partita in corso il ponte prima abbandona e chiude il registro. Mentre Forge carica le carte un cartello al centro dice «Preparo il tavolo…» con i secondi. Se manca qualcosa (per esempio `GIOCA.exe` aperto da dentro lo zip) o il motore si chiude, il cartello dice che cosa fare e quale file mandare. Sul PC di sviluppo, con `GIOCA.bat`, non cambia niente: il client lo fa solo nel gioco esportato come pacchetto.
+- **Registri automatici accanto al gioco.** Ogni partita lascia il suo registro in `registri\` come sul PC di sviluppo; la console del ponte, che senza finestra non si vedrebbe, va in `registri\ponte-avvio.log` (nuova opzione del ponte `-Dfrg.console`), con l'apertura precedente in `ponte-avvio-precedente.log`.
+- **`IDEE.txt`**, un modulo semplice da compilare con il Blocco note per idee e problemi; **`LEGGIMI.txt`** spiega come si gioca, l'avviso di Windows al primo avvio, che cosa mandare quando qualcosa va storto e dove restano mazzi e impostazioni.
+- **Dati di Forge alleggeriti senza indovinare**: due partite di prova seguite file per file mostrano che Forge non apre mai le modalità Avventura e Conquista, i mondi di Quest, la musica, la grafica di Forge e le lingue diverse da italiano e inglese; si tolgono (da 481 a 75 MB). Le 34.000 carte stanno in un solo `cardsfolder.zip`, come nelle versioni ufficiali di Forge, così «Estrai tutto…» di Windows ci mette secondi e non minuti.
+- **Licenze**: in `gioco\LICENZE` la provenienza e la licenza di ogni parte (FRG_ENHANCED e Forge GPL-3.0 con il link al codice esatto, Godot MIT, Java GPL-2.0 con Classpath Exception, librerie Java, caratteri OFL, suoni e trame CC0, illustrazioni da Scryfall).
+- **CI «Pacchetto»** (`.github/workflows/pacchetto.yml`): costruisce lo zip su Linux e lo prova su una macchina Windows vera, come farà l'amico: lo estrae in una cartella con spazio e accento, apre `GIOCA.exe` da solo e con il pilota automatico per due partite (una passando dall'editor dei mazzi), controlla registri, mazzi salvati e che il motore si chiuda. Gira a mano, a ogni aggiornamento di `main` e sulle PR che toccano il pacchetto.
+- `docs/PIANO.md`: il pacchetto con Java incluso passa da «Fuori (per ora)» a «Dentro» (decisione del 16/12/2026); l'installatore vero resta fuori.
+
 ## 0.7.0-alpha.22 — 16/12/2026
 
 **L'editor dei mazzi funziona con il mouse** (Issue #22), dalla prova del responsabile in «Nuovo mazzo», il giorno prima di dare il gioco a un amico.

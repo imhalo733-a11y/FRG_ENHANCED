@@ -785,6 +785,9 @@ final class Telemetria {
 
     /** Stessa codifica della console di Java (JDK 17: sun.stdout.encoding o quella del sistema; dal 18: stdout.encoding). */
     private static Charset codifica() {
+        if (ConsoleSuFile.attiva()) {
+            return StandardCharsets.UTF_8; // pacchetto per Windows: la console è un file in UTF-8
+        }
         try {
             final String c = System.getProperty("stdout.encoding", System.getProperty("sun.stdout.encoding"));
             return c == null ? Charset.defaultCharset() : Charset.forName(c);
