@@ -220,6 +220,7 @@ jobs:
           grep -q "prova editor: «Prova FRG» copiato, cambiato, salvato" godot-commander.log
           grep -q "prova editor: «Prova nuova FRG» fatto con i clic, 100 carte, salvato" godot-commander.log
           grep -q "prova editor: copia e incolla della lista, comandante per primo" godot-commander.log
+          grep -q "prova editor: versione delle Pianure cambiata in" godot-commander.log
           grep -q "PROVA CLIENT OK" godot-commander.log
           ! grep -E "SCRIPT ERROR|Parse Error|Informazione nascosta" godot-commander.log
 

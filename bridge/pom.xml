@@ -14,7 +14,7 @@
 
     <groupId>frg</groupId>
     <artifactId>frg-bridge</artifactId>
-    <version>0.7.0-alpha.26</version>
+    <version>0.7.0-alpha.27</version>
     <name>FRG_ENHANCED - Ponte</name>
 
     <properties>

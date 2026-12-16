@@ -16,6 +16,7 @@ import forge.deck.DeckFormat;
 import forge.deck.DeckRecognizer;
 import forge.deck.DeckSection;
 import forge.deck.io.DeckStorage;
+import forge.item.IPaperCard;
 import forge.item.PaperCard;
 import forge.itemmanager.SFilterUtil;
 import forge.localinstance.properties.ForgeConstants;
@@ -96,6 +97,7 @@ final class EditorMazzi {
             case "salvaMazzo" -> salva(d);
             case "eliminaMazzo" -> elimina(testo(d, "nome"));
             case "importaLista" -> importa(testo(d, "testo"));
+            case "versioniCarta" -> versioni(testo(d, "nome"));
             case "precaricaMazzi" -> new Risposta("precaricaMazzi", ImmaginiScryfall.deiMazzi(tuttiIMazzi()));
             case "tutteLeCarte" -> new Risposta("tutteLeCarte", ImmaginiScryfall.delleCarte(uniche()));
             default -> null;
@@ -192,8 +194,8 @@ final class EditorMazzi {
         if (d.has(DeckSection.Commander)) {
             for (final Map.Entry<PaperCard, Integer> e : d.get(DeckSection.Commander)) {
                 final JsonObject c = MazziPrecostruiti.carta(e.getKey());
-                // Il set serve al client per salvare di nuovo la stessa stampa
-                c.addProperty("set", e.getKey().getEdition());
+                // Set e numero servono al client per salvare di nuovo la stessa stampa
+                stampa(c, e.getKey());
                 comandanti.add(c);
             }
         }
@@ -207,7 +209,7 @@ final class EditorMazzi {
         for (final Map.Entry<PaperCard, Integer> e : voci) {
             final JsonObject o = new JsonObject();
             o.add("carta", MazziPrecostruiti.carta(e.getKey()));
-            o.addProperty("set", e.getKey().getEdition());
+            stampa(o, e.getKey());
             o.addProperty("quantita", e.getValue());
             carte.add(o);
         }
@@ -272,6 +274,7 @@ final class EditorMazzi {
         for (int i = pagina * PER_PAGINA; i < Math.min(trovate.size(), (pagina + 1) * PER_PAGINA); i++) {
             final JsonObject o = MazziPrecostruiti.carta(trovate.get(i));
             o.addProperty("set", trovate.get(i).getEdition());
+            o.addProperty("numero", trovate.get(i).getCollectorNumber());
             a.add(o);
         }
         final JsonObject r = new JsonObject();
@@ -331,6 +334,76 @@ final class EditorMazzi {
     /** L'etichetta di Forge per le stampe solo digitali (res/blockdata/printtags.txt). */
     private static final String DIGITALE = "Digital";
 
+    // ---------------------------------------------------------------- versioni grafiche (16/12/2026)
+
+    /** Set, numero e quante versioni ha la carta: il client li rimanda indietro per salvare la stessa stampa. */
+    private void stampa(final JsonObject o, final PaperCard p) {
+        o.addProperty("set", p.getEdition());
+        o.addProperty("numero", p.getCollectorNumber());
+        o.addProperty("versioni", stampe(p.getName()).size());
+    }
+
+    /**
+     * Le stampe su carta di una carta che Forge conosce (le sue edizioni, res/editions), dalla più recente: le versioni
+     * grafiche fra cui il giocatore sceglie. Solo stampe con un numero da collezione (senza non c'è l'immagine su
+     * Scryfall), senza quelle solo digitali né le «Un-»; una sola per set e numero.
+     */
+    List<PaperCard> stampe(final String nome) {
+        return versioniPerNome.computeIfAbsent(nome, n -> {
+            final List<PaperCard> l = new ArrayList<>();
+            final java.util.Set<String> viste = new java.util.HashSet<>();
+            for (final PaperCard p : StaticData.instance().getCommonCards().getAllCards(n)) {
+                final String numero = p.getCollectorNumber();
+                if (daTavolo(p) && numero != null && !numero.isEmpty() && !IPaperCard.NO_COLLECTOR_NUMBER.equals(numero)
+                        && viste.add(p.getEdition() + "|" + numero)) {
+                    l.add(p);
+                }
+            }
+            final CardEdition.Collection edizioni = StaticData.instance().getEditions();
+            l.sort(Comparator.comparing((PaperCard p) -> edizioni.get(p.getEdition()).getDate(), Comparator.reverseOrder())
+                    .thenComparing(PaperCard::getEdition)
+                    .thenComparingInt(p -> numeroBase(p.getCollectorNumber()))
+                    .thenComparing(PaperCard::getCollectorNumber));
+            return List.copyOf(l);
+        });
+    }
+
+    private final Map<String, List<PaperCard>> versioniPerNome = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** «263» → 263, «12a» → 12, «★5» → MAX: per mettere in ordine i numeri come si leggono. */
+    private static int numeroBase(final String numero) {
+        final Matcher m = Pattern.compile("^(\\d{1,9})").matcher(numero);
+        return m.find() ? Integer.parseInt(m.group(1)) : Integer.MAX_VALUE;
+    }
+
+    /**
+     * Dati di «versioni»: le versioni grafiche di una carta ({@link #stampe}), ognuna come una carta del catalogo
+     * (con l'immagine di Scryfall di quella stampa) più {@code set}, {@code numero}, {@code nomeSet} e {@code anno}.
+     */
+    Risposta versioni(final String nome) {
+        final PaperCard qualunque = StaticData.instance().getCommonCards().getCard(nome);
+        if (qualunque == null) {
+            return errore("Carta sconosciuta: «" + nome + "»");
+        }
+        final CardEdition.Collection edizioni = StaticData.instance().getEditions();
+        final JsonArray a = new JsonArray();
+        for (final PaperCard p : stampe(qualunque.getName())) {
+            final JsonObject o = MazziPrecostruiti.carta(p);
+            o.addProperty("set", p.getEdition());
+            o.addProperty("numero", p.getCollectorNumber());
+            final CardEdition e = edizioni.get(p.getEdition());
+            o.addProperty("nomeSet", e.getName());
+            if (e.getDate() != null) {
+                o.addProperty("anno", new java.text.SimpleDateFormat("yyyy").format(e.getDate()));
+            }
+            a.add(o);
+        }
+        final JsonObject r = new JsonObject();
+        r.addProperty("nome", qualunque.getName());
+        r.add("stampe", a);
+        return new Risposta("versioni", r);
+    }
+
     // ---------------------------------------------------------------- verifica e salvataggio
 
     /** Il mazzo che il client propone: {@code comandanti} (nomi) e {@code carte} ({@code nome}, {@code set}, {@code quantita}). */
@@ -350,7 +423,7 @@ final class EditorMazzi {
                 if (quante < 1 || quante > 250) {
                     throw new IllegalArgumentException("quantità non valida per «" + testo(o, "nome") + "»");
                 }
-                m.getMain().add(carta(testo(o, "nome"), testo(o, "set")), quante);
+                m.getMain().add(carta(testo(o, "nome"), testo(o, "set"), testo(o, "numero")), quante);
             }
         }
         return m;
@@ -565,9 +638,10 @@ final class EditorMazzi {
         if (nomi != null && nomi.isJsonArray()) {
             for (final JsonElement e : nomi.getAsJsonArray()) {
                 if (e.isJsonPrimitive()) {
-                    l.add(carta(e.getAsString(), ""));
+                    l.add(carta(e.getAsString(), "", ""));
                 } else if (e.isJsonObject()) {
-                    l.add(carta(testo(e.getAsJsonObject(), "nome"), testo(e.getAsJsonObject(), "set")));
+                    final JsonObject o = e.getAsJsonObject();
+                    l.add(carta(testo(o, "nome"), testo(o, "set"), testo(o, "numero")));
                 }
             }
         }
@@ -577,9 +651,13 @@ final class EditorMazzi {
         return l;
     }
 
-    private static PaperCard carta(final String nome, final String set) {
+    /** La stampa scelta: nome, set e numero da collezione; senza numero una del set, senza set quella di Forge. */
+    private static PaperCard carta(final String nome, final String set, final String numero) {
         final CardDb db = StaticData.instance().getCommonCards();
-        PaperCard c = set.isEmpty() ? null : db.getCard(nome, set);
+        PaperCard c = set.isEmpty() || numero.isEmpty() ? null : db.getCard(nome, set, numero);
+        if (c == null && !set.isEmpty()) {
+            c = db.getCard(nome, set);
+        }
         if (c == null) {
             c = db.getCard(nome);
         }
