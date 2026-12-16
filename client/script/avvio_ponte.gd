@@ -5,7 +5,7 @@
 ## senza finestre nere; mentre il ponte si prepara mostra un cartello al centro; se qualcosa manca o il ponte si
 ## chiude dice che cosa fare; quando il client si chiude, chiude anche il ponte.
 ##
-## Si attiva solo nel gioco esportato con il modello «Windows» di client/export_presets.cfg (funzione «pacchetto»).
+## Si attiva solo nel gioco esportato con il modello «Windows» di strumenti/pacchetto/modello-windows.cfg (funzione «pacchetto»).
 ## Dal progetto aperto con Godot (GIOCA.bat sul PC di sviluppo, le prove della CI) non fa nulla, salvo con
 ## l'argomento di prova --pacchetto=CARTELLA, che finge un pacchetto in quella cartella.
 class_name AvvioPonte

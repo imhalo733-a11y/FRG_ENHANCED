@@ -30,7 +30,7 @@ Tutto con la CI, workflow `.github/workflows/pacchetto.yml` (check «Pacchetto»
 | File | A cosa serve |
 | --- | --- |
 | `prepara.sh` | Fa tutto il pacchetto e lo zip: compila il ponte con le librerie, copia i dati di Forge, esporta il client per Windows, aggiunge i testi, le licenze e Java |
-| `export_presets.cfg` | Il modello di esportazione «Windows» di Godot con la funzione `pacchetto`; si copia in `client/` solo per esportare (lì `.gitignore` lo esclude) |
+| `modello-windows.cfg` | Il modello di esportazione «Windows» di Godot con la funzione `pacchetto`; si copia come `client/export_presets.cfg` solo per esportare (`.gitignore` esclude quel nome) |
 | `dati_forge.py` | Copia `forge/forge-gui/res` senza le parti che il ponte non usa e mette le 34.000 carte in un solo `cardsfolder.zip` |
 | `runtime.sh` | Java ridotto per Windows: il `jlink` del JDK Temurin per Linux legge i moduli del JDK Temurin per Windows della stessa versione (scaricati da GitHub) |
 | `licenze.py` | Elenco delle librerie Java con le loro licenze, e i testi che ciascuna porta con sé |

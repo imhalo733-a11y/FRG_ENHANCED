@@ -47,8 +47,8 @@ echo "== 2. Dati di Forge"
 python3 "$QUI/dati_forge.py" forge/forge-gui/res "$P/gioco/forge/forge-gui/res"
 
 echo "== 3. Client esportato per Windows"
-# Il modello di esportazione è ignorato da git dentro client/ (.gitignore): lo si copia solo per esportare
-cp "$QUI/export_presets.cfg" client/export_presets.cfg
+# Godot vuole il modello in client/export_presets.cfg, nome che .gitignore esclude ovunque: sta qui con un altro nome
+cp "$QUI/modello-windows.cfg" client/export_presets.cfg
 trap 'rm -f "$RADICE/client/export_presets.cfg"' EXIT
 "$GODOT" --headless --path client --import > "$USCITA/godot-import.log" 2>&1 || true
 "$GODOT" --headless --path client --export-release "Windows" "$P/GIOCA.exe" 2>&1 | tee "$USCITA/godot-esporta.log"
