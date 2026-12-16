@@ -4,7 +4,7 @@ Fotografia aggiornata al 13/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.7.0-alpha.27** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
+- Versione: **0.7.0-alpha.28** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
 - **Lavoro corrente: Fase 8 — Veste grafica** (`docs/PIANO.md` sezione 6): stile «Tavolo di casa» su tutto il gioco (Issue #54), pila leggibile, animazioni ed effetti che spiegano cosa succede (Issue #68). La Fase 7 è chiusa (Issue #21 e #22): versioni da 0.6.0-alpha.1 a 0.6.0-alpha.7.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
@@ -12,6 +12,7 @@ Fotografia aggiornata al 13/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Fatto
 
+- 16/12/2026 — Versione 0.7.0-alpha.28: «Concludi il turno» conclude il turno senza fermarsi a ogni magia o attacco delle IA, chiesto dal responsabile. Il ponte spegne le due interruzioni predefinite di Forge (`YIELD_INTERRUPT_ON_OPPONENT_SPELL`, `YIELD_INTERRUPT_ON_ATTACKERS`); bloccanti, bersagli e scelte obbligatorie si fermano ancora.
 - 16/12/2026 — Versione 0.7.0-alpha.27: scelta della versione grafica delle carte nell'editor dei mazzi, chiesta dal responsabile (mockup approvato). Clic sulla sigla del set nella lista del mazzo (o nel riquadro del comandante) → finestra con le stampe che Forge conosce, dalla più recente; la versione vale per tutte le copie, si salva nel mazzo di Forge (set e numero da collezione) e in partita la carta ha quell'immagine. «Copia lista» scrive «1 Sol Ring (C21) 263» e «Incolla lista» la rilegge.
 - 16/12/2026 — Versione 0.7.0-alpha.26: carte intere di Scryfall (in inglese) nella mano, nello zoom e nell'editor, chieste dal responsabile («come Arena»); sul tavolo resta la cornice con l'illustrazione. Carte dei tuoi mazzi e di quelli delle IA scaricate in sottofondo (75 carte per richiesta a Scryfall), e «Scarica tutte» nelle Impostazioni con il peso stimato (circa 6 GB).
 - 16/12/2026 — Versione 0.7.0-alpha.25: paternità del client, chiesta dal responsabile dopo aver reso pubblico il repository. Client Godot di Daniele Diciolla, tutti i diritti riservati; ponte, protocollo e resto GPL-3.0 come Forge (`LICENZE.md`, `client/LICENZA.md`, GPL in `COPYING`). Nel gioco «Client di Daniele Diciolla» nel menu e la finestra «Riconoscimenti» con i crediti dovuti (Forge, Scryfall, Kenney, trame, caratteri, Godot), controllata dalla CI. Il pck del pacchetto resta non cifrato, con il perché in `docs/PACCHETTO.md`.

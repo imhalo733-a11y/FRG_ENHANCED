@@ -134,6 +134,14 @@ public final class Ponte {
             // una partita online (Fase 9) sarebbe un imbroglio: il ponte lo spegne. Annullare un lancio mentre lo
             // paghi resta possibile: quello è un altro «Annulla» di Forge (InputPayMana), non passa di qui.
             prefs.setPref(FPref.UI_UNDO_MODE, ForgeConstants.UNDO_MODE_OFF);
+            // Richiesta del responsabile (16/12/2026): «Concludi il turno» conclude il turno e basta. Forge per
+            // difetto interrompe il passaggio fino a fine turno quando un avversario lancia una magia o ti attacca:
+            // a 4 giocatori succedeva di continuo e la partita si fermava di nuovo a ogni magia delle IA. Spente
+            // queste due interruzioni il passaggio arriva alla fine del turno; le cose obbligatorie (bloccanti,
+            // bersagli, scelte che le regole ti chiedono) sono richieste a parte e si fermano lo stesso. «Lascia
+            // risolvere» (OK) passa una volta sola e non cambia.
+            prefs.setPref(FPref.YIELD_INTERRUPT_ON_OPPONENT_SPELL, false);
+            prefs.setPref(FPref.YIELD_INTERRUPT_ON_ATTACKERS, false);
             // Pacchetto per il beta tester (16/12/2026): su un PC senza Forge il nome del giocatore è vuoto e alla
             // prima partita Forge lo chiede con una finestra (HostedMatch → GamePlayerUtil.setPlayerName), che il
             // ponte non mostra: due righe ERRORE nel primo registro e le preferenze scritte in %APPDATA%\Forge.
