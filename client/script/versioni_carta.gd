@@ -38,7 +38,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = 20
 	var velo := ColorRect.new()
-	velo.color = Color(0, 0, 0, 0.55)
+	velo.color = Color(Stile.NERO, 0.55)
 	velo.size = size
 	velo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(velo)

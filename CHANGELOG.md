@@ -10,7 +10,7 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - Le immagini si chiedono solo per le carte che si vedono nella finestra: Forge conosce centinaia di versioni delle terre base.
 - La versione scelta si salva nel file del mazzo di Forge («Sol Ring|C21|[263]») e **in partita la carta ha quell'immagine**, sul tavolo, in mano e nello zoom.
 - **«Copia lista» scrive anche la versione** («1 Sol Ring (C21) 263», con la sigla del set di Forge) e «Incolla lista» la rilegge, così copiando e incollando un mazzo le versioni restano le stesse.
-- Si scelgono solo le versioni che Forge conosce (i suoi file delle edizioni), stampate su carta: niente stampe solo digitali né carte «Un-».
+- Si scelgono solo le versioni che Forge conosce (i suoi file delle edizioni), stampate su carta: niente stampe solo digitali né carte «Un-». Confronto con Scryfall fatto in CI il 16/12 su 10 carte (1.483 stampe): Forge ne conosce circa il 95%. Mancano soprattutto le versioni foil con la stella («★», per esempio Warhammer 40,000), le stampe uscite dopo la versione di Forge che usiamo (Secret Lair di dicembre 2026) e alcune vecchie europee (Foreign Black Border, Summer Magic, Salvat).
 - Lo zoom dell'editor non ha il pulsante «Cambia versione» del mockup: lo zoom si apre tenendo premuto e si chiude lasciando il tasto, quindi un pulsante lì non si potrebbe premere. La finestra si apre dalla sigla del set.
 - **Protocollo**: dal client `versioniCarta` (risposta `versioni`); le carte del mazzo hanno anche `numero` (numero da collezione) e `versioni` (quante ne conosce Forge), e il client manda `numero` con `set` quando salva.
 
