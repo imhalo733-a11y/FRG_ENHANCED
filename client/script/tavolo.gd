@@ -6843,6 +6843,17 @@ func _apri_menu() -> void:
 		_menu_provato = _menu.has_node("voce_gioca") and not _menu.ha_ultima()
 		if not _menu_provato:
 			_errori_menu.append("menu iniziale: manca «Gioca» o c'è un'ultima partita nella prova")
+		# Paternità (LICENZE.md): il nome dell'autore nel menu e «Riconoscimenti» con i crediti dovuti
+		var autore := _menu.get_node_or_null("autore") as Label
+		if autore == null or not autore.text.contains(Menu.AUTORE):
+			_errori_menu.append("menu iniziale: manca «Client di %s»" % Menu.AUTORE)
+		for dovuto in [Menu.AUTORE, "Forge", "GPL-3.0", "Scryfall", "Wizards of the Coast", "Kenney"]:
+			if not _menu.testo_riconoscimenti().contains(dovuto):
+				_errori_menu.append("Riconoscimenti: manca «%s»" % dovuto)
+		_menu.apri_riconoscimenti(true)
+		if not _menu.has_node("riconoscimenti"):
+			_errori_menu.append("Riconoscimenti: la finestra non si apre")
+		_menu.apri_riconoscimenti(false)
 		await get_tree().create_timer(0.2).timeout
 		if _cartella_foto != "" and not _foto_menu_fatte:
 			_foto_menu_fatte = true
@@ -6850,6 +6861,9 @@ func _apri_menu() -> void:
 			_menu.apri_impostazioni(true)
 			await _scatta("menu-impostazioni.png")
 			_menu.apri_impostazioni(false)
+			_menu.apri_riconoscimenti(true)
+			await _scatta("menu-riconoscimenti.png")
+			_menu.apri_riconoscimenti(false)
 		if _prova_editor and not _editor_provato:
 			_editor_provato = true
 			await _prova_editor_mazzi()

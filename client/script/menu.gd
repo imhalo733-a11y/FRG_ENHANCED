@@ -5,6 +5,10 @@
 ##
 ## Come le altre schermate non conosce le regole: «Gioca di nuovo» rimanda al ponte la scelta salvata e il
 ## ponte la controlla (un mazzo che non c'è più torna come avviso).
+##
+## Paternità (16/12/2026, LICENZE.md): sotto il titolo «Client di Daniele Diciolla»; in basso a destra
+## «Riconoscimenti» (tasto R) apre l'autore del client, le licenze e i crediti dovuti: Forge (GPL-3.0),
+## Scryfall e Wizards of the Coast, suoni Kenney, trame, caratteri, Godot.
 class_name Menu
 extends Control
 
@@ -24,6 +28,17 @@ const TESTO_SPENTO := Stile.SPENTO
 const INCHIOSTRO := Stile.MATITA
 const FILE_IMPOSTAZIONI := "user://impostazioni.cfg"
 const PALLINI := Mana.PALLINI
+const AUTORE := "Daniele Diciolla"
+## Righe di «Riconoscimenti»: [titoletto, testo]. Le stesse parti di LICENZE.md e del LICENZE.txt del pacchetto.
+const RICONOSCIMENTI := [
+	["Client di gioco", "Ideato e diretto da " + AUTORE + ". © 2026 " + AUTORE + ", tutti i diritti riservati: schermate, tavolo, editor dei mazzi, animazioni e simboli di mana."],
+	["Motore delle regole", "Forge, del team di Forge (github.com/Card-Forge/forge), licenza GPL-3.0. Il ponte fra Forge e questo gioco è GPL-3.0 come Forge: il codice è su github.com/imhalo733-a11y/FRG_ENHANCED."],
+	["Illustrazioni delle carte", "Scaricate da Scryfall (scryfall.com) mentre giochi. Magic: The Gathering, nomi, testi e illustrazioni delle carte appartengono a Wizards of the Coast."],
+	["Suoni", "Kenney Vleugels (kenney.nl), licenza CC0."],
+	["Trame del tavolo", "ambientCG e Poly Haven, licenza CC0."],
+	["Caratteri", "Source Sans 3 (Adobe) e Kalam (Indian Type Foundry), SIL Open Font License 1.1."],
+	["Motore grafico", "Godot Engine (godotengine.org), licenza MIT."],
+]
 
 var illustrazioni: Illustrazioni
 ## Nella prova della CI l'ultima partita non si legge dal PC.
@@ -34,6 +49,7 @@ var valori_impostazioni := {}
 var _ultima := {}
 var _avviso := ""
 var _impostazioni_aperte := false
+var _riconoscimenti_aperti := false
 
 
 func _ready() -> void:
@@ -59,6 +75,7 @@ func ha_ultima() -> bool:
 
 
 ## Tasti del mockup: Invio = Gioca, M = I miei mazzi, I = Impostazioni, Esc = Esci (o chiude le impostazioni).
+## R apre e chiude «Riconoscimenti».
 func _unhandled_key_input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if k == null or not k.pressed or k.echo:
@@ -70,8 +87,12 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			mazzi.emit()
 		KEY_I:
 			apri_impostazioni(not _impostazioni_aperte)
+		KEY_R:
+			apri_riconoscimenti(not _riconoscimenti_aperti)
 		KEY_ESCAPE:
-			if _impostazioni_aperte:
+			if _riconoscimenti_aperti:
+				apri_riconoscimenti(false)
+			elif _impostazioni_aperte:
 				apri_impostazioni(false)
 			else:
 				get_tree().quit()
@@ -82,6 +103,15 @@ func _unhandled_key_input(e: InputEvent) -> void:
 
 func apri_impostazioni(aperte: bool) -> void:
 	_impostazioni_aperte = aperte
+	if aperte:
+		_riconoscimenti_aperti = false
+	_costruisci()
+
+
+func apri_riconoscimenti(aperti: bool) -> void:
+	_riconoscimenti_aperti = aperti
+	if aperti:
+		_impostazioni_aperte = false
 	_costruisci()
 
 
@@ -140,6 +170,10 @@ func _costruisci() -> void:
 	var sotto := _testo("Commander contro l'IA, con il motore di Forge.", 15, TESTO_CHIARO)
 	sotto.position = Vector2(56, 118)
 	add_child(sotto)
+	var autore := _testo("Client di " + AUTORE, Stile.TESTO_S, ORO, true)
+	autore.name = "autore"
+	autore.position = Vector2(56, 142)
+	add_child(autore)
 
 	var voci := [
 		["gioca", "Gioca", "Scegli mazzo e avversari", "Invio", true],
@@ -173,9 +207,25 @@ func _costruisci() -> void:
 	linea.position = Vector2(56, 852)
 	linea.size = Vector2(1328, 1)
 	add_child(linea)
-	var piede := _testo("Progetto gratuito e non ufficiale, non affiliato a Wizards of the Coast né al team di Forge · GPL-3.0 · illustrazioni da Scryfall", 12, TESTO_SPENTO)
+	var piede := _testo("Client © 2026 " + AUTORE + ", tutti i diritti riservati · motore Forge GPL-3.0 · illustrazioni da Scryfall · gratuito e non ufficiale, non affiliato a Wizards of the Coast né a Forge", 12, TESTO_SPENTO)
 	piede.position = Vector2(56, 862)
 	add_child(piede)
+	var crediti := Button.new()
+	crediti.name = "voce_riconoscimenti"
+	crediti.text = "Riconoscimenti (R)"
+	crediti.flat = true
+	crediti.focus_mode = Control.FOCUS_NONE
+	crediti.add_theme_font_size_override("font_size", Stile.TESTO_XS)
+	for n in ["font_color", "font_hover_color", "font_pressed_color"]:
+		crediti.add_theme_color_override(n, ORO)
+	crediti.position = Vector2(1244, 856)
+	crediti.size = Vector2(140, 28)
+	crediti.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	crediti.pressed.connect(func() -> void: apri_riconoscimenti(not _riconoscimenti_aperti))
+	add_child(crediti)
+	# Le finestre sopra tutto, anche sopra il piede
+	if _riconoscimenti_aperti:
+		_costruisci_riconoscimenti()
 
 
 func _scelta(quale: String) -> void:
@@ -347,6 +397,56 @@ func _costruisci_impostazioni() -> void:
 	chiudi.position = Vector2(560 - 28 - chiudi.size.x, 276)
 	chiudi.pressed.connect(func() -> void: apri_impostazioni(false))
 	p.add_child(chiudi)
+
+
+## «Riconoscimenti»: chi ha fatto il client e i crediti dovuti (LICENZE.md). Si chiude con Chiudi, Esc, R o un clic fuori.
+func _costruisci_riconoscimenti() -> void:
+	var velo := ColorRect.new()
+	velo.color = Color(Stile.NERO, 0.5)
+	velo.size = size
+	velo.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed:
+			apri_riconoscimenti(false))
+	add_child(velo)
+	var p := Panel.new()
+	p.name = "riconoscimenti"
+	var st := _stile(PANNELLO, ORO, Stile.RAGGIO_TAPPETINO)
+	st.set_border_width_all(1)
+	p.add_theme_stylebox_override("panel", st)
+	p.position = Vector2(320, 110)
+	p.size = Vector2(800, 680)
+	add_child(p)
+	var t := _testo("Riconoscimenti", 28, TESTO, true)
+	t.position = Vector2(32, 22)
+	p.add_child(t)
+	var y := 82.0
+	for r in RICONOSCIMENTI:
+		var titoletto := _testo(String(r[0]), Stile.TESTO_M, ORO if r == RICONOSCIMENTI[0] else TESTO, true)
+		titoletto.position = Vector2(32, y)
+		p.add_child(titoletto)
+		var d := _testo(String(r[1]), Stile.TESTO_S, Stile.TESTO_GRIGIO)
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.position = Vector2(32, y + 24)
+		d.custom_minimum_size = Vector2(736, 0)
+		p.add_child(d)
+		y += 24.0 + maxf(d.get_minimum_size().y, 20.0) + 16.0
+	var nota := _testo("Progetto gratuito e non ufficiale: non è affiliato a Wizards of the Coast, a Scryfall né al team di Forge. Licenze complete nella cartella gioco\\LICENZE.", Stile.TESTO_XS, TESTO_SPENTO)
+	nota.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nota.position = Vector2(32, 680 - 74)
+	nota.custom_minimum_size = Vector2(560, 0)
+	p.add_child(nota)
+	var chiudi := _bottone("Chiudi", true)
+	chiudi.position = Vector2(800 - 32 - chiudi.size.x, 680 - 72)
+	chiudi.pressed.connect(func() -> void: apri_riconoscimenti(false))
+	p.add_child(chiudi)
+
+
+## Testo di «Riconoscimenti» tutto insieme, per il controllo della CI.
+func testo_riconoscimenti() -> String:
+	var righe: Array = []
+	for r in RICONOSCIMENTI:
+		righe.append(String(r[0]) + ": " + String(r[1]))
+	return "\n".join(righe)
 
 
 func _bottone(t: String, oro: bool) -> Button:

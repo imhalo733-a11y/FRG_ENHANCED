@@ -33,7 +33,7 @@ Valgono per qualunque assistente IA (Claude, Codex o altri) e per le persone.
 - Le regole complete dello stile (token, stati, caratteri, movimento) sono in `docs/STILE_GRAFICO.md`.
 
 ## Legale
-- Repository GPL-3.0: ogni file nuovo è sotto la stessa licenza.
+- Due licenze (`LICENZE.md`): `client/` è di Daniele Diciolla, tutti i diritti riservati (`client/LICENZA.md`); tutto il resto è GPL-3.0 (`COPYING`), come Forge. Un file nuovo prende la licenza della cartella in cui sta. Mai spostare nel client codice che deriva da Forge o dal ponte.
 - Nessuna immagine di carte, logo o asset di Wizards of the Coast o di prodotti commerciali nel repository.
 - Nessun segreto, token o dato personale nel repository o nei log.
 

@@ -20,6 +20,7 @@ on:
       - "docs/**"
       - "**/*.md"
       - "LICENSE"
+      - "COPYING"
       - "**/*.bat"
       - ".github/ISSUE_TEMPLATE/**"
       - ".github/pull_request_template.md"

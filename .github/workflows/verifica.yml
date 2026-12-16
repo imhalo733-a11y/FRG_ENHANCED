@@ -60,12 +60,12 @@ jobs:
             modo=leggera
             while IFS= read -r f; do
               case "$f" in
-                docs/*|*.md|LICENSE|*.bat|.github/ISSUE_TEMPLATE/*|.github/pull_request_template.md) ;;
+                docs/*|*.md|LICENSE|COPYING|*.bat|.github/ISSUE_TEMPLATE/*|.github/pull_request_template.md) ;;
                 *) modo=completa ;;
               esac
               case "$f" in
                 client/*) client=true ;;
-                docs/*|*.md|LICENSE|*.bat|.github/ISSUE_TEMPLATE/*|.github/pull_request_template.md) ;;
+                docs/*|*.md|LICENSE|COPYING|*.bat|.github/ISSUE_TEMPLATE/*|.github/pull_request_template.md) ;;
                 *) ponte=true ;;
               esac
             done < "$RUNNER_TEMP/modificati.txt"

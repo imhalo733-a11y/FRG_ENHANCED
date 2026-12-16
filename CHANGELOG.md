@@ -2,6 +2,16 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.25 — 16/12/2026
+
+**Paternità del client Godot**, chiesta dal responsabile dopo aver reso pubblico il repository (per i minuti della CI).
+
+- **Due licenze** (`LICENZE.md`): il client Godot (`client/`) è di Daniele Diciolla, **tutti i diritti riservati** (`client/LICENZA.md`): si gioca col pacchetto ricevuto e si legge il codice, ma non si copia, modifica o ridistribuisce senza permesso. Il ponte Java, il protocollo, gli strumenti e i documenti restano **GPL-3.0**, come Forge (il ponte vive dentro Forge). Si può perché il client è un programma separato che parla col ponte solo con messaggi WebSocket. Le versioni fino alla 0.7.0-alpha.24 compresa restano GPL-3.0 per chi le ha.
+- Il testo della GPL-3.0 passa da `LICENSE` a `COPYING`; `LICENSE` ora riassume le due licenze.
+- **Il nome dell'autore nel gioco**: «Client di Daniele Diciolla» sotto il titolo del menu, la riga in basso con il copyright, e **«Riconoscimenti»** (in basso a destra o tasto R) con l'autore del client e i crediti dovuti: Forge (GPL-3.0, con il link al codice del ponte), Scryfall e Wizards of the Coast, suoni Kenney, trame ambientCG e Poly Haven, caratteri, Godot. La CI controlla che ci siano tutti e ne fa la foto.
+- **Pacchetto**: `GIOCA.exe` porta nelle proprietà del file «© 2026 Daniele Diciolla, tutti i diritti riservati»; `LEGGIMI.txt` e `gioco\LICENZE\LICENZE.txt` spiegano quale parte ha quale licenza, con la licenza del client in `GIOCA-LICENZA.md`.
+- **Il pck non si cifra**, e `docs/PACCHETTO.md` dice perché: con i modelli ufficiali di Godot non si può, la chiave finirebbe comunque dentro `GIOCA.exe`, e con il repository pubblico il codice del client è già leggibile su GitHub.
+
 ## 0.7.0-alpha.24 — 16/12/2026
 
 **Copiare e incollare la lista di un mazzo** (Issue #97), chiesto dal responsabile prima di dare il gioco al beta tester.

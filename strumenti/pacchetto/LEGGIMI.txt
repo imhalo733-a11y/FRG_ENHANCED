@@ -89,7 +89,9 @@ NOTE
 ----
 Versione @VERSIONE@, preparata il @DATA@ dal codice di FRG_ENHANCED al commit @COMMIT@.
 FRG_ENHANCED è un client non ufficiale per Forge (https://github.com/Card-Forge/forge),
-gratuito, con licenza GPL-3.0: il codice è su https://github.com/imhalo733-a11y/FRG_ENHANCED.
+gratuito. Il client di gioco (GIOCA.exe) è di Daniele Diciolla, tutti i diritti riservati:
+puoi giocarci, ma non copiarlo né darlo ad altri senza il suo permesso. Il ponte verso Forge
+e Forge stesso sono GPL-3.0, con il codice su https://github.com/imhalo733-a11y/FRG_ENHANCED.
 Non è affiliato a Wizards of the Coast né al team di Forge. Magic: The Gathering, i nomi
 delle carte e le illustrazioni appartengono a Wizards of the Coast; le illustrazioni
 arrivano da Scryfall (https://scryfall.com). Dettagli in gioco\LICENZE\LICENZE.txt.

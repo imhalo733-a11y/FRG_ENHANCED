@@ -4,10 +4,20 @@ LICENZE E PROVENIENZA DEL PACCHETTO FRG_ENHANCED @VERSIONE@
 Questo pacchetto si regala e si copia gratis. Ogni parte ha la sua licenza, riassunta qui;
 i testi completi sono nei file di questa cartella.
 
-FRG_ENHANCED (GIOCA.exe e gioco\ponte\frg-bridge-*.jar)
-  GPL-3.0 (GPL-3.0.txt). Codice sorgente esatto di questa versione:
+Il gioco ha due parti con licenze diverse, che girano come due programmi separati
+e si parlano solo con messaggi sulla rete locale del PC.
+
+Il client di gioco (GIOCA.exe)
+  (c) 2026 Daniele Diciolla, tutti i diritti riservati (GIOCA-LICENZA.md).
+  Puoi giocarci gratis per uso personale; non puoi copiarlo, modificarlo o darlo
+  ad altri senza il permesso dell'autore. Caratteri, suoni, trame e il motore Godot
+  dentro GIOCA.exe restano sotto le loro licenze, elencate più sotto.
+
+Il ponte fra il gioco e Forge (gioco\ponte\frg-bridge-*.jar)
+  GPL-3.0 (GPL-3.0.txt), come Forge. Codice sorgente esatto di questa versione:
   https://github.com/imhalo733-a11y/FRG_ENHANCED/tree/@COMMIT@
-  Client non ufficiale; non affiliato a Wizards of the Coast né al team di Forge.
+
+Client non ufficiale; non affiliato a Wizards of the Coast né al team di Forge.
 
 Forge (gioco\ponte\forge-*.jar e gioco\forge\forge-gui\res)
   GPL-3.0 (Forge-LICENSE.txt). Codice sorgente del commit usato:
