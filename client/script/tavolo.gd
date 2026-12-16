@@ -3738,6 +3738,11 @@ func _verifica_illustrazioni() -> Array:
 	if not vista_tutta.has_meta("intera") or immagini.size() != 1 or (immagini[0] as TextureRect).texture != trama_tutta:
 		errori.append("carta intera: la mano non mostra l'immagine intera")
 	else:
+		# Prova della CI del 16/12/2026: con il pannello che ritaglia trasparente la carta spariva del tutto
+		var ritaglio := (immagini[0] as Control).get_parent() as Panel
+		var fondo := ritaglio.get_theme_stylebox("panel") as StyleBoxFlat if ritaglio != null else null
+		if ritaglio == null or ritaglio.clip_children != CanvasItem.CLIP_CHILDREN_AND_DRAW or fondo == null or fondo.bg_color.a < 1.0:
+			errori.append("carta intera: il ritaglio degli angoli nasconde l'immagine")
 		var n2: CanvasItem = immagini[0]
 		while n2 != null:
 			if n2.modulate != Color.WHITE or n2.self_modulate != Color.WHITE:
@@ -5107,7 +5112,8 @@ func _cella_carta(opzione: Dictionary, i: int, scelta: bool, cliccabile: bool, m
 		cella.set_meta("nome", _parola(stato.giocatore(id).get("Name")))
 	else:
 		var s := stato.stato_carta(id)
-		vista = CartaVista.dorso(misura) if s.is_empty() else CartaVista.fronte(s, false, misura)
+		# Nelle finestre di scelta (mano iniziale, carte da guardare o da scegliere) la carta intera, come in mano
+		vista = CartaVista.dorso(misura) if s.is_empty() else CartaVista.intera(s, misura)
 		cella.set_meta("nome", _parola(s.get("Name"), _parola(opzione.get("testo"))))
 		if not s.is_empty():
 			_zoom_su(cella, id)

@@ -148,11 +148,12 @@ static func trama_intera(stato: Dictionary) -> Texture2D:
 static func _immagine_intera(t: Texture2D, misura: Vector2) -> Control:
 	var cornice := Panel.new()
 	var sf := StyleBoxFlat.new()
-	sf.bg_color = Color.TRANSPARENT
+	# Il fondo deve essere pieno: i figli si vedono solo dove il pannello è disegnato (angoli arrotondati compresi)
+	sf.bg_color = BORDO
 	sf.set_corner_radius_all(int(round(misura.x * 0.045)))
 	cornice.add_theme_stylebox_override("panel", sf)
 	cornice.size = misura
-	cornice.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	cornice.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	cornice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var immagine := TextureRect.new()
 	immagine.texture = t
