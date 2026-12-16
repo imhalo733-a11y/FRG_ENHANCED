@@ -31,6 +31,21 @@ stesso, con le carte senza disegno.
 Per uscire chiudi la finestra (o «Esci» nel menu): il gioco chiude tutto da solo.
 
 
+COPIARE E INCOLLARE UN MAZZO
+----------------------------
+Nell'editor del mazzo ci sono due pulsanti:
+- «Copia lista» mette il mazzo negli appunti, una carta per riga (per esempio
+  «1 Sol Ring»), con il comandante sempre per primo.
+- «Incolla lista» crea il mazzo da una lista copiata (da Moxfield, Archidekt, Forge
+  o da un amico). Per un mazzo nuovo: «I miei mazzi» > «Nuovo mazzo» > «Incolla lista»,
+  poi «Salva».
+
+REGOLA: LA PRIMA CARTA DELLA LISTA È IL COMANDANTE.
+Eccezione: se la lista ha una sezione «Commander» (Moxfield e Archidekt spesso la
+mettono, anche in fondo), il comandante si prende da lì. Le carte che il gioco non
+riconosce te le elenca per nome: nessuna sparisce senza dirtelo.
+
+
 SE TROVI UN PROBLEMA
 --------------------
 Ogni partita lascia da sola un registro nella cartella «registri», qui accanto: un
