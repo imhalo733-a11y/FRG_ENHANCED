@@ -2,6 +2,15 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.29 — 16/12/2026
+
+**«Concludi il turno» conclude il turno senza fermarsi di continuo**, chiesto dal responsabile.
+
+- Forge, per sua impostazione predefinita, interrompe il passaggio fino a fine turno ogni volta che un avversario lancia una magia o ti attacca. A 4 giocatori le IA lanciano di continuo, e dopo «Concludi il turno» la partita si fermava di nuovo a ogni magia. Il ponte spegne queste due interruzioni: il passaggio arriva alla fine del turno in cui ti trovi.
+- Si ferma ancora per le cose obbligatorie, che sono richieste a parte: i bloccanti quando ti attaccano, i bersagli, le scelte che le regole ti chiedono (scartare, sacrificare…). Le pause in cui potevi solo rispondere con istantanei o abilità vengono saltate: se vuoi rispondere, non premere «Concludi il turno» ma «OK».
+- «Lascia risolvere» (OK) non cambia: passa una volta sola.
+- Prova con la stessa partita (seme 7, 11 turni): nei turni dell'IA le fermate dopo «Concludi il turno» passano da 2 a 1 (quella in cui lo premi).
+
 ## 0.7.0-alpha.28 — 16/12/2026
 
 **Correzioni dalla lettura del registro della partita alpha.27** (Issue #107). Il registro non aveva avvisi né errori.

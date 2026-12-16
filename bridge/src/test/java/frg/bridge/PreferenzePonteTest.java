@@ -38,4 +38,19 @@ class PreferenzePonteTest {
         Ponte.preparaForge();
         assertEquals(ForgeConstants.UNDO_MODE_OFF, FModel.getPreferences().getPref(FPref.UI_UNDO_MODE));
     }
+
+    /**
+     * Richiesta del responsabile (16/12/2026): «Concludi il turno» non si interrompe più quando un'IA lancia una
+     * magia o attacca. Le altre interruzioni di Forge restano spente come da sue preferenze predefinite.
+     */
+    @Test
+    void concludiIlTurnoSenzaInterruzioni() {
+        Ponte.preparaForge();
+        assertFalse(FModel.getPreferences().getPrefBoolean(FPref.YIELD_INTERRUPT_ON_OPPONENT_SPELL));
+        assertFalse(FModel.getPreferences().getPrefBoolean(FPref.YIELD_INTERRUPT_ON_ATTACKERS));
+        assertFalse(FModel.getPreferences().getPrefBoolean(FPref.YIELD_INTERRUPT_ON_TARGETING));
+        assertFalse(FModel.getPreferences().getPrefBoolean(FPref.YIELD_INTERRUPT_ON_TRIGGERS));
+        assertFalse(FModel.getPreferences().getPrefBoolean(FPref.YIELD_INTERRUPT_ON_REVEAL));
+        assertFalse(FModel.getPreferences().getPrefBoolean(FPref.YIELD_INTERRUPT_ON_MASS_REMOVAL));
+    }
 }
