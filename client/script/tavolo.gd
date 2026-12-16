@@ -52,7 +52,7 @@ const RIGHE_PILA := 3
 ## Prova del 15/12/2026 (mockup approvato): la colonna di destra dall'alto è pila su un tappetino, foglietto
 ## della richiesta e foglio delle ultime azioni, che finisce sopra la mano (y 762); il mana in riserva sta a
 ## destra del segnapunti.
-const PILA_A_PIU := Rect2(1048, 332, 376, 196)
+const PILA_A_PIU := Rect2(1048, 338, 376, 194)  # bordo alto come TAPPETINO_MIO (prova sulla 0.7.0-alpha.20)
 const RICHIESTA_A_PIU := Rect2(1048, 534, 376, 120)
 const AZIONI_A_PIU := Rect2(1048, 660, 376, 98)
 const PILA_1V1 := Rect2(1174, 138, 254, 268)
@@ -232,6 +232,10 @@ var _volo_fino: Dictionary = {}
 # Prova del 10/12/2026 («come Arena»): prima le creature, poi chi attaccare o chi bloccare; un clic su una
 # creatura che attacca o blocca la toglie, un altro clic la rimette contro lo stesso bersaglio.
 var _bloccanti_scelti: Array = []  # tue creature cliccate che aspettano l'attaccante da bloccare
+# Prova sulla 0.7.0-alpha.20: con l'attacco di un'IA appena dichiarato il clic su una tua creatura andava perso
+# (i bloccanti si scelgono nel passo dopo). Ora la creatura resta segnata come «pronta a bloccare» e nel passo
+# dei blocchi diventa una scelta vera, che si vede e si può ancora togliere prima di confermare.
+var _bloccanti_preparati: Array = []
 var _attaccanti_scelti: Array = []  # a più giocatori: tue creature cliccate che aspettano chi attaccare
 var _bersaglio_di: Dictionary = {}  # creatura tolta dall'attacco → chi attaccava ({"rif", "id"}), in questa dichiarazione
 var _due_clic_riusciti: Dictionary = {}  # prova: creature del pilota arrivate in attacco con i due clic
@@ -689,8 +693,7 @@ func _tavolo_uno_contro_uno(giocatori: Array, io: int, avversario: int, transito
 	# Centro: fase in corso e pila
 	_fase()
 	_pila(transito)
-	if not _in_dichiarazione_blocchi():
-		_bloccanti_scelti.clear()
+	_aggiorna_scelte_di_blocco()
 
 	# Campi: prima si decidono i posti (gli attaccanti avanzano, i bloccanti vanno davanti
 	# all'attaccante che bloccano), poi si disegnano. Avversario in alto, io in basso.
@@ -736,8 +739,7 @@ func _tavolo_a_piu(giocatori: Array, io: int, transito: Array, iniziale: bool) -
 		_fila_attaccanti()
 	elif not iniziale:
 		_pila(transito)
-	if not _in_dichiarazione_blocchi():
-		_bloccanti_scelti.clear()
+	_aggiorna_scelte_di_blocco()
 	# Prova a 4 del 13/12/2026: le creature appena mandate all'attacco si dimenticavano al primo ridisegno,
 	# quando Forge non aveva ancora confermato l'attacco, e il clic su un altro avversario non le spostava più.
 	# Ora le scelte valgono per tutta la sottofase dei tuoi attacchi, anche nei momenti in cui Forge non chiede.
@@ -1748,7 +1750,7 @@ func _chiave_mucchio(c: int) -> String:
 	# Prova a 4 del 13/12/2026: nel mucchio «Dragon Token ×2» si poteva scegliere un solo bloccante, perché il
 	# clic sul mucchio sceglie sempre la stessa carta (quella in cima). Una pedina che hai appena scelto, o che
 	# blocca o attacca già mentre dichiari, esce dal mucchio: il clic seguente sul mucchio prende un'altra pedina.
-	if c in _bloccanti_scelti or c in _attaccanti_scelti or _in_combattimento.has(c):
+	if c in _bloccanti_scelti or c in _bloccanti_preparati or c in _attaccanti_scelti or _in_combattimento.has(c):
 		return ""
 	return "|".join([_parola(s.get("Name")), str(_tappata(c)), str(s.get("Power")), str(s.get("Toughness")),
 		str(k.get("Counters")), str(k.get("Damage")), str(k.get("Sickness")), str(k.get("Token")),
@@ -3233,7 +3235,7 @@ func _segni(vista: Control, id: int, misura: Vector2) -> void:
 	# Chi blocca lo dice la sua freccia.
 	var c := stato.carta(id)
 	var segno := ""
-	if id in _bloccanti_scelti or id in _attaccanti_scelti or stato.in_selezione("scelte", id):
+	if id in _bloccanti_scelti or id in _bloccanti_preparati or id in _attaccanti_scelti or stato.in_selezione("scelte", id):
 		segno = "scelta"
 	elif stato.in_selezione("carte", id) or stato.in_selezione("bersagli", id):
 		segno = "sceglibile"
@@ -3312,6 +3314,14 @@ func _clic_carta(id: int) -> void:
 			return
 		if _sposta_ultimi({"rif": "carta", "id": id}):
 			return
+	# Attacco di un'IA appena dichiarato: la tua creatura si prepara a bloccare (un altro clic la toglie)
+	if _puoi_preparare_blocco(id):
+		if id in _bloccanti_preparati:
+			_bloccanti_preparati.erase(id)
+		else:
+			_bloccanti_preparati.append(id)
+		_da_ridisegnare = true
+		return
 	# Blocchi con più attaccanti: clic sulle tue creature, poi sull'attaccante che devono bloccare.
 	# Un clic su una tua creatura che blocca già toglie il blocco (prova del 10/12/2026).
 	if _in_dichiarazione_blocchi() and _attaccanti().size() > 1:
@@ -3409,6 +3419,62 @@ func _attaccante_bloccato_da(creatura: int) -> int:
 			if not att.is_empty():
 				return int(att[0])
 	return -1
+
+
+## Un'IA ti ha appena attaccato e Forge ti dà la priorità prima dei blocchi: un clic su una tua creatura
+## stappata (che non ha abilità da attivare adesso) la prepara a bloccare.
+func _puoi_preparare_blocco(id: int) -> bool:
+	if not _attacco_contro_di_me_aperto() or stato.in_selezione("agibili", id):
+		return false
+	if not id in stato.zona(stato.io(), "Battlefield") or _tappata(id):
+		return false
+	return CartaVista.ha_forza(stato.stato_carta(id)) and not CartaVista.e_terra(stato.stato_carta(id))
+
+
+## Priorità nella dichiarazione degli attacchi di un avversario, con attaccanti contro di te e la pila vuota.
+func _attacco_contro_di_me_aperto() -> bool:
+	return stato.tocca_a_me() and stato.richiesta.is_empty() \
+			and _parola(stato.partita().get("Phase")) == "COMBAT_DECLARE_ATTACKERS" \
+			and _numero(stato.partita().get("PlayerTurn"), -1) != stato.io() \
+			and stato.pila().is_empty() and not _attaccanti().is_empty()
+
+
+## A ogni ridisegno: i bloccanti preparati diventano scelte vere quando Forge apre il passo dei blocchi
+## (con un solo attaccante il blocco si dichiara subito; con più attaccanti la creatura aspetta il clic
+## sull'attaccante). Fuori dal combattimento di un avversario si dimenticano. Le scelte a metà dei blocchi
+## valgono solo mentre Forge aspetta i bloccanti.
+func _aggiorna_scelte_di_blocco() -> void:
+	var fase := _parola(stato.partita().get("Phase"))
+	if fase not in ["COMBAT_DECLARE_ATTACKERS", "COMBAT_DECLARE_BLOCKERS"] \
+			or _numero(stato.partita().get("PlayerTurn"), -1) == stato.io():
+		_bloccanti_preparati.clear()
+	if not _bloccanti_preparati.is_empty() and _in_dichiarazione_blocchi() and stato.richiesta.is_empty():
+		var pronti: Array = _bloccanti_preparati.filter(func(c): return c in stato.zona(stato.io(), "Battlefield") \
+				and not _tappata(int(c)) and _attaccante_bloccato_da(int(c)) < 0)
+		_bloccanti_preparati.clear()
+		var attaccanti := _attaccanti()
+		if attaccanti.size() == 1:
+			for b in pronti:
+				for c in _comandi_blocco(int(b), int(attaccanti[0]), _combattimento()):
+					_comando({"azione": "carta", "id": c})
+		else:
+			_bloccanti_scelti = pronti
+	if not _in_dichiarazione_blocchi():
+		_bloccanti_scelti.clear()
+
+
+## Le tue creature che bloccano già (dichiarate a Forge in questo passo).
+func _miei_bloccanti() -> Array:
+	var r: Array = []
+	for c in stato.zona(stato.io(), "Battlefield"):
+		if _attaccante_bloccato_da(int(c)) >= 0:
+			r.append(int(c))
+	return r
+
+
+## Le tue creature che attaccano già.
+func _miei_attaccanti() -> Array:
+	return stato.zona(stato.io(), "Battlefield").filter(func(c): return stato.carta(int(c)).get("Attacking") == true)
 
 
 ## Il motore aspetta i tuoi bloccanti.
@@ -3723,11 +3789,17 @@ func _unhandled_input(evento: InputEvent) -> void:
 ## interni delle carte e senza il riepilogo tecnico della priorità.
 func _pannello_azioni() -> void:
 	var lampeggia := Time.get_ticks_msec() < _lampeggio_fino
+	var etichette := _etichette()
 	var titolo := ""
 	var testo := ""
 	# Con la fila «Attaccanti» nella colonna di destra (prova a 4 del 13/12/2026) l'attaccante si clicca anche lì
 	var anche_sopra := " (anche qui sopra)" if _mostra_fila_attaccanti() else ""
-	if not _bloccanti_scelti.is_empty():
+	if not _bloccanti_preparati.is_empty() and _attacco_contro_di_me_aperto():
+		titolo = "Pronte a bloccare"
+		testo = "%s %s quando premi «%s». Nel passo dei blocchi potrai ancora cambiare idea; un clic su una creatura segnata la toglie." % \
+				[_nomi_carte(_bloccanti_preparati), "bloccherà" if _bloccanti_preparati.size() == 1 else "bloccheranno",
+				etichette["ok"]]
+	elif not _bloccanti_scelti.is_empty():
 		titolo = "Blocco"
 		testo = "Ora clicca l'attaccante%s da bloccare con %s. Puoi aggiungere altre tue creature; un clic su una scelta la toglie." % \
 				[anche_sopra, _nomi_carte(_bloccanti_scelti)]
@@ -3737,28 +3809,28 @@ func _pannello_azioni() -> void:
 				_nomi_carte(_attaccanti_scelti)
 	elif _attacco_in_due_clic() and stato.richiesta.is_empty():
 		titolo = "Attacco"
-		testo = "Clicca le creature con cui attaccare, poi l'avversario. Un clic su una creatura che attacca la toglie, un altro la rimette. Quando hai finito premi «%s»." % \
-				_parola(stato.pulsanti.get("ok", {}).get("testo"), "OK")
+		testo = "Clicca le creature con cui attaccare, poi l'avversario. Un clic su una creatura che attacca la toglie, un altro la rimette. %s" % \
+				frase_conferma(etichette["ok"])
 	elif _in_dichiarazione_blocchi() and _attaccanti().size() > 1 and stato.richiesta.is_empty():
 		titolo = "Blocco"
-		testo = "Clicca le tue creature, poi l'attaccante da bloccare%s. Un clic su una creatura che blocca la toglie. Quando hai finito premi «%s»." % \
-				[anche_sopra, _parola(stato.pulsanti.get("ok", {}).get("testo"), "OK")]
+		testo = "Clicca le tue creature, poi l'attaccante da bloccare%s. Un clic su una creatura che blocca la toglie. %s" % \
+				[anche_sopra, frase_conferma(etichette["ok"])]
 	elif _in_dichiarazione_attacchi() and stato.richiesta.is_empty():
 		# 1 contro 1 (un solo avversario): mai il testo grezzo di Forge (seconda prova del 10/12/2026)
 		titolo = "Attacco"
-		testo = "Clicca le creature con cui attaccare; un clic su una creatura che attacca la toglie. Quando hai finito premi «%s»." % \
-				_parola(stato.pulsanti.get("ok", {}).get("testo"), "OK")
+		testo = "Clicca le creature con cui attaccare; un clic su una creatura che attacca la toglie. %s" % \
+				frase_conferma(etichette["ok"])
 	elif _in_dichiarazione_blocchi() and stato.richiesta.is_empty() \
 			and (_parola(stato.prompt.get("testo")).contains("da bloccare") or _parola(stato.prompt.get("testo")).contains("dichiarare i difensori")):
 		titolo = "Blocco"
-		testo = "Clicca le tue creature che bloccano l'attaccante; un clic su una creatura che blocca la toglie. Quando hai finito premi «%s»." % \
-				_parola(stato.pulsanti.get("ok", {}).get("testo"), "OK")
+		testo = "Clicca le tue creature che bloccano l'attaccante; un clic su una creatura che blocca la toglie. %s" % \
+				frase_conferma(etichette["ok"])
 	elif not stato.richiesta.is_empty():
 		titolo = "Tocca a te"
 		testo = "Rispondi nella finestra al centro."
 	elif stato.tocca_a_me():
 		var d := descrizione_forge(_parola(stato.prompt.get("testo")), stato.pila().size(),
-				_parola(stato.pulsanti.get("ok", {}).get("testo"), "OK"))
+				etichette["ok"])
 		titolo = d["titolo"]
 		testo = d["corpo"]
 		if titolo == "":
@@ -3770,14 +3842,20 @@ func _pannello_azioni() -> void:
 		# che non si potesse bloccare. In Forge i bloccanti si scelgono nel passo dopo: lo si dice chiaro.
 		var attacco := attacco_contro_di_me(_parola(stato.partita().get("Phase")),
 				_numero(stato.partita().get("PlayerTurn"), -1) != stato.io(), stato.pila().size(), _attaccanti().size(),
-				_chi_agisce(), _parola(stato.pulsanti.get("ok", {}).get("testo"), "OK"))
+				_chi_agisce(), etichette["ok"])
 		if not attacco.is_empty():
 			titolo = attacco["titolo"]
 			testo = attacco["corpo"]
 		if stato.scelta_sul_tavolo():
 			testo += "\nLe scelte valide sono cerchiate in rosa."
 		if senza_pagamento_automatico(stato.pulsanti):
-			testo += "\n" + AVVISO_SENZA_MANA
+			testo += "\n" + avviso_senza_mana(etichette["ok"], etichette["annulla"])
+		var condizione := _parola(stato.prompt.get("pagamento", {}).get("condizione")) \
+				if stato.prompt.get("pagamento") is Dictionary else ""
+		if condizione != "":
+			titolo = "Adesso non farà nulla"
+			testo = avviso_condizione(condizione, etichette["annulla"])
+			lampeggia = true
 	elif not stato.e_finita():
 		titolo = "Attendi"
 		testo = "Tocca all'avversario…" if not _a_piu else "Sta giocando %s…" % _chi_agisce()
@@ -3809,10 +3887,10 @@ func _pannello_azioni() -> void:
 	var annulla: Dictionary = stato.pulsanti.get("annulla", {})
 	var evidenziato := String(stato.pulsanti.get("evidenziato", "ok"))
 	if _parola(ok.get("testo")) != "":
-		_pulsante(_parola(ok.get("testo")), Vector2(1190, 770), Vector2(220, 54), 20, bool(ok.get("attivo", false)),
+		_pulsante(etichette["ok"], Vector2(1190, 770), Vector2(220, 54), 20, bool(ok.get("attivo", false)),
 				evidenziato == "ok", _premi.bind("ok"))
 	if _parola(annulla.get("testo")) != "":
-		_pulsante(_parola(annulla.get("testo")), Vector2(1190, 834), Vector2(220, 34), 13, bool(annulla.get("attivo", false)),
+		_pulsante(etichette["annulla"], Vector2(1190, 834), Vector2(220, 34), 13, bool(annulla.get("attivo", false)),
 				evidenziato == "annulla", _premi.bind("annulla"))
 
 
@@ -4617,7 +4695,82 @@ const NUMERO_MASSIMO := 999
 const NOMI_COLORI := {"W": "bianco", "U": "blu", "B": "nero", "R": "rosso", "G": "verde", "C": "incolore"}
 ## Prova a 4 del 13/12/2026 (Leyline Tyrant): Forge accende «Auto» solo se il mana che hai basta a pagare il costo.
 ## Spento voleva dire «non hai abbastanza mana», ma non lo diceva nessuno.
-const AVVISO_SENZA_MANA := "«Auto» è spento: con il mana che hai adesso il costo non si può pagare. Se non hai altro modo, premi «Annulla»."
+## «Auto» spento (Forge lo accende solo se il mana basta), con le scritte vere dei pulsanti.
+static func avviso_senza_mana(ok: String, annulla: String) -> String:
+	return "«%s» è spento: con il mana che hai adesso il costo non si può pagare. Se non hai altro modo, premi «%s»." % [ok, annulla]
+
+
+## Prova sulla 0.7.0-alpha.20: Spinerock Knoll attivata senza i 7 danni. Attivarla è legale (Forge controlla la
+## condizione solo quando l'abilità si risolve), ma adesso pagando non succederebbe nulla: lo si dice prima.
+static func avviso_condizione(abilita: String, annulla: String) -> String:
+	return "Attenzione: la condizione di questa abilità adesso non è soddisfatta, quindi pagando non succederà nulla.\n«%s»\nPer non attivarla premi «%s»." % [abilita, annulla]
+
+
+## Prova sulla 0.7.0-alpha.20 (15/12/2026): «OK» e «Annulla» di Forge non dicono che cosa fanno («Annulla» per
+## non pagare un costo facoltativo, «OK» per non bloccare). Qui si sceglie la scritta che dice l'azione vera;
+## il pulsante fa sempre la stessa cosa (al ponte va comunque «ok» o «annulla»).
+## «c»: pagamento (dal prompt: tipo, condizione), priorita, pila, attacco_contro, attacco, miei_attaccanti,
+## blocchi, miei_bloccanti.
+static func etichette_pulsanti(ok: String, annulla: String, c: Dictionary) -> Dictionary:
+	var r := {"ok": ok, "annulla": annulla}
+	var pagamento: Dictionary = c.get("pagamento", {}) if c.get("pagamento") is Dictionary else {}
+	if ok == "Auto":
+		r["ok"] = "Paga in automatico"
+		if annulla == "Annulla":
+			match String(pagamento.get("tipo", "")):
+				"effetto":
+					r["annulla"] = "Non pagare"
+				"magia":
+					r["annulla"] = "Annulla il lancio"
+				"abilita":
+					r["annulla"] = "Lascia stare" if String(pagamento.get("condizione", "")) != "" else "Annulla l'attivazione"
+		return r
+	if c.get("attacco", false):
+		if ok == "OK":
+			r["ok"] = "Conferma l'attacco" if int(c.get("miei_attaccanti", 0)) > 0 else "Non attaccare"
+		if annulla == "Alpha Strike":
+			r["annulla"] = "Attacca con tutte"
+		elif annulla == "Ritira":
+			r["annulla"] = "Ritira tutte"
+		return r
+	if c.get("blocchi", false):
+		if ok == "OK":
+			r["ok"] = "Conferma i blocchi" if int(c.get("miei_bloccanti", 0)) > 0 else "Non bloccare"
+		return r
+	if c.get("priorita", false) and ok == "OK":
+		if c.get("attacco_contro", false):
+			r["ok"] = "Vai ai blocchi"
+		elif int(c.get("pila", 0)) > 0:
+			r["ok"] = "Lascia risolvere"
+		else:
+			r["ok"] = "Avanti"
+	return r
+
+
+## L'ultima frase delle istruzioni di attacco e blocco, secondo la scritta del pulsante principale.
+static func frase_conferma(ok: String) -> String:
+	match ok:
+		"Non bloccare":
+			return "Se non vuoi bloccare premi «Non bloccare»."
+		"Non attaccare":
+			return "Se non vuoi attaccare premi «Non attaccare»."
+	return "Quando hai finito premi «%s»." % ok
+
+
+## Le scritte dei due pulsanti in questo momento (etichette_pulsanti con lo stato della partita).
+func _etichette() -> Dictionary:
+	var c := {
+		"pagamento": stato.prompt.get("pagamento", {}),
+		"priorita": _parola(stato.prompt.get("testo")).begins_with("Priorità:"),
+		"pila": stato.pila().size(),
+		"attacco_contro": _attacco_contro_di_me_aperto(),
+		"attacco": _in_dichiarazione_attacchi(),
+		"miei_attaccanti": _miei_attaccanti().size(),
+		"blocchi": _in_dichiarazione_blocchi(),
+		"miei_bloccanti": _miei_bloccanti().size(),
+	}
+	return etichette_pulsanti(_parola(stato.pulsanti.get("ok", {}).get("testo")),
+			_parola(stato.pulsanti.get("annulla", {}).get("testo")), c)
 
 
 ## Il pagamento è aperto («Auto» fra i pulsanti) ma Forge non trova il mana per pagarlo da solo.
@@ -6587,6 +6740,14 @@ func _verifica_cronistoria() -> Array:
 					bersaglio = c
 				elif g != io and fonte < 0:
 					fonte = c
+	# Pilota eliminato a più giocatori: Forge toglie le sue carte dalla partita (prima CI della 0.7.0-alpha.21).
+	# Per provare il disegno del riquadro basta un'altra carta scoperta come bersaglio.
+	if bersaglio < 0 and fonte >= 0:
+		for g in stato.giocatori():
+			for zona in ZONE:
+				for c in stato.zona(g, zona):
+					if bersaglio < 0 and c != fonte and not stato.stato_carta(c).is_empty():
+						bersaglio = c
 	if fonte < 0 or bersaglio < 0:
 		return errori + ["cronistoria: niente carte scoperte per provare il riquadro"]
 	_cronistoria.riquadri.append({"pila": -1, "fonte": fonte, "chi": _numero(stato.carta(fonte).get("Controller"), -1),
@@ -7007,7 +7168,7 @@ static func attacco_contro_di_me(fase: String, turno_altrui: bool, in_pila: int,
 		return {}
 	var quante := "una creatura" if attaccanti == 1 else "%d creature" % attaccanti
 	return {"titolo": "%s ti attacca" % chi,
-		"corpo": "%s ti attacca con %s. Premi «%s» per scegliere chi blocca: le tue creature si scelgono nel passo dopo. Prima puoi ancora giocare un istantaneo o un'abilità." % [chi, quante, pulsante_ok]}
+		"corpo": "%s ti attacca con %s. Puoi già cliccare le tue creature che bloccheranno, poi premi «%s». Prima puoi ancora giocare un istantaneo o un'abilità." % [chi, quante, pulsante_ok]}
 
 
 ## Il testo di una richiesta di Forge diviso in titolo e corpo, per il riquadro della descrizione.
@@ -7118,12 +7279,38 @@ func _verifica_testi_e_forza() -> Array:
 		errori.append("scelta di X di una magia spiegata male: %s" % str(righe_magma))
 	# Attacco di un'IA (prova sulla 0.7.0-alpha.18): il riquadro dice che i bloccanti si scelgono dopo «OK»
 	var attacco := attacco_contro_di_me("COMBAT_DECLARE_ATTACKERS", true, 0, 2, "IA 2", "OK")
-	if not String(attacco.get("corpo", "")).contains("scegliere chi blocca") or attacco.get("titolo") != "IA 2 ti attacca" \
+	if not String(attacco.get("corpo", "")).contains("creature che bloccheranno") or attacco.get("titolo") != "IA 2 ti attacca" \
 			or not attacco_contro_di_me("COMBAT_DECLARE_ATTACKERS", false, 0, 2, "IA 2", "OK").is_empty() \
 			or not attacco_contro_di_me("COMBAT_DECLARE_ATTACKERS", true, 1, 2, "IA 2", "OK").is_empty() \
 			or not attacco_contro_di_me("COMBAT_DECLARE_ATTACKERS", true, 0, 0, "IA 2", "OK").is_empty() \
 			or not attacco_contro_di_me("MAIN1", true, 0, 2, "IA 2", "OK").is_empty():
 		errori.append("attacco di un'IA spiegato male: %s" % str(attacco))
+	# Pulsanti che dicono che cosa fanno (prova sulla 0.7.0-alpha.20): Hellkite Charger, Spinerock Knoll, blocchi, attacchi
+	var casi_pulsanti := [
+		["Auto", "Annulla", {"pagamento": {"tipo": "effetto"}}, "Paga in automatico", "Non pagare"],
+		["Auto", "Annulla", {"pagamento": {"tipo": "magia"}}, "Paga in automatico", "Annulla il lancio"],
+		["Auto", "Annulla", {"pagamento": {"tipo": "abilita"}}, "Paga in automatico", "Annulla l'attivazione"],
+		["Auto", "Annulla", {"pagamento": {"tipo": "abilita", "condizione": "{R}, {T}: You may play"}}, "Paga in automatico", "Lascia stare"],
+		["Auto", "Annulla", {}, "Paga in automatico", "Annulla"],
+		["OK", "Annulla", {"blocchi": true}, "Non bloccare", "Annulla"],
+		["OK", "Annulla", {"blocchi": true, "miei_bloccanti": 1}, "Conferma i blocchi", "Annulla"],
+		["OK", "Alpha Strike", {"attacco": true}, "Non attaccare", "Attacca con tutte"],
+		["OK", "Ritira", {"attacco": true, "miei_attaccanti": 2}, "Conferma l'attacco", "Ritira tutte"],
+		["OK", "Concludi il turno", {"priorita": true, "attacco_contro": true}, "Vai ai blocchi", "Concludi il turno"],
+		["OK", "Concludi il turno", {"priorita": true, "pila": 2}, "Lascia risolvere", "Concludi il turno"],
+		["OK", "Concludi il turno", {"priorita": true}, "Avanti", "Concludi il turno"],
+		["Tieni", "Mulligan", {}, "Tieni", "Mulligan"],
+		["OK", "Annulla", {}, "OK", "Annulla"],
+	]
+	for caso in casi_pulsanti:
+		var e := etichette_pulsanti(caso[0], caso[1], caso[2])
+		if e["ok"] != caso[3] or e["annulla"] != caso[4]:
+			errori.append("pulsanti «%s»/«%s» con %s: «%s»/«%s», attesi «%s»/«%s»" % [caso[0], caso[1], str(caso[2]),
+					e["ok"], e["annulla"], caso[3], caso[4]])
+	if frase_conferma("Non bloccare") != "Se non vuoi bloccare premi «Non bloccare»." \
+			or not avviso_senza_mana("Paga in automatico", "Non pagare").contains("premi «Non pagare»") \
+			or not avviso_condizione("{R}, {T}: x", "Lascia stare").contains("non succederà nulla"):
+		errori.append("frasi dei pulsanti scritte male")
 	var priorita := descrizione_forge("Priorità: Giocatore\nTurno: 11 (IA 2)\nFase: Mantenimento\nPila: Vuoto", 0, "OK")
 	if String(priorita["corpo"]).contains("Turno") or String(priorita["corpo"]).contains("Pila:"):
 		errori.append("il riepilogo tecnico della priorità resta nella descrizione")

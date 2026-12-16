@@ -41,7 +41,7 @@ Quando il motore aspetta un'azione libera (passare la priorità, dichiarare gli 
 
 | `tipo` | Corrisponde a (Forge) | `dati` |
 | --- | --- | --- |
-| `prompt` | `showPromptMessage` | `giocatore` (id), `testo` (già in italiano), `carta` (id o null) |
+| `prompt` | `showPromptMessage` | `giocatore` (id), `testo` (già in italiano), `carta` (id o null); `pagamento` solo quando Forge chiede il mana: `tipo` (`magia`, `abilita`, `effetto` = Forge chiede se vuoi pagare mentre risolve) e, per un'abilità le cui condizioni adesso non sono soddisfatte, `condizione` (il testo dell'abilità) |
 | `pulsanti` | `updateButtons` | `giocatore`, `ok` e `annulla`: `{testo, attivo}`; `evidenziato`: `"ok"` o `"annulla"` |
 | `selezione` | `setSelection` | `carte` (id selezionabili), `min`, `max`, `bersagli` (riferimenti `{rif, id}`), `scelte` (riferimenti già scelti), `agibili` (id delle carte su cui conviene agire: giocabili, attaccanti o bloccanti possibili) |
 | `attesa` | `awaitNextInput` | vuoti: il motore aspetta l'avversario |

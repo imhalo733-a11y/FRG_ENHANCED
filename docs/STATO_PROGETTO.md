@@ -4,7 +4,7 @@ Fotografia aggiornata al 13/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.7.0-alpha.20** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
+- Versione: **0.7.0-alpha.21** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
 - **Lavoro corrente: Fase 8 — Veste grafica** (`docs/PIANO.md` sezione 6): stile «Tavolo di casa» su tutto il gioco (Issue #54), pila leggibile, animazioni ed effetti che spiegano cosa succede (Issue #68). La Fase 7 è chiusa (Issue #21 e #22): versioni da 0.6.0-alpha.1 a 0.6.0-alpha.7.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
@@ -12,6 +12,7 @@ Fotografia aggiornata al 13/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Fatto
 
+- 16/12/2026 — Versione 0.7.0-alpha.21 (Issue #68): correzioni dalla partita a 4 sulla 0.7.0-alpha.20: pulsanti con la scritta dell'azione vera («Non pagare», «Non bloccare», «Annulla il lancio», «Attacca con tutte»…, con il nuovo campo `pagamento` dal ponte), clic su una tua creatura durante l'attacco di un'IA = bloccante preparato, avviso «Adesso non farà nulla» per le abilità con condizioni non soddisfatte (Spinerock Knoll), pila allineata al tuo tappetino.
 - 15/12/2026 — Versione 0.7.0-alpha.20 (Issue #68): dalla partita a 4 sulla 0.7.0-alpha.19 («non si capisce mai perché una carta è stata esiliata»), con il mockup approvato dal responsabile: riquadro al centro quando un'IA prende di mira te o una tua carta (carta, bersaglio, com'è finita; il gioco va avanti, si chiude con OK), cronistoria della partita (ultime azioni nella colonna di destra, tutta la partita al clic, con la carta al passaggio del mouse), avviso quando il tuo combattimento salta perché nessuna creatura può attaccare, pila su un tappetino.
 - 14/12/2026 — Versione 0.7.0-alpha.19 (Issue #68 e #86): correzioni dalla partita a 4 sulla 0.7.0-alpha.18: massimo di X vero per le magie (parte fissa e mana vincolato esclusi, X impagabile non confermabile), zoom mai sopra le carte dei giocatori, voci interne di Forge fuori dallo zoom, attacco di un'IA spiegato, controllo «terre-oltre-limite» nel registro.
 - 13/12/2026 — Versione 0.7.0-alpha.18 (Issue #68 e #86): correzioni dalla partita a 4 sulla 0.7.0-alpha.17: l'ingrandimento non copre i bersagli validi, la scelta di X dice quanto mana puoi pagare e che cosa ottieni, «Auto» spento spiegato, rumore dell'IA di Forge come nota nel registro.
