@@ -331,4 +331,87 @@ class EditorMazziTest {
         assertEquals(0, r.dati().getAsJsonArray("nonRiconosciute").size(), String.valueOf(r.dati().get("nonRiconosciute")));
         assertFalse(r.dati().has("problema"), String.valueOf(r.dati().get("problema")));
     }
+
+    // ---------------------------------------------------------------- versioni grafiche (16/12/2026)
+
+    @Test
+    void versioniDiUnaCartaDallaPiuRecente() {
+        final EditorMazzi.Risposta r = editor.rispondi("versioniCarta", json("{\"nome\":\"Sol Ring\"}"));
+        assertEquals("versioni", r.tipo());
+        assertEquals("Sol Ring", r.dati().get("nome").getAsString());
+        final JsonArray stampe = r.dati().getAsJsonArray("stampe");
+        assertTrue(stampe.size() > 30, "stampe di Sol Ring: " + stampe.size());
+        final java.util.Set<String> viste = new java.util.HashSet<>();
+        String annoPrima = "9999";
+        for (final var e : stampe) {
+            final JsonObject o = e.getAsJsonObject();
+            assertEquals("Sol Ring", o.get("Name").getAsString());
+            final String set = o.get("set").getAsString();
+            final String numero = o.get("numero").getAsString();
+            assertTrue(viste.add(set + "|" + numero), "doppione " + set + " " + numero);
+            assertFalse(o.get("nomeSet").getAsString().isBlank());
+            // Dalla più recente: l'anno non cresce mai scorrendo l'elenco
+            final String anno = o.get("anno").getAsString();
+            assertTrue(anno.compareTo(annoPrima) <= 0, anno + " dopo " + annoPrima);
+            annoPrima = anno;
+            // L'immagine è quella di questa stampa
+            assertTrue(o.get("Scryfall").getAsString().startsWith(set.toLowerCase() + "/"), o.get("Scryfall").getAsString());
+        }
+        // Il mazzo dice quante versioni ha ogni carta (il numero sul pulsante dell'editor)
+        final JsonObject v = editor.rispondi("verificaMazzo", json("{\"nome\":\"X\",\"comandanti\":[\"Wyleth, Soul of Steel\"],"
+                + "\"carte\":[{\"nome\":\"Sol Ring\",\"quantita\":1}]}")).dati();
+        assertEquals(stampe.size(), v.getAsJsonArray("carte").get(0).getAsJsonObject().get("versioni").getAsInt());
+        assertEquals("messaggio", editor.rispondi("versioniCarta", json("{\"nome\":\"Carta Che Non Esiste\"}")).tipo());
+    }
+
+    @Test
+    void laVersioneSceltaSiSalvaEArrivaAlTavolo() {
+        // Una stampa che non è la prima del suo set (Secret Lair ha più Sol Ring): conta il numero, non solo il set
+        final JsonArray stampe = editor.rispondi("versioniCarta", json("{\"nome\":\"Sol Ring\"}")).dati().getAsJsonArray("stampe");
+        final java.util.Map<String, Integer> perSet = new java.util.HashMap<>();
+        JsonObject scelta = null;
+        for (final var e : stampe) {
+            final String set = e.getAsJsonObject().get("set").getAsString();
+            if (perSet.merge(set, 1, Integer::sum) == 2) {
+                scelta = e.getAsJsonObject();
+                break;
+            }
+        }
+        assertNotNull(scelta, "nessun set con due Sol Ring");
+        final String set = scelta.get("set").getAsString();
+        final String numero = scelta.get("numero").getAsString();
+        final JsonObject salvato = editor.rispondi("salvaMazzo", json("{\"nome\":\"Versioni\",\"comandanti\":[{\"nome\":\"Wyleth, Soul of Steel\",\"set\":\"C20\"}],"
+                + "\"carte\":[{\"nome\":\"Sol Ring\",\"set\":\"" + set + "\",\"numero\":\"" + numero + "\",\"quantita\":1},"
+                + "{\"nome\":\"Mountain\",\"quantita\":98}]}")).dati();
+        final JsonObject anello = carta(salvato, "Sol Ring");
+        assertEquals(set, anello.get("set").getAsString());
+        assertEquals(numero, anello.get("numero").getAsString());
+        // Riaperto dal disco: stessa stampa
+        final JsonObject riaperto = editor.rispondi("apriMazzo", json("{\"nome\":\"Versioni\",\"origine\":\"utente\"}")).dati();
+        assertEquals(numero, carta(riaperto, "Sol Ring").get("numero").getAsString());
+        assertEquals(scelta.get("Scryfall").getAsString(), carta(riaperto, "Sol Ring").getAsJsonObject("carta").get("Scryfall").getAsString());
+        // In partita la carta porta la chiave immagine di Forge (CardFactory: nome, set e indice): stessa illustrazione
+        final Deck d = archivio().get("Versioni");
+        forge.item.PaperCard p = null;
+        for (final var e : d.getMain()) {
+            if (e.getKey().getName().equals("Sol Ring")) {
+                p = e.getKey();
+            }
+        }
+        assertNotNull(p);
+        assertEquals(scelta.get("Scryfall").getAsString(), ImmaginiScryfall.percorso(p.getImageKey(false)));
+        // Copia e incolla con «(SET) numero» la tiene
+        final JsonObject incollato = incolla("1 Wyleth, Soul of Steel\n1 Sol Ring (" + set + ") " + numero + "\n").dati();
+        assertEquals(numero, carta(incollato, "Sol Ring").get("numero").getAsString());
+        assertEquals(set, carta(incollato, "Sol Ring").get("set").getAsString());
+    }
+
+    private static JsonObject carta(final JsonObject mazzo, final String nome) {
+        for (final var e : mazzo.getAsJsonArray("carte")) {
+            if (e.getAsJsonObject().getAsJsonObject("carta").get("Name").getAsString().equals(nome)) {
+                return e.getAsJsonObject();
+            }
+        }
+        throw new AssertionError(nome + " non è nel mazzo");
+    }
 }

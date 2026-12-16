@@ -50,6 +50,7 @@ final class Riassunto {
             case "messaggio" -> "messaggio «" + taglia(testo(d.get("testo")), 200) + "»";
             case "precarica", "precaricaAvversari", "precaricaMazzi", "tutteLeCarte" -> tipo + " " + dimensione(d.get("illustrazioni")) + " illustrazioni";
             case "mazzi" -> "elenco dei mazzi";
+            case "versioni" -> "versioni di «" + testo(d.get("nome")) + "»: " + dimensione(d.get("stampe")) + " stampe";
             case "fine" -> "fine " + d;
             default -> tipo + " " + taglia(d.toString(), 200);
         };

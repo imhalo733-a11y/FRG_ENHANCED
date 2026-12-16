@@ -38,8 +38,8 @@ var illustrazioni: Illustrazioni
 var _nome := ""
 var _vecchio := ""              # nome sul disco ("" = mai salvato)
 var _origine := ""
-var _comandanti: Array = []     # [{carta, set}]
-var _carte := {}                # nome → {carta, set, quantita}
+var _comandanti: Array = []     # [{carta, set, numero}]
+var _carte := {}                # nome → {carta, set, numero, quantita}: set e numero sono la versione grafica
 var _iniziale := {}             # il mazzo come è arrivato dal ponte, per «Annulla modifiche»
 var _modificato := false
 var _verifica := {}             # ultima risposta «verifica»
@@ -71,6 +71,7 @@ var _zoom: Control
 var _zoom_carta := {}
 var _premuta := {}              # carta premuta: {"nome", "ms", "carta", "set"}
 var _scorri_mazzo := 0
+var _versioni: VersioniCarta     # finestra «Versione di …» aperta
 
 
 func _ready() -> void:
@@ -136,6 +137,9 @@ func ricevi(m: Dictionary) -> void:
 			_modificato = false
 			_avviso = "Salvato nella cartella dei mazzi di Forge."
 			_costruisci()
+		"versioni":
+			if _versioni != null and is_instance_valid(_versioni) and String(d.get("nome", "")) == _versioni.nome:
+				_versioni.mostra(d.get("stampe", []))
 		"mazzoImportato":
 			_incolla_in_corso = false
 			_ultimo_incolla = d
@@ -195,7 +199,7 @@ func aggiungi(carta: Dictionary, quante := 1) -> void:
 	if nome == "":
 		return
 	if _scegli_comandante:
-		var nuovo := {"carta": carta, "set": String(carta.get("set", ""))}
+		var nuovo := {"carta": carta, "set": String(carta.get("set", "")), "numero": String(carta.get("numero", ""))}
 		if _comandanti.size() <= 1:
 			_comandanti = [nuovo]
 		else:
@@ -207,7 +211,7 @@ func aggiungi(carta: Dictionary, quante := 1) -> void:
 	if _carte.has(nome):
 		_carte[nome]["quantita"] = int(_carte[nome]["quantita"]) + quante
 	else:
-		_carte[nome] = {"carta": carta, "set": String(carta.get("set", "")), "quantita": quante}
+		_carte[nome] = {"carta": carta, "set": String(carta.get("set", "")), "numero": String(carta.get("numero", "")), "quantita": quante}
 	_cambiato()
 
 
@@ -226,6 +230,66 @@ func cambia_comandante() -> void:
 	_scegli_comandante = not _scegli_comandante or _comandanti.is_empty()
 	_cerca_subito()
 	_aggiorna_destra()
+
+
+## Apre la finestra delle versioni grafiche di una carta del mazzo (anche di un comandante) e le chiede al ponte.
+func versioni(nome: String) -> void:
+	var voce := _voce(nome)
+	if voce.is_empty() or not _aperto:
+		return
+	_togli_zoom()
+	if _versioni != null and is_instance_valid(_versioni):
+		_versioni.queue_free()
+	_versioni = VersioniCarta.new()
+	_versioni.name = "versioni"
+	_versioni.nome = nome
+	_versioni.in_uso = {"set": String(voce.get("set", "")), "numero": String(voce.get("numero", ""))}
+	_versioni.scelta.connect(func(stampa: Dictionary) -> void: usa_versione(nome, stampa))
+	add_child(_versioni)
+	richiesta.emit("versioniCarta", {"nome": nome})
+
+
+## La versione scelta vale per tutte le copie della carta nel mazzo (o per quel comandante).
+func usa_versione(nome: String, stampa: Dictionary) -> void:
+	var voce := _voce(nome)
+	if voce.is_empty():
+		return
+	voce["carta"] = stampa
+	voce["set"] = String(stampa.get("set", ""))
+	voce["numero"] = String(stampa.get("numero", ""))
+	_avviso = "%s: versione %s #%s." % [nome, voce["set"], voce["numero"]]
+	_cambiato()
+
+
+## Set e numero della versione in uso di una carta del mazzo, {} se non c'è.
+func versione(nome: String) -> Dictionary:
+	var voce := _voce(nome)
+	return {} if voce.is_empty() else {"set": String(voce.get("set", "")), "numero": String(voce.get("numero", ""))}
+
+
+func versioni_aperte() -> VersioniCarta:
+	return _versioni if _versioni != null and is_instance_valid(_versioni) and not _versioni.is_queued_for_deletion() else null
+
+
+## Il pulsante con la sigla del set nella riga di questa carta, o nel riquadro del comandante.
+func pulsante_versione(nome: String) -> Button:
+	for c in _comandanti.size():
+		if String(_comandanti[c]["carta"].get("Name", "")) == nome:
+			return _destra.get_node_or_null("versione_comandante_%d" % c) as Button
+	var lista := _destra.get_node_or_null("lista") if _destra != null else null
+	if lista == null or lista.get_child_count() == 0:
+		return null
+	for r in lista.get_child(0).get_children():
+		if String(r.get_meta("nome", "")) == nome:
+			return r.get_node_or_null("versione") as Button
+	return null
+
+
+func _voce(nome: String) -> Dictionary:
+	for c in _comandanti:
+		if String(c["carta"].get("Name", "")) == nome:
+			return c
+	return _carte.get(nome, {})
 
 
 func rinomina(nome: String) -> void:
@@ -252,8 +316,8 @@ func salva(sovrascrivi := false) -> void:
 	richiesta.emit("salvaMazzo", d)
 
 
-## «Copia lista»: il mazzo negli appunti come testo, il comandante per primo, poi una carta per riga («1 Sol Ring»).
-## Così si incolla in Moxfield, Archidekt, Forge o di nuovo qui.
+## «Copia lista»: il mazzo negli appunti come testo, il comandante per primo, poi una carta per riga con la sua versione
+## («1 Sol Ring (C21) 263»). Così si incolla in Moxfield, Archidekt, Forge o di nuovo qui con le stesse versioni.
 func copia_lista() -> void:
 	if _comandanti.is_empty() and _carte.is_empty():
 		return
@@ -277,14 +341,22 @@ func incolla_lista(testo := "") -> void:
 	richiesta.emit("importaLista", {"testo": testo})
 
 
-## La lista del mazzo come testo: prima i comandanti, poi le altre carte in ordine di nome.
+## La lista del mazzo come testo: prima i comandanti, poi le altre carte in ordine di nome, ognuna con sigla del set
+## (di Forge) e numero da collezione, se li ha.
 func testo_lista() -> String:
 	var righe: Array = []
 	for c in _comandanti:
-		righe.append("1 " + String(c.get("carta", {}).get("Name", "")))
+		righe.append("1 " + riga_lista(String(c.get("carta", {}).get("Name", "")), c))
 	for nome in nomi_carte():
-		righe.append("%d %s" % [int(_carte[nome]["quantita"]), nome])
+		righe.append("%d %s" % [int(_carte[nome]["quantita"]), riga_lista(nome, _carte[nome])])
 	return "\n".join(PackedStringArray(righe)) + "\n"
+
+
+## «Sol Ring (C21) 263», o solo il nome se la versione non si sa.
+static func riga_lista(nome: String, voce: Dictionary) -> String:
+	var s := String(voce.get("set", ""))
+	var n := String(voce.get("numero", ""))
+	return nome + (" (%s) %s" % [s, n] if s != "" and n != "" else "")
 
 
 static func scrivi_appunti(t: String) -> void:
@@ -431,11 +503,12 @@ static func da_inviare(mazzo: Dictionary, nome: String) -> Dictionary:
 	var comandanti: Array = []
 	for c in mazzo.get("comandanti", []):
 		var carta: Dictionary = c.get("carta", c)
-		comandanti.append({"nome": String(carta.get("Name", "")), "set": String(c.get("set", carta.get("set", "")))})
+		comandanti.append({"nome": String(carta.get("Name", "")), "set": String(c.get("set", carta.get("set", ""))),
+			"numero": String(c.get("numero", carta.get("numero", "")))})
 	var carte: Array = []
 	for v in mazzo.get("carte", []):
 		carte.append({"nome": String(v.get("carta", {}).get("Name", "")), "set": String(v.get("set", "")),
-			"quantita": int(v.get("quantita", 1))})
+			"numero": String(v.get("numero", "")), "quantita": int(v.get("quantita", 1))})
 	return {"nome": nome, "comandanti": comandanti, "carte": carte}
 
 
@@ -461,11 +534,12 @@ func _carica(d: Dictionary) -> void:
 	_nome = String(d.get("nome", _nome))
 	_comandanti = []
 	for c in d.get("comandanti", []):
-		_comandanti.append({"carta": c, "set": String(c.get("set", ""))})
+		_comandanti.append({"carta": c, "set": String(c.get("set", "")), "numero": String(c.get("numero", ""))})
 	_carte = {}
 	for v in d.get("carte", []):
 		var carta: Dictionary = v.get("carta", {})
-		_carte[String(carta.get("Name", ""))] = {"carta": carta, "set": String(v.get("set", "")), "quantita": int(v.get("quantita", 1))}
+		_carte[String(carta.get("Name", ""))] = {"carta": carta, "set": String(v.get("set", "")),
+			"numero": String(v.get("numero", "")), "quantita": int(v.get("quantita", 1))}
 
 
 func _cambiato() -> void:
@@ -518,6 +592,7 @@ func _costruisci() -> void:
 	for f in get_children():
 		f.queue_free()
 	_zoom = null
+	_versioni = null
 	var sfondo := ColorRect.new()
 	sfondo.color = Ui.SFONDO
 	sfondo.size = size
@@ -982,9 +1057,9 @@ func _aggiorna_destra() -> void:
 		et.position = Vector2(102, y + 8)
 		_destra.add_child(et)
 		var nome := Ui.testo(String(c.get("Name", "Scegli dal catalogo a sinistra")), 14, Ui.TESTO if not c.is_empty() else Ui.TESTO_GRIGIO, true)
+		nome.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		nome.position = Vector2(102, y + 24)
 		nome.size = Vector2(DESTRA.size.x - 210, 20)
-		nome.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_destra.add_child(nome)
 		if not c.is_empty():
 			var colori := String(_verifica.get("colori", "")) if not _verifica.is_empty() else ""
@@ -994,10 +1069,15 @@ func _aggiorna_destra() -> void:
 			var sotto := Ui.testo("identità " + Ui.nomi_colori(colori), 12, Ui.TESTO_SPENTO)
 			sotto.position = Vector2(102 + icone.size.x + (6 if icone.size.x > 0 else 0), y + 42)
 			_destra.add_child(sotto)
+		if not c.is_empty():
+			var tag := _sigla(riquadri[k])
+			tag.name = "versione_comandante_%d" % k
+			tag.position = Vector2(DESTRA.size.x - 26 - tag.size.x, y + 40)
+			_destra.add_child(tag)
 		if k == 0:
 			var cambia := Ui.pillola("Annulla" if _scegli_comandante and not _comandanti.is_empty() else "Cambia", "", 12, 30)
 			cambia.name = "cambia_comandante"
-			cambia.position = Vector2(DESTRA.size.x - 26 - cambia.size.x, y + 17)
+			cambia.position = Vector2(DESTRA.size.x - 26 - cambia.size.x, y + 6)
 			cambia.disabled = _comandanti.is_empty()
 			cambia.pressed.connect(cambia_comandante)
 			_destra.add_child(cambia)
@@ -1072,10 +1152,17 @@ func _riga(v: Dictionary, fuori: bool) -> Control:
 	q.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	r.add_child(q)
 	var n := Ui.testo(nome + ("  · fuori dai colori" if fuori else ""), 13, colore)
-	n.position = Vector2(40, 3)
-	n.size = Vector2(230, 20)
+	# Prima il taglio, poi la misura: al contrario la misura resta quella del nome intero e i nomi lunghi finivano
+	# sotto la sigla del set
 	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	n.position = Vector2(40, 3)
+	n.size = Vector2(170, 20)
 	r.add_child(n)
+	# La sigla del set della versione in uso: un clic apre la scelta della versione grafica
+	var tag := _sigla(v)
+	tag.name = "versione"
+	tag.position = Vector2(214, 3)
+	r.add_child(tag)
 	var costo := Mana.icone(carta.get("ManaCost"), 14.0, 52.0)
 	costo.position = Vector2(322 - costo.size.x, 6 + (14.0 - costo.size.y) / 2.0)
 	r.add_child(costo)
@@ -1092,6 +1179,36 @@ func _riga(v: Dictionary, fuori: bool) -> Control:
 	piu.pressed.connect(func() -> void: aggiungi(carta))
 	r.add_child(piu)
 	return r
+
+
+## Pulsantino con la sigla del set («C21 ▾»): apre la finestra delle versioni di quella carta.
+## La scritta è un'etichetta dentro il pulsante: scritta nel pulsante, con i caratteri del progetto, lo faceva alto
+## più di 30 pixel e usciva dalle righe del mazzo, alte 26 (come i «−» e «+», vedi Ui.tondo).
+func _sigla(voce: Dictionary) -> Button:
+	var nome := String(voce.get("carta", {}).get("Name", ""))
+	var s := String(voce.get("set", ""))
+	var t := (s if s != "" else "Versione") + " ▾"
+	var b := Ui.pillola("", "", 11, 20)
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var x := (b.get_theme_stylebox(st) as StyleBoxFlat).duplicate()
+		x.content_margin_left = 0
+		x.content_margin_right = 0
+		x.content_margin_top = 0
+		x.content_margin_bottom = 0
+		b.add_theme_stylebox_override(st, x)
+	var lato := Vector2(minf(Ui.larghezza(t, 11) + 14.0, 58.0), 20)
+	var l := Ui.testo(t, 11, Ui.TESTO, true)
+	l.name = "sigla"
+	l.size = lato
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.clip_text = true
+	b.add_child(l)
+	b.size = lato
+	b.ready.connect(func() -> void: b.size = lato, CONNECT_ONE_SHOT)
+	b.tooltip_text = "Cambia la versione di " + nome
+	b.pressed.connect(func() -> void: versioni(nome))
+	return b
 
 
 ## Le carte nominate nel problema di Forge (righe «– Nome»): si colorano di rosso nella lista.

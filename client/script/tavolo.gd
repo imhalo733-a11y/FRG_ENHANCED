@@ -7042,7 +7042,8 @@ func _ricorda_scelta(d: Dictionary) -> void:
 
 # ---------------------------------------------------------------- «I miei mazzi» ed editor (Fase 7, Issue #22)
 
-const RISPOSTE_MAZZI := ["mazziUtente", "mazzo", "carte", "verifica", "mazzoSalvato", "mazzoEliminato", "mazzoImportato"]
+const RISPOSTE_MAZZI := ["mazziUtente", "mazzo", "carte", "verifica", "mazzoSalvato", "mazzoEliminato", "mazzoImportato",
+	"versioni"]
 
 
 func _chiudi_schermate_mazzi() -> void:
@@ -7283,6 +7284,7 @@ func _prova_nuovo_mazzo() -> void:
 		_errori_menu.append("nuovo mazzo: il clic su Salva non salva")
 		return
 	await _prova_copia_incolla(ed, comandante)
+	await _prova_versioni(ed, comandante)
 	ed.esci()
 	mu = _mazzi_utente
 	if mu == null or not await _aspetta(func() -> bool: return is_instance_valid(mu) and nome in mu.nomi() \
@@ -7304,7 +7306,9 @@ func _prova_copia_incolla(ed: EditorMazzo, comandante: String) -> void:
 	await _clic_vero(ed.find_child("copia_lista", true, false) as Control)
 	var copiata := EditorMazzo.leggi_appunti()
 	var righe := copiata.split("\n", false)
-	if righe.is_empty() or righe[0] != "1 " + comandante or not "90 Mountain" in righe or not "9 Plains" in righe:
+	var montagne := Array(righe).filter(func(r: String) -> bool: return r.begins_with("90 Mountain ("))
+	var pianure := Array(righe).filter(func(r: String) -> bool: return r.begins_with("9 Plains ("))
+	if righe.is_empty() or not righe[0].begins_with("1 " + comandante + " (") or montagne.size() != 1 or pianure.size() != 1:
 		_errori_menu.append("copia lista: appunti %s" % str(righe))
 		return
 	EditorMazzo.scrivi_appunti("Deck\n90 Mountain\n9 Plains\n1 Carta Inventata FRG\n\nSideboard\n1 Lightning Bolt\n\nCommander\n1 %s\n" % comandante)
@@ -7336,6 +7340,75 @@ func _prova_copia_incolla(ed: EditorMazzo, comandante: String) -> void:
 	if ed.modificato():
 		_errori_menu.append("incolla lista: «Annulla modifiche» non torna al mazzo salvato")
 	print("[client] prova editor: copia e incolla della lista, comandante per primo")
+
+
+## Scelta della versione grafica (16/12/2026), con clic veri: la sigla del set nella riga delle Pianure apre la
+## finestra con la versione in uso già scelta e le immagini chieste solo per le carte che si vedono; un clic su
+## un'altra stampa e «Usa questa versione» la mettono nel mazzo; Esc chiude la finestra del comandante senza uscire
+## dall'editor; «Copia lista» scrive la versione nuova e il salvataggio la tiene.
+func _prova_versioni(ed: EditorMazzo, comandante: String) -> void:
+	await get_tree().process_frame
+	var prima := ed.versione("Plains")
+	await _clic_vero(ed.pulsante_versione("Plains"))
+	var fv := ed.versioni_aperte()
+	if fv == null or not await _aspetta(func() -> bool: return is_instance_valid(fv) and fv.caricate(), 20):
+		_errori_menu.append("versioni: il clic sulla sigla delle Pianure non apre la finestra o il ponte non risponde")
+		return
+	var stampe := fv.stampe()
+	var in_uso := fv.indice_scelto()
+	if stampe.size() < 10 or in_uso < 0 or String(stampe[in_uso].get("set")) != String(prima.get("set")) \
+			or String(stampe[in_uso].get("numero")) != String(prima.get("numero")):
+		_errori_menu.append("versioni: %d stampe delle Pianure, in uso %d (%s), nel mazzo %s" % [stampe.size(), in_uso,
+			str(stampe[in_uso] if in_uso >= 0 else {}), str(prima)])
+		return
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var chieste := fv.immagini_chieste()
+	if chieste < 8 or chieste >= stampe.size():
+		_errori_menu.append("versioni: chieste %d immagini su %d stampe (solo quelle che si vedono)" % [chieste, stampe.size()])
+	if _cartella_foto != "":
+		await _aspetta(func() -> bool: return not illustrazioni.occupata(), 15)
+		await _scatta("editor-versioni.png")
+	var altra := 1 if in_uso == 0 else 0
+	await _clic_vero(fv.cella(altra))
+	if fv.indice_scelto() != altra:
+		_errori_menu.append("versioni: il clic sulla stampa %d non la sceglie (%d)" % [altra, fv.indice_scelto()])
+	await _clic_vero(fv.get_node("usa") as Control)
+	var nuova := {"set": String(stampe[altra].get("set")), "numero": String(stampe[altra].get("numero"))}
+	if ed.versioni_aperte() != null or ed.versione("Plains") != nuova or not ed.modificato():
+		_errori_menu.append("versioni: dopo «Usa questa versione» finestra %s, Pianure %s invece di %s" % [
+			str(ed.versioni_aperte() != null), str(ed.versione("Plains")), str(nuova)])
+		return
+	# Il comandante: la finestra si apre anche dal suo riquadro; il filtro dei set; Esc chiude solo la finestra
+	await get_tree().process_frame
+	await _clic_vero(ed.pulsante_versione(comandante))
+	fv = ed.versioni_aperte()
+	if fv == null or not await _aspetta(func() -> bool: return is_instance_valid(fv) and fv.caricate(), 20):
+		_errori_menu.append("versioni: la sigla del comandante non apre la finestra")
+		return
+	fv.filtra("zzzz")
+	if fv.cella(0) != null:
+		_errori_menu.append("versioni: il filtro «zzzz» lascia delle stampe")
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	get_viewport().push_input(esc)
+	await get_tree().process_frame
+	if ed.versioni_aperte() != null or _editor != ed or not ed.aperto():
+		_errori_menu.append("versioni: Esc non chiude la finestra o chiude l'editor")
+		return
+	await _clic_vero(ed.find_child("copia_lista", true, false) as Control)
+	var riga := "9 Plains (%s) %s" % [nuova["set"], nuova["numero"]]
+	if not riga in EditorMazzo.leggi_appunti().split("\n", false):
+		_errori_menu.append("versioni: la lista copiata non ha «%s»" % riga)
+	await _clic_vero(ed.find_child("salva", true, false) as Control)
+	if not await _aspetta(func() -> bool: return is_instance_valid(ed) and not ed.modificato(), 20):
+		_errori_menu.append("versioni: il mazzo con la versione nuova non si salva")
+		return
+	ed.annulla_modifiche()  # torna al mazzo come l'ha salvato il ponte
+	if ed.versione("Plains") != nuova:
+		_errori_menu.append("versioni: salvate le Pianure %s invece di %s" % [str(ed.versione("Plains")), str(nuova)])
+	print("[client] prova editor: versione delle Pianure cambiata in %s #%s e salvata" % [nuova["set"], nuova["numero"]])
 
 
 ## Un clic vero del mouse al centro di un controllo: passa da Godot come quello di una persona, quindi si accorge

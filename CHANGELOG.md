@@ -2,6 +2,18 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.27 — 16/12/2026
+
+**Scegliere la versione grafica delle carte** nell'editor dei mazzi, chiesto dal responsabile (mockup approvato il 16/12).
+
+- Nella lista del mazzo ogni carta ha la **sigla del set** della versione in uso («C21 ▾»), anche i comandanti nel loro riquadro. Un clic apre la finestra **«Versione di …»**: tutte le stampe di quella carta che Forge conosce, dalla più recente, come carte intere di Scryfall, con nome del set, sigla, numero e anno. Si può cercare un set per nome o sigla. Un clic sceglie, «Usa questa versione» (o il doppio clic) la mette nel mazzo **per tutte le copie** di quella carta; Esc o «Annulla» chiudono senza cambiare niente.
+- Le immagini si chiedono solo per le carte che si vedono nella finestra: Forge conosce centinaia di versioni delle terre base.
+- La versione scelta si salva nel file del mazzo di Forge («Sol Ring|C21|[263]») e **in partita la carta ha quell'immagine**, sul tavolo, in mano e nello zoom.
+- **«Copia lista» scrive anche la versione** («1 Sol Ring (C21) 263», con la sigla del set di Forge) e «Incolla lista» la rilegge, così copiando e incollando un mazzo le versioni restano le stesse.
+- Si scelgono solo le versioni che Forge conosce (i suoi file delle edizioni), stampate su carta: niente stampe solo digitali né carte «Un-».
+- Lo zoom dell'editor non ha il pulsante «Cambia versione» del mockup: lo zoom si apre tenendo premuto e si chiude lasciando il tasto, quindi un pulsante lì non si potrebbe premere. La finestra si apre dalla sigla del set.
+- **Protocollo**: dal client `versioniCarta` (risposta `versioni`); le carte del mazzo hanno anche `numero` (numero da collezione) e `versioni` (quante ne conosce Forge), e il client manda `numero` con `set` quando salva.
+
 ## 0.7.0-alpha.26 — 16/12/2026
 
 **Carte intere e carte scaricate in sottofondo**, chieste dal responsabile («facciamo proprio come Arena»).
