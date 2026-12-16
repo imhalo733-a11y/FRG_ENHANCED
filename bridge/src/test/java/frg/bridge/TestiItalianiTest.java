@@ -74,4 +74,20 @@ class TestiItalianiTest {
                 forge.util.Lang.getInstance().getPossesive("IA 2"), "grimorio");
         assertEquals("Stai guardando le carte in grimorio di IA 2", t);
     }
+
+    @Test
+    void zonaDiTuDiventaTua() {
+        // «Stai guardando le carte in grimorio di tu» (prova del 16/12/2026, Chaos Warp)
+        final String t = Localizer.getInstance().getMessage("lblLookCardInPlayerZone",
+                forge.util.Lang.getInstance().getPossesive("tu"), "grimorio");
+        assertEquals("Stai guardando le carte nel tuo grimorio", TestiItaliani.diTu(t));
+        assertEquals("Non ci sono carte nella tua mano", TestiItaliani.diTu(Localizer.getInstance()
+                .getMessage("lblThereNoCardInPlayerZone", "tu", "mano")));
+        assertEquals("Non ci sono carte in cimitero di IA 2", Localizer.getInstance()
+                .getMessage("lblThereNoCardInPlayerZone", "IA 2", "cimitero"));
+        assertEquals("il tuo campo di battaglia", TestiItaliani.diTu("campo di battaglia di tu"));
+        // Gli altri testi restano com'erano
+        assertEquals("in grimorio di IA 2", TestiItaliani.diTu("in grimorio di IA 2"));
+        assertEquals("Il mazzo di tuo fratello", TestiItaliani.diTu("Il mazzo di tuo fratello"));
+    }
 }

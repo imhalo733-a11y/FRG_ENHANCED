@@ -101,7 +101,7 @@ public final class JsonRemote implements IRemote {
             case showPromptMessage -> {
                 final JsonObject dati = new JsonObject();
                 dati.add("giocatore", id(a[0]));
-                dati.addProperty("testo", a[1] == null ? "" : (String) a[1]);
+                dati.addProperty("testo", a[1] == null ? "" : TestiItaliani.diTu((String) a[1]));
                 dati.add("carta", id(a[2]));
                 aggiungiPagamento(dati);
                 invia("prompt", dati);
@@ -120,8 +120,8 @@ public final class JsonRemote implements IRemote {
             case flashIncorrectAction -> invia("azioneNonValida", new JsonObject());
             case message, showErrorDialog -> {
                 final JsonObject dati = new JsonObject();
-                dati.addProperty("testo", a[0] == null ? "" : String.valueOf(a[0]));
-                dati.addProperty("titolo", a[1] == null ? "" : String.valueOf(a[1]));
+                dati.addProperty("testo", a[0] == null ? "" : TestiItaliani.diTu(String.valueOf(a[0])));
+                dati.addProperty("titolo", a[1] == null ? "" : TestiItaliani.diTu(String.valueOf(a[1])));
                 dati.addProperty("errore", ev.getMethod() == forge.gamemodes.net.ProtocolMethod.showErrorDialog);
                 invia("messaggio", dati);
             }
