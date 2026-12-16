@@ -2479,7 +2479,7 @@ func _mano_iniziale(io: int) -> void:
 	var x: float = (LARGHEZZA - totale) / 2.0
 	for c in carte:
 		var abbassata := stato.in_selezione("scelte", c)
-		_metti_carta(c, Vector2(x, y_contenuto + (28 if abbassata else 0)), MANO_GRANDE)
+		_metti_carta(c, Vector2(x, y_contenuto + (28 if abbassata else 0)), MANO_GRANDE, true)
 		x += passo
 	var ok: Dictionary = stato.pulsanti.get("ok", {})
 	var annulla: Dictionary = stato.pulsanti.get("annulla", {})
