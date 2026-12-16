@@ -6882,6 +6882,132 @@ func _prova_editor_mazzi() -> void:
 		await _scatta("mazzi-utente.png")
 	_mazzo_prova = nome
 	print("[client] prova editor: «%s» copiato, cambiato, salvato" % nome)
+	await _prova_nuovo_mazzo()
+
+
+## Prova del 16/12/2026: un mazzo nuovo fatto solo con clic veri del mouse, come una persona. Prima la prova chiamava
+## le funzioni dell'editor direttamente e non si accorgeva che i clic sulle carte non arrivavano.
+## «Nuovo mazzo» → tieni premuto (ingrandisce, non sceglie) → clic sul comandante → Maiusc+clic sulle terre base →
+## clic, tasto destro, «+» e «−» della lista → Salva → l'elenco lo mostra pronto da giocare.
+func _prova_nuovo_mazzo() -> void:
+	var nome := "Prova nuova FRG"
+	var comandante := "Wyleth, Soul of Steel"
+	var mu := _mazzi_utente
+	if mu == null or not await _aspetta(func() -> bool: return is_instance_valid(mu) and mu.caricati(), 20):
+		_errori_menu.append("nuovo mazzo: l'elenco dei mazzi non c'è")
+		return
+	if nome in mu.nomi():
+		mu.scegli(nome)
+		mu.elimina(true)
+		await _aspetta(func() -> bool: return not nome in mu.nomi(), 20)
+	await _clic_vero(mu.get_node("nuovo_mazzo"))
+	var ed := _editor
+	if ed == null or not await _aspetta(func() -> bool: return is_instance_valid(ed) and ed.aperto() \
+			and ed.sceglie_comandante() and ed.risultati().size() > 0 and ed.cella_catalogo(String(ed.risultati()[0])) != null, 20):
+		_errori_menu.append("nuovo mazzo: il clic su «Nuovo mazzo» non apre la scelta del comandante")
+		return
+	for n in ed.risultati():
+		if String(n).begins_with("A-"):
+			_errori_menu.append("nuovo mazzo: carta solo digitale fra i comandanti: %s" % n)
+			break
+	# Tieni premuto: si apre la carta grande e al rilascio non si sceglie niente
+	var prima: Control = ed.cella_catalogo(String(ed.risultati()[0]))
+	await _premi_vero(prima, true)
+	await get_tree().create_timer(EditorMazzo.TIENI_MS / 1000.0 + 0.3).timeout
+	var ingrandita := ed.zoom_aperto()
+	await _premi_vero(prima, false)
+	if not ingrandita or ed.zoom_aperto() or not ed.comandanti().is_empty():
+		_errori_menu.append("nuovo mazzo: tieni premuto → ingrandita %s, chiusa dopo %s, comandanti %s" % [
+			str(ingrandita), str(not ed.zoom_aperto()), str(ed.comandanti())])
+	# Clic sul comandante
+	ed.cerca(comandante)
+	if not await _aspetta(func() -> bool: return ed.cella_catalogo(comandante) != null, 20):
+		_errori_menu.append("nuovo mazzo: «%s» non è fra i comandanti" % comandante)
+		return
+	await _clic_vero(ed.cella_catalogo(comandante))
+	if not await _aspetta(func() -> bool: return ed.comandanti() == [comandante] and not ed.sceglie_comandante(), 10):
+		_errori_menu.append("nuovo mazzo: il clic sul comandante non lo sceglie (%s)" % str(ed.comandanti()))
+		return
+	# 90 Montagne con Maiusc+clic, 10 Pianure con clic, una tolta col tasto destro: 1 + 90 + 9 = 100
+	for terra in [["Mountain", 9, true], ["Plains", 10, false]]:
+		var t := String(terra[0])
+		ed.cerca(t)
+		if not await _aspetta(func() -> bool: return ed.cella_catalogo(t) != null, 20):
+			_errori_menu.append("nuovo mazzo: «%s» non si trova" % t)
+			return
+		for i in int(terra[1]):
+			await _clic_vero(ed.cella_catalogo(t), bool(terra[2]))
+	await _clic_vero(ed.cella_catalogo("Plains"), false, MOUSE_BUTTON_RIGHT)
+	if ed.quantita("Mountain") != 90 or ed.quantita("Plains") != 9 or ed.totale() != 100:
+		_errori_menu.append("nuovo mazzo: dopo i clic %d Montagne, %d Pianure, %d carte" % [
+			ed.quantita("Mountain"), ed.quantita("Plains"), ed.totale()])
+	# «+» e «−» della lista: non si sovrappongono e funzionano
+	await get_tree().process_frame
+	var piu := ed.pulsante_riga("Plains", true)
+	var meno := ed.pulsante_riga("Plains", false)
+	if piu == null or meno == null:
+		_errori_menu.append("nuovo mazzo: mancano «+» e «−» nella riga delle Pianure")
+	else:
+		var riga := (piu.get_parent() as Control).get_global_rect()
+		if piu.get_global_rect().intersects(meno.get_global_rect()) or piu.size.y > riga.size.y or meno.size.y > riga.size.y:
+			_errori_menu.append("nuovo mazzo: «+» %s e «−» %s si sovrappongono o escono dalla riga %s" % [
+				str(piu.get_global_rect()), str(meno.get_global_rect()), str(riga)])
+		await _clic_vero(piu)
+		var dopo_piu := ed.quantita("Plains")
+		await get_tree().process_frame
+		await _clic_vero(ed.pulsante_riga("Plains", false))
+		if dopo_piu != 10 or ed.quantita("Plains") != 9:
+			_errori_menu.append("nuovo mazzo: «+» porta le Pianure a %d, «−» a %d" % [dopo_piu, ed.quantita("Plains")])
+	if not await _aspetta(func() -> bool: return ed.verificato() and ed.problema() == "" and ed.totale() == 100, 20):
+		_errori_menu.append("nuovo mazzo: Forge non lo accetta: «%s»" % ed.problema())
+	if _cartella_foto != "":
+		ed.cerca("")
+		await _aspetta(func() -> bool: return ed.risultati().size() > 0, 20)
+		await _aspetta(func() -> bool: return not illustrazioni.occupata(), 10)
+		await _scatta("editor-nuovo-mazzo.png")
+	ed.rinomina(nome)
+	await _clic_vero(ed.find_child("salva", true, false) as Control)
+	if not await _aspetta(func() -> bool: return is_instance_valid(ed) and not ed.modificato(), 20):
+		_errori_menu.append("nuovo mazzo: il clic su Salva non salva")
+		return
+	ed.esci()
+	mu = _mazzi_utente
+	if mu == null or not await _aspetta(func() -> bool: return is_instance_valid(mu) and nome in mu.nomi() \
+			and mu.scelto() == nome and not mu.dettaglio().is_empty(), 20):
+		_errori_menu.append("nuovo mazzo: dopo il salvataggio manca «%s» nell'elenco" % nome)
+		return
+	if int(mu.dettaglio().get("totale", 0)) != 100 or mu.dettaglio().has("problema"):
+		_errori_menu.append("nuovo mazzo: «%s» salvato con %s carte, problema %s" % [nome,
+			str(mu.dettaglio().get("totale")), str(mu.dettaglio().get("problema", ""))])
+	print("[client] prova editor: «%s» fatto con i clic, 100 carte, salvato" % nome)
+
+
+## Un clic vero del mouse al centro di un controllo: passa da Godot come quello di una persona, quindi si accorge
+## se qualcosa copre il controllo o si prende il clic.
+func _clic_vero(c: Control, maiusc := false, tasto := MOUSE_BUTTON_LEFT) -> void:
+	if c == null:
+		_errori_menu.append("clic vero: controllo mancante")
+		return
+	await _premi_vero(c, true, maiusc, tasto)
+	await _premi_vero(c, false, maiusc, tasto)
+
+
+func _premi_vero(c: Control, giu: bool, maiusc := false, tasto := MOUSE_BUTTON_LEFT) -> void:
+	var punto := c.get_global_rect().get_center()
+	if giu:
+		var mossa := InputEventMouseMotion.new()
+		mossa.position = punto
+		mossa.global_position = punto
+		get_viewport().push_input(mossa, true)
+	var e := InputEventMouseButton.new()
+	e.button_index = tasto
+	e.pressed = giu
+	e.position = punto
+	e.global_position = punto
+	e.shift_pressed = maiusc
+	e.button_mask = (MOUSE_BUTTON_MASK_LEFT if tasto == MOUSE_BUTTON_LEFT else MOUSE_BUTTON_MASK_RIGHT) if giu else 0
+	get_viewport().push_input(e, true)
+	await get_tree().process_frame
 
 
 ## Pilota della prova nella schermata: ricerca, filtro dei colori, poi la scelta di --prova-mazzi.

@@ -218,6 +218,7 @@ jobs:
           grep -q "(Commander)" ponte-commander.log
           grep -q "Nuova partita: utente:Prova FRG" ponte-commander.log
           grep -q "prova editor: «Prova FRG» copiato, cambiato, salvato" godot-commander.log
+          grep -q "prova editor: «Prova nuova FRG» fatto con i clic, 100 carte, salvato" godot-commander.log
           grep -q "PROVA CLIENT OK" godot-commander.log
           ! grep -E "SCRIPT ERROR|Parse Error|Informazione nascosta" godot-commander.log
 

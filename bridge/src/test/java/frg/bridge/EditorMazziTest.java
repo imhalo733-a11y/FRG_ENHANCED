@@ -110,6 +110,20 @@ class EditorMazziTest {
         assertTrue(c.has("Name") && c.has("Type") && c.has("ManaCost") && c.has("set"));
     }
 
+    @Test
+    void catalogoSoloConCarteStampateSuCarta() {
+        // Prova del 16/12/2026: i primi comandanti del catalogo erano tutti Alchemy «A-», che esistono solo su Arena
+        JsonObject r = editor.cerca(json("{\"soloComandanti\":true}"));
+        for (final String n : nomi(r)) {
+            assertFalse(n.startsWith("A-"), "carta solo digitale nel catalogo: " + n);
+        }
+        assertTrue(nomi(editor.cerca(json("{\"testo\":\"Acererak the Archlich\",\"soloComandanti\":true}")))
+                .contains("Acererak the Archlich"), "la versione su carta della stessa carta resta");
+        // Unhinged è tutto «da ridere» (etichetta «Funny» di Forge)
+        assertFalse(nomi(editor.cerca(json("{\"testo\":\"Hans, Run\"}"))).contains("\"Ach! Hans, Run!\""));
+        assertTrue(nomi(editor.cerca(json("{\"testo\":\"Sol Ring\"}"))).contains("Sol Ring"));
+    }
+
     private static List<String> nomi(final JsonObject r) {
         final List<String> l = new java.util.ArrayList<>();
         for (final var e : r.getAsJsonArray("carte")) {

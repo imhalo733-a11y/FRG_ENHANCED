@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import forge.StaticData;
 import forge.card.CardDb;
+import forge.card.CardEdition;
 import forge.card.CardRules;
 import forge.card.CardType;
 import forge.card.ColorSet;
@@ -269,15 +270,49 @@ final class EditorMazzi {
         return nome.equals(testo) ? 0 : nome.startsWith(testo) ? 1 : nome.contains(testo) ? 2 : 3;
     }
 
-    /** Una stampa per nome, in ordine alfabetico, senza gettoni né carte speciali: il catalogo dell'editor di Forge. */
+    /**
+     * Una stampa per nome, in ordine alfabetico, senza gettoni né carte speciali: il catalogo dell'editor di Forge,
+     * ma solo con le carte stampate su carta (prova del 16/12/2026: il catalogo mostrava per prime le carte Alchemy
+     * «A-», che esistono solo su Arena, e le carte «Un-» da ridere, che in Commander non si giocano). Lo decidono le
+     * etichette di Forge sulle stampe (res/blockdata/printtags.txt, sezioni «Digital» e «Funny»): resta una carta che
+     * ha almeno una stampa senza nessuna delle due, e per l'illustrazione si usa una di quelle stampe.
+     */
     private synchronized List<PaperCard> uniche() {
         if (uniche == null) {
-            final List<PaperCard> l = new ArrayList<>(StaticData.instance().getCommonCards().getUniqueCards());
+            final CardDb db = StaticData.instance().getCommonCards();
+            final List<PaperCard> l = new ArrayList<>();
+            for (final PaperCard c : db.getUniqueCards()) {
+                final PaperCard suCarta = daTavolo(c) ? c : primaDaTavolo(db.getAllCards(c.getName()));
+                if (suCarta != null) {
+                    l.add(suCarta);
+                }
+            }
             l.sort(Comparator.comparing(PaperCard::getName));
             uniche = l;
         }
         return uniche;
     }
+
+    private static PaperCard primaDaTavolo(final List<PaperCard> stampe) {
+        for (final PaperCard p : stampe) {
+            if (daTavolo(p)) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    /** Una stampa su carta vera: edizione nota, non solo digitale (Alchemy, MTGO, Arena) e non «da ridere» (Un-set). */
+    static boolean daTavolo(final PaperCard p) {
+        final CardEdition e = StaticData.instance().getEditions().get(p.getEdition());
+        if (e == null || e == CardEdition.UNKNOWN || p.getName().startsWith("A-")) {
+            return false;
+        }
+        return !e.hasTag(DIGITALE, p.getCollectorNumber()) && !e.hasTag(CardEdition.FUNNY_TAG, p.getCollectorNumber());
+    }
+
+    /** L'etichetta di Forge per le stampe solo digitali (res/blockdata/printtags.txt). */
+    private static final String DIGITALE = "Digital";
 
     // ---------------------------------------------------------------- verifica e salvataggio
 
