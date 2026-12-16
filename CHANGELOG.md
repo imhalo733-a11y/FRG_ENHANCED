@@ -2,6 +2,17 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.24 — 16/12/2026
+
+**Copiare e incollare la lista di un mazzo** (Issue #97), chiesto dal responsabile prima di dare il gioco al beta tester.
+
+- **«Copia lista»** nell'editor mette il mazzo negli appunti di Windows come testo, una carta per riga («1 Sol Ring»), con **il comandante sempre per primo**. Si incolla in Moxfield, Archidekt, Forge o di nuovo nel gioco.
+- **«Incolla lista»** legge una lista dagli appunti e la mette nell'editor; poi si controlla e si salva (incollare non salva niente, «Annulla modifiche» torna indietro). Le righe si leggono con il lettore di liste dell'importazione di Forge (`DeckRecognizer`), che capisce anche «1x Sol Ring» e «1 Sol Ring (C21) 263».
+- **Regola: la prima carta della lista è il comandante**, scritta accanto ai pulsanti e nel `LEGGIMI.txt` del pacchetto. Se la lista ha una sezione «Commander» (Moxfield e Archidekt spesso la mettono, anche in fondo) vale quella; se la prima carta non può essere un comandante e l'ultima sì, il comandante è l'ultima e una finestra lo dice.
+- **Nessuna carta sparisce in silenzio**: le righe che Forge non riconosce e le carte della riserva («Sideboard», «Maybeboard»…) si elencano per nome in una finestra.
+- Protocollo: nuovo messaggio `importaLista` → `mazzoImportato` (`protocol/README.md`).
+- Il pilota della CI prova tutto con clic veri sui pulsanti: copia (comandante in prima riga), una lista in stile Moxfield con sezione «Commander» in fondo, riserva e carta inventata, e il giro completo copia → incolla.
+
 ## 0.7.0-alpha.23 — 16/12/2026
 
 **Pacchetto «clicchi e giochi» per Windows** (Issue #95), chiesto dal responsabile per dare il gioco a un amico beta tester (`docs/PACCHETTO.md`).

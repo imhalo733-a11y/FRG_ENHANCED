@@ -217,4 +217,99 @@ class EditorMazziTest {
         assertNull(SceltaMazzi.editor(editor, "{\"v\":1,\"tipo\":\"nuovaPartita\",\"dati\":{}}"));
         assertEquals("messaggio", SceltaMazzi.editor(editor, "{\"v\":1,\"tipo\":\"salvaMazzo\",\"dati\":{\"nome\":\"X\",\"carte\":[1]}}").tipo());
     }
+
+    // ---------------------------------------------------------------- lista incollata (Issue #97)
+
+    private EditorMazzi.Risposta incolla(final String testo) {
+        final JsonObject d = new JsonObject();
+        d.addProperty("testo", testo);
+        return editor.rispondi("importaLista", d);
+    }
+
+    private static List<String> nomi(final JsonArray a) {
+        return a.asList().stream().map(e -> e.isJsonObject()
+                ? (e.getAsJsonObject().has("carta") ? e.getAsJsonObject().getAsJsonObject("carta") : e.getAsJsonObject()).get("Name").getAsString()
+                : e.getAsString()).toList();
+    }
+
+    private static int quante(final JsonObject mazzo, final String nome) {
+        for (final var e : mazzo.getAsJsonArray("carte")) {
+            final JsonObject o = e.getAsJsonObject();
+            if (o.getAsJsonObject("carta").get("Name").getAsString().equals(nome)) {
+                return o.get("quantita").getAsInt();
+            }
+        }
+        return 0;
+    }
+
+    @Test
+    void incollaLaPrimaCartaEIlComandante() {
+        final EditorMazzi.Risposta r = incolla("1 Wyleth, Soul of Steel\n1 Sol Ring\n2 Mountain\n1 Carta Inventata FRG\n"
+                + "Mountain\n\n// commento\nCreatures (1)\n");
+        assertEquals("mazzoImportato", r.tipo(), String.valueOf(r.dati()));
+        assertEquals(List.of("Wyleth, Soul of Steel"), nomi(r.dati().getAsJsonArray("comandanti")));
+        assertEquals("prima", r.dati().get("comandanteDa").getAsString());
+        assertEquals(1, quante(r.dati(), "Sol Ring"));
+        assertEquals(3, quante(r.dati(), "Mountain"), "la stessa carta su due righe si somma");
+        assertEquals(0, quante(r.dati(), "Wyleth, Soul of Steel"));
+        assertEquals(List.of("Carta Inventata FRG"), nomi(r.dati().getAsJsonArray("nonRiconosciute")));
+        assertEquals(5, r.dati().get("totale").getAsInt());
+        assertFalse(r.dati().has("nome"));
+        assertEquals(0, archivio().size(), "incollare non salva niente");
+    }
+
+    @Test
+    void incollaConLaSezioneCommanderInFondo() {
+        // Come Moxfield o Archidekt: il comandante in una sezione a parte, anche in fondo, e una riserva da lasciare fuori
+        final EditorMazzi.Risposta r = incolla("Name: Il mio Wyleth\nDeck\n1 Sol Ring\n10 Mountain\n1 Akroma, Angel of Fury\n\n"
+                + "Sideboard\n1 Lightning Bolt\n\nCommander\n1 Wyleth, Soul of Steel\n");
+        assertEquals("mazzoImportato", r.tipo(), String.valueOf(r.dati()));
+        assertEquals(List.of("Wyleth, Soul of Steel"), nomi(r.dati().getAsJsonArray("comandanti")));
+        assertEquals("intestazione", r.dati().get("comandanteDa").getAsString());
+        assertEquals("Il mio Wyleth", r.dati().get("nome").getAsString());
+        assertEquals(1, quante(r.dati(), "Akroma, Angel of Fury"), "una leggendaria nel mazzo resta nel mazzo");
+        assertEquals(List.of("Lightning Bolt"), nomi(r.dati().getAsJsonArray("fuori")));
+        assertEquals(0, quante(r.dati(), "Lightning Bolt"));
+        assertEquals(13, r.dati().get("totale").getAsInt());
+    }
+
+    @Test
+    void incollaComandanteInFondoSenzaIntestazione() {
+        // La prima carta non può essere comandante, l'ultima sì: è lei
+        EditorMazzi.Risposta r = incolla("1 Sol Ring\n1 Mountain\n1 Wyleth, Soul of Steel");
+        assertEquals("ultima", r.dati().get("comandanteDa").getAsString());
+        assertEquals(List.of("Wyleth, Soul of Steel"), nomi(r.dati().getAsJsonArray("comandanti")));
+        // La prima carta vince sempre quando può essere comandante, anche se lo è anche l'ultima
+        r = incolla("1 Akroma, Angel of Fury\n1 Mountain\n1 Wyleth, Soul of Steel");
+        assertEquals(List.of("Akroma, Angel of Fury"), nomi(r.dati().getAsJsonArray("comandanti")));
+        assertEquals(1, quante(r.dati(), "Wyleth, Soul of Steel"));
+    }
+
+    @Test
+    void incollaTestoCheNonEUnaLista() {
+        assertEquals("messaggio", incolla("").tipo());
+        final EditorMazzi.Risposta r = incolla("ciao come stai\nquesto non è un mazzo");
+        assertEquals("messaggio", r.tipo());
+        assertTrue(r.dati().get("testo").getAsString().contains("ciao come stai"), String.valueOf(r.dati()));
+    }
+
+    @Test
+    void incollaLaListaDiUnPrecostruito() {
+        // Il giro completo: la lista di un mazzo di Forge, comandante per primo, torna lo stesso mazzo
+        final JsonObject arm = editor.rispondi("apriMazzo", json("{\"nome\":\"" + ARM + "\",\"origine\":\"precostruito\"}")).dati();
+        final StringBuilder lista = new StringBuilder();
+        for (final var c : arm.getAsJsonArray("comandanti")) {
+            lista.append("1 ").append(c.getAsJsonObject().get("Name").getAsString()).append('\n');
+        }
+        for (final var e : arm.getAsJsonArray("carte")) {
+            final JsonObject o = e.getAsJsonObject();
+            lista.append(o.get("quantita").getAsInt()).append(' ').append(o.getAsJsonObject("carta").get("Name").getAsString()).append('\n');
+        }
+        final EditorMazzi.Risposta r = incolla(lista.toString());
+        assertEquals("mazzoImportato", r.tipo());
+        assertEquals(nomi(arm.getAsJsonArray("comandanti")), nomi(r.dati().getAsJsonArray("comandanti")));
+        assertEquals(100, r.dati().get("totale").getAsInt());
+        assertEquals(0, r.dati().getAsJsonArray("nonRiconosciute").size(), String.valueOf(r.dati().get("nonRiconosciute")));
+        assertFalse(r.dati().has("problema"), String.valueOf(r.dati().get("problema")));
+    }
 }

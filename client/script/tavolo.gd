@@ -6908,7 +6908,7 @@ func _ricorda_scelta(d: Dictionary) -> void:
 
 # ---------------------------------------------------------------- «I miei mazzi» ed editor (Fase 7, Issue #22)
 
-const RISPOSTE_MAZZI := ["mazziUtente", "mazzo", "carte", "verifica", "mazzoSalvato", "mazzoEliminato"]
+const RISPOSTE_MAZZI := ["mazziUtente", "mazzo", "carte", "verifica", "mazzoSalvato", "mazzoEliminato", "mazzoImportato"]
 
 
 func _chiudi_schermate_mazzi() -> void:
@@ -7148,6 +7148,7 @@ func _prova_nuovo_mazzo() -> void:
 	if not await _aspetta(func() -> bool: return is_instance_valid(ed) and not ed.modificato(), 20):
 		_errori_menu.append("nuovo mazzo: il clic su Salva non salva")
 		return
+	await _prova_copia_incolla(ed, comandante)
 	ed.esci()
 	mu = _mazzi_utente
 	if mu == null or not await _aspetta(func() -> bool: return is_instance_valid(mu) and nome in mu.nomi() \
@@ -7158,6 +7159,49 @@ func _prova_nuovo_mazzo() -> void:
 		_errori_menu.append("nuovo mazzo: «%s» salvato con %s carte, problema %s" % [nome,
 			str(mu.dettaglio().get("totale")), str(mu.dettaglio().get("problema", ""))])
 	print("[client] prova editor: «%s» fatto con i clic, 100 carte, salvato" % nome)
+
+
+## Issue #97: «Copia lista» e «Incolla lista» con clic veri. Senza finestra (CI) Godot non ha appunti veri: l'editor
+## usa appunti finti nello stesso punto, i pulsanti e il ponte sono quelli veri.
+## 1) Copia: il comandante è la prima riga. 2) Una lista come quelle di Moxfield, con il comandante nella sezione
+## «Commander» in fondo, una riserva e una carta inventata: comandante giusto, riserva fuori, carta inventata elencata.
+## 3) Il giro completo: la lista copiata torna lo stesso mazzo. Poi «Annulla modifiche» torna al mazzo salvato.
+func _prova_copia_incolla(ed: EditorMazzo, comandante: String) -> void:
+	await _clic_vero(ed.find_child("copia_lista", true, false) as Control)
+	var copiata := EditorMazzo.leggi_appunti()
+	var righe := copiata.split("\n", false)
+	if righe.is_empty() or righe[0] != "1 " + comandante or not "90 Mountain" in righe or not "9 Plains" in righe:
+		_errori_menu.append("copia lista: appunti %s" % str(righe))
+		return
+	EditorMazzo.scrivi_appunti("Deck\n90 Mountain\n9 Plains\n1 Carta Inventata FRG\n\nSideboard\n1 Lightning Bolt\n\nCommander\n1 %s\n" % comandante)
+	await _clic_vero(ed.find_child("incolla_lista", true, false) as Control)
+	if not await _aspetta(func() -> bool: return not ed.ultimo_incolla().is_empty() and ed.finestra_aperta() != null, 20):
+		_errori_menu.append("incolla lista: il ponte non risponde o la finestra con le carte non riconosciute non si apre")
+		return
+	var esito := ed.ultimo_incolla()
+	if ed.comandanti() != [comandante] or ed.totale() != 100 or String(esito.get("comandanteDa", "")) != "intestazione" \
+			or esito.get("nonRiconosciute", []) != ["Carta Inventata FRG"] or esito.get("fuori", []) != ["Lightning Bolt"] \
+			or not ed.finestra_aperta().dialog_text.contains("Carta Inventata FRG"):
+		_errori_menu.append("incolla lista (sezione Commander): comandanti %s, %d carte, da %s, non riconosciute %s, fuori %s" % [
+			str(ed.comandanti()), ed.totale(), str(esito.get("comandanteDa")), str(esito.get("nonRiconosciute")), str(esito.get("fuori"))])
+	if _cartella_foto != "":
+		await _aspetta(func() -> bool: return not illustrazioni.occupata(), 10)
+		await _scatta("editor-incolla.png")
+	ed.finestra_aperta().hide()
+	# Il giro completo: la lista copiata da qui, senza intestazioni, ha il comandante in prima riga
+	EditorMazzo.scrivi_appunti(copiata)
+	await _clic_vero(ed.find_child("incolla_lista", true, false) as Control)
+	if not await _aspetta(func() -> bool: return String(ed.ultimo_incolla().get("comandanteDa", "")) == "prima", 20):
+		_errori_menu.append("incolla lista (giro completo): %s" % str(ed.ultimo_incolla().get("comandanteDa")))
+		return
+	if ed.comandanti() != [comandante] or ed.totale() != 100 or ed.quantita("Mountain") != 90 or not ed.modificato() \
+			or not ed.ultimo_incolla().get("nonRiconosciute", [1]).is_empty():
+		_errori_menu.append("incolla lista (giro completo): comandanti %s, %d carte, %d Montagne" % [
+			str(ed.comandanti()), ed.totale(), ed.quantita("Mountain")])
+	ed.annulla_modifiche()
+	if ed.modificato():
+		_errori_menu.append("incolla lista: «Annulla modifiche» non torna al mazzo salvato")
+	print("[client] prova editor: copia e incolla della lista, comandante per primo")
 
 
 ## Un clic vero del mouse al centro di un controllo: passa da Godot come quello di una persona, quindi si accorge

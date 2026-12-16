@@ -13,6 +13,7 @@ import forge.card.mana.ManaCostShard;
 import forge.deck.CardPool;
 import forge.deck.Deck;
 import forge.deck.DeckFormat;
+import forge.deck.DeckRecognizer;
 import forge.deck.DeckSection;
 import forge.deck.io.DeckStorage;
 import forge.item.PaperCard;
@@ -25,7 +26,9 @@ import forge.util.storage.StorageImmediatelySerialized;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
@@ -40,7 +43,9 @@ import java.util.regex.Pattern;
  *       qui si apre anche in Forge e viceversa;</li>
  *   <li>la ricerca usa il filtro di testo dell'editor di Forge ({@link SFilterUtil#buildTextFilter}) e il filtro delle
  *       carte ammesse con quei comandanti ({@link DeckFormat#isLegalCardForCommanderPredicate});</li>
- *   <li>la legalità è quella di {@link DeckFormat#getDeckConformanceProblem}, con le frasi tradotte in italiano.</li>
+ *   <li>la legalità è quella di {@link DeckFormat#getDeckConformanceProblem}, con le frasi tradotte in italiano;</li>
+ *   <li>una lista incollata dagli appunti (Issue #97) si legge riga per riga con il lettore di liste dell'importazione
+ *       di Forge ({@link DeckRecognizer}); qui si decide solo chi è il comandante.</li>
  * </ul>
  *
  * Il client non sa le regole: manda nomi di carte e quantità, il ponte risponde con il mazzo come Forge lo vede.
@@ -90,6 +95,7 @@ final class EditorMazzi {
             case "verificaMazzo" -> verifica(d);
             case "salvaMazzo" -> salva(d);
             case "eliminaMazzo" -> elimina(testo(d, "nome"));
+            case "importaLista" -> importa(testo(d, "testo"));
             default -> null;
         };
     }
@@ -394,6 +400,137 @@ final class EditorMazzi {
         final JsonObject r = new JsonObject();
         r.addProperty("nome", nome);
         return new Risposta("mazzoEliminato", r);
+    }
+
+    // ---------------------------------------------------------------- lista incollata (Issue #97)
+
+    /** Dove vanno le carte che seguono un'intestazione della lista. */
+    enum Parte { COMANDANTE, MAZZO, FUORI }
+
+    /** Una carta della lista, nell'ordine in cui compare. */
+    private record Voce(PaperCard carta, int quantita, boolean comandante) { }
+
+    /**
+     * L'intestazione di una sezione («Commander», «## Commander (1)», «Deck», «Sideboard:»…); null se la riga non lo è.
+     * Le sezioni «Sideboard», «Maybeboard» e simili restano fuori dal mazzo: in Commander non si giocano.
+     */
+    static Parte intestazione(final String riga) {
+        String s = riga.trim().replaceAll("^[#/*\\s]+", "");
+        s = s.replaceAll("\\s*\\(\\d+\\)\\s*$", "").replaceAll("[:\\s]+$", "").toLowerCase(Locale.ROOT);
+        return switch (s) {
+            case "commander", "commanders", "comandante", "comandanti" -> Parte.COMANDANTE;
+            case "deck", "main", "mainboard", "main deck", "maindeck", "mazzo", "library" -> Parte.MAZZO;
+            case "sideboard", "side", "sb", "maybeboard", "maybe", "considering", "companion", "tokens" -> Parte.FUORI;
+            default -> null;
+        };
+    }
+
+    /**
+     * Dati di «mazzoImportato»: il mazzo letto da una lista di testo (una carta per riga, «1 Sol Ring», anche con set e
+     * numero come la esportano i siti), nella forma di {@link #descrivi}, più {@code nonRiconosciute} (le righe che
+     * Forge non riconosce come carte, mai scartate in silenzio), {@code fuori} (le carte di «Sideboard» e simili) e
+     * {@code comandanteDa} («intestazione», «prima» o «ultima»: da dove viene il comandante).
+     *
+     * <p>Regola del responsabile (16/12/2026): <b>la prima carta della lista è il comandante</b>. Se la lista ha una
+     * sezione «Commander» (Moxfield e Archidekt spesso la mettono, a volte in fondo) vale quella. Se la prima carta non
+     * può essere un comandante e l'ultima sì, si prende l'ultima: è il caso delle liste che mettono il comandante in fondo
+     * senza intestazione. Il mazzo non si salva: lo salva il giocatore dall'editor.
+     */
+    Risposta importa(final String testo) {
+        final DeckRecognizer lettore = new DeckRecognizer();
+        final List<Voce> voci = new ArrayList<>();
+        final List<String> nonRiconosciute = new ArrayList<>();
+        final List<String> fuori = new ArrayList<>();
+        String nome = "";
+        Parte parte = Parte.MAZZO;
+        for (final String riga : testo.split("\\R")) {
+            if (riga.isBlank()) {
+                continue;
+            }
+            final Parte nuova = intestazione(riga);
+            if (nuova != null) {
+                parte = nuova;
+                continue;
+            }
+            final DeckRecognizer.Token t = lettore.recognizeLine(riga, DeckSection.Main);
+            if (t == null) {
+                continue;
+            }
+            switch (t.getType()) {
+                case LEGAL_CARD, LIMITED_CARD, CARD_FROM_NOT_ALLOWED_SET, CARD_FROM_INVALID_SET, CARD_NOT_IN_INVENTORY,
+                        FREE_CARD_NOT_IN_INVENTORY -> {
+                    if (parte == Parte.FUORI) {
+                        fuori.add(t.getCard().getName());
+                    } else {
+                        voci.add(new Voce(t.getCard(), Math.max(1, t.getQuantity()),
+                                parte == Parte.COMANDANTE || t.getTokenSection() == DeckSection.Commander));
+                    }
+                }
+                case DECK_NAME -> nome = nome.isEmpty() ? t.getText().trim() : nome;
+                case DECK_SECTION_NAME -> parte = "Commander".equals(t.getText()) ? Parte.COMANDANTE
+                        : "Main".equals(t.getText()) ? Parte.MAZZO : Parte.FUORI;
+                case UNSUPPORTED_DECK_SECTION -> parte = Parte.FUORI;
+                case UNKNOWN_CARD, UNSUPPORTED_CARD, UNKNOWN_TEXT -> nonRiconosciute.add(riga.trim().replaceFirst("^\\d+x?\\s+", ""));
+                default -> { } // commenti e intestazioni dei siti («Creatures (30)», «Rare»…): non sono carte
+            }
+        }
+        if (voci.isEmpty()) {
+            return errore(nonRiconosciute.isEmpty()
+                    ? "Negli appunti non c'è una lista di carte. Copia la lista del mazzo (una carta per riga, per esempio «1 Sol Ring») e riprova."
+                    : "Forge non riconosce nessuna carta della lista. Righe non riconosciute: " + String.join(", ", nonRiconosciute.subList(0, Math.min(5, nonRiconosciute.size()))));
+        }
+        // Chi è il comandante
+        final List<Voce> comandanti = new ArrayList<>();
+        String da = "intestazione";
+        for (final Voce v : voci) {
+            if (v.comandante() && comandanti.size() < 2) {
+                comandanti.add(v);
+            }
+        }
+        if (comandanti.isEmpty()) {
+            final Voce prima = voci.get(0);
+            final Voce ultima = voci.get(voci.size() - 1);
+            if (!FORMATO.isLegalCommander(prima.carta().getRules()) && voci.size() > 1
+                    && FORMATO.isLegalCommander(ultima.carta().getRules())) {
+                comandanti.add(ultima);
+                da = "ultima";
+            } else {
+                comandanti.add(prima);
+                da = "prima";
+            }
+        }
+        final Deck m = new Deck(nome.isEmpty() ? "Mazzo incollato" : nome);
+        final CardPool sezione = m.getOrCreate(DeckSection.Commander);
+        for (final Voce v : comandanti) {
+            sezione.add(v.carta(), 1);
+        }
+        // Le altre carte, sommate per nome (la stessa carta su due righe, o con due stampe, è una riga sola)
+        final Map<String, PaperCard> stampa = new LinkedHashMap<>();
+        final Map<String, Integer> quante = new LinkedHashMap<>();
+        for (final Voce v : voci) {
+            final int n = comandanti.contains(v) ? v.quantita() - 1 : v.quantita();
+            if (n > 0) {
+                stampa.putIfAbsent(v.carta().getName(), v.carta());
+                quante.merge(v.carta().getName(), n, Integer::sum);
+            }
+        }
+        for (final Map.Entry<String, Integer> e : quante.entrySet()) {
+            m.getMain().add(stampa.get(e.getKey()), e.getValue());
+        }
+        final JsonObject r = descrivi(m);
+        if (!nome.isEmpty()) {
+            r.addProperty("nome", nome.length() > NOME_MAX ? nome.substring(0, NOME_MAX).trim() : nome);
+        }
+        r.addProperty("comandanteDa", da);
+        final JsonArray nr = new JsonArray();
+        nonRiconosciute.forEach(nr::add);
+        r.add("nonRiconosciute", nr);
+        final JsonArray fu = new JsonArray();
+        fuori.forEach(fu::add);
+        r.add("fuori", fu);
+        System.out.println("[ponte] Lista incollata: " + conta(m) + " carte, comandante da: " + da + ", "
+                + nonRiconosciute.size() + " righe non riconosciute, " + fuori.size() + " carte fuori dal mazzo");
+        return new Risposta("mazzoImportato", r);
     }
 
     /** Null se il nome va bene come nome di mazzo e di file. */

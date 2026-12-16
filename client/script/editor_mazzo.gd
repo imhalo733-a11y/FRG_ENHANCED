@@ -25,6 +25,13 @@ const NOMI_TIPI := {"Creature": "creature", "Planeswalker": "planeswalker", "Ins
 const BASE := ["Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes",
 	"Snow-Covered Plains", "Snow-Covered Island", "Snow-Covered Swamp", "Snow-Covered Mountain", "Snow-Covered Forest"]
 const TIENI_MS := 450
+## La regola della lista incollata (decisa dal responsabile il 16/12/2026), scritta accanto a «Incolla lista».
+const NOTA_INCOLLA := "La prima carta della lista è il comandante."
+## Da «Copia lista» in poi la banda della legalità lascia questo spazio a destra per i due pulsanti e la nota.
+const SPAZIO_LISTA := 300.0
+
+## Gli appunti quando il gioco gira senza finestra (prove della CI): lì Godot non ha appunti veri.
+static var _appunti_finti := ""
 
 var illustrazioni: Illustrazioni
 
@@ -49,6 +56,8 @@ var _attesa_ricerca := -1.0
 var _avviso := ""
 var _salvataggio_in_corso := false
 var _aperto := false            # arrivato il mazzo (o è nuovo)
+var _incolla_in_corso := false
+var _ultimo_incolla := {}       # ultima risposta «mazzoImportato» (per la prova)
 
 var _campo_cerca: LineEdit
 var _campo_nome: LineEdit
@@ -126,8 +135,26 @@ func ricevi(m: Dictionary) -> void:
 			_modificato = false
 			_avviso = "Salvato nella cartella dei mazzi di Forge."
 			_costruisci()
+		"mazzoImportato":
+			_incolla_in_corso = false
+			_ultimo_incolla = d
+			if not d.has("nome"):
+				d["nome"] = "Mazzo incollato" if _vecchio == "" and _nome == "Nuovo mazzo" else _nome
+			# Il mazzo resta quello aperto (con «Salva» si sostituisce la sua lista), «Annulla modifiche» torna indietro
+			_carica(d)
+			_verifica = d
+			_modificato = true
+			_scegli_comandante = _comandanti.is_empty()
+			_avviso = "Lista incollata: %d carte. Controlla e salva." % int(d.get("totale", 0))
+			_costruisci()
+			_cerca_subito()
+			_mostra_esito_incolla(d)
 		"messaggio":
 			_salvataggio_in_corso = false
+			if _incolla_in_corso:
+				_incolla_in_corso = false
+				_finestra("Incolla lista", String(d.get("testo", "")))
+				return
 			if bool(d.get("esiste", false)):
 				_chiedi_sovrascrivi()
 			else:
@@ -224,6 +251,52 @@ func salva(sovrascrivi := false) -> void:
 	richiesta.emit("salvaMazzo", d)
 
 
+## «Copia lista»: il mazzo negli appunti come testo, il comandante per primo, poi una carta per riga («1 Sol Ring»).
+## Così si incolla in Moxfield, Archidekt, Forge o di nuovo qui.
+func copia_lista() -> void:
+	if _comandanti.is_empty() and _carte.is_empty():
+		return
+	scrivi_appunti(testo_lista())
+	_avviso = "Lista copiata negli appunti (%d carte, comandante per primo)." % totale()
+	_aggiorna_barra()
+
+
+## «Incolla lista»: legge gli appunti (o «testo», per le prove) e chiede al ponte di riconoscere le carte.
+func incolla_lista(testo := "") -> void:
+	if not _aperto or _incolla_in_corso:
+		return
+	if testo == "":
+		testo = leggi_appunti()
+	if testo.strip_edges() == "":
+		_finestra("Incolla lista", "Gli appunti sono vuoti. Copia la lista del mazzo (una carta per riga, per esempio «1 Sol Ring»), poi premi di nuovo «Incolla lista».\n\n" + NOTA_INCOLLA)
+		return
+	_incolla_in_corso = true
+	_avviso = "Leggo la lista…"
+	_aggiorna_barra()
+	richiesta.emit("importaLista", {"testo": testo})
+
+
+## La lista del mazzo come testo: prima i comandanti, poi le altre carte in ordine di nome.
+func testo_lista() -> String:
+	var righe: Array = []
+	for c in _comandanti:
+		righe.append("1 " + String(c.get("carta", {}).get("Name", "")))
+	for nome in nomi_carte():
+		righe.append("%d %s" % [int(_carte[nome]["quantita"]), nome])
+	return "\n".join(PackedStringArray(righe)) + "\n"
+
+
+static func scrivi_appunti(t: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		_appunti_finti = t
+	else:
+		DisplayServer.clipboard_set(t)
+
+
+static func leggi_appunti() -> String:
+	return _appunti_finti if DisplayServer.get_name() == "headless" else DisplayServer.clipboard_get()
+
+
 func annulla_modifiche() -> void:
 	if _iniziale.is_empty():
 		_comandanti = []
@@ -318,6 +391,16 @@ func sceglie_comandante() -> bool:
 ## La carta grande del «tieni premuto» è aperta.
 func zoom_aperto() -> bool:
 	return _zoom != null
+
+
+## L'ultima lista incollata come l'ha letta il ponte: «comandanteDa», «nonRiconosciute», «fuori».
+func ultimo_incolla() -> Dictionary:
+	return _ultimo_incolla
+
+
+## La finestra con l'esito dell'incolla (o un avviso) è aperta.
+func finestra_aperta() -> AcceptDialog:
+	return get_node_or_null("finestra_lista") as AcceptDialog
 
 
 ## La cella del catalogo con questa carta, se è nella pagina (per i clic veri della prova).
@@ -518,16 +601,17 @@ func _aggiorna_banda() -> void:
 		l.position = Vector2(40, 92)
 		_banda.add_child(l)
 		return
+	_metti_pulsanti_lista()
 	if _verifica.is_empty() and _comandanti.is_empty() and _carte.is_empty():
-		var vuoto := Ui.pannello(Rect2(40, 84, 1360, 44), Ui.PANNELLO_CHIARO, Ui.BORDO, 10)
+		var vuoto := Ui.pannello(Rect2(40, 84, 1360 - SPAZIO_LISTA, 44), Ui.PANNELLO_CHIARO, Ui.BORDO, 10)
 		_banda.add_child(vuoto)
-		var l := Ui.testo("Mazzo nuovo: prima scegli il comandante dal catalogo, poi aggiungi le altre 99 carte.", 14, Ui.TESTO_CHIARO)
+		var l := Ui.testo("Mazzo nuovo: scegli il comandante dal catalogo e aggiungi le altre 99 carte, oppure incolla una lista.", 14, Ui.TESTO_CHIARO)
 		l.position = Vector2(56, 96)
 		_banda.add_child(l)
 		return
 	var problema := problema()
 	var ok := problema == "" and not _verifica.is_empty()
-	var p := Ui.pannello(Rect2(40, 84, 1360, 44), Ui.VERDE_FONDO if ok else Ui.AMBRA_FONDO,
+	var p := Ui.pannello(Rect2(40, 84, 1360 - SPAZIO_LISTA, 44), Ui.VERDE_FONDO if ok else Ui.AMBRA_FONDO,
 		Stile.VERDE_BORDO if ok else Ui.AMBRA_BORDO, 10)
 	p.name = "legalita"
 	_banda.add_child(p)
@@ -542,10 +626,76 @@ func _aggiorna_banda() -> void:
 		testo += "  Si salva lo stesso, come in Forge."
 	var l := Ui.testo(testo, 14, Ui.VERDE_TESTO if ok else Stile.AMBRA_TESTO_CHIARO, true)
 	l.position = Vector2(56, 84)
-	l.size = Vector2(1330, 44)
+	l.size = Vector2(1330 - SPAZIO_LISTA, 44)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_banda.add_child(l)
+
+
+## «Copia lista» e «Incolla lista» a destra della banda, con la regola del comandante scritta sotto (Issue #97).
+func _metti_pulsanti_lista() -> void:
+	var incolla := Ui.pillola("Incolla lista", "", 13, 30)
+	incolla.name = "incolla_lista"
+	incolla.position = Vector2(1400 - incolla.size.x, 84)
+	incolla.disabled = not _aperto or _incolla_in_corso
+	incolla.tooltip_text = "Crea il mazzo da una lista copiata (Moxfield, Archidekt, Forge…). " + NOTA_INCOLLA
+	incolla.pressed.connect(func() -> void: incolla_lista())
+	_banda.add_child(incolla)
+	var copia := Ui.pillola("Copia lista", "", 13, 30)
+	copia.name = "copia_lista"
+	copia.position = Vector2(incolla.position.x - 8 - copia.size.x, 84)
+	copia.disabled = not _aperto or (_comandanti.is_empty() and _carte.is_empty())
+	copia.tooltip_text = "Copia il mazzo negli appunti, una carta per riga, comandante per primo."
+	copia.pressed.connect(copia_lista)
+	_banda.add_child(copia)
+	var nota := Ui.testo(NOTA_INCOLLA, 12, Ui.TESTO_CHIARO)
+	nota.name = "nota_incolla"
+	# Allineata a destra a mano: la misura di una Label fuori dall'albero resta quella del testo
+	nota.position = Vector2(1400 - Ui.larghezza(NOTA_INCOLLA, 12), 116)
+	_banda.add_child(nota)
+
+
+## Dopo l'incolla: le righe che Forge non riconosce e le carte lasciate fuori, per nome (mai scartate in silenzio).
+func _mostra_esito_incolla(d: Dictionary) -> void:
+	var nr: Array = d.get("nonRiconosciute", [])
+	var fuori: Array = d.get("fuori", [])
+	var da := String(d.get("comandanteDa", "prima"))
+	if nr.is_empty() and fuori.is_empty() and da != "ultima":
+		return
+	var parti: Array = []
+	if da == "ultima":
+		parti.append("La prima carta della lista non può essere un comandante: ho preso l'ultima, «%s». Se non è lui, premi «Cambia»." % ", ".join(PackedStringArray(comandanti())))
+	if not nr.is_empty():
+		parti.append("Forge non riconosce %s, quindi non %s nel mazzo:\n%s" % [
+			"questa riga" if nr.size() == 1 else "queste %d righe" % nr.size(), "è" if nr.size() == 1 else "sono", _elenco(nr)])
+	if not fuori.is_empty():
+		parti.append("Queste carte erano nella riserva (Sideboard o simili), che in Commander non si usa, e restano fuori dal mazzo:\n" + _elenco(fuori))
+	_finestra("Lista incollata", "\n\n".join(PackedStringArray(parti)))
+
+
+static func _elenco(nomi: Array) -> String:
+	var righe: Array = []
+	for n in nomi.slice(0, 15):
+		righe.append("– " + String(n))
+	if nomi.size() > 15:
+		righe.append("…e altre %d" % (nomi.size() - 15))
+	return "\n".join(PackedStringArray(righe))
+
+
+func _finestra(titolo: String, testo: String) -> void:
+	var vecchia := get_node_or_null("finestra_lista")
+	if vecchia != null:
+		remove_child(vecchia)
+		vecchia.queue_free()
+	var f := AcceptDialog.new()
+	f.name = "finestra_lista"
+	f.title = titolo
+	f.dialog_text = testo
+	f.ok_button_text = "Ho capito"
+	f.dialog_autowrap = true
+	f.min_size = Vector2i(560, 0)
+	add_child(f)
+	f.popup_centered()
 
 
 func _costruisci_sinistra() -> void:
