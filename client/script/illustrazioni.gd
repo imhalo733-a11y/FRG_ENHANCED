@@ -1,11 +1,20 @@
-## Illustrazioni delle carte da Scryfall (Issue #13, piano grafico approvato il 07/12/2026).
+## Immagini delle carte da Scryfall (Issue #13, piano grafico approvato il 07/12/2026).
 ##
 ## Il ponte manda, solo per le carte che puoi vedere, la proprietà «Scryfall» dello stato carta:
 ## un percorso come «m10/31/en?format=image&version=art_crop». Qui lo si unisce all'indirizzo
 ## dell'API, si scarica l'immagine una volta sola e la si tiene in user://illustrazioni/ sul PC.
+## Dallo stesso percorso, con «version=normal», si ha la carta intera (intera()): mano, zoom ed editor.
 ##
-## Regole di Scryfall: al massimo 10 richieste al secondo all'API (qui una partenza ogni 150 ms, con margine),
-## dopo un «429» (troppe richieste) si aspetta 30 secondi prima di riprovare; cache su disco, immagini mai scurite, ricolorate o tagliate sul nome dell'illustratore.
+## Due modi di scaricare:
+## - una carta che serve adesso (trama()): una richiesta all'API per immagine, come prima;
+## - le carte preparate in sottofondo (precarica()): i mazzi del giocatore all'avvio, quelli della partita,
+##   o tutte le carte se il giocatore lo chiede nelle Impostazioni. Qui si chiede a Scryfall l'indirizzo delle
+##   immagini di 75 carte alla volta (/cards/collection) e poi le immagini si prendono dal loro server di
+##   immagini, che non ha limiti. Così 100 carte costano 2 richieste all'API invece di 200.
+##
+## Regole di Scryfall (scryfall.com/docs/api/rate-limits): al massimo 10 richieste al secondo all'API, 2 al
+## secondo per /cards/collection; dopo un «429» (troppe richieste) 30 secondi di pausa; i file su *.scryfall.io
+## non hanno limiti. Cache su disco, immagini mai scurite, ricolorate o tagliate sul nome dell'illustratore.
 ## Senza rete o se Scryfall non risponde, la carta resta disegnata come oggi: nessun errore.
 class_name Illustrazioni
 extends Node
@@ -13,6 +22,9 @@ extends Node
 signal pronta(percorso: String)
 
 const API := "https://api.scryfall.com/cards/"
+const COLLEZIONE := "https://api.scryfall.com/cards/collection"
+## Solo immagini da qui: un indirizzo diretto che arriva da /cards/collection deve cominciare così.
+const IMMAGINI := "https://cards.scryfall.io/"
 const CARTELLA := "user://illustrazioni"
 ## Scryfall chiede al massimo 10 richieste al secondo all'API. Prima si partiva ogni 100 ms, esattamente al limite:
 ## con 60 carte del catalogo da scaricare bastava poco per sforare, Scryfall rispondeva «429» per 30 secondi e
@@ -21,28 +33,50 @@ const CARTELLA := "user://illustrazioni"
 ## PARALLELE insieme (prima una alla volta, ed era lento: prova del responsabile del 08/12/2026).
 const PAUSA_MS := 150
 const PARALLELE := 4
+## /cards/collection: al massimo 75 carte per richiesta e 2 richieste al secondo; qui una ogni 600 ms.
+const PER_COLLEZIONE := 75
+const PAUSA_COLLEZIONE_MS := 600
 ## Dopo un «429» Scryfall blocca per 30 secondi: si ferma tutta la coda un po' di più.
 const FERMO_429_MS := 31000
 ## Errori passeggeri (rete, server occupato): si riprova qualche volta, poi la carta resta senza illustrazione.
 const TENTATIVI := 3
 const ATTESA_MAX_S := 15.0
 const BYTE_MAX := 4 * 1024 * 1024
+## Percorsi guardati sul disco a ogni fotogramma: con tutte le carte sono decine di migliaia, non si blocca il gioco.
+const ESAMINATI_PER_FOTOGRAMMA := 400
+## Peso medio di un'immagine prima di averne scaricata qualcuna (ritaglio o carta intera, misurato su Scryfall).
+const PESO_MEDIO_STIMATO := 90 * 1024
 
 ## Spente: nessun download (la CI le spegne, salvo le foto).
 static var attive := true
 
 var _memoria := {}      # percorso → Texture2D
 var _fallite := {}      # percorso → true: non si riprova in questa partita
-var _coda: Array = []           # carte da disegnare adesso
-var _coda_bassa: Array = []     # carte del proprio mazzo, preparate in anticipo
+var _coda: Array = []           # immagini da disegnare adesso
+var _coda_bassa: Array = []     # immagini preparate in sottofondo
+var _in_coda := {}              # percorso → true per tutto ciò che è in una coda o in corso
+var _risolvendo := {}           # percorso di ritaglio → true finché aspetta /cards/collection
+var _bassa := {}                # percorso → true se è in _coda_bassa e non è passato davanti
+var _da_esaminare: Array = []   # percorsi di ritaglio arrivati con precarica(), da guardare sul disco
+var _esaminati := 0             # quanti di _da_esaminare sono già stati guardati
+var _da_risolvere: Array = []   # percorsi di ritaglio da chiedere a /cards/collection
+var _diretti := {}              # percorso → indirizzo dell'immagine su cards.scryfall.io
 var _liberi: Array = []         # HTTPRequest pronti
 var _in_corso := {}             # HTTPRequest → percorso
+var _subito_in_corso := 0       # di quelle in corso, quante servono adesso
 var _ultima_ms := -100000
+var _ultima_collezione_ms := -100000
 var _fermo_fino_ms := 0         # dopo un «429»: nessuna partenza prima di questo momento
 var _tentativi := {}            # percorso → tentativi falliti per errori passeggeri
+var _collezione: HTTPRequest
+var _collezione_in_corso: Array = []  # percorsi chiesti con la richiesta /cards/collection in corso
 var errori := {}                # codice HTTP (0 = rete) → quante volte, per il registro
 var scaricate := 0
 var dal_disco := 0
+## Scaricamento in sottofondo, per le Impostazioni: immagini mancanti all'inizio e scaricate da allora.
+var sfondo_totale := 0
+var sfondo_fatte := 0
+var byte_scaricati := 0
 
 
 func _ready() -> void:
@@ -54,10 +88,20 @@ func _ready() -> void:
 		http.request_completed.connect(_finita.bind(http))
 		add_child(http)
 		_liberi.append(http)
+	_collezione = HTTPRequest.new()
+	_collezione.timeout = ATTESA_MAX_S * 2
+	_collezione.body_size_limit = BYTE_MAX
+	_collezione.request_completed.connect(_collezione_finita)
+	add_child(_collezione)
 
 
-## L'illustrazione se è già pronta, altrimenti null; intanto la mette in coda (davanti a quelle preparate
-## in anticipo). Quando arriva, parte il segnale «pronta».
+## Il percorso della carta intera (immagine «normal» di Scryfall, 488×680) dal percorso del ritaglio.
+static func intera(percorso: String) -> String:
+	return percorso.replace("version=art_crop", "version=normal")
+
+
+## L'immagine se è già pronta, altrimenti null; intanto la mette in coda (davanti a quelle preparate
+## in sottofondo). Quando arriva, parte il segnale «pronta».
 func trama(percorso: String) -> Texture2D:
 	if not valido(percorso):
 		return null
@@ -72,59 +116,240 @@ func trama(percorso: String) -> Texture2D:
 		return da_disco
 	if not attive:
 		_fallite[percorso] = true  # niente download: non si riguarda il disco a ogni disegno
-	elif percorso not in _in_corso.values() and percorso not in _coda:
-		_coda_bassa.erase(percorso)
+	elif _bassa.has(percorso):
+		# Era in sottofondo: passa davanti (nella coda bassa resta un segnaposto, che si salta)
+		_bassa.erase(percorso)
+		_coda.append(percorso)
+	elif not _in_coda.has(percorso):
+		_in_coda[percorso] = true
 		_coda.append(percorso)
 	return null
 
 
-## Prepara in anticipo le illustrazioni del proprio mazzo: solo quelle che non sono già sul PC,
-## dopo le carte che servono subito.
+## L'immagine se è già in memoria o sul PC, senza mai scaricarla.
+func sul_pc(percorso: String) -> Texture2D:
+	if not valido(percorso):
+		return null
+	if _memoria.has(percorso):
+		return _memoria[percorso]
+	var da_disco := _carica(file_di(percorso))
+	if da_disco != null:
+		_memoria[percorso] = da_disco
+		dal_disco += 1
+	return da_disco
+
+
+## Prepara in sottofondo le immagini di queste carte (percorsi del ritaglio): ritaglio per il tavolo e carta
+## intera per mano, zoom ed editor. Solo quelle che non sono già sul PC, dopo le carte che servono subito.
 func precarica(percorsi: Array) -> void:
 	if not attive:
 		return
 	for v in percorsi:
-		var percorso := str(v)
-		if not valido(percorso) or _memoria.has(percorso) or _fallite.has(percorso) \
-				or percorso in _coda or percorso in _coda_bassa or percorso in _in_corso.values() \
-				or FileAccess.file_exists(file_di(percorso)):
-			continue
-		_coda_bassa.append(percorso)
+		_da_esaminare.append(str(v))
+
+
+## Ferma lo scaricamento in sottofondo (Impostazioni): restano solo le carte che servono adesso.
+func ferma_sfondo() -> void:
+	_da_esaminare.clear()
+	_esaminati = 0
+	_risolvendo.clear()
+	_da_risolvere.clear()
+	for p in _coda_bassa:
+		if _bassa.has(p):
+			_in_coda.erase(p)
+	_coda_bassa.clear()
+	_bassa.clear()
+	sfondo_totale = 0
+	sfondo_fatte = 0
+
+
+## Quante immagini mancano ancora allo scaricamento in sottofondo (stima: i percorsi non ancora guardati
+## sul disco contano due immagini ciascuno).
+func sfondo_mancanti() -> int:
+	return _bassa.size() + 2 * (_da_risolvere.size() + _collezione_in_corso.size() + _da_esaminare.size() - _esaminati)
+
+
+## Peso medio di un'immagine scaricata finora (byte), per stimare quanto pesa quello che manca.
+func peso_medio() -> int:
+	return byte_scaricati / scaricate if scaricate >= 20 else PESO_MEDIO_STIMATO
 
 
 ## Dimentica le carte in attesa (non quelle già partite): l'editor dei mazzi lo chiede quando cambia pagina,
 ## così le carte della pagina nuova non aspettano dietro quelle che non si vedono più.
 func svuota_coda() -> void:
+	for p in _coda:
+		_in_coda.erase(p)
 	_coda.clear()
 
 
-## Ci sono download in corso o in coda.
+## Ci sono download in corso o in coda delle carte che servono adesso (lo sottofondo non conta: può durare ore).
 func occupata() -> bool:
-	return not _in_corso.is_empty() or not _coda.is_empty() or not _coda_bassa.is_empty()
+	return _subito_in_corso > 0 or not _coda.is_empty()
 
 
 func _process(_delta: float) -> void:
-	if _liberi.is_empty() or (_coda.is_empty() and _coda_bassa.is_empty()) \
-			or Time.get_ticks_msec() - _ultima_ms < PAUSA_MS or Time.get_ticks_msec() < _fermo_fino_ms:
+	_esamina()
+	_chiedi_collezione()
+	if _liberi.is_empty() or (_coda.is_empty() and _coda_bassa.is_empty()) or Time.get_ticks_msec() < _fermo_fino_ms:
 		return
-	var percorso: String = _coda.pop_front() if not _coda.is_empty() else _coda_bassa.pop_front()
+	var subito := not _coda.is_empty()
+	var percorso: String = _coda.front() if subito else _coda_bassa.front()
+	if not subito and not _bassa.has(percorso):
+		_coda_bassa.pop_front()  # è passata davanti: già scaricata o in corso
+		return
+	var indirizzo: String = _diretti.get(percorso, API + percorso)
+	# Solo le richieste all'API aspettano la pausa; il server delle immagini non ha limiti
+	if not _diretti.has(percorso) and Time.get_ticks_msec() - _ultima_ms < PAUSA_MS:
+		return
+	if subito:
+		_coda.pop_front()
+	else:
+		_coda_bassa.pop_front()
+		_bassa.erase(percorso)
 	var http: HTTPRequest = _liberi.pop_back()
-	_ultima_ms = Time.get_ticks_msec()
-	var intestazioni := PackedStringArray([
-		"User-Agent: FRG_ENHANCED (client Godot per Forge, uso personale)",
-		"Accept: image/*;q=0.9,*/*;q=0.8",
-	])
-	if http.request(API + percorso, intestazioni) != OK:
+	if not _diretti.has(percorso):
+		_ultima_ms = Time.get_ticks_msec()
+	if http.request(indirizzo, _intestazioni("image/*;q=0.9,*/*;q=0.8")) != OK:
 		_fallite[percorso] = true
+		_in_coda.erase(percorso)
 		_liberi.append(http)
 		return
 	_in_corso[http] = percorso
+	http.set_meta("subito", subito)
+	if subito:
+		_subito_in_corso += 1
 
 
-func _finita(esito: int, codice: int, _intestazioni: PackedStringArray, corpo: PackedByteArray, http: HTTPRequest) -> void:
+static func _intestazioni(accetta: String) -> PackedStringArray:
+	return PackedStringArray([
+		"User-Agent: FRG_ENHANCED (client Godot per Forge, uso personale)",
+		"Accept: " + accetta,
+	])
+
+
+## Guarda sul disco un po' di percorsi arrivati con precarica(): quelli che mancano vanno chiesti a Scryfall.
+func _esamina() -> void:
+	var n := 0
+	if _esaminati >= _da_esaminare.size():
+		if not _da_esaminare.is_empty():
+			_da_esaminare.clear()
+			_esaminati = 0
+		return
+	while n < ESAMINATI_PER_FOTOGRAMMA and _esaminati < _da_esaminare.size():
+		n += 1
+		var percorso: String = _da_esaminare[_esaminati]
+		_esaminati += 1
+		if not valido(percorso) or not percorso.contains("version=art_crop") or _risolvendo.has(percorso):
+			continue
+		var manca_ritaglio := not _memoria.has(percorso) and not _fallite.has(percorso) and not _in_coda.has(percorso) \
+				and not FileAccess.file_exists(file_di(percorso))
+		var tutta := intera(percorso)
+		var manca_intera := not _memoria.has(tutta) and not _fallite.has(tutta) and not _in_coda.has(tutta) \
+				and not FileAccess.file_exists(file_di(tutta))
+		if not manca_ritaglio and not manca_intera:
+			continue
+		_risolvendo[percorso] = true
+		_da_risolvere.append(percorso)
+		sfondo_totale += int(manca_ritaglio) + int(manca_intera)
+
+
+## Una richiesta a /cards/collection con le prossime 75 carte da risolvere, se è il momento.
+func _chiedi_collezione() -> void:
+	if _da_risolvere.is_empty() or not _collezione_in_corso.is_empty() \
+			or Time.get_ticks_msec() - _ultima_collezione_ms < PAUSA_COLLEZIONE_MS or Time.get_ticks_msec() < _fermo_fino_ms:
+		return
+	var identificatori: Array = []
+	while not _da_risolvere.is_empty() and identificatori.size() < PER_COLLEZIONE:
+		var percorso: String = _da_risolvere.pop_front()
+		_collezione_in_corso.append(percorso)
+		identificatori.append(identificatore(percorso))
+	var corpo := JSON.stringify({"identifiers": identificatori})
+	var intestazioni := _intestazioni("application/json")
+	intestazioni.append("Content-Type: application/json")
+	_ultima_collezione_ms = Time.get_ticks_msec()
+	if _collezione.request(COLLEZIONE, intestazioni, HTTPClient.METHOD_POST, corpo) != OK:
+		_a_una_a_una(_collezione_in_corso)
+		_collezione_in_corso.clear()
+
+
+## «m10/31/en?format=image&version=art_crop» → {"set": "m10", "collector_number": "31"}.
+static func identificatore(percorso: String) -> Dictionary:
+	var parti := percorso.get_slice("?", 0).split("/")
+	return {"set": parti[0], "collector_number": parti[1].uri_decode()}
+
+
+func _collezione_finita(esito: int, codice: int, _intestazioni_r: PackedStringArray, corpo: PackedByteArray) -> void:
+	var chiesti := _collezione_in_corso.duplicate()
+	_collezione_in_corso.clear()
+	if esito == HTTPRequest.RESULT_SUCCESS and codice == 429:
+		errori[429] = int(errori.get(429, 0)) + 1
+		_fermo_fino_ms = Time.get_ticks_msec() + FERMO_429_MS
+		print("[illustrazioni] Scryfall chiede di rallentare (429): pausa di %d s" % (FERMO_429_MS / 1000))
+		_da_risolvere = chiesti + _da_risolvere
+		return
+	var risposta: Variant = null
+	if esito == HTTPRequest.RESULT_SUCCESS and codice == 200:
+		risposta = JSON.parse_string(corpo.get_string_from_utf8())
+	if not risposta is Dictionary or not risposta.get("data") is Array:
+		var chiave := codice if esito == HTTPRequest.RESULT_SUCCESS else 0
+		errori[chiave] = int(errori.get(chiave, 0)) + 1
+		_a_una_a_una(chiesti)
+		return
+	var carte := {}  # «set/numero» → carta di Scryfall
+	for c in risposta["data"]:
+		if c is Dictionary:
+			carte["%s/%s" % [str(c.get("set", "")).to_lower(), str(c.get("collector_number", "")).to_lower()]] = c
+	var senza: Array = []
+	for percorso in chiesti:
+		var id := identificatore(percorso)
+		var carta: Variant = carte.get("%s/%s" % [id["set"].to_lower(), id["collector_number"].to_lower()])
+		var indirizzi := indirizzi_di(carta, percorso.ends_with("face=back"))
+		if indirizzi.is_empty():
+			senza.append(percorso)
+			continue
+		_risolvendo.erase(percorso)
+		for coppia in [[percorso, "art_crop"], [intera(percorso), "normal"]]:
+			var p: String = coppia[0]
+			var url := str(indirizzi.get(coppia[1], ""))
+			if not url.begins_with(IMMAGINI) or _in_coda.has(p) or _memoria.has(p) or FileAccess.file_exists(file_di(p)):
+				continue
+			_diretti[p] = url
+			_in_coda[p] = true
+			_bassa[p] = true
+			_coda_bassa.append(p)
+	_a_una_a_una(senza)
+
+
+## Le carte che /cards/collection non ha risolto si scaricano come prima, una richiesta all'API per immagine.
+func _a_una_a_una(percorsi: Array) -> void:
+	for percorso in percorsi:
+		_risolvendo.erase(percorso)
+		for p in [percorso, intera(percorso)]:
+			if not _in_coda.has(p) and not _memoria.has(p) and not FileAccess.file_exists(file_di(p)):
+				_in_coda[p] = true
+				_bassa[p] = true
+				_coda_bassa.append(p)
+
+
+## Gli indirizzi delle immagini di una carta di Scryfall: quelli della carta o, per le carte a due facce,
+## quelli della faccia chiesta. {} se non ci sono.
+static func indirizzi_di(carta: Variant, retro: bool) -> Dictionary:
+	if not carta is Dictionary:
+		return {}
+	var facce: Variant = carta.get("card_faces")
+	if facce is Array and facce.size() >= 2 and facce[0] is Dictionary and facce[0].get("image_uris") is Dictionary:
+		var faccia: Dictionary = facce[1 if retro else 0]
+		return faccia.get("image_uris", {}) if faccia.get("image_uris") is Dictionary else {}
+	return carta.get("image_uris", {}) if carta.get("image_uris") is Dictionary else {}
+
+
+func _finita(esito: int, codice: int, _intestazioni_r: PackedStringArray, corpo: PackedByteArray, http: HTTPRequest) -> void:
 	var percorso: String = _in_corso.get(http, "")
 	_in_corso.erase(http)
 	_liberi.append(http)
+	var subito: bool = http.get_meta("subito", false)
+	if subito:
+		_subito_in_corso -= 1
 	var immagine: Image = null
 	if esito == HTTPRequest.RESULT_SUCCESS and codice == 200:
 		immagine = immagine_da(corpo)
@@ -135,40 +360,62 @@ func _finita(esito: int, codice: int, _intestazioni: PackedStringArray, corpo: P
 			# Troppe richieste: si ferma tutto e la carta torna in testa alla coda, senza contare il tentativo
 			_fermo_fino_ms = Time.get_ticks_msec() + FERMO_429_MS
 			print("[illustrazioni] Scryfall chiede di rallentare (429): pausa di %d s" % (FERMO_429_MS / 1000))
-			_coda.push_front(percorso)
+			_rimetti(percorso, subito, true)
 			return
 		if chiave == 0 or chiave == 408 or chiave >= 500:
 			_tentativi[percorso] = int(_tentativi.get(percorso, 0)) + 1
 			if int(_tentativi[percorso]) < TENTATIVI:
-				_coda.append(percorso)
+				_rimetti(percorso, subito, false)
 				return
-		print("[illustrazioni] niente illustrazione per %s (esito %d, codice %d)" % [percorso, esito, codice])
+		print("[illustrazioni] niente immagine per %s (esito %d, codice %d)" % [percorso, esito, codice])
 		_fallite[percorso] = true
+		_in_coda.erase(percorso)
+		if not subito:
+			sfondo_fatte += 1
 		return
+	_in_coda.erase(percorso)
 	DirAccess.make_dir_recursive_absolute(CARTELLA)
 	var f := FileAccess.open(file_di(percorso), FileAccess.WRITE)
 	if f != null:
 		f.store_buffer(corpo)
 		f.close()
-	_memoria[percorso] = ImageTexture.create_from_image(immagine)
 	scaricate += 1
+	byte_scaricati += corpo.size()
+	if not subito:
+		sfondo_fatte += 1
+		# In sottofondo l'immagine va solo sul disco: tenerle tutte in memoria riempirebbe la RAM
+		if not _memoria.has(percorso):
+			return
+	_memoria[percorso] = ImageTexture.create_from_image(immagine)
 	pronta.emit(percorso)
 
 
-## Solo percorsi della forma che manda il ponte: niente indirizzi arbitrari.
+## Una carta da riprovare torna nella sua coda, in testa dopo un «429».
+func _rimetti(percorso: String, subito: bool, in_testa: bool) -> void:
+	var coda := _coda if subito else _coda_bassa
+	if in_testa:
+		coda.push_front(percorso)
+	else:
+		coda.append(percorso)
+	if not subito:
+		_bassa[percorso] = true
+
+
+## Solo percorsi della forma che manda il ponte (ritaglio o carta intera): niente indirizzi arbitrari.
 static func valido(percorso: String) -> bool:
-	var r := RegEx.create_from_string("^[a-z0-9]+/[^/?#\\s]+/en\\?format=image&version=art_crop(&face=(front|back))?$")
+	var r := RegEx.create_from_string("^[a-z0-9]+/[^/?#\\s]+/en\\?format=image&version=(art_crop|normal)(&face=(front|back))?$")
 	return r.search(percorso) != null
 
 
-## Nome del file in cache: leggibile e senza caratteri vietati da Windows.
+## Nome del file in cache: leggibile e senza caratteri vietati da Windows. La carta intera ha «_intera» in fondo.
 static func file_di(percorso: String) -> String:
 	var nome := percorso.get_slice("?", 0).replace("/", "_")
 	var faccia := "_retro" if percorso.ends_with("face=back") else ""
+	var tipo := "_intera" if percorso.contains("version=normal") else ""
 	var pulito := ""
 	for ch in nome:
 		pulito += ch if (ch.is_valid_identifier() or ch.is_valid_int() or ch in ["-", "_"]) else "~"
-	return CARTELLA.path_join(pulito + faccia + ".jpg")
+	return CARTELLA.path_join(pulito + faccia + tipo + ".jpg")
 
 
 static func immagine_da(corpo: PackedByteArray) -> Image:
@@ -189,4 +436,3 @@ static func _carica(file: String) -> Texture2D:
 		return null
 	var immagine := immagine_da(FileAccess.get_file_as_bytes(file))
 	return ImageTexture.create_from_image(immagine) if immagine != null else null
-

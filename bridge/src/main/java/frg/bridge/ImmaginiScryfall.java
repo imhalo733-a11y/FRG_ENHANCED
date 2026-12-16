@@ -6,12 +6,17 @@ import com.google.gson.JsonObject;
 import forge.ImageKeys;
 import forge.StaticData;
 import forge.card.CardEdition;
+import forge.card.CardSplitType;
 import forge.deck.Deck;
 import forge.deck.DeckSection;
 import forge.item.PaperCard;
 import forge.util.ImageUtil;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -63,20 +68,45 @@ final class ImmaginiScryfall {
      * mazzo principale), senza doppioni e senza id di carte. Il client le scarica prima che servano.
      */
     static JsonObject delMazzo(final Deck mazzo) {
-        final Set<String> percorsi = new LinkedHashSet<>();
-        for (final DeckSection sezione : new DeckSection[]{DeckSection.Commander, DeckSection.Main}) {
-            if (!mazzo.has(sezione)) {
-                continue;
-            }
-            for (final Map.Entry<PaperCard, Integer> e : mazzo.get(sezione)) {
-                final PaperCard c = e.getKey();
-                try {
-                    if (c.getCollectorNumber() != null && !c.getCollectorNumber().isEmpty()) {
-                        percorsi.add(ImageUtil.getScryfallDownloadUrl(c, "", null, "en", true));
-                    }
-                } catch (final RuntimeException ignorata) {
-                    // senza percorso la carta si scarica quando compare, come prima
+        return deiMazzi(List.of(mazzo));
+    }
+
+    /**
+     * I percorsi delle carte di più mazzi (comandante e mazzo principale), senza doppioni e senza id di carte,
+     * in ordine di nome della carta: dall'elenco non si capisce di quale mazzo è una carta né in che ordine
+     * sta nel grimorio.
+     */
+    static JsonObject deiMazzi(final Collection<Deck> mazzi) {
+        final List<PaperCard> carte = new ArrayList<>();
+        for (final Deck mazzo : mazzi) {
+            for (final DeckSection sezione : new DeckSection[]{DeckSection.Commander, DeckSection.Main}) {
+                if (!mazzo.has(sezione)) {
+                    continue;
                 }
+                for (final Map.Entry<PaperCard, Integer> e : mazzo.get(sezione)) {
+                    carte.add(e.getKey());
+                }
+            }
+        }
+        carte.sort(Comparator.comparing(PaperCard::getName));
+        return delleCarte(carte);
+    }
+
+    /** I percorsi di un elenco di carte, nell'ordine dato e senza doppioni; le carte senza numero si saltano. */
+    static JsonObject delleCarte(final Collection<PaperCard> carte) {
+        final Set<String> percorsi = new LinkedHashSet<>();
+        for (final PaperCard c : carte) {
+            try {
+                if (c.getCollectorNumber() != null && !c.getCollectorNumber().isEmpty()) {
+                    percorsi.add(ImageUtil.getScryfallDownloadUrl(c, "", null, "en", true));
+                    // Carte a due facce che si girano: anche il retro, che si vede quando la carta si trasforma
+                    final CardSplitType tipo = c.getRules().getSplitType();
+                    if (tipo == CardSplitType.Transform || tipo == CardSplitType.Modal) {
+                        percorsi.add(ImageUtil.getScryfallDownloadUrl(c, "back", null, "en", true));
+                    }
+                }
+            } catch (final RuntimeException ignorata) {
+                // senza percorso la carta si scarica quando compare, come prima
             }
         }
         final JsonArray elenco = new JsonArray();

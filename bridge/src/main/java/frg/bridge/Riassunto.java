@@ -48,7 +48,7 @@ final class Riassunto {
             case "richiesta", "assegnaDanno", "dividi" -> tipo + " #" + testo(d.get("richiesta")) + " «"
                     + taglia(testo(d.get("testo")), 160) + "» " + voci(d);
             case "messaggio" -> "messaggio «" + taglia(testo(d.get("testo")), 200) + "»";
-            case "precarica" -> "precarica " + dimensione(d.get("illustrazioni")) + " illustrazioni";
+            case "precarica", "precaricaAvversari", "precaricaMazzi", "tutteLeCarte" -> tipo + " " + dimensione(d.get("illustrazioni")) + " illustrazioni";
             case "mazzi" -> "elenco dei mazzi";
             case "fine" -> "fine " + d;
             default -> tipo + " " + taglia(d.toString(), 200);

@@ -123,6 +123,10 @@ Quando il ponte parte senza mazzi (`GIOCA.bat`), appena il client si collega man
 
 Dopo la scelta, prima della partita, il ponte manda **`precarica`** con `illustrazioni`: i percorsi Scryfall (stessa forma della proprietà `Scryfall`) delle carte del tuo mazzo, senza doppioni e senza id di carte. Il client li scarica in anticipo; non dice niente del mazzo dell'avversario.
 
+Dalla 0.7.0-alpha.26, in una partita Commander, subito dopo il ponte manda anche **`precaricaAvversari`**, nella stessa forma: le carte dei mazzi delle IA in un elenco unico, in ordine di nome, senza id e senza dire di chi è ogni carta (richiesta del responsabile, 16/12/2026). Non rivela il grimorio né le carte coperte, solo quali carte ci sono nei mazzi precostruiti delle IA, che sono liste pubbliche riconoscibili dal comandante. In una partita fra persone (Fase 9) va tolto.
+
+Sempre dalla 0.7.0-alpha.26, mentre aspetta la scelta, il ponte risponde a due messaggi per scaricare immagini in sottofondo: **`precaricaMazzi`** (`{}`) → `precaricaMazzi` con `illustrazioni`, le carte di tutti i mazzi del giocatore; **`tutteLeCarte`** (`{}`) → `tutteLeCarte` con `illustrazioni`, una stampa su carta per nome di tutto il catalogo (lo stesso dell'editor, circa 33.000 percorsi con i retri delle carte a due facce). Per le carte che si girano (Transform, Modal) c'è anche il percorso del retro.
+
 Dalla 0.6.0-alpha.2 (Fase 7) il ponte non si chiude a fine partita: dopo `fine` manda di nuovo `mazzi` e aspetta un'altra `nuovaPartita`, finché il client resta collegato. Se il client si scollega e si ricollega entro 20 secondi (per esempio ricaricandosi per tornare al menu), il ponte gli rimanda `mazzi`; se non torna, il ponte si chiude. Per uscire il client si scollega; per tornare al menu a metà partita manda il comando `abbandona` (che ora sblocca anche le richieste in attesa, come la mano iniziale) e aspetta `fine`.
 
 Un nome che non è nell'elenco, o un formato sconosciuto, non apre niente: il ponte manda `messaggio` con `errore: true` e aspetta un'altra scelta. Se il client si scollega prima di scegliere, il ponte si chiude senza partita.
