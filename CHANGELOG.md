@@ -2,6 +2,16 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.22 — 16/12/2026
+
+**L'editor dei mazzi funziona con il mouse** (Issue #22), dalla prova del responsabile in «Nuovo mazzo», il giorno prima di dare il gioco a un amico.
+
+- **Il clic su una carta del catalogo sceglie il comandante e aggiunge le carte.** La carta disegnata dentro la cella si prendeva il mouse e la cella non sentiva niente: per questo il clic non faceva nulla e **«tieni premuto per ingrandire»** non si apriva. Ora clic, Maiusc+clic (10 terre base), tasto destro e tieni premuto arrivano.
+- **Le illustrazioni si caricano anche nel catalogo.** Scryfall accetta al massimo 10 richieste al secondo e il client partiva ogni 100 ms, esattamente al limite: con 60 carte per pagina bastava poco per sforare, Scryfall rispondeva «429» (troppe richieste) e quelle carte restavano grigie fino alla chiusura del gioco. Ora una richiesta ogni 150 ms; dopo un 429 tutto si ferma 30 secondi e poi riprende; un errore di rete o del server si riprova fino a 3 volte. Cambiando pagina, le carte della pagina vecchia non ancora partite si lasciano perdere.
+- **Catalogo solo con carte stampate su carta.** Le prime pagine erano piene di carte Alchemy «A-…» (esistono solo su Arena, senza illustrazione) e di carte Un-set «da ridere» che in Commander non si giocano. Ora restano solo le carte con almeno una stampa vera, secondo le etichette «Digital» e «Funny» di Forge; le carte di Unfinity senza ghianda (per esempio A Good Day to Pie) si giocano davvero e restano.
+- **«+» e «−» della lista del mazzo non si sovrappongono più.** Con i caratteri del gioco il segno scritto faceva i pulsanti alti 31 px in righe da 26: ora sono tondi da 22 px con il segno disegnato. Dopo un «+» la lista non torna più in cima.
+- **Prova automatica con clic veri.** Il pilota della CI ora crea anche un mazzo nuovo solo con il mouse, come una persona: «Nuovo mazzo», tieni premuto (si ingrandisce e non sceglie), clic sul comandante, 90 Montagne con Maiusc+clic, 10 Pianure, tasto destro, «+» e «−», Salva; il mazzo deve risultare da 100 carte e accettato da Forge.
+
 ## 0.7.0-alpha.21 — 16/12/2026
 
 **Correzioni dalla partita a 4 del responsabile sulla 0.7.0-alpha.20 e dal suo registro** (Issue #68).

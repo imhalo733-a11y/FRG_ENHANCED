@@ -315,6 +315,31 @@ func sceglie_comandante() -> bool:
 	return _scegli_comandante
 
 
+## La carta grande del «tieni premuto» è aperta.
+func zoom_aperto() -> bool:
+	return _zoom != null
+
+
+## La cella del catalogo con questa carta, se è nella pagina (per i clic veri della prova).
+func cella_catalogo(nome: String) -> Control:
+	if _griglia != null:
+		for cella in _griglia.get_children():
+			if String(cella.get_meta("nome", "")) == nome:
+				return cella
+	return null
+
+
+## Il pulsante «+» o «−» della riga di questa carta nella lista del mazzo (per i clic veri della prova).
+func pulsante_riga(nome: String, piu: bool) -> Button:
+	var lista := _destra.get_node_or_null("lista") if _destra != null else null
+	if lista == null or lista.get_child_count() == 0:
+		return null
+	for r in lista.get_child(0).get_children():
+		if String(r.get_meta("nome", "")) == nome:
+			return r.get_node_or_null("piu" if piu else "meno")
+	return null
+
+
 # ---------------------------------------------------------------- dati
 
 ## Il mazzo nella forma che il ponte accetta per «verificaMazzo» e «salvaMazzo».
@@ -606,6 +631,8 @@ func _aggiorna_sinistra() -> void:
 		costi.add_child(b)
 		x += 44
 
+	if illustrazioni != null:
+		illustrazioni.svuota_coda()
 	var k := 0
 	for c in _risultati:
 		var cella := _cella(c)
@@ -652,7 +679,7 @@ func _cella(c: Dictionary) -> Control:
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.set_meta("nome", nome)
 	b.set_meta("percorso", String(c.get("Scryfall", "")))
-	b.add_child(CartaVista.fronte(c, false, CELLA))
+	b.add_child(_vista(c))
 	b.tooltip_text = nome
 	_metti_quantita(b)
 	b.gui_input.connect(func(e: InputEvent) -> void:
@@ -676,6 +703,14 @@ func _cella(c: Dictionary) -> Control:
 			_premuta = {}
 			_togli_zoom())
 	return b
+
+
+## La carta disegnata dentro la cella. Deve lasciar passare il mouse alla cella: la radice di CartaVista.fronte
+## lo ferma, e così clic e «tieni premuto» non arrivavano mai (prova del responsabile del 16/12/2026).
+func _vista(c: Dictionary) -> Control:
+	var v := CartaVista.fronte(c, false, CELLA)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return v
 
 
 ## Il numero dorato: quante copie di questa carta ci sono già nel mazzo.
@@ -720,7 +755,7 @@ func _illustrazione_pronta(percorso: String) -> void:
 			for c in _risultati:
 				if String(c.get("Scryfall", "")) == percorso:
 					carta = c
-			var vista := CartaVista.fronte(carta, false, CELLA)
+			var vista := _vista(carta)
 			cella.add_child(vista)
 			cella.move_child(vista, 0)
 	for c in _comandanti:
@@ -748,7 +783,10 @@ func _aggiorna_destra() -> void:
 	var vecchio := _destra.get_node_or_null("lista")
 	if vecchio != null:
 		_scorri_mazzo = (vecchio as ScrollContainer).scroll_vertical
+	# Si staccano subito: con il solo queue_free la lista vecchia restava fino alla fine del fotogramma, la nuova
+	# non poteva chiamarsi «lista» e al «+» successivo la posizione dello scorrimento si perdeva
 	for f in _destra.get_children():
+		_destra.remove_child(f)
 		f.queue_free()
 	_destra.add_child(Ui.pannello(Rect2(Vector2.ZERO, DESTRA.size)))
 	var l := Ui.testo("Il mazzo", 13, Ui.TESTO_CHIARO, true)
@@ -868,6 +906,7 @@ func _riga(v: Dictionary, fuori: bool) -> Control:
 	r.custom_minimum_size = Vector2(0, 26)
 	r.mouse_filter = Control.MOUSE_FILTER_PASS
 	r.tooltip_text = nome
+	r.set_meta("nome", nome)
 	var colore := Ui.ROSSO_TESTO if fuori else Ui.TESTO
 	var q := Ui.testo(str(v["quantita"]), 13, Ui.ORO if not fuori else Ui.ROSSO_TESTO, true)
 	q.position = Vector2(6, 3)
@@ -883,11 +922,13 @@ func _riga(v: Dictionary, fuori: bool) -> Control:
 	costo.position = Vector2(322 - costo.size.x, 6 + (14.0 - costo.size.y) / 2.0)
 	r.add_child(costo)
 	var meno := Ui.tondo("−", 22)
+	meno.name = "meno"
 	meno.position = Vector2(330, 2)
 	meno.tooltip_text = "Togli"
 	meno.pressed.connect(func() -> void: togli(nome))
 	r.add_child(meno)
 	var piu := Ui.tondo("+", 22)
+	piu.name = "piu"
 	piu.position = Vector2(358, 2)
 	piu.tooltip_text = "Aggiungi"
 	piu.pressed.connect(func() -> void: aggiungi(carta))

@@ -106,8 +106,38 @@ static func tondo(t: String, lato: float = 24.0) -> Button:
 		st.content_margin_top = 0
 		st.content_margin_bottom = 0
 		b.add_theme_stylebox_override(n, st)
+	# Con i caratteri del progetto il segno «−» o «+» scritto come testo fa il pulsante alto 31 px: nelle righe del
+	# mazzo, alte 26, i pulsanti diventavano ovali e si sovrapponevano (prova del 16/12/2026). Se non ci sta, il
+	# segno si disegna con due barrette, che non contano nella misura del pulsante.
+	if t in ["−", "+"] and b.get_combined_minimum_size().y > lato:
+		b.text = ""
+		b.add_child(segno(t == "+", lato))
+		# La misura minima di un pulsante fuori dall'albero resta quella col testo: si rimette la misura giusta
+		# quando entra nella schermata
+		b.ready.connect(func() -> void: b.size = Vector2(lato, lato), CONNECT_ONE_SHOT)
 	b.size = Vector2(lato, lato)
 	return b
+
+
+## Il segno di un pulsante tondo piccolo: una barretta orizzontale, più una verticale per il «+».
+static func segno(piu: bool, lato: float) -> Control:
+	var c := Control.new()
+	c.name = "segno"
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.size = Vector2(lato, lato)
+	var lungo := roundf(lato * 0.42)
+	var spesso := 2.0
+	var barre := [Rect2((lato - lungo) / 2.0, (lato - spesso) / 2.0, lungo, spesso)]
+	if piu:
+		barre.append(Rect2((lato - spesso) / 2.0, (lato - lungo) / 2.0, spesso, lungo))
+	for r in barre:
+		var barra := ColorRect.new()
+		barra.color = TESTO
+		barra.position = r.position
+		barra.size = r.size
+		barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.add_child(barra)
+	return c
 
 
 static func larghezza(t: String, taglia: int) -> float:

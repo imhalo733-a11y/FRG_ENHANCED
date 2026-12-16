@@ -4,8 +4,8 @@
 ## un percorso come «m10/31/en?format=image&version=art_crop». Qui lo si unisce all'indirizzo
 ## dell'API, si scarica l'immagine una volta sola e la si tiene in user://illustrazioni/ sul PC.
 ##
-## Regole di Scryfall: al massimo 10 richieste al secondo all'API (qui una partenza ogni 100 ms),
-## cache su disco, immagini mai scurite, ricolorate o tagliate sul nome dell'illustratore.
+## Regole di Scryfall: al massimo 10 richieste al secondo all'API (qui una partenza ogni 150 ms, con margine),
+## dopo un «429» (troppe richieste) si aspetta 30 secondi prima di riprovare; cache su disco, immagini mai scurite, ricolorate o tagliate sul nome dell'illustratore.
 ## Senza rete o se Scryfall non risponde, la carta resta disegnata come oggi: nessun errore.
 class_name Illustrazioni
 extends Node
@@ -14,11 +14,17 @@ signal pronta(percorso: String)
 
 const API := "https://api.scryfall.com/cards/"
 const CARTELLA := "user://illustrazioni"
-## Scryfall chiede al massimo 10 richieste al secondo all'API: una partenza ogni 100 ms, mai di più.
+## Scryfall chiede al massimo 10 richieste al secondo all'API. Prima si partiva ogni 100 ms, esattamente al limite:
+## con 60 carte del catalogo da scaricare bastava poco per sforare, Scryfall rispondeva «429» per 30 secondi e
+## quelle carte restavano grigie per sempre (prova del responsabile del 16/12/2026, editor dei mazzi). Ora 150 ms.
 ## Le immagini però arrivano dal loro server di immagini, senza limiti: se ne scaricano fino a
 ## PARALLELE insieme (prima una alla volta, ed era lento: prova del responsabile del 08/12/2026).
-const PAUSA_MS := 100
+const PAUSA_MS := 150
 const PARALLELE := 4
+## Dopo un «429» Scryfall blocca per 30 secondi: si ferma tutta la coda un po' di più.
+const FERMO_429_MS := 31000
+## Errori passeggeri (rete, server occupato): si riprova qualche volta, poi la carta resta senza illustrazione.
+const TENTATIVI := 3
 const ATTESA_MAX_S := 15.0
 const BYTE_MAX := 4 * 1024 * 1024
 
@@ -32,6 +38,9 @@ var _coda_bassa: Array = []     # carte del proprio mazzo, preparate in anticipo
 var _liberi: Array = []         # HTTPRequest pronti
 var _in_corso := {}             # HTTPRequest → percorso
 var _ultima_ms := -100000
+var _fermo_fino_ms := 0         # dopo un «429»: nessuna partenza prima di questo momento
+var _tentativi := {}            # percorso → tentativi falliti per errori passeggeri
+var errori := {}                # codice HTTP (0 = rete) → quante volte, per il registro
 var scaricate := 0
 var dal_disco := 0
 
@@ -83,6 +92,12 @@ func precarica(percorsi: Array) -> void:
 		_coda_bassa.append(percorso)
 
 
+## Dimentica le carte in attesa (non quelle già partite): l'editor dei mazzi lo chiede quando cambia pagina,
+## così le carte della pagina nuova non aspettano dietro quelle che non si vedono più.
+func svuota_coda() -> void:
+	_coda.clear()
+
+
 ## Ci sono download in corso o in coda.
 func occupata() -> bool:
 	return not _in_corso.is_empty() or not _coda.is_empty() or not _coda_bassa.is_empty()
@@ -90,7 +105,7 @@ func occupata() -> bool:
 
 func _process(_delta: float) -> void:
 	if _liberi.is_empty() or (_coda.is_empty() and _coda_bassa.is_empty()) \
-			or Time.get_ticks_msec() - _ultima_ms < PAUSA_MS:
+			or Time.get_ticks_msec() - _ultima_ms < PAUSA_MS or Time.get_ticks_msec() < _fermo_fino_ms:
 		return
 	var percorso: String = _coda.pop_front() if not _coda.is_empty() else _coda_bassa.pop_front()
 	var http: HTTPRequest = _liberi.pop_back()
@@ -114,6 +129,20 @@ func _finita(esito: int, codice: int, _intestazioni: PackedStringArray, corpo: P
 	if esito == HTTPRequest.RESULT_SUCCESS and codice == 200:
 		immagine = immagine_da(corpo)
 	if immagine == null:
+		var chiave := codice if esito == HTTPRequest.RESULT_SUCCESS else 0
+		errori[chiave] = int(errori.get(chiave, 0)) + 1
+		if chiave == 429:
+			# Troppe richieste: si ferma tutto e la carta torna in testa alla coda, senza contare il tentativo
+			_fermo_fino_ms = Time.get_ticks_msec() + FERMO_429_MS
+			print("[illustrazioni] Scryfall chiede di rallentare (429): pausa di %d s" % (FERMO_429_MS / 1000))
+			_coda.push_front(percorso)
+			return
+		if chiave == 0 or chiave == 408 or chiave >= 500:
+			_tentativi[percorso] = int(_tentativi.get(percorso, 0)) + 1
+			if int(_tentativi[percorso]) < TENTATIVI:
+				_coda.append(percorso)
+				return
+		print("[illustrazioni] niente illustrazione per %s (esito %d, codice %d)" % [percorso, esito, codice])
 		_fallite[percorso] = true
 		return
 	DirAccess.make_dir_recursive_absolute(CARTELLA)
