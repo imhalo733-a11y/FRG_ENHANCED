@@ -12,6 +12,20 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - **«+» e «−» della lista del mazzo non si sovrappongono più.** Con i caratteri del gioco il segno scritto faceva i pulsanti alti 31 px in righe da 26: ora sono tondi da 22 px con il segno disegnato. Dopo un «+» la lista non torna più in cima.
 - **Prova automatica con clic veri.** Il pilota della CI ora crea anche un mazzo nuovo solo con il mouse, come una persona: «Nuovo mazzo», tieni premuto (si ingrandisce e non sceglie), clic sul comandante, 90 Montagne con Maiusc+clic, 10 Pianure, tasto destro, «+» e «−», Salva; il mazzo deve risultare da 100 carte e accettato da Forge.
 
+## 0.7.0-alpha.21 — 16/12/2026
+
+**Correzioni dalla partita a 4 del responsabile sulla 0.7.0-alpha.20 e dal suo registro** (Issue #68).
+
+- **I pulsanti dicono che cosa fanno.** «OK» e «Annulla» di Forge valevano per cose molto diverse. Ora la scritta cambia con il momento (il pulsante fa la stessa cosa di prima):
+  - pagamento: «Auto» diventa «Paga in automatico»; «Annulla» diventa «Non pagare» quando Forge chiede se vuoi pagare un costo facoltativo (Hellkite Charger: «you may pay {5}{R}{R}»), «Annulla il lancio» per una magia, «Annulla l'attivazione» per un'abilità;
+  - blocchi: «Non bloccare» finché non hai scelto nessuna creatura, poi «Conferma i blocchi»;
+  - attacchi: «Non attaccare» / «Conferma l'attacco», «Alpha Strike» diventa «Attacca con tutte», «Ritira» diventa «Ritira tutte»;
+  - priorità: «Lascia risolvere» con qualcosa in pila, «Vai ai blocchi» quando un'IA ti ha appena attaccato, «Avanti» negli altri casi.
+  Il ponte dice al client che cosa si sta pagando (nuovo campo `pagamento` nel prompt, `protocol/README.md`).
+- **Bloccare con il clic «troppo presto».** Al giro 7 IA 2 ha attaccato: il responsabile ha cliccato il suo drago subito, quando Forge non chiedeva ancora i bloccanti, e il clic si è perso; poi «OK» nel passo dei blocchi ha voluto dire «non blocco» (−6 vite; il Vampire Demon Token non era bloccabile per Rogue's Passage, Bloodghast sì). Ora, con l'attacco di un'IA appena dichiarato, il clic su una tua creatura stappata la segna «pronta a bloccare» (si vede la spunta e un altro clic la toglie); nel passo dei blocchi diventa un blocco vero (con un solo attaccante) o aspetta il clic sull'attaccante, e si può ancora togliere prima di confermare.
+- **Abilità che adesso non farebbe nulla.** Spinerock Knoll è stata attivata due volte prima del combattimento: la regola è giusta (la condizione «un avversario ha subito 7 o più danni in questo turno» si controlla solo quando l'abilità si risolve, e attivarla è legale), ma si pagava senza ottenere niente. Ora, quando paghi un'abilità le cui condizioni adesso non sono soddisfatte, la nota a destra dice «Adesso non farà nulla» con il testo dell'abilità, e «Annulla» diventa «Lascia stare». Vale per ogni abilità con condizioni di questo tipo.
+- **La pila è allineata al tuo tappetino** (a 4 giocatori il bordo alto era più su).
+
 ## 0.7.0-alpha.20 — 15/12/2026
 
 **Capire cosa fanno le IA** (Issue #68), dalla partita a 4 del responsabile sulla 0.7.0-alpha.19: «non si capisce mai perché una carta è stata esiliata, la carta che esilia viene mostrata per troppo poco tempo». Mockup approvato dal responsabile lo stesso giorno.

@@ -39,7 +39,8 @@ final class Riassunto {
                 yield r.matches("\\d+ altri oggetti") ? null : "delta " + r;
             }
             case "statoCompleto" -> "stato completo, " + dimensione(d.get("oggetti")) + " oggetti";
-            case "prompt" -> "prompt «" + taglia(testo(d.get("testo")), 160) + "»" + carta(d.get("carta"), nomi);
+            case "prompt" -> "prompt «" + taglia(testo(d.get("testo")), 160) + "»" + carta(d.get("carta"), nomi)
+                    + (d.has("pagamento") && d.get("pagamento").isJsonObject() ? " pagamento " + d.get("pagamento") : "");
             case "pulsanti" -> "pulsanti OK «" + testo(d.getAsJsonObject("ok").get("testo")) + "» Annulla «"
                     + testo(d.getAsJsonObject("annulla").get("testo")) + "»";
             case "selezione" -> "selezione: " + dimensione(d.get("carte")) + " carte, giocabili " + taglia(String.valueOf(d.get("agibili")), 80);
