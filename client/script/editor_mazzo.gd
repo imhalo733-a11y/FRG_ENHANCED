@@ -68,6 +68,7 @@ var _griglia: Control
 var _scorri_griglia: ScrollContainer
 var _destra: Control
 var _zoom: Control
+var _zoom_carta := {}
 var _premuta := {}              # carta premuta: {"nome", "ms", "carta", "set"}
 var _scorri_mazzo := 0
 
@@ -857,8 +858,9 @@ func _cella(c: Dictionary) -> Control:
 
 ## La carta disegnata dentro la cella. Deve lasciar passare il mouse alla cella: la radice di CartaVista.fronte
 ## lo ferma, e così clic e «tieni premuto» non arrivavano mai (prova del responsabile del 16/12/2026).
+## Dal 16/12/2026 la carta intera di Scryfall, come nei giochi digitali (richiesta del responsabile).
 func _vista(c: Dictionary) -> Control:
-	var v := CartaVista.fronte(c, false, CELLA)
+	var v := CartaVista.intera(c, CELLA)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return v
 
@@ -893,9 +895,14 @@ func _aggiorna_quantita_catalogo() -> void:
 			_metti_quantita(cella)
 
 
-func _illustrazione_pronta(percorso: String) -> void:
+func _illustrazione_pronta(arrivata: String) -> void:
 	if _griglia == null:
 		return
+	# Ritaglio o carta intera: le celle ricordano il percorso del ritaglio
+	var percorso := arrivata.replace("version=normal", "version=art_crop")
+	if _zoom != null and is_instance_valid(_zoom) and not _zoom.has_meta("intera") \
+			and String(_zoom_carta.get("Scryfall", "")) == percorso:
+		_mostra_zoom(_zoom_carta)
 	for cella in _griglia.get_children():
 		if cella.has_meta("percorso") and String(cella.get_meta("percorso")) == percorso:
 			for figlio in cella.get_children():
@@ -915,7 +922,8 @@ func _illustrazione_pronta(percorso: String) -> void:
 
 func _mostra_zoom(c: Dictionary) -> void:
 	_togli_zoom()
-	_zoom = CartaVista.dettaglio(c)
+	_zoom_carta = c
+	_zoom = CartaVista.dettaglio(c, false)
 	_zoom.position = Vector2(SINISTRA.position.x + SINISTRA.size.x / 2.0 - CartaVista.DETTAGLIO.x / 2.0, 250)
 	_zoom.z_index = 10
 	add_child(_zoom)

@@ -218,6 +218,25 @@ class EditorMazziTest {
         assertEquals("messaggio", SceltaMazzi.editor(editor, "{\"v\":1,\"tipo\":\"salvaMazzo\",\"dati\":{\"nome\":\"X\",\"carte\":[1]}}").tipo());
     }
 
+    @Test
+    void illustrazioniDeiMazziDelGiocatoreEDiTutteLeCarte() {
+        editor.rispondi("salvaMazzo", json("{\"nome\":\"Mio\",\"comandanti\":[\"Wyleth, Soul of Steel\"],"
+                + "\"carte\":[{\"nome\":\"Mountain\",\"quantita\":98},{\"nome\":\"Delver of Secrets\",\"quantita\":1}]}"));
+        final EditorMazzi.Risposta r = SceltaMazzi.editor(editor, "{\"v\":1,\"tipo\":\"precaricaMazzi\"}");
+        assertEquals("precaricaMazzi", r.tipo());
+        final List<String> percorsi = r.dati().getAsJsonArray("illustrazioni").asList().stream().map(e -> e.getAsString()).toList();
+        // Comandante, terra e le due facce di Delver of Secrets, senza doppioni
+        assertEquals(4, percorsi.size(), percorsi.toString());
+        assertTrue(percorsi.stream().anyMatch(p -> p.endsWith("&face=back")), percorsi.toString());
+        for (final String p : percorsi) {
+            assertTrue(p.matches("^[a-z0-9]+/[^/?#\\s]+/en\\?format=image&version=art_crop(&face=(front|back))?$"), p);
+        }
+        // Tutte le carte del catalogo: decine di migliaia di percorsi, nessuno doppio
+        final JsonArray tutte = editor.rispondi("tutteLeCarte", new JsonObject()).dati().getAsJsonArray("illustrazioni");
+        assertTrue(tutte.size() > 20000, "carte: " + tutte.size());
+        assertEquals(tutte.size(), new java.util.HashSet<>(tutte.asList()).size());
+    }
+
     // ---------------------------------------------------------------- lista incollata (Issue #97)
 
     private EditorMazzi.Risposta incolla(final String testo) {

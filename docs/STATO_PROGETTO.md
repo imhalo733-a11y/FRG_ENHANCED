@@ -4,7 +4,7 @@ Fotografia aggiornata al 13/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.7.0-alpha.25** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
+- Versione: **0.7.0-alpha.26** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
 - **Lavoro corrente: Fase 8 — Veste grafica** (`docs/PIANO.md` sezione 6): stile «Tavolo di casa» su tutto il gioco (Issue #54), pila leggibile, animazioni ed effetti che spiegano cosa succede (Issue #68). La Fase 7 è chiusa (Issue #21 e #22): versioni da 0.6.0-alpha.1 a 0.6.0-alpha.7.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
@@ -12,6 +12,7 @@ Fotografia aggiornata al 13/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Fatto
 
+- 16/12/2026 — Versione 0.7.0-alpha.26: carte intere di Scryfall (in inglese) nella mano, nello zoom e nell'editor, chieste dal responsabile («come Arena»); sul tavolo resta la cornice con l'illustrazione. Carte dei tuoi mazzi e di quelli delle IA scaricate in sottofondo (75 carte per richiesta a Scryfall), e «Scarica tutte» nelle Impostazioni con il peso stimato (circa 6 GB).
 - 16/12/2026 — Versione 0.7.0-alpha.25: paternità del client, chiesta dal responsabile dopo aver reso pubblico il repository. Client Godot di Daniele Diciolla, tutti i diritti riservati; ponte, protocollo e resto GPL-3.0 come Forge (`LICENZE.md`, `client/LICENZA.md`, GPL in `COPYING`). Nel gioco «Client di Daniele Diciolla» nel menu e la finestra «Riconoscimenti» con i crediti dovuti (Forge, Scryfall, Kenney, trame, caratteri, Godot), controllata dalla CI. Il pck del pacchetto resta non cifrato, con il perché in `docs/PACCHETTO.md`.
 - 16/12/2026 — Versione 0.7.0-alpha.24 (Issue #97): «Copia lista» e «Incolla lista» nell'editor dei mazzi, chiesti dal responsabile. La lista è testo, una carta per riga; **la prima carta è il comandante** (regola del responsabile, scritta nell'editor e nel `LEGGIMI.txt`), salvo una sezione «Commander» nella lista. La lettura delle righe è quella dell'importazione di Forge; le carte non riconosciute e quelle della riserva si elencano per nome, mai scartate in silenzio.
 - 16/12/2026 — Versione 0.7.0-alpha.23: pacchetto «clicchi e giochi» per Windows, chiesto dal responsabile per un amico beta tester (`docs/PACCHETTO.md`). Uno zip da circa 125 MB che si estrae e si gioca senza installare nulla: `GIOCA.exe` (il client esportato) avvia da solo il ponte con il Java ridotto del pacchetto, mostra «Preparo il tavolo…» mentre Forge carica, dice che cosa fare se manca qualcosa e chiude il ponte all'uscita; registri delle partite e console del ponte (`ponte-avvio.log`) in `registri\` accanto al gioco; `LEGGIMI.txt`, `IDEE.txt` da compilare, licenze di ogni parte. Lo costruisce la CI «Pacchetto» e lo prova su una macchina Windows vera (estrazione in una cartella con spazio e accento, due partite col pilota). Sul PC di sviluppo (`GIOCA.bat`) non cambia niente.

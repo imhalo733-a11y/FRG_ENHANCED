@@ -96,6 +96,8 @@ final class EditorMazzi {
             case "salvaMazzo" -> salva(d);
             case "eliminaMazzo" -> elimina(testo(d, "nome"));
             case "importaLista" -> importa(testo(d, "testo"));
+            case "precaricaMazzi" -> new Risposta("precaricaMazzi", ImmaginiScryfall.deiMazzi(tuttiIMazzi()));
+            case "tutteLeCarte" -> new Risposta("tutteLeCarte", ImmaginiScryfall.delleCarte(uniche()));
             default -> null;
         };
     }
@@ -107,6 +109,15 @@ final class EditorMazzi {
     /** Un mazzo del giocatore per giocarci; null se non c'è. */
     Deck mazzo(final String nome) {
         return contiene(nome) ? archivio.get(nome) : null;
+    }
+
+    /** Tutti i mazzi Commander del giocatore: le loro carte si scaricano in sottofondo all'avvio del gioco. */
+    private List<Deck> tuttiIMazzi() {
+        final List<Deck> mazzi = new ArrayList<>();
+        for (final Deck d : archivio) {
+            mazzi.add(d);
+        }
+        return mazzi;
     }
 
     // ---------------------------------------------------------------- elenco

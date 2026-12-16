@@ -16,6 +16,7 @@ signal gioca                        ## apre «Nuova partita»
 signal gioca_di_nuovo(dati: Dictionary)   ## manda di nuovo l'ultima «nuovaPartita»
 signal mazzi                        ## apre «I miei mazzi»
 signal impostazione(quale: String)  ## «animazioni», «suoni» o «priorita»: il tavolo cambia e salva
+signal scarica_tutte(attiva: bool)   ## «Scarica tutte le carte» acceso o spento: il tavolo chiede l'elenco e salva
 
 const SFONDO := Stile.LEGNO
 const PANNELLO := Stile.TAPPETINO
@@ -46,10 +47,19 @@ var ricorda := true
 ## Testi delle tre impostazioni, dal tavolo: {"animazioni": "Normali", …}
 var valori_impostazioni := {}
 
+## Scaricamento di tutte le carte (Impostazioni): acceso, e quante carte ha il catalogo di Forge.
+var scarica_tutte_attivo := false
+## Carte del catalogo (percorsi, con i retri delle carte a due facce): misurate sul catalogo di Forge del 16/12/2026,
+## poi quelle vere quando arriva l'elenco.
+var carte_catalogo := 33138
+
 var _ultima := {}
 var _avviso := ""
 var _impostazioni_aperte := false
 var _riconoscimenti_aperti := false
+var _riga_carte: Label
+var _in_cache := -1
+var _prossimo_aggiornamento_ms := 0
 
 
 func _ready() -> void:
@@ -113,6 +123,49 @@ func apri_riconoscimenti(aperti: bool) -> void:
 	if aperti:
 		_impostazioni_aperte = false
 	_costruisci()
+
+
+## Mentre le Impostazioni sono aperte, la riga delle carte si aggiorna una volta al secondo.
+func _process(_delta: float) -> void:
+	if not _impostazioni_aperte or _riga_carte == null or not is_instance_valid(_riga_carte) \
+			or Time.get_ticks_msec() < _prossimo_aggiornamento_ms:
+		return
+	_prossimo_aggiornamento_ms = Time.get_ticks_msec() + 1000
+	_riga_carte.text = testo_carte()
+
+
+## La riga sotto «Carte»: quanto pesa scaricarle tutte, o a che punto è lo scaricamento.
+func testo_carte() -> String:
+	if illustrazioni == null:
+		return "Scaricamento non disponibile"
+	if _in_cache < 0:
+		_in_cache = DirAccess.get_files_at(Illustrazioni.CARTELLA).size() if DirAccess.dir_exists_absolute(Illustrazioni.CARTELLA) else 0
+	if scarica_tutte_attivo:
+		var mancano := illustrazioni.sfondo_mancanti()
+		if mancano == 0 and illustrazioni.sfondo_totale == 0:
+			return "Preparo l'elenco delle carte…"
+		if mancano == 0:
+			return "Tutte le carte sono sul PC"
+		var gb := float(mancano) * illustrazioni.peso_medio() / 1073741824.0
+		return "Ne mancano %s (circa %s) · scaricate %s MB" % [Menu.migliaia(mancano), Menu.peso(gb),
+			Menu.migliaia(illustrazioni.byte_scaricati / 1048576)]
+	var mancano_stima := maxi(0, carte_catalogo * 2 - _in_cache)
+	var gb_stima := float(mancano_stima) * illustrazioni.peso_medio() / 1073741824.0
+	return "Tutte le %s carte, ritaglio e carta intera:\ncirca %s sul disco, da mezz'ora a qualche ora" % [
+		Menu.migliaia(carte_catalogo), Menu.peso(gb_stima)]
+
+
+static func peso(gb: float) -> String:
+	return ("%.1f GB" % gb).replace(".", ",") if gb >= 1.0 else "%d MB" % int(round(gb * 1024.0))
+
+
+static func migliaia(n: int) -> String:
+	var t := str(n)
+	var r := ""
+	while t.length() > 3:
+		r = "." + t.right(3) + r
+		t = t.left(t.length() - 3)
+	return t + r
 
 
 # ---------------------------------------------------------------- l'ultima partita, salvata sul PC
@@ -364,8 +417,8 @@ func _costruisci_impostazioni() -> void:
 	var st := _stile(PANNELLO, ORO, 16)
 	st.set_border_width_all(1)
 	p.add_theme_stylebox_override("panel", st)
-	p.position = Vector2(440, 260)
-	p.size = Vector2(560, 340)
+	p.position = Vector2(440, 230)
+	p.size = Vector2(560, 420)
 	add_child(p)
 	var t := _testo("Impostazioni", 28, TESTO, true)
 	t.position = Vector2(28, 22)
@@ -393,8 +446,26 @@ func _costruisci_impostazioni() -> void:
 			_costruisci())
 		p.add_child(b)
 		y += 66.0
+	# Scaricare tutte le carte (richiesta del responsabile, 16/12/2026): spento finché non lo si accende,
+	# perché sono gigabyte. All'avvio si scaricano comunque le carte dei tuoi mazzi.
+	var nome_carte := _testo("Carte", 17, TESTO, true)
+	nome_carte.position = Vector2(28, y)
+	p.add_child(nome_carte)
+	_riga_carte = _testo(testo_carte(), 12, TESTO_SPENTO)
+	_riga_carte.position = Vector2(28, y + 26)
+	_riga_carte.name = "riga_carte"
+	p.add_child(_riga_carte)
+	var scarica := _bottone("Ferma" if scarica_tutte_attivo else "Scarica tutte", false)
+	scarica.position = Vector2(560 - 28 - 170, y + 2)
+	scarica.size = Vector2(170, 40)
+	scarica.name = "impostazione_carte"
+	scarica.pressed.connect(func() -> void:
+		scarica_tutte_attivo = not scarica_tutte_attivo
+		scarica_tutte.emit(scarica_tutte_attivo)
+		_costruisci())
+	p.add_child(scarica)
 	var chiudi := _bottone("Chiudi", true)
-	chiudi.position = Vector2(560 - 28 - chiudi.size.x, 276)
+	chiudi.position = Vector2(560 - 28 - chiudi.size.x, 356)
 	chiudi.pressed.connect(func() -> void: apri_impostazioni(false))
 	p.add_child(chiudi)
 

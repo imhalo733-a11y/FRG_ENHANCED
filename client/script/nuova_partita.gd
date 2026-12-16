@@ -500,7 +500,7 @@ func _illustrazione_pronta(percorso: String) -> void:
 			_metti_arte(mini, illustrazioni.trama(percorso))
 	_attese.erase(percorso)
 	var m := _voce(_tu)
-	if not m.is_empty() and String(m.get("comandante", {}).get("Scryfall", "")) == percorso:
+	if not m.is_empty() and String(m.get("comandante", {}).get("Scryfall", "")) == percorso.replace("version=normal", "version=art_crop"):
 		_costruisci_destra()
 
 
@@ -551,7 +551,7 @@ func _costruisci_destra() -> void:
 			vuoto.position = Vector2(x, 170)
 			_destra.add_child(vuoto)
 		else:
-			var carta := CartaVista.dettaglio(m.get("comandante", {}))
+			var carta := CartaVista.dettaglio(m.get("comandante", {}), false)
 			carta.position = Vector2(x, 170)
 			_destra.add_child(carta)
 			var tx := x + CartaVista.DETTAGLIO.x + 18.0

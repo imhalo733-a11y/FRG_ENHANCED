@@ -330,7 +330,13 @@ func _ready() -> void:
 	# Caratteri e tema unico dello stile (docs/STILE_GRAFICO.md): valgono per ogni schermata della finestra
 	Stile.applica(get_tree().root)
 	illustrazioni = Illustrazioni.new()
-	illustrazioni.pronta.connect(func(_p: String) -> void: _da_ridisegnare = true)
+	illustrazioni.pronta.connect(func(p: String) -> void:
+		_da_ridisegnare = true
+		# Lo zoom aperto con la cornice passa alla carta intera appena arriva
+		if p.contains("version=normal") and _dettaglio_id >= 0 and _dettaglio.get_child_count() > 0 \
+				and not _dettaglio.get_child(0).has_meta("intera"):
+			_dettaglio_impronta = 0
+			_mostra_dettaglio(_dettaglio_id, _dettaglio_da_mouse))
 	add_child(illustrazioni)
 	CartaVista.illustrazioni = illustrazioni
 
@@ -544,6 +550,17 @@ func _su_messaggio(m: Dictionary) -> void:
 		return
 	if String(m.get("tipo", "")) in RISPOSTE_MAZZI:
 		_ricevi_mazzi(m)
+		return
+	# Carte da scaricare in sottofondo: i mazzi delle IA della partita, i tuoi mazzi all'avvio, tutte le carte
+	if String(m.get("tipo", "")) in ["precaricaAvversari", "precaricaMazzi"]:
+		illustrazioni.precarica(m.get("dati", {}).get("illustrazioni", []))
+		return
+	if String(m.get("tipo", "")) == "tutteLeCarte":
+		var tutte: Array = m.get("dati", {}).get("illustrazioni", [])
+		if _menu != null:
+			_menu.carte_catalogo = tutte.size()
+		if _scarica_tutte_attivo():
+			illustrazioni.precarica(tutte)
 		return
 	if String(m.get("tipo", "")) == "precarica":
 		_precarica_ricevute = (m.get("dati", {}).get("illustrazioni", []) as Array).size()
@@ -1827,7 +1844,8 @@ func _mano(id: int, _x: float, y: float, sono_io: bool) -> void:
 	var totale: float = passo * max(0, carte.size() - 1) + misura.x
 	var x: float = (LARGHEZZA - totale) / 2.0
 	for c in carte:
-		_metti_carta(c, Vector2(x, y), misura)
+		# Nella tua mano la carta intera, come nei giochi digitali (richiesta del responsabile, 16/12/2026)
+		_metti_carta(c, Vector2(x, y), misura, sono_io)
 		x += passo
 	if not sono_io:
 		var quante := "1 carta" if carte.size() == 1 else "%d carte" % carte.size()
@@ -1836,13 +1854,13 @@ func _mano(id: int, _x: float, y: float, sono_io: bool) -> void:
 		_scrivi("Mano: " + quante, Vector2(x_mano, 12), Stile.TESTO_S, Stile.CHIARO)
 
 
-func _metti_carta(id: int, dove: Vector2, misura: Vector2) -> void:
+func _metti_carta(id: int, dove: Vector2, misura: Vector2, intera := false) -> void:
 	var s := stato.stato_carta(id)
 	var vista: Control
 	if s.is_empty():
 		vista = CartaVista.dorso(misura)
 	else:
-		vista = CartaVista.fronte(s, _tappata(id), misura)
+		vista = CartaVista.intera(s, misura) if intera else CartaVista.fronte(s, _tappata(id), misura)
 		vista.mouse_filter = Control.MOUSE_FILTER_STOP
 		_zoom_su(vista, id)
 		if not stato.miei.is_empty():
@@ -1851,7 +1869,8 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2) -> void:
 		_segni(vista, id, misura)
 		_segnalini(vista, id, misura)
 		_danno_su_carta(vista, id, misura)
-		if _spenta(id, s):
+		# La carta intera non si vela: Scryfall non permette di scurire l'immagine
+		if _spenta(id, s) and not vista.has_meta("intera"):
 			vista.add_child(CartaVista.velo(misura, CartaVista.e_terra(s)))
 	vista.position = dove
 	vista.pivot_offset = misura / 2
@@ -3701,6 +3720,58 @@ func _verifica_illustrazioni() -> Array:
 	if not scritte.contains("Ill. Nome Artista") or not scritte.contains("Wizards of the Coast"):
 		errori.append("illustrazione: lo zoom non mostra illustratore e copyright (%s)" % scritte)
 	zoom.free()
+	# Carta intera (16/12/2026): stesso percorso con «version=normal», file suo, immagine mai scurita; lo zoom
+	# intero aggiunge solo forza/costituzione di adesso e le parole chiave date da altre carte
+	var tutta := Illustrazioni.intera(percorso)
+	if tutta != "prv/1/en?format=image&version=normal" or not Illustrazioni.valido(tutta):
+		errori.append("carta intera: percorso %s" % tutta)
+	if Illustrazioni.file_di(Illustrazioni.intera(buoni[1])) != "user://illustrazioni/khm_123a_en_retro_intera.jpg":
+		errori.append("carta intera: nome del file in cache %s" % Illustrazioni.file_di(Illustrazioni.intera(buoni[1])))
+	var senza_intera := CartaVista.intera(finta)
+	if senza_intera.has_meta("intera"):
+		errori.append("carta intera: disegnata senza l'immagine")
+	senza_intera.free()
+	var trama_tutta := ImageTexture.create_from_image(prova)
+	illustrazioni._memoria[tutta] = trama_tutta
+	var vista_tutta := CartaVista.intera(finta)
+	var immagini := vista_tutta.find_children("*", "TextureRect", true, false)
+	if not vista_tutta.has_meta("intera") or immagini.size() != 1 or (immagini[0] as TextureRect).texture != trama_tutta:
+		errori.append("carta intera: la mano non mostra l'immagine intera")
+	else:
+		var n2: CanvasItem = immagini[0]
+		while n2 != null:
+			if n2.modulate != Color.WHITE or n2.self_modulate != Color.WHITE:
+				errori.append("carta intera: immagine scurita o ricolorata")
+				break
+			n2 = n2.get_parent() as CanvasItem
+	vista_tutta.free()
+	var con_parole := finta.duplicate()
+	con_parole["Keywords"] = [{"title": "Indestructible"}]
+	var zoom_tutto := CartaVista.dettaglio(con_parole)
+	var scritte_tutto := ""
+	for l in zoom_tutto.find_children("*", "Label", true, false):
+		scritte_tutto += (l as Label).text + "|"
+	if not zoom_tutto.has_meta("intera") or not scritte_tutto.contains("2/2") or not scritte_tutto.contains("Da altre carte: Indestructible"):
+		errori.append("carta intera: lo zoom non dice forza e parole ricevute (%s)" % scritte_tutto)
+	zoom_tutto.free()
+	var zoom_editor := CartaVista.dettaglio(con_parole, false)
+	if zoom_editor.find_children("*", "Label", true, false).size() != 0:
+		errori.append("carta intera: lo zoom dell'editor scrive sopra la carta")
+	zoom_editor.free()
+	illustrazioni._memoria.erase(tutta)
+	# Scaricamento in sottofondo: le carte si chiedono a Scryfall per set e numero, 75 alla volta
+	var id := Illustrazioni.identificatore("plst/MH2%2D132/en?format=image&version=art_crop")
+	if id != {"set": "plst", "collector_number": "MH2-132"}:
+		errori.append("sottofondo: identificatore %s" % str(id))
+	var semplice := {"set": "m10", "collector_number": "31", "image_uris": {"art_crop": "https://cards.scryfall.io/art_crop/a.jpg", "normal": "https://cards.scryfall.io/normal/a.jpg"}}
+	var due_facce := {"card_faces": [{"image_uris": {"normal": "https://cards.scryfall.io/normal/f.jpg"}},
+		{"image_uris": {"normal": "https://cards.scryfall.io/normal/r.jpg"}}]}
+	if str(Illustrazioni.indirizzi_di(semplice, false).get("normal")) != "https://cards.scryfall.io/normal/a.jpg" \
+			or str(Illustrazioni.indirizzi_di(due_facce, true).get("normal")) != "https://cards.scryfall.io/normal/r.jpg" \
+			or not Illustrazioni.indirizzi_di(null, false).is_empty():
+		errori.append("sottofondo: indirizzi delle immagini sbagliati")
+	if Menu.migliaia(33138) != "33.138" or Menu.migliaia(512) != "512" or Menu.peso(6.25) != "6,2 GB" and Menu.peso(6.25) != "6,3 GB":
+		errori.append("impostazioni: numeri scritti male (%s, %s)" % [Menu.migliaia(33138), Menu.peso(6.25)])
 	illustrazioni._memoria.erase(percorso)
 	# Le carte coperte non hanno mai l'indirizzo: arriva solo nello stato della carta, che per loro non parte
 	var con_indirizzo := 0
@@ -6824,6 +6895,19 @@ func _apri_menu() -> void:
 		else:
 			_menu.avvisa("Preparo la partita…"))
 	_menu.mazzi.connect(_apri_mazzi_utente)
+	_menu.scarica_tutte_attivo = _scarica_tutte_attivo()
+	_menu.scarica_tutte.connect(func(attiva: bool) -> void:
+		_salva_scarica_tutte(attiva)
+		if attiva:
+			_invia_mazzi("tutteLeCarte", {})
+		else:
+			illustrazioni.ferma_sfondo())
+	# All'avvio del gioco (e a ogni ritorno al menu) si preparano in sottofondo le carte dei tuoi mazzi; quelle già
+	# sul PC si saltano. Con «Scarica tutte» acceso, poi tutte le altre, finché non sono tutte sul PC.
+	if Illustrazioni.attive and not _prova:
+		_connessione.invia("precaricaMazzi", {})
+		if _scarica_tutte_attivo():
+			_connessione.invia("tutteLeCarte", {})
 	_menu.impostazione.connect(func(quale: String) -> void:
 		match quale:
 			"animazioni":
@@ -6870,6 +6954,19 @@ func _apri_menu() -> void:
 			_apri_menu()
 			return
 		_menu.gioca.emit()
+
+
+## «Scarica tutte le carte», salvato in impostazioni.cfg: resta acceso finché il giocatore non lo spegne.
+func _scarica_tutte_attivo() -> bool:
+	var cfg := ConfigFile.new()
+	return cfg.load(Menu.FILE_IMPOSTAZIONI) == OK and bool(cfg.get_value("carte", "scarica_tutte", false))
+
+
+func _salva_scarica_tutte(attiva: bool) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(Menu.FILE_IMPOSTAZIONI)
+	cfg.set_value("carte", "scarica_tutte", attiva)
+	cfg.save(Menu.FILE_IMPOSTAZIONI)
 
 
 func _valori_impostazioni() -> Dictionary:

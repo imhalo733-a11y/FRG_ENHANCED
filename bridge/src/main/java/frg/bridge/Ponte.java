@@ -396,8 +396,14 @@ public final class Ponte {
                 giocatori.add((commander ? RegisteredPlayer.forCommander(di.get(i)) : new RegisteredPlayer(di.get(i)))
                         .setPlayer(GamePlayerUtil.createAiPlayer(di.size() == 1 ? "IA" : "IA " + (i + 1))));
             }
-            // Il client prepara subito le illustrazioni del tuo mazzo (solo il tuo: lo conosci già)
+            // Il client prepara subito le illustrazioni del tuo mazzo e di quelli delle IA (richiesta del responsabile,
+            // 16/12/2026). Per le IA è un elenco unico in ordine di nome, senza id e senza dire di chi è ogni carta:
+            // non rivela il grimorio di nessuno, solo quali carte ci sono, come la lista pubblica del mazzo
+            // precostruito che si riconosce dal comandante. In una partita online (Fase 9) andrà tolto.
             remote.invia("precarica", ImmaginiScryfall.delMazzo(du));
+            if (commander) {
+                remote.invia("precaricaAvversari", ImmaginiScryfall.deiMazzi(di));
+            }
             System.out.println("[ponte] Mazzi: " + du.getName() + " contro "
                     + String.join(", ", di.stream().map(Deck::getName).toList()) + (commander ? " (Commander)" : ""));
             match.startMatch(r, null, giocatori, umano, gui);

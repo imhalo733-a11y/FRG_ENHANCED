@@ -22,6 +22,8 @@ const BORDO_DORSO := Stile.CARTA_BORDO_DORSO
 static var illustrazioni: Illustrazioni = null
 ## Quante carte sono state disegnate con l'illustrazione vera (per le prove).
 static var disegnate_con_illustrazione := 0
+## Quante carte intere sono state disegnate (per le prove).
+static var disegnate_intere := 0
 
 
 static func e_terra(stato: Dictionary) -> bool:
@@ -53,7 +55,7 @@ static func dorso(misura: Vector2 = PICCOLA) -> Control:
 ## nome e costo in alto, illustrazione, tipo, forza/costituzione, illustratore in basso.
 ## Si disegna alla misura BASE e si scala: in mano dell'avversario e in volo la carta è più piccola.
 ## «tappata» la ruota di 90 gradi e scurisce la cornice, mai l'illustrazione (regola di Scryfall).
-static func fronte(stato: Dictionary, tappata: bool, misura: Vector2 = GRANDE) -> Control:
+static func fronte(stato: Dictionary, tappata: bool, misura: Vector2 = GRANDE, scarica_arte: bool = true) -> Control:
 	var radice := Control.new()
 	radice.custom_minimum_size = misura
 	radice.size = misura
@@ -87,7 +89,7 @@ static func fronte(stato: Dictionary, tappata: bool, misura: Vector2 = GRANDE) -
 	nome.size = Vector2(BASE.x - 10 - spazio_costo, 15)
 	p.add_child(nome)
 
-	_arte(p, stato, area_arte(terra))
+	_arte(p, stato, area_arte(terra), scarica_arte)
 
 	if not terra:
 		var tipo := _etichetta(_tipo_breve(stato.get("Type")), 8, false)
@@ -114,6 +116,52 @@ static func fronte(stato: Dictionary, tappata: bool, misura: Vector2 = GRANDE) -
 		radice.pivot_offset = misura / 2
 		radice.rotation_degrees = 90
 	return radice
+
+
+## La carta intera di Scryfall (immagine «normal», in inglese), come nella mano e nello zoom di un gioco di carte
+## digitale: richiesta del responsabile del 16/12/2026. Sul tavolo resta fronte(): a 96 pixel il testo di una carta
+## intera non si legge. Finché l'immagine non è sul PC (o senza rete) si disegna fronte(), come prima.
+## Mai scurita né ricolorata (regola di Scryfall): una carta che ora non puoi scegliere non ha il velo.
+static func intera(stato: Dictionary, misura: Vector2 = GRANDE) -> Control:
+	var t := trama_intera(stato)
+	if t == null:
+		# In attesa della carta intera: la cornice, con il ritaglio solo se è già sul PC (non si scarica due volte)
+		return fronte(stato, false, misura, false)
+	var radice := Control.new()
+	radice.custom_minimum_size = misura
+	radice.size = misura
+	radice.set_meta("intera", true)
+	radice.add_child(_immagine_intera(t, misura))
+	disegnate_intere += 1
+	return radice
+
+
+## L'immagine della carta intera se è già sul PC; intanto la chiede (arriva col segnale «pronta»).
+static func trama_intera(stato: Dictionary) -> Texture2D:
+	var percorso := _testo_di(stato.get("Scryfall"))
+	if illustrazioni == null or percorso == "":
+		return null
+	return illustrazioni.trama(Illustrazioni.intera(percorso))
+
+
+## L'immagine stirata alla misura (la carta ha già le proporzioni giuste) con gli angoli arrotondati come una carta vera.
+static func _immagine_intera(t: Texture2D, misura: Vector2) -> Control:
+	var cornice := Panel.new()
+	var sf := StyleBoxFlat.new()
+	sf.bg_color = Color.TRANSPARENT
+	sf.set_corner_radius_all(int(round(misura.x * 0.045)))
+	cornice.add_theme_stylebox_override("panel", sf)
+	cornice.size = misura
+	cornice.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	cornice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var immagine := TextureRect.new()
+	immagine.texture = t
+	immagine.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	immagine.stretch_mode = TextureRect.STRETCH_SCALE
+	immagine.size = misura
+	immagine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cornice.add_child(immagine)
+	return cornice
 
 
 ## Velo scuro sulla cornice di una carta che ora non puoi scegliere (Fase 5, mockup «Bersagli»).
@@ -151,8 +199,13 @@ static func area_arte(terra: bool) -> Rect2:
 	return Rect2(3, 18, BASE.x - 6, 96.0 if terra else 72.0)
 
 
-## La carta in grande al passaggio del mouse: stessa cornice, testo intero, illustratore e copyright.
-static func dettaglio(stato: Dictionary) -> Control:
+## La carta in grande al passaggio del mouse: la carta intera di Scryfall se è sul PC, altrimenti la nostra
+## cornice con il testo intero, l'illustratore e il copyright. «in_gioco»: la carta è sul tavolo, quindi
+## forza e costituzione possono essere cambiate e altre carte possono averle dato parole chiave.
+static func dettaglio(stato: Dictionary, in_gioco: bool = true) -> Control:
+	var t := trama_intera(stato)
+	if t != null:
+		return _dettaglio_intero(stato, t, in_gioco)
 	var terra := e_terra(stato)
 	var p := Panel.new()
 	p.size = DETTAGLIO
@@ -226,9 +279,42 @@ static func dettaglio(stato: Dictionary) -> Control:
 	return p
 
 
+## Lo zoom con la carta intera. Sopra la carta stampata, come fanno i giochi digitali, solo quello che è cambiato in
+## partita: forza e costituzione di adesso in un bollino sull'angolo in basso a destra (quello stampato sta lì sotto)
+## e, sotto la carta, le parole chiave date da altre carte. Il nome dell'illustratore e il copyright restano scoperti.
+static func _dettaglio_intero(stato: Dictionary, t: Texture2D, in_gioco: bool) -> Control:
+	var radice := Control.new()
+	radice.size = DETTAGLIO
+	radice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	radice.set_meta("intera", true)
+	radice.add_child(_immagine_intera(t, DETTAGLIO))
+	disegnate_intere += 1
+	if not in_gioco:
+		return radice
+	if ha_forza(stato) and not e_terra(stato):
+		_forza(radice, stato, Vector2(DETTAGLIO.x - 50, DETTAGLIO.y - 40), 15)
+	var ricevute := parole_ricevute(stato)
+	if not ricevute.is_empty():
+		var striscia := Panel.new()
+		striscia.add_theme_stylebox_override("panel", _stile(Stile.CARTA_BORDO, Stile.CARTA_BORDO, 6))
+		striscia.position = Vector2(0, DETTAGLIO.y + 4)
+		striscia.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var testo := _etichetta("Da altre carte: " + ", ".join(ricevute), 11, true)
+		testo.add_theme_color_override("font_color", Color.WHITE)
+		testo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		testo.position = Vector2(8, 4)
+		testo.size = Vector2(DETTAGLIO.x - 16, 16)
+		striscia.add_child(testo)
+		var font := ThemeDB.fallback_font
+		var righe := ceili(font.get_string_size(testo.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x / (DETTAGLIO.x - 24.0))
+		striscia.size = Vector2(DETTAGLIO.x, 10 + maxi(1, righe) * 17)
+		radice.add_child(striscia)
+	return radice
+
+
 ## Riquadro dell'illustrazione: l'immagine di Scryfall se è già sul PC, altrimenti un fondo scuro.
 ## L'immagine copre il riquadro senza deformarsi (si tagliano i bordi, mai si stira).
-static func _arte(p: Control, stato: Dictionary, r: Rect2) -> void:
+static func _arte(p: Control, stato: Dictionary, r: Rect2, scarica: bool = true) -> void:
 	var fondo := Panel.new()
 	var sf := StyleBoxFlat.new()
 	sf.bg_color = colore_di(stato).darkened(0.45)
@@ -241,7 +327,7 @@ static func _arte(p: Control, stato: Dictionary, r: Rect2) -> void:
 	p.add_child(fondo)
 	var t: Texture2D = null
 	if illustrazioni != null:
-		t = illustrazioni.trama(_testo_di(stato.get("Scryfall")))
+		t = illustrazioni.trama(_testo_di(stato.get("Scryfall"))) if scarica else illustrazioni.sul_pc(_testo_di(stato.get("Scryfall")))
 	if t == null:
 		return
 	var arte := TextureRect.new()
