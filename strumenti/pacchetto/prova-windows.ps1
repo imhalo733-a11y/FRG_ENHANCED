@@ -99,7 +99,12 @@ $finiti = @(Get-ChildItem $registri -Filter '*.txt' | Where-Object { $_.Name -no
 if ($finiti.Count -lt 2) { $errori += "registri delle partite chiusi: $($finiti.Count) invece di 2" }
 foreach ($f in Get-ChildItem $registri) {
   Write-Host "=== registri\$($f.Name) ($($f.Length) byte)"
-  if ($f.Extension -eq '.txt') { Get-Content $f.FullName -Encoding utf8 -TotalCount 8 | ForEach-Object { Write-Host "  $_" } }
+  if ($f.Extension -eq '.txt') {
+    Get-Content $f.FullName -Encoding utf8 -TotalCount 8 | ForEach-Object { Write-Host "  $_" }
+    # Le righe ERRORE della cronaca (non bloccano: servono a vedere se Windows fa qualcosa di diverso da Linux)
+    Get-Content $f.FullName -Encoding utf8 | Where-Object { $_ -match '\bERRORE\b' -and $_ -notmatch 'righe di errore' } |
+      Select-Object -First 10 | ForEach-Object { Write-Host "  > $_" }
+  }
 }
 
 if ($errori.Count -gt 0) {
