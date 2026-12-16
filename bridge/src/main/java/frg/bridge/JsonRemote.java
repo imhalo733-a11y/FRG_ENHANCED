@@ -40,6 +40,7 @@ public final class JsonRemote implements IRemote {
             new RichiesteBloccanti(this::invia, filtro::visibile, () -> invia("azioneNonValida", new JsonObject()));
     private volatile Supplier<GameView> partita = () -> null;
     private volatile Telemetria telemetria;
+    private volatile java.util.function.BiFunction<String, Integer, JsonObject> pagamento = (t, c) -> null;
 
     /** @param uscita dove vanno i messaggi JSON già pronti (il server WebSocket) */
     public JsonRemote(final Consumer<String> uscita) {
@@ -48,6 +49,11 @@ public final class JsonRemote implements IRemote {
 
     void collegaPartita(final Supplier<GameView> partita) {
         this.partita = partita;
+    }
+
+    /** Che cosa si sta pagando quando Forge chiede il mana ({@link Pagamento}, prova del 15/12/2026). */
+    void collegaPagamento(final java.util.function.BiFunction<String, Integer, JsonObject> calcolo) {
+        this.pagamento = calcolo == null ? (t, c) -> null : calcolo;
     }
 
     /** Il registro della partita, che riceve in breve ogni messaggio inviato (13/12/2026). */
@@ -97,6 +103,7 @@ public final class JsonRemote implements IRemote {
                 dati.add("giocatore", id(a[0]));
                 dati.addProperty("testo", a[1] == null ? "" : (String) a[1]);
                 dati.add("carta", id(a[2]));
+                aggiungiPagamento(dati);
                 invia("prompt", dati);
             }
             case updateButtons -> {
@@ -197,6 +204,20 @@ public final class JsonRemote implements IRemote {
         final Telemetria t = telemetria;
         if (t != null) {
             t.inviato(n, tipo, dati);
+        }
+    }
+
+    /** Aggiunge «pagamento» a un prompt che chiede il mana; un errore del calcolo non deve mai fermare la partita. */
+    private void aggiungiPagamento(final JsonObject dati) {
+        try {
+            final JsonElement carta = dati.get("carta");
+            final int id = carta == null || carta.isJsonNull() ? -1 : carta.getAsInt();
+            final JsonObject p = pagamento.apply(dati.get("testo").getAsString(), id);
+            if (p != null) {
+                dati.add("pagamento", p);
+            }
+        } catch (final RuntimeException e) {
+            System.err.println("[ponte] pagamento non calcolato: " + e);
         }
     }
 }
