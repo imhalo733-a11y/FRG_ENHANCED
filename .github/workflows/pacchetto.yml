@@ -100,12 +100,13 @@ jobs:
           path: ${{ runner.temp }}/godot
           key: godot-${{ runner.os }}-${{ env.GODOT_VERSIONE }}
 
-      - name: Cache del modello di esportazione Windows di Godot
-        id: modello
+      # GIOCA.exe è il Godot ufficiale per Windows, firmato (Smart App Control di Windows 11 blocca gli .exe senza
+      # firma, come il modello di esportazione): il gioco sta accanto, in GIOCA.pck (docs/PACCHETTO.md)
+      - name: Cache di Godot ufficiale per Windows (firmato)
         uses: actions/cache@v6
         with:
-          path: ${{ runner.temp }}/modello-windows
-          key: godot-modello-windows-${{ env.GODOT_VERSIONE }}
+          path: ${{ runner.temp }}/godot-windows
+          key: godot-windows-firmato-${{ env.GODOT_VERSIONE }}
 
       - name: Cache dei JDK Temurin per il Java del pacchetto
         uses: actions/cache@v6
@@ -113,7 +114,7 @@ jobs:
           path: ~/.cache/frg-temurin
           key: temurin-${{ env.TEMURIN }}-linux-windows
 
-      - name: Godot e modello di esportazione Windows
+      - name: Godot per Linux (esporta il gioco) e Godot ufficiale per Windows (diventa GIOCA.exe)
         run: |
           if ! ls "$RUNNER_TEMP"/godot/Godot_v*_linux.x86_64 > /dev/null 2>&1; then
             curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSIONE}/Godot_v${GODOT_VERSIONE}_linux.x86_64.zip"
@@ -121,15 +122,13 @@ jobs:
             rm godot.zip
           fi
           echo "GODOT=$(ls "$RUNNER_TEMP"/godot/Godot_v*_linux.x86_64)" >> "$GITHUB_ENV"
-          # Il file dei modelli pesa 1,3 GB: se ne tiene solo quello per Windows a 64 bit (110 MB), in cache
-          if [ ! -f "$RUNNER_TEMP/modello-windows/windows_release_x86_64.exe" ]; then
-            curl -sSL -o modelli.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSIONE}/Godot_v${GODOT_VERSIONE}_export_templates.tpz"
-            unzip -q -j modelli.tpz templates/windows_release_x86_64.exe templates/version.txt -d "$RUNNER_TEMP/modello-windows"
-            rm modelli.tpz
+          exe="$RUNNER_TEMP/godot-windows/Godot_v${GODOT_VERSIONE}_win64.exe"
+          if [ ! -f "$exe" ]; then
+            curl -sSfL --retry 4 -o godot-win.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSIONE}/Godot_v${GODOT_VERSIONE}_win64.exe.zip"
+            unzip -q -j godot-win.zip "Godot_v${GODOT_VERSIONE}_win64.exe" -d "$RUNNER_TEMP/godot-windows"
+            rm godot-win.zip
           fi
-          dove="$HOME/.local/share/godot/export_templates/$(cat "$RUNNER_TEMP/modello-windows/version.txt")"
-          mkdir -p "$dove"
-          cp "$RUNNER_TEMP"/modello-windows/* "$dove/"
+          echo "GODOT_WINDOWS=$exe" >> "$GITHUB_ENV"
 
       - name: Pacchetto (client esportato, ponte, dati di Forge, Java ridotto, zip)
         env:

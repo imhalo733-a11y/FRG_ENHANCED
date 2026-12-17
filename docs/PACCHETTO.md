@@ -4,20 +4,21 @@ Dalla 0.7.0-alpha.23 (16/12/2026, Issue #95). Richiesta del responsabile per dar
 
 ## In una frase
 
-Uno zip da circa 125 MB: lo si estrae, si apre `GIOCA.exe` e si gioca. `GIOCA.exe` è il client Godot esportato per Windows; avvia da solo il ponte (con il Java che sta nel pacchetto), mostra «Preparo il tavolo…» mentre Forge carica le carte e chiude il ponte quando si chiude la finestra.
+Uno zip da circa 125 MB: lo si estrae, si apre `GIOCA.exe` e si gioca. `GIOCA.exe` è il programma ufficiale di Godot per Windows, firmato, che apre il client esportato in `GIOCA.pck`; il client avvia da solo il ponte (con il Java che sta nel pacchetto), mostra «Preparo il tavolo…» mentre Forge carica le carte e chiude il ponte quando si chiude la finestra.
 
 ## Cosa c'è dentro
 
 ```
 FRG_ENHANCED-<versione>\
-  GIOCA.exe        client Godot per Windows, con grafica, suoni e caratteri dentro (~108 MB)
+  GIOCA.exe        Godot 4.7.1 ufficiale per Windows, firmato dagli autori di Godot (non modificato)
+  GIOCA.pck        il client esportato, con grafica, suoni e caratteri dentro (Godot lo apre perché ha lo stesso nome)
   LEGGIMI.txt      come si gioca, cosa fare se Windows avvisa, cosa mandare per i problemi
   IDEE.txt         modulo da compilare con idee e problemi
   registri\        i registri delle partite (Telemetria del ponte) e ponte-avvio.log
   gioco\
     ponte.cfg      come GIOCA.exe avvia il ponte (letto da client/script/avvio_ponte.gd)
     VERSION
-    runtime\       Java 17 Temurin per Windows ridotto con jlink (~49 MB, con le DLL di Visual C++)
+    runtime\       Java 17 Temurin per Windows ridotto con jlink, programmi firmati (~49 MB, con le DLL di Visual C++)
     ponte\         il ponte e tutte le sue librerie, Forge compreso (~28 MB)
     forge\forge-gui\res\  i dati di Forge che il ponte usa, carte in cardsfolder.zip (~75 MB)
     LICENZE\       licenze e provenienza di ogni parte
@@ -29,32 +30,33 @@ Tutto con la CI, workflow `.github/workflows/pacchetto.yml` (check «Pacchetto»
 
 | File | A cosa serve |
 | --- | --- |
-| `prepara.sh` | Fa tutto il pacchetto e lo zip: compila il ponte con le librerie, copia i dati di Forge, esporta il client per Windows, aggiunge i testi, le licenze e Java |
-| `modello-windows.cfg` | Il modello di esportazione «Windows» di Godot con la funzione `pacchetto`; si copia come `client/export_presets.cfg` solo per esportare (`.gitignore` esclude quel nome) |
+| `prepara.sh` | Fa tutto il pacchetto e lo zip: compila il ponte con le librerie, copia i dati di Forge, esporta il client in `GIOCA.pck`, mette il Godot ufficiale come `GIOCA.exe`, aggiunge i testi, le licenze e Java |
+| `modello-windows.cfg` | Il modello di esportazione «Windows» di Godot con la funzione `pacchetto`; si copia come `client/export_presets.cfg` solo per esportare `GIOCA.pck` (`.gitignore` esclude quel nome) |
 | `dati_forge.py` | Copia `forge/forge-gui/res` senza le parti che il ponte non usa e mette le 34.000 carte in un solo `cardsfolder.zip` |
-| `runtime.sh` | Java ridotto per Windows: il `jlink` del JDK Temurin per Linux legge i moduli del JDK Temurin per Windows della stessa versione (scaricati da GitHub) |
+| `runtime.sh` | Java ridotto per Windows: il `jlink` del JDK Temurin per Linux legge i moduli del JDK Temurin per Windows della stessa versione (scaricati da GitHub); poi rimette i `java.exe`, `javaw.exe`… firmati del JDK per Windows, perché quelli rifatti da `jlink` sono senza firma |
 | `licenze.py` | Elenco delle librerie Java con le loro licenze, e i testi che ciascuna porta con sé |
 | `comprimi.py` | Lo zip, con la cartella del pacchetto come radice e la cartella vuota `registri\` |
-| `prova-windows.ps1` | La prova sulla macchina Windows della CI |
+| `prova-windows.ps1` | La prova sulla macchina Windows della CI, firme digitali comprese |
 | `ponte.cfg`, `LEGGIMI.txt`, `IDEE.txt`, `LICENZE.txt` | I file che finiscono nel pacchetto (`@VERSIONE@`, `@COMMIT@`, `@DATA@` si sostituiscono; a capo e codifica per il Blocco note) |
 
-A mano, dalla radice del repository, con Forge già compilato nel repository Maven locale e il modello `windows_release_x86_64.exe` di Godot installato:
+A mano, dalla radice del repository, con Forge già compilato nel repository Maven locale e `Godot_v4.7.1-stable_win64.exe` ufficiale scaricato dalle release di Godot (non servono i modelli di esportazione):
 
 ```bash
-GODOT=/percorso/Godot_v4.7.1-stable_linux.x86_64 strumenti/pacchetto/prepara.sh /tmp/pacchetto
+GODOT=/percorso/Godot_v4.7.1-stable_linux.x86_64 GODOT_WINDOWS=/percorso/Godot_v4.7.1-stable_win64.exe \
+  strumenti/pacchetto/prepara.sh /tmp/pacchetto
 ```
 
 ## Le scelte, e perché
 
 - **Il client avvia il ponte, non un file .bat.** Un solo file da aprire, niente finestre nere, e il client sa se il ponte è partito: può dire che cosa fare se manca qualcosa. `client/script/avvio_ponte.gd` si attiva solo nel gioco esportato con la funzione `pacchetto`; dal progetto aperto con Godot (`GIOCA.bat` sul PC di sviluppo, la CI) non fa nulla. Il ponte parte con `javaw.exe` (Java senza finestra) e argomenti presi da `gioco\ponte.cfg`.
 - **Chiusura.** Chiudendo la finestra il client stacca il collegamento: se c'è una partita in corso il ponte abbandona e chiude il registro (il client aspetta al massimo 3 secondi che sparisca il file `_in-corso`), poi il client ferma il ponte. Se il client si chiudesse di colpo, il ponte si chiude da solo dopo 20 secondi senza client (regola già esistente di `SceltaMazzi`).
-- **Messaggi chiari.** `GIOCA.exe` aperto da dentro lo zip (Windows lo copia da solo in una cartella temporanea): «Manca la cartella "gioco"» con le istruzioni. Java mancante, Java che non parte, ponte che si chiude prima o durante la partita: un cartello che dice che cosa fare e quale file mandare.
+- **Messaggi chiari.** `GIOCA.exe` e `GIOCA.pck` senza la cartella `gioco` accanto: «Manca la cartella "gioco"» con le istruzioni. Aperto da dentro lo zip, Windows copia in una cartella temporanea solo `GIOCA.exe`, senza `GIOCA.pck`: si apre la schermata dei progetti di Godot invece del gioco (dal 17/12/2026, vedi «Firma digitale»); il LEGGIMI dice di estrarre lo zip. Java mancante, Java che non parte, ponte che si chiude prima o durante la partita: un cartello che dice che cosa fare e quale file mandare.
 - **Console del ponte in un file.** Con `-Dfrg.console=FILE` (`ConsoleSuFile.java`) la console del ponte va in `registri\ponte-avvio.log`: un errore prima della partita, quando il registro non è ancora aperto, resta lì. Il file dell'apertura precedente diventa `ponte-avvio-precedente.log`.
 - **Java ridotto.** `java.se` più i moduli `jdk.*` che servono (rete, zip, lingue it ed en), misurati con `jdeps` sulle librerie del ponte. Il runtime porta `vcruntime140.dll`, `msvcp140.dll` e `ucrtbase.dll`: niente «Visual C++ Redistributable» da installare. Godot per Windows non ne ha bisogno.
 - **Dati di Forge alleggeriti, misurando.** Due partite di prova (Commander con l'editor dei mazzi e Commander a 4) seguite con `strace` sui file aperti: Forge non tocca mai modalità Avventura, Conquista, mondi di Quest, musica, grafica di Forge e lingue diverse da italiano e inglese. Si tolgono quelle (da 481 a 75 MB); la musica Forge la cerca ma regge la cartella mancante. Le carte vanno in `cardsfolder.zip`, come nelle versioni ufficiali di Forge: «Estrai tutto…» di Windows con 56.000 file piccoli impiegherebbe minuti, con 7.000 pochi secondi.
 - **Registri.** Il ponte li scrive in `registri\` accanto a `GIOCA.exe` (`-Dfrg.registri`), uno per partita, come sul PC di sviluppo; si tengono gli ultimi 30.
-- **Il pck dentro `GIOCA.exe` non è cifrato (16/12/2026).** Godot sa cifrare i file del gioco con una chiave AES, ma solo con modelli di esportazione compilati da sorgente con la stessa chiave dentro (quelli ufficiali non la supportano): una compilazione di Godot per Windows nella CI, da rifare a ogni aggiornamento di Godot. La chiave finisce comunque dentro `GIOCA.exe` e si recupera con strumenti noti, e finché il repository è pubblico il codice del client è leggibile su GitHub: cifrare la copia nel pacchetto non protegge niente. Si rivaluta se il client passa in un repository privato; in quel caso la chiave starebbe solo in un secret della CI. La protezione vera del client è la licenza (`client/LICENZA.md`) con il nome dell'autore nel gioco.
-- **Niente firma digitale.** Costa e serve un'identità verificata: al primo avvio Windows SmartScreen avvisa («Windows ha protetto il PC»), il LEGGIMI spiega «Ulteriori informazioni» → «Esegui comunque».
+- **`GIOCA.pck` non è cifrato (16/12/2026).** Godot sa cifrare i file del gioco con una chiave AES, ma solo con modelli di esportazione compilati da sorgente con la stessa chiave dentro (quelli ufficiali non la supportano): una compilazione di Godot per Windows nella CI, da rifare a ogni aggiornamento di Godot. La chiave finirebbe comunque dentro l'eseguibile e si recupera con strumenti noti, e finché il repository è pubblico il codice del client è leggibile su GitHub: cifrare la copia nel pacchetto non protegge niente. Si rivaluta se il client passa in un repository privato; in quel caso la chiave starebbe solo in un secret della CI. La protezione vera del client è la licenza (`client/LICENZA.md`) con il nome dell'autore nel gioco.
+- **Firma digitale: si usano programmi già firmati (17/12/2026, 0.7.0-alpha.30).** Sul PC del responsabile il «Controllo intelligente delle app» di Windows 11 (Smart App Control) ha bloccato `GIOCA.exe` della 0.7.0-alpha.29: controlla ogni programma a ogni avvio e lascia partire solo quelli con buona reputazione nel cloud di Microsoft o con una firma digitale valida, senza eccezioni a mano (si potrebbe solo spegnere, e non lo si chiede ai tester). Senza firma erano il modello di esportazione di Godot (il vecchio `GIOCA.exe`) e i `java.exe`/`javaw.exe` che `jlink` rifà; le DLL erano già firmate. Forge originale invece passa perché parte con un Java installato e firmato: il .jar sono dati e non si controlla. Una firma nostra costa e vuole un'identità verificata, quindi si usano programmi firmati da chi li pubblica: `GIOCA.exe` è il Godot ufficiale (firma «Prehensile Tales B.V.», gli autori di Godot) che apre `GIOCA.pck` accanto a sé, e in `runtime\bin` ci sono i programmi firmati del JDK Temurin per Windows (Eclipse Foundation). Costi: l'icona e le proprietà di `GIOCA.exe` sono quelle di Godot (cambiarle romperebbe la firma); è la versione di Godot con il debug, un po' più pesante del modello di esportazione e che scriverebbe «(DEBUG)» nel titolo (`tavolo.gd` lo toglie). La prova di Windows nella CI controlla che ogni `.exe` e `.dll` del pacchetto abbia una firma valida; la macchina della CI non ha Smart App Control acceso, quindi la prova vera resta quella sul PC del responsabile. Se Windows SmartScreen avvisasse lo stesso («Windows ha protetto il PC»), il LEGGIMI spiega «Ulteriori informazioni» → «Esegui comunque».
 - **Dove resta qualcosa fuori dal pacchetto.** Impostazioni del client e illustrazioni scaricate in `%APPDATA%\Godot\app_userdata\FRG_ENHANCED`; mazzi salvati in `%APPDATA%\Forge\decks\commander`; cache di Forge in `%LOCALAPPDATA%\Forge`. Il LEGGIMI lo dice.
 
 ## La prova su Windows (CI)
@@ -62,9 +64,10 @@ GODOT=/percorso/Godot_v4.7.1-stable_linux.x86_64 strumenti/pacchetto/prepara.sh 
 Il job «windows» del workflow fa quello che farà chi riceve lo zip, su una macchina Windows vera di GitHub:
 
 1. estrae lo zip con lo strumento di Windows in una cartella con uno spazio e una lettera accentata nel nome;
-2. apre `GIOCA.exe` da solo, senza la cartella `gioco`: deve dire che cosa manca;
-3. apre `GIOCA.exe` con il pilota automatico (mazzi semplici): il client avvia il ponte con il Java del pacchetto, la partita finisce, il registro è in `registri\`, il ponte si chiude con il client;
-4. lo riapre per una partita Commander passando dall'editor dei mazzi: mazzi salvati, `ponte-avvio-precedente.log` conservato.
+2. controlla che ogni `.exe` e `.dll` del pacchetto abbia una firma digitale valida;
+3. apre `GIOCA.exe` con `GIOCA.pck` ma senza la cartella `gioco`: deve dire che cosa manca;
+4. apre `GIOCA.exe` con il pilota automatico (mazzi semplici): il client avvia il ponte con il Java del pacchetto, la partita finisce, il registro è in `registri\`, il ponte si chiude con il client;
+5. lo riapre per una partita Commander passando dall'editor dei mazzi: mazzi salvati, `ponte-avvio-precedente.log` conservato.
 
 La macchina della CI ha già Java e Visual C++: che il pacchetto non ne abbia bisogno lo garantiscono il controllo delle DLL in `runtime.sh` e il fatto che il ponte parte dal Java del pacchetto (`ponte-avvio.log` dice «Java 17.0.21»).
 

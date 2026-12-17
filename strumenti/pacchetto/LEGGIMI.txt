@@ -13,8 +13,9 @@ COME SI GIOCA
    Non aprire il gioco da dentro lo zip: non funziona.
 
 2. Apri GIOCA.exe con un doppio clic.
-   La prima volta Windows può mostrare «Windows ha protetto il PC»: succede con tutti
-   i programmi che non hanno una firma digitale a pagamento. Fai clic su
+   GIOCA.exe è il programma ufficiale di Godot, il motore del gioco, con la sua firma
+   digitale: Windows 11 lo lascia partire anche con il «Controllo intelligente delle
+   app» acceso. Se comunque Windows mostra «Windows ha protetto il PC», fai clic su
    «Ulteriori informazioni» e poi su «Esegui comunque».
 
 3. Aspetta il menu. La prima volta il gioco prepara tutte le carte e può volerci
@@ -70,7 +71,8 @@ cose che non ti piacciono, cose che ti mancano. Mandalo a Dani quando vuoi.
 
 COSA C'È NELLA CARTELLA
 -----------------------
-GIOCA.exe        il gioco
+GIOCA.exe        apre il gioco (è il programma ufficiale di Godot)
+GIOCA.pck        il gioco vero e proprio: deve restare accanto a GIOCA.exe
 LEGGIMI.txt      questo file
 IDEE.txt         le tue note per Dani
 registri\        i registri delle partite (si riempie da sola)
@@ -89,7 +91,7 @@ NOTE
 ----
 Versione @VERSIONE@, preparata il @DATA@ dal codice di FRG_ENHANCED al commit @COMMIT@.
 FRG_ENHANCED è un client non ufficiale per Forge (https://github.com/Card-Forge/forge),
-gratuito. Il client di gioco (GIOCA.exe) è di Daniele Diciolla, tutti i diritti riservati:
+gratuito. Il client di gioco (GIOCA.pck) è di Daniele Diciolla, tutti i diritti riservati:
 puoi giocarci, ma non copiarlo né darlo ad altri senza il suo permesso. Il ponte verso Forge
 e Forge stesso sono GPL-3.0, con il codice su https://github.com/imhalo733-a11y/FRG_ENHANCED.
 Non è affiliato a Wizards of the Coast né al team di Forge. Magic: The Gathering, i nomi
