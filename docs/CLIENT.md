@@ -55,6 +55,7 @@ Da spettatore entrambe le mani sono coperte: il ponte non manda le carte che nes
 | Tenere la mano o fare mulligan | Pulsanti **Tieni** / **Mulligan** in basso a destra |
 | Giocare una terra o lanciare una creatura | Clic sulla carta in mano. Le carte che puoi giocare adesso hanno il **bordo oro** |
 | Pagare il mana | Pulsante **Auto** (paga Forge con le tue terre), oppure clic sulle terre una per una |
+| Menu di pausa | **Esc**: Torna a giocare, Menu principale (ti arrendi), Esci dal gioco. Se è aperta la cronistoria grande o una carta ingrandita, Esc chiude prima quella. Le IA non si fermano |
 | Passare | Pulsante grande **OK**, oppure **barra spaziatrice**. **Concludi il turno** passa fino alla fine del turno |
 | Attaccare | Nella dichiarazione degli attaccanti: clic sulle creature (bordo verde = scelta), poi **OK**. **Alpha Strike** attacca con tutte. A più giocatori: clic sulla tua creatura (bordo azzurro), poi sul ritratto dell'avversario da attaccare; un clic su una creatura che attacca la toglie |
 | Bloccare | Nel turno dell'avversario. Un solo attaccante: clic sulla tua creatura, poi **OK**. Più attaccanti: clic sulla tua creatura (bordo azzurro), poi sull'attaccante che deve bloccare, poi **OK**; un secondo clic sulla tua creatura annulla la scelta. Per spostare un blocco rifai i due clic. Un clic su una creatura che blocca già quell'attaccante toglie il blocco |
