@@ -108,6 +108,8 @@ var _mazzo_prova := ""
 ## Dopo «Abbandona»: a fine partita si torna subito al menu
 var _torna_al_menu := false
 var _pulsante_abbandona: Button
+var _pausa: MenuPausa = null  # menu di pausa aperto con Esc durante la partita (17/12/2026)
+var _pause_viste := 0  # prova: menu di pausa aperti
 var _prova_mazzi := ""
 var _menu_visto := false
 var _errori_menu: Array = []
@@ -3889,9 +3891,24 @@ func _premi(quale: String) -> void:
 
 
 func _unhandled_input(evento: InputEvent) -> void:
-	# Esc chiude la cronistoria grande
-	if evento is InputEventKey and evento.pressed and evento.keycode == KEY_ESCAPE and _cronistoria_grande != null:
-		_chiudi_cronistoria()
+	# Con il menu di pausa aperto i tasti non arrivano al tavolo: Esc lo chiude, gli altri non fanno nulla
+	if _pausa != null:
+		if evento is InputEventKey:
+			if evento.pressed and not evento.echo and evento.keycode == KEY_ESCAPE:
+				_chiudi_pausa()
+			get_viewport().set_input_as_handled()
+		return
+	if evento is InputEventKey and evento.pressed and not evento.echo and evento.keycode == KEY_ESCAPE:
+		# Esc fa una cosa sola, nell'ordine: chiude la cronistoria grande, poi l'ingrandimento di una carta;
+		# solo se non c'è niente da chiudere apre il menu di pausa
+		if _cronistoria_grande != null:
+			_chiudi_cronistoria()
+		elif _dettaglio_id >= 0:
+			_togli_dettaglio()
+		elif _pausa_possibile():
+			_apri_pausa()
+		else:
+			return
 		get_viewport().set_input_as_handled()
 		return
 	# Barra spaziatrice o Invio: il pulsante principale, come nei client digitali
@@ -6854,6 +6871,7 @@ func _concludi_prova() -> void:
 			errori.append("il pilota ha scelto carte sul tavolo ma il tavolo non ha mai mostrato la scelta")
 		errori.append_array(await _verifica_attacco_ripetuto())
 		errori.append_array(await _verifica_cronistoria())
+		errori.append_array(await _verifica_menu_pausa())
 		# Suoni base: tutti caricati e ognuno partito almeno una volta (anche a volume spento si contano)
 		if _suoni.caricati() != Suoni.ELENCO.size():
 			errori.append("suoni caricati %d su %d" % [_suoni.caricati(), Suoni.ELENCO.size()])
@@ -6895,6 +6913,46 @@ func _concludi_prova() -> void:
 		for e in errori.slice(0, 20):
 			print("  - " + str(e))
 		get_tree().quit(1)
+
+
+## Prova del 17/12/2026: Esc apre e chiude il menu di pausa con tasti e clic veri, e lascia la precedenza
+## alla cronistoria grande. «Menu principale» ed «Esci dal gioco» non si premono: chiuderebbero la prova.
+func _verifica_menu_pausa() -> Array:
+	var errori: Array = []
+	_apri_cronistoria()
+	await _tasto_vero(KEY_ESCAPE)
+	if _cronistoria_grande != null or _pausa != null:
+		errori.append("menu di pausa: con la cronistoria grande aperta Esc non la chiude o apre il menu")
+	await _tasto_vero(KEY_ESCAPE)
+	if _pausa == null:
+		return errori + ["menu di pausa: Esc non lo apre"]
+	for v in ["Torna a giocare", "Menu principale", "Esci dal gioco"]:
+		if _pausa.voce(v) == null:
+			errori.append("menu di pausa: manca «%s»" % v)
+	if _cartella_foto != "":
+		await _scatta("menu-pausa.png")
+	await _tasto_vero(KEY_SPACE)
+	if _pausa == null:
+		errori.append("menu di pausa: la barra spaziatrice lo chiude o arriva al tavolo")
+	await _tasto_vero(KEY_ESCAPE)
+	if _pausa != null:
+		errori.append("menu di pausa: Esc non lo chiude")
+	await _tasto_vero(KEY_ESCAPE)
+	if _pausa == null:
+		return errori + ["menu di pausa: Esc non lo riapre"]
+	await _clic_vero(_pausa.voce("Torna a giocare"))
+	if _pausa != null:
+		errori.append("menu di pausa: «Torna a giocare» non lo chiude")
+	return errori
+
+
+func _tasto_vero(tasto: Key) -> void:
+	for giu in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = tasto
+		e.pressed = giu
+		get_viewport().push_input(e)
+		await get_tree().process_frame
 
 
 ## Prova del 15/12/2026: la cronistoria si è riempita con la partita vera; riquadro «ti ha preso di mira»,
@@ -7094,6 +7152,62 @@ func _valori_impostazioni() -> Dictionary:
 		"suoni": String(Suoni.NOMI[Suoni.scelta]),
 		"priorita": "Automatica" if priorita_automatica else "Completa",
 	}
+
+
+## Il menu di pausa si apre solo con la partita sul tavolo: non nel menu, in «Nuova partita», nei mazzi o nell'editor
+## (lì Esc ha già i suoi compiti) e non mentre si aspetta il ponte.
+func _pausa_possibile() -> bool:
+	return stato.giocatori().size() >= 2 and _menu == null and _nuova_partita == null \
+			and _mazzi_utente == null and _editor == null
+
+
+func _apri_pausa() -> void:
+	if _pausa != null:
+		return
+	_togli_dettaglio()
+	_pausa = MenuPausa.new()
+	# «Menu principale» c'è quando giochi tu; nello spettatore IA contro IA solo a partita finita
+	_pausa.costruisci(not stato.e_finita(), not stato.miei.is_empty() or stato.e_finita())
+	_pausa.torna.connect(_chiudi_pausa)
+	_pausa.menu_principale.connect(_pausa_menu_principale)
+	_pausa.esci.connect(_pausa_esci)
+	add_child(_pausa)
+	_pause_viste += 1
+
+
+func _chiudi_pausa() -> void:
+	if _pausa != null:
+		_pausa.queue_free()
+	_pausa = null
+
+
+## «Menu principale»: a partita in corso è la stessa resa del pulsante «Abbandona». Il ponte fa arrendere il
+## giocatore, Forge chiude la partita e il registro, e all'arrivo della «fine» il client ricarica la scena (menu).
+## Se la fine non arriva (ponte scollegato, oppure sei già fuori in una partita a 4 e le IA giocano ancora),
+## dopo 5 secondi si torna al menu lo stesso: la connessione si chiude e il ponte fa arrendere il giocatore.
+func _pausa_menu_principale() -> void:
+	_chiudi_pausa()
+	if stato.e_finita() or stato.miei.is_empty():
+		get_tree().reload_current_scene()
+		return
+	_torna_al_menu = true
+	if not _connessione.invia("comando", {"azione": "abbandona"}):
+		get_tree().reload_current_scene()
+		return
+	# Un Timer figlio del tavolo: se la fine arriva prima, sparisce con la scena e non scatta più
+	var riserva := Timer.new()
+	riserva.one_shot = true
+	riserva.wait_time = 5.0
+	riserva.timeout.connect(func() -> void: get_tree().reload_current_scene())
+	add_child(riserva)
+	riserva.start()
+
+
+## «Esci dal gioco»: chiude il gioco. Il ponte vede il client scollegarsi e fa arrendere il giocatore, chiudendo
+## partita e registro; nel pacchetto (GIOCA.exe) AvvioPonte aspetta il registro e poi ferma il ponte.
+func _pausa_esci() -> void:
+	_chiudi_pausa()
+	get_tree().quit()
 
 
 func _chiedi_abbandono() -> void:

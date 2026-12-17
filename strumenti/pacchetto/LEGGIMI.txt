@@ -30,6 +30,8 @@ scaricano da Scryfall la prima volta e poi restano sul PC. Senza internet si gio
 stesso, con le carte senza disegno.
 
 Per uscire chiudi la finestra (o «Esci» nel menu): il gioco chiude tutto da solo.
+Durante la partita il tasto Esc apre il menu di pausa: Torna a giocare, Menu
+principale (ti arrendi) o Esci dal gioco.
 
 
 COPIARE E INCOLLARE UN MAZZO

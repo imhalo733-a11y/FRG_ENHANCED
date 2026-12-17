@@ -2,6 +2,17 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.32 — 17/12/2026
+
+**Menu di pausa con Esc**, chiesto dal responsabile.
+
+- Durante la partita **Esc** apre al centro del tavolo un tappetino «Pausa» con tre voci: **Torna a giocare** (giallo, chiude il menu; anche Esc lo chiude), **Menu principale** e **Esci dal gioco**.
+- **Menu principale** a partita in corso è la stessa resa del pulsante «Abbandona» (conta come sconfitta, lo dice sotto la voce): il ponte fa arrendere il giocatore, Forge chiude la partita e il registro, e il client torna al menu. Se la fine non arriva entro 5 secondi (per esempio se sei già fuori in una partita a 4 e le IA giocano ancora) il client torna al menu lo stesso. A partita finita torna al menu e basta.
+- **Esci dal gioco** chiude il gioco. Il ponte vede il client scollegarsi, fa arrendere il giocatore e chiude il registro; nel pacchetto `GIOCA.exe` aspetta il registro e poi ferma il ponte, come quando si chiude la finestra.
+- Esc fa una cosa sola alla volta: prima chiude la cronistoria grande, poi l'ingrandimento di una carta, e solo se non c'è niente da chiudere apre il menu. Nel menu principale, in «Nuova partita», nei mazzi e nell'editor Esc fa quello che faceva prima. Con il menu aperto barra spaziatrice e Invio non premono i pulsanti del tavolo.
+- Il gioco non si ferma davvero: Forge e le IA vanno avanti mentre il menu è aperto (lo dice il menu). Una vera pausa di Forge non c'è.
+- La prova della CI apre e chiude il menu con tasti e clic veri e controlla la precedenza della cronistoria.
+
 ## 0.7.0-alpha.31 — 17/12/2026
 
 **Carte intere in mano anche al tavolo a 3 e 4 giocatori**, dalla prova del responsabile con lo zip alpha.30.
