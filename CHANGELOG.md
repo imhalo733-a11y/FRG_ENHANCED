@@ -2,6 +2,13 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.31 — 17/12/2026
+
+**Carte intere in mano anche al tavolo a 3 e 4 giocatori**, dalla prova del responsabile con lo zip alpha.30.
+
+- Dalla 0.7.0-alpha.26 la tua mano mostra la carta intera di Scryfall, ma solo nella partita a due. Al tavolo a più giocatori la mano si disegna in un altro punto, che era rimasto alla cornice con il ritaglio. Ora usa la carta intera anche lì (o la cornice finché l'immagine non è sul PC, come a due).
+- La prova automatica controlla alla fine di ogni partita, a 2 e a 4 giocatori, che le carte della tua mano siano carte intere.
+
 ## 0.7.0-alpha.30 — 17/12/2026
 
 **Il pacchetto per Windows parte anche con il «Controllo intelligente delle app» di Windows 11 acceso**, dopo il blocco di `GIOCA.exe` sul PC del responsabile.

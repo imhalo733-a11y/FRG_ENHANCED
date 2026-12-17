@@ -4,7 +4,7 @@ Fotografia aggiornata al 13/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.7.0-alpha.30** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
+- Versione: **0.7.0-alpha.31** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
 - **Lavoro corrente: Fase 8 — Veste grafica** (`docs/PIANO.md` sezione 6): stile «Tavolo di casa» su tutto il gioco (Issue #54), pila leggibile, animazioni ed effetti che spiegano cosa succede (Issue #68). La Fase 7 è chiusa (Issue #21 e #22): versioni da 0.6.0-alpha.1 a 0.6.0-alpha.7.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
@@ -12,6 +12,7 @@ Fotografia aggiornata al 13/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Fatto
 
+- 17/12/2026 — Versione 0.7.0-alpha.31: al tavolo a 3 e 4 giocatori la tua mano mostra la carta intera come a due (`_mano_mia_a_piu` in `tavolo.gd` era rimasta alla cornice dalla alpha.26). La prova del client controlla la mano a fine partita, a 2 e a 4 giocatori.
 - 17/12/2026 — Versione 0.7.0-alpha.30: il pacchetto per Windows parte con il «Controllo intelligente delle app» (Smart App Control) di Windows 11 acceso, che sul PC del responsabile bloccava `GIOCA.exe` della alpha.29. `GIOCA.exe` è il Godot ufficiale firmato che apre il client da `GIOCA.pck`; nel Java ridotto `java.exe` e `javaw.exe` sono quelli firmati del JDK Temurin per Windows. La CI «Pacchetto» controlla le firme di ogni `.exe` e `.dll`. Motivi in `docs/PACCHETTO.md`.
 - 16/12/2026 — Versione 0.7.0-alpha.29: «Concludi il turno» conclude il turno senza fermarsi a ogni magia o attacco delle IA, chiesto dal responsabile. Il ponte spegne le due interruzioni predefinite di Forge (`YIELD_INTERRUPT_ON_OPPONENT_SPELL`, `YIELD_INTERRUPT_ON_ATTACKERS`); bloccanti, bersagli e scelte obbligatorie si fermano ancora.
 - 16/12/2026 — Versione 0.7.0-alpha.28 (Issue #107, dalla lettura del registro della partita alpha.27): quando un'abilità adesso non farebbe nulla (Spinerock Knoll senza i 7 danni) l'avviso compare anche al centro del tavolo, nel riquadro rosa, con «Lascia stare» in giallo; la finestra delle carte rivelate dice «nel tuo grimorio» invece di «in grimorio di tu». Chaos Warp che rivela la stessa carta appena mescolata: non è un difetto (mescolamento verificato nel registro e nel codice di Forge).
