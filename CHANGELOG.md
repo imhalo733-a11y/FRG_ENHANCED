@@ -13,6 +13,16 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - Il gioco non si ferma davvero: Forge e le IA vanno avanti mentre il menu è aperto (lo dice il menu). Una vera pausa di Forge non c'è.
 - La prova della CI apre e chiude il menu con tasti e clic veri e controlla la precedenza della cronistoria.
 
+## 0.7.0-alpha.30 — 17/12/2026
+
+**Il pacchetto per Windows parte anche con il «Controllo intelligente delle app» di Windows 11 acceso**, dopo il blocco di `GIOCA.exe` sul PC del responsabile.
+
+- Il «Controllo intelligente delle app» (Smart App Control) lascia partire solo programmi conosciuti da Microsoft o con una firma digitale valida. Nel pacchetto erano senza firma `GIOCA.exe` e i `java.exe`/`javaw.exe` del Java ridotto: anche sbloccando il gioco, Windows avrebbe bloccato subito dopo il motore delle regole. Forge originale passa perché parte da un Java installato e firmato.
+- `GIOCA.exe` adesso è il programma ufficiale di Godot, firmato dai suoi autori, e il gioco sta accanto in `GIOCA.pck`, che Godot apre da solo. Il Java del pacchetto resta ridotto, ma con i programmi firmati di Temurin. Nessun programma da installare, nessuna impostazione di Windows da cambiare.
+- Cosa cambia per chi gioca: l'icona di `GIOCA.exe` è quella di Godot; `GIOCA.pck` deve restare accanto a `GIOCA.exe`. Il titolo della finestra resta «FRG_ENHANCED».
+- La prova su Windows nella CI controlla che ogni `.exe` e `.dll` del pacchetto abbia una firma valida. La macchina della CI non ha il Controllo intelligente acceso: la prova vera è sul PC del responsabile.
+- Dettagli e motivi in `docs/PACCHETTO.md`, «Firma digitale».
+
 ## 0.7.0-alpha.29 — 16/12/2026
 
 **«Concludi il turno» conclude il turno senza fermarsi di continuo**, chiesto dal responsabile.

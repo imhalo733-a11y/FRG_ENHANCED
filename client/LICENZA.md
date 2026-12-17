@@ -2,7 +2,7 @@
 
 Copyright (c) 2026 Daniele Diciolla. **Tutti i diritti riservati.**
 
-Il client di gioco di FRG_ENHANCED (il programma Godot di questa cartella e `GIOCA.exe` che se ne esporta) è
+Il client di gioco di FRG_ENHANCED (il programma Godot di questa cartella e `GIOCA.pck` che se ne esporta) è
 opera di Daniele Diciolla, che ne ha ideato e diretto il disegno, le schermate e il comportamento.
 
 ## Che cosa puoi fare
@@ -26,7 +26,7 @@ Questi file restano sotto la loro licenza originale, che questa licenza non camb
 - `suoni/`: suoni di Kenney Vleugels, CC0 1.0 (`suoni/FONTI.md`).
 - `trame/`: trame di ambientCG e Poly Haven, CC0 1.0 (`trame/FONTI.md`).
 
-Il motore Godot, che `GIOCA.exe` contiene, ha licenza MIT (Godot Engine contributors).
+Il motore Godot, che nel pacchetto è `GIOCA.exe` (il programma ufficiale di Godot), ha licenza MIT (Godot Engine contributors).
 
 ## Versioni precedenti
 

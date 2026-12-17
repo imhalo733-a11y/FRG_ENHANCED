@@ -7,11 +7,11 @@ i testi completi sono nei file di questa cartella.
 Il gioco ha due parti con licenze diverse, che girano come due programmi separati
 e si parlano solo con messaggi sulla rete locale del PC.
 
-Il client di gioco (GIOCA.exe)
+Il client di gioco (GIOCA.pck)
   (c) 2026 Daniele Diciolla, tutti i diritti riservati (GIOCA-LICENZA.md).
   Puoi giocarci gratis per uso personale; non puoi copiarlo, modificarlo o darlo
-  ad altri senza il permesso dell'autore. Caratteri, suoni, trame e il motore Godot
-  dentro GIOCA.exe restano sotto le loro licenze, elencate più sotto.
+  ad altri senza il permesso dell'autore. Caratteri, suoni e trame dentro GIOCA.pck
+  restano sotto le loro licenze, elencate più sotto.
 
 Il ponte fra il gioco e Forge (gioco\ponte\frg-bridge-*.jar)
   GPL-3.0 (GPL-3.0.txt), come Forge. Codice sorgente esatto di questa versione:
@@ -26,25 +26,28 @@ Forge (gioco\ponte\forge-*.jar e gioco\forge\forge-gui\res)
   FRG_ENHANCED non usa (modalità Avventura, Conquista e Quest, musica, grafica di Forge,
   lingue diverse da italiano e inglese) e le carte stanno in cardsfolder.zip.
 
-Godot Engine (il motore di GIOCA.exe)
+Godot Engine (GIOCA.exe)
+  GIOCA.exe è Godot @GODOT@ per Windows così come lo pubblicano gli autori di Godot
+  (https://godotengine.org), con la loro firma digitale; apre il gioco da GIOCA.pck.
   Licenza MIT, (c) Godot Engine contributors e Juan Linietsky, Ariel Manzur
   (Godot-LICENSE.txt; componenti di terze parti in Godot-COPYRIGHT.txt).
 
 Java (gioco\runtime)
-  Eclipse Temurin (OpenJDK), ridotto con jlink: GPL-2.0 con Classpath Exception.
+  Eclipse Temurin (OpenJDK), ridotto con jlink, con i programmi java.exe e javaw.exe
+  firmati di Temurin: GPL-2.0 con Classpath Exception.
   Testi in gioco\runtime\legal.
 
 Librerie Java (gioco\ponte)
   Elenco e licenze in LIBRERIE_JAVA.txt e nella cartella librerie.
 
-Caratteri (dentro GIOCA.exe)
+Caratteri (dentro GIOCA.pck)
   Source Sans 3 (Adobe) e Kalam (Indian Type Foundry), SIL Open Font License 1.1
   (OFL-SourceSans3.md, OFL-Kalam.txt).
 
-Suoni (dentro GIOCA.exe)
+Suoni (dentro GIOCA.pck)
   Kenney Vleugels (kenney.nl), Creative Commons Zero 1.0: pubblico dominio.
 
-Trame del tavolo (dentro GIOCA.exe)
+Trame del tavolo (dentro GIOCA.pck)
   ambientCG (Wood051, Paper001) e Poly Haven (Denim Fabric 05), CC0: pubblico dominio,
   ritinte nei colori del gioco.
 

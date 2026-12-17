@@ -3,7 +3,10 @@
 # Fa quello che farà chi riceve lo zip: lo estrae con lo strumento di Windows in una cartella con uno spazio e una
 # lettera accentata nel nome (come C:\Users\Niccolò\Desktop) e apre GIOCA.exe, che avvia da solo il ponte con il
 # Java del pacchetto. Le prove:
-#   1. GIOCA.exe da solo, senza la cartella «gioco» (come se lo si aprisse da dentro lo zip): deve dire che cosa manca.
+#   0. Firme: ogni .exe e .dll del pacchetto deve avere una firma digitale valida, perché Smart App Control di
+#      Windows 11 blocca i programmi senza firma (la macchina della CI non ha Smart App Control acceso: la firma è
+#      la condizione che si può controllare qui).
+#   1. GIOCA.exe con GIOCA.pck ma senza la cartella «gioco»: deve dire che cosa manca.
 #   2. Partita col pilota automatico e i mazzi semplici: deve finire, lasciare il registro in «registri» e chiudere
 #      il ponte all'uscita.
 #   3. Partita Commander passando dall'editor dei mazzi: seconda apertura di fila (resta ponte-avvio-precedente.log),
@@ -27,6 +30,19 @@ $logGodot = Join-Path $env:APPDATA 'Godot\app_userdata\FRG_ENHANCED\logs\godot.l
 Write-Host "Pacchetto estratto in: $cartella"
 Get-ChildItem $cartella | ForEach-Object { Write-Host ('  ' + $_.Name) }
 $errori = @()
+
+# 0. Firme digitali di tutti i programmi e le librerie
+$senzaFirma = @(Get-ChildItem $cartella -Recurse -Include *.exe, *.dll | Where-Object {
+    (Get-AuthenticodeSignature $_.FullName).Status -ne 'Valid' })
+foreach ($f in @($gioca, (Join-Path $cartella 'gioco\runtime\bin\javaw.exe'))) {
+  $s = Get-AuthenticodeSignature $f
+  Write-Host "Firma di $($f.Substring($cartella.Length + 1)): $($s.Status), $($s.SignerCertificate.Subject)"
+}
+if ($senzaFirma.Count -gt 0) {
+  $senzaFirma | ForEach-Object { Write-Host "  senza firma valida: $($_.FullName.Substring($cartella.Length + 1))" }
+  $errori += "$($senzaFirma.Count) file .exe o .dll senza firma valida: Smart App Control li bloccherebbe"
+}
+if (-not (Test-Path (Join-Path $cartella 'GIOCA.pck'))) { $errori += 'manca GIOCA.pck accanto a GIOCA.exe' }
 
 function Avvia([string]$exe, [string]$argomenti, [int]$secondi, [string]$nome) {
   Remove-Item $logGodot -ErrorAction SilentlyContinue
@@ -58,10 +74,11 @@ function PonteChiuso([string]$quando) {
   }
 }
 
-# 1. GIOCA.exe da solo
+# 1. GIOCA.exe e GIOCA.pck senza la cartella «gioco»
 $solo = Join-Path $base 'solo'
 New-Item -ItemType Directory -Force $solo | Out-Null
 Copy-Item $gioca $solo
+Copy-Item (Join-Path $cartella 'GIOCA.pck') $solo
 $r = Avvia (Join-Path $solo 'GIOCA.exe') '--headless -- --prova' 60 'solo'
 if (-not $r.Finito -or $r.Codice -ne 3 -or $r.Testo -notmatch 'Manca la cartella') {
   $errori += 'GIOCA.exe senza la cartella «gioco» non ha detto che cosa manca'
