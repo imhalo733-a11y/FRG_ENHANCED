@@ -436,6 +436,10 @@ func _ready() -> void:
 
 	# Pacchetto per Windows (docs/PACCHETTO.md): GIOCA.exe avvia da sé il ponte e lo chiude all'uscita.
 	# Con un indirizzo scelto a mano il ponte è già di qualcun altro: niente avvio.
+	# GIOCA.exe è il Godot ufficiale firmato, una versione «di debug»: Godot aggiunge «(DEBUG)» al titolo della
+	# finestra quando la aggiorna, quindi si riscrive direttamente nel sistema, dopo che la finestra è pronta.
+	if OS.has_feature("pacchetto") and DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_title.call_deferred(str(ProjectSettings.get_setting("application/config/name")))
 	var pacchetto := AvvioPonte.cartella_pacchetto(OS.get_cmdline_user_args())
 	if pacchetto != "" and not indirizzo_scelto:
 		var avvio := AvvioPonte.new()

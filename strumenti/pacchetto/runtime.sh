@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # FRG_ENHANCED — Java ridotto per il pacchetto Windows (docs/PACCHETTO.md). GPL-3.0.
 #
-# Crea CARTELLA_PACCHETTO/gioco/runtime: un Java 17 per Windows con solo i moduli che il ponte e Forge usano
+# Crea CARTELLA_PACCHETTO/gioco/runtime: un Java 17 per Windows con solo i moduli che il ponte e Forge usano,
+# con i programmi (java.exe, javaw.exe...) firmati presi dal JDK per Windows
 # (misurati con jdeps sulle librerie del ponte, più qualche modulo di rete e di sicurezza), senza sorgenti né manuali.
 # Si prepara su Linux: jlink del JDK Temurin per Linux legge i moduli (jmods) del JDK Temurin per Windows della
 # STESSA versione (jlink lo pretende). I due JDK si scaricano dalle release ufficiali di Adoptium su GitHub e restano
@@ -50,6 +51,15 @@ MODULI="java.se,jdk.unsupported,jdk.httpserver,jdk.sctp,jdk.crypto.ec,jdk.crypto
   --strip-debug --no-header-files --no-man-pages --compress=2 --output "$R"
 
 grep -E '^(JAVA_VERSION|IMPLEMENTOR)=' "$R/release"
+# jlink rifà java.exe, javaw.exe e gli altri programmi di bin/ prendendoli dai jmods, dove sono senza firma digitale,
+# e Smart App Control di Windows 11 li blocca. Il JDK Temurin per Windows della stessa versione ha gli stessi programmi
+# firmati da Eclipse Foundation: si mettono quelli (le DLL di jlink sono già firmate). prova-windows.ps1 controlla
+# che nel pacchetto ogni .exe e .dll abbia una firma valida.
+for f in "$R"/bin/*.exe; do
+  b="$(basename "$f")"
+  test -f "$WINDOWS/bin/$b" || { echo "Manca $b nel JDK Temurin per Windows"; exit 1; }
+  cp "$WINDOWS/bin/$b" "$f"
+done
 for f in javaw.exe java.exe vcruntime140.dll vcruntime140_1.dll msvcp140.dll ucrtbase.dll; do
   test -f "$R/bin/$f" || { echo "Manca $f nel Java del pacchetto"; exit 1; }
 done
