@@ -1220,7 +1220,8 @@ func _mano_mia_a_piu(io: int) -> void:
 	var passo: float = minf(misura.x + 6.0, (720.0 - misura.x) / maxf(1.0, carte.size() - 1))
 	var x := 440.0
 	for c in carte:
-		_metti_carta(c, Vector2(x, 762), misura)
+		# Carta intera come nella mano a due giocatori (richiesta del responsabile, 16/12/2026)
+		_metti_carta(c, Vector2(x, 762), misura, true)
 		x += passo
 
 
@@ -6811,6 +6812,14 @@ func _concludi_prova() -> void:
 			mano_vista = mano_vista or not stato.stato_carta(c).is_empty()
 		if not mano_vista and not stato.zona(stato.io(), "Hand").is_empty():
 			errori.append("la mano del giocatore è coperta: il filtro copre troppo")
+		# Nella tua mano la carta intera (o la cornice che la aspetta), anche al tavolo a più giocatori:
+		# il 17/12/2026 a 4 giocatori la mano usava ancora la cornice (prova del responsabile)
+		for c in stato.zona(stato.io(), "Hand"):
+			var v: Variant = _viste.get(c)
+			if not stato.stato_carta(c).is_empty() and v is Control and is_instance_valid(v) \
+					and not (v is CartaVista.InteraInAttesa or (v as Control).has_meta("intera")):
+				errori.append("la mano non usa la carta intera (%d giocatori)" % stato.giocatori().size())
+				break
 		if not _visto["terra_mia"]:
 			errori.append("nessuna terra giocata dal giocatore")
 		if not _visto["creatura_mia"]:

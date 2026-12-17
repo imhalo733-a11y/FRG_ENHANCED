@@ -2,7 +2,7 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
-## 0.7.0-alpha.31 — 17/12/2026
+## 0.7.0-alpha.32 — 17/12/2026
 
 **Menu di pausa con Esc**, chiesto dal responsabile.
 
@@ -12,6 +12,13 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - Esc fa una cosa sola alla volta: prima chiude la cronistoria grande, poi l'ingrandimento di una carta, e solo se non c'è niente da chiudere apre il menu. Nel menu principale, in «Nuova partita», nei mazzi e nell'editor Esc fa quello che faceva prima. Con il menu aperto barra spaziatrice e Invio non premono i pulsanti del tavolo.
 - Il gioco non si ferma davvero: Forge e le IA vanno avanti mentre il menu è aperto (lo dice il menu). Una vera pausa di Forge non c'è.
 - La prova della CI apre e chiude il menu con tasti e clic veri e controlla la precedenza della cronistoria.
+
+## 0.7.0-alpha.31 — 17/12/2026
+
+**Carte intere in mano anche al tavolo a 3 e 4 giocatori**, dalla prova del responsabile con lo zip alpha.30.
+
+- Dalla 0.7.0-alpha.26 la tua mano mostra la carta intera di Scryfall, ma solo nella partita a due. Al tavolo a più giocatori la mano si disegna in un altro punto, che era rimasto alla cornice con il ritaglio. Ora usa la carta intera anche lì (o la cornice finché l'immagine non è sul PC, come a due).
+- La prova automatica controlla alla fine di ogni partita, a 2 e a 4 giocatori, che le carte della tua mano siano carte intere.
 
 ## 0.7.0-alpha.30 — 17/12/2026
 
