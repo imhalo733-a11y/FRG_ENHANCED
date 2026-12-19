@@ -4,7 +4,7 @@ Fotografia aggiornata al 19/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.7.0-alpha.34** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
+- Versione: **0.7.0-alpha.35** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
 - **Lavoro corrente: Fase 8 — Veste grafica** (`docs/PIANO.md` sezione 6): dal 19/12/2026 il tavolo della partita diventa 3D come nel concept del responsabile (Issue #114, mockup approvato, sei blocchi con l'interruttore «Tavolo 3D (in prova)»); prima stile «Tavolo di casa» su tutto il gioco (Issue #54), pila leggibile, animazioni ed effetti che spiegano cosa succede (Issue #68). La Fase 7 è chiusa (Issue #21 e #22): versioni da 0.6.0-alpha.1 a 0.6.0-alpha.7.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
@@ -12,6 +12,7 @@ Fotografia aggiornata al 19/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Fatto
 
+- 19/12/2026 — Versione 0.7.0-alpha.35: tavolo 3D in prova, blocco 3a della Issue #114. Il responsabile decide che la grafica nuova è identica al mockup e che lo stile «Tavolo di casa» si abbandona. Caratteri Alegreya e Alegreya Sans; sopra il tavolo come nel mockup: ritratti (`_ritratto_3d`), pila in orizzontale (`_disegna_pila_3d`), richiesta, giro e fase, «Passa» con il sottotitolo e pulsante secondario in colonna in basso a destra; solo «Menu» in alto a sinistra con Animazioni, Suoni e Priorità nel menu di pausa.
 - 19/12/2026 — Versione 0.7.0-alpha.34: tavolo 3D in prova, blocco 2 della Issue #114. Riquadri nel colore di ogni posto (tu verde, sinistra blu, di fronte crema, destra rosso) con la luce di chi è di turno, anche attorno al ritratto; in ogni riquadro cornice dorata del comandante e casella tratteggiata di grimorio, cimitero ed esilio, uguali per tutti (`Piano3D.riquadro`, `casella`, `cornice_comando`); tavolo 3D anche a due giocatori. La CI gioca anche una partita a 2 sul tavolo 3D.
 - 19/12/2026 — Versione 0.7.0-alpha.33: tavolo 3D in prova, blocco 1 della Issue #114. Interruttore «Tavolo 3D (in prova)» nelle Impostazioni (spento all'inizio, `--tavolo=3d|classico` da riga di comando): a 3 e 4 giocatori il piano del tavolo è una scena 3D vera inclinata di 36 gradi (`piano_3d.gd`) con riquadri e carte in campo; clic e ingrandimento passano dalla prospettiva con il calcolo del raggio. La CI gioca una partita a 4 anche sul tavolo 3D.
 - 17/12/2026 — Versione 0.7.0-alpha.32: menu di pausa con Esc durante la partita, chiesto dal responsabile: «Torna a giocare», «Menu principale» (resa, come «Abbandona») ed «Esci dal gioco». Esc chiude prima la cronistoria grande e l'ingrandimento; il gioco non si ferma mentre il menu è aperto.

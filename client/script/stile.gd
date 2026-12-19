@@ -123,7 +123,8 @@ const PENNA_ROSSA_CHIARA := Color("#ff8f80")  ## PERICOLO sul tappetino: Abbando
 const OMBRA := Color("#120a05")  ## ombre dure degli oggetti sul tavolo (con trasparenza)
 
 # --- Tavolo 3D (docs/STILE_GRAFICO.md, sezione 3bis; Issue #114): colori del mockup approvato il 19/12/2026 ---
-# Per ora li usa solo il tavolo 3D (interruttore «Tavolo 3D (in prova)»); il resto del gioco resta «Tavolo di casa».
+# Il responsabile, 19/12/2026: la grafica nuova del gioco è identica a quel mockup e lo stile «Tavolo di casa» si
+# abbandona. Finché il tavolo 3D è in prova (interruttore nelle Impostazioni) il vecchio resta nel tavolo classico.
 const TAVOLO_SFONDO := Color("#120d09")  ## la stanza intorno al tavolo, ai bordi
 const TAVOLO_SFONDO_CENTRO := Color("#3a2818")  ## la stanza intorno al tavolo, dietro il lato lontano (luce calda)
 const TAVOLO_LEGNO := Color("#4a2f1c")  ## il bordo di legno del tavolo
@@ -132,6 +133,30 @@ const FELTRO := Color("#2a251d")  ## il panno del tavolo
 const FELTRO_LUCE := Color("#3a3428")  ## il panno al centro, dove arriva la luce
 const OTTONE := Color("#c9a35a")  ## cornici, titoli e filo del panno
 const OTTONE_CHIARO := Color("#e2c27e")  ## ottone in luce: zona di comando, titoli importanti
+# Sopra il tavolo 3D: ritratti, pila, richiesta e pulsanti (mockup del 19/12/2026)
+const TAVOLO_INCHIOSTRO := Color("#17110c")  ## dischi della vita, contorno dei ritratti
+const TAVOLO_PANNELLO := Color("#120c08")  ## fondo dei pannelli sopra il tavolo (con trasparenza)
+const TAVOLO_FILO := Color("#6e5532")  ## bordo dei cartellini dei giocatori
+const OTTONE_SCURO := Color("#b8904f")  ## bordo della pila e del filo del panno
+const TAVOLO_TESTO := Color("#f1e6cf")  ## testo chiaro sopra il tavolo
+const TAVOLO_TESTO_TENUE := Color("#cdbd9c")  ## testo secondario sopra il tavolo
+const TAVOLO_DANNO := Color("#f0a58a")  ## danni da comandante nel cartellino
+const PASSA := Color("#c4621f")  ## il pulsante principale («Passa», «Conferma l'attacco»…)
+const PASSA_BORDO := Color("#f4c98a")
+const PASSA_TESTO := Color("#fff7ea")
+const PASSA_SOTTO := Color("#ffe9cf")  ## il sottotitolo del pulsante principale
+const PASSA_LUCE := Color8(232, 140, 60)  ## la luce attorno al pulsante principale (con trasparenza)
+const PASSA_SOPRA := Color("#d9782f")  ## il pulsante principale sotto il mouse
+const OTTONE_SPENTO := Color("#8a6c3c")  ## bordo dei pulsanti secondari («Concludi il turno», «Menu»)
+const TAVOLO_TESTO_FORTE := Color("#f6ecd6")  ## nomi, sigle e numeri sopra il tavolo
+const TAVOLO_TESTO_RIGA := Color("#e8dcc0")  ## testo del riquadro di combattimento e delle richieste
+const PILA_PRIMA := Color("#3a2a17")  ## l'oggetto in cima alla pila (bordo OTTONE_CHIARO)
+const PILA_ALTRA := Color("#231b14")  ## gli altri oggetti della pila
+const PILA_BORDO := Color("#4b3d2c")
+const PILA_ORDINE := Color("#a8987a")  ## «1 · in cima»
+const PILA_DETTAGLIO := Color("#d8cbb0")  ## chi l'ha lanciata e cosa fa
+const COMBATTIMENTO := Color("#f2994a")  ## arancio del combattimento: bordo del riquadro, frecce d'attacco
+const COMBATTIMENTO_TITOLO := Color("#f6c48f")
 # Il colore di ogni posto al tavolo 3D: il bordo del riquadro e la luce di chi è di turno (mockup del 19/12/2026)
 const GIOCATORE_TU := Color8(111, 194, 79)  ## tu, in basso: verde
 const GIOCATORE_SINISTRA := Color8(91, 155, 224)  ## l'avversario a sinistra: blu
@@ -143,10 +168,39 @@ const GIOCATORE_DESTRA := Color8(232, 96, 58)  ## l'avversario a destra: rosso
 # (segnapunti e nastro dei turni). CARATTERE diventa il carattere di tutta la finestra con applica().
 # Si caricano all'avvio del gioco e non nelle impostazioni del progetto: alla prima importazione (CI, primo
 # avvio di GIOCA.bat) i file non sono ancora importati e Godot darebbe errore.
-static var CARATTERE: Font = _carattere("res://caratteri/SourceSans3-Regular.ttf")
-static var CARATTERE_FORTE: Font = _carattere("res://caratteri/SourceSans3-Semibold.ttf")  ## pulsanti, nomi, «grassetto»
+static var _SOURCE: Font = _carattere("res://caratteri/SourceSans3-Regular.ttf")
+static var _SOURCE_FORTE: Font = _carattere("res://caratteri/SourceSans3-Semibold.ttf")
+static var CARATTERE: Font = _SOURCE
+static var CARATTERE_FORTE: Font = _SOURCE_FORTE  ## pulsanti, nomi, «grassetto»
 static var CARATTERE_PENNA: Font = _carattere("res://caratteri/Kalam-Bold.ttf")  ## numeri del segnapunti
 static var CARATTERE_PENNA_LEGGERO: Font = _carattere("res://caratteri/Kalam-Regular.ttf")  ## nastro dei turni
+
+# Caratteri del mockup del tavolo 3D (Issue #114; il responsabile, 19/12/2026: la grafica nuova è identica al
+# mockup): Alegreya per nomi, titoli, numeri e «Passa», Alegreya Sans per tutto il resto. Con il tavolo 3D acceso
+# Alegreya Sans prende il posto di Source Sans 3 in tutta la finestra (usa_caratteri_3d).
+static var TITOLO: Font = _variabile("res://caratteri/Alegreya-Variabile.ttf", 700)  ## nomi, titoli dei pannelli
+static var TITOLO_NERO: Font = _variabile("res://caratteri/Alegreya-Variabile.ttf", 800)  ## vita, numeri, «Passa»
+static var _SANS: Font = _carattere("res://caratteri/AlegreyaSans-Regular.ttf")
+static var SANS_MEDIO: Font = _carattere("res://caratteri/AlegreyaSans-Medium.ttf")  ## sottotitolo di «Passa»
+static var _SANS_FORTE: Font = _carattere("res://caratteri/AlegreyaSans-Bold.ttf")
+
+
+## Il tavolo 3D usa i caratteri del mockup in tutta la finestra; il tavolo classico resta con Source Sans 3.
+## Dopo, applica() li rende i caratteri del tema.
+static func usa_caratteri_3d(si: bool) -> void:
+	CARATTERE = _SANS if si else _SOURCE
+	CARATTERE_FORTE = _SANS_FORTE if si else _SOURCE_FORTE
+
+
+## Un carattere variabile (Alegreya ha un solo file per tutti i pesi) al peso voluto, da 400 a 900.
+static func _variabile(percorso: String, peso: int) -> Font:
+	var base := _carattere(percorso)
+	if not base is FontFile:
+		return base
+	var f := FontVariation.new()
+	f.base_font = base
+	f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): peso}
+	return f
 
 
 ## Carica un carattere. Se l'importazione di Godot non l'ha preparato (si è interrotta a metà, come
@@ -164,6 +218,13 @@ const TESTO_M := 15  ## pulsanti, testo importante
 const TESTO_L := 18  ## titoletti dei pannelli
 const TESTO_XL := 24  ## titoli delle schermate
 const NUMERO := 40  ## vita e numeri da leggere da lontano
+# Taglie del tavolo 3D, dal mockup (docs/mockup/tavolo-3d.dc.html); il testo comune usa le sei qui sopra
+const TAVOLO_NOME := 18  ## nome dell'avversario nel cartellino, titoli dei pannelli
+const TAVOLO_NOME_MIO := 20  ## il tuo nome nel cartellino
+const TAVOLO_SIGLA := 22  ## iniziali nell'anello dell'avversario, la sua vita
+const TAVOLO_VITA_MIA := 27  ## la tua vita
+const TAVOLO_SIGLA_MIA := 34  ## «Tu» nell'anello
+const TAVOLO_PASSA := 25  ## «Passa»
 
 # --- Raggi degli angoli (sezione 5.3) ---
 const RAGGIO_CARTA := 5
@@ -173,6 +234,7 @@ const RAGGIO_ZONA := 12  ## tappetini piccoli (zona di comando)
 const RAGGIO_TAVOLO := 54  ## il bordo di legno del tavolo 3D
 const RAGGIO_FELTRO := 36  ## il panno del tavolo 3D
 const RAGGIO_RIQUADRO := 18  ## i riquadri dei giocatori sul tavolo 3D
+const RAGGIO_PILA_3D := 6  ## gli oggetti della pila sul tavolo 3D
 
 
 # --- Movimento: tre durate a velocità normale, in secondi (sezione 8); Movimenti.durata() le adatta ---

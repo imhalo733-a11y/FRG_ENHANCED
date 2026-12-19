@@ -22,7 +22,7 @@ Per un permesso, apri una Issue nel repository.
 
 Questi file restano sotto la loro licenza originale, che questa licenza non cambia:
 
-- `caratteri/`: Source Sans 3 e Kalam, SIL Open Font License 1.1 (`caratteri/FONTI.md`).
+- `caratteri/`: Source Sans 3, Kalam, Alegreya e Alegreya Sans, SIL Open Font License 1.1 (`caratteri/FONTI.md`).
 - `suoni/`: suoni di Kenney Vleugels, CC0 1.0 (`suoni/FONTI.md`).
 - `trame/`: trame di ambientCG e Poly Haven, CC0 1.0 (`trame/FONTI.md`).
 
