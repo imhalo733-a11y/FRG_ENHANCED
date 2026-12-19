@@ -80,6 +80,8 @@ const AZIONI_1V1 := Rect2(1174, 540, 254, 96)
 const RICHIESTA_CON_FILA := Rect2(1040, 584, 380, 150)
 const MINI := Vector2(40, 56)
 const COMANDO := Vector2(72, 100)
+## La carta del comandante nella cornice dorata del tavolo 3D (mockup: la carta «xs»)
+const COMANDO_3D := Vector2(44, 62)
 const ORO := Stile.ORO_SCURO
 const GRIGIO_CHIARO := Stile.TESTO_CHIARO
 const ZONE := ["Hand", "Library", "Battlefield", "Graveyard", "Exile", "Command"]
@@ -531,6 +533,8 @@ func _pilota_in_ciclo(azione: Dictionary) -> bool:
 
 
 func _process(delta: float) -> void:
+	if _in_3d:
+		_ventaglio_al_mouse()
 	_controlla_dettaglio()
 	if _dettaglio_fine_ms > 0 and Time.get_ticks_msec() >= _dettaglio_fine_ms:
 		if _dettaglio_da_mouse and _carta_sotto_il_mouse(_dettaglio_id):
@@ -721,6 +725,7 @@ func _ridisegna() -> void:
 	_a_piu = giocatori.size() > 2
 	# Tavolo 3D (Issue #114): con l'interruttore delle Impostazioni, a 2, 3 e 4 giocatori (dal blocco 2)
 	_in_3d = Piano3D.attivo
+	CartaVista.aspetto_3d = _in_3d
 	_piano.visible = _in_3d
 	_legno.visible = not _in_3d
 	for b in [_pulsante_animazioni, _pulsante_suoni, _pulsante_priorita]:
@@ -955,9 +960,10 @@ func _tavolo_3d(giocatori: Array, io: int, transito: Array, iniziale: bool) -> v
 	_suoni_tappate(giocatori)
 	for k in mini(altri.size(), lati.size()):
 		_avversario_3d(altri[k], String(lati[k]))
-	_pannello_mio_3d(io)
+	var mio := _pannello_mio_3d(io)
+	_mano_3d.clear()
 	if not iniziale:
-		_mano_mia_a_piu(io)
+		_mano_ventaglio(io, mio.end.x + MANO_3D_STACCO)
 	if _prova:
 		_visto_3d = true
 		if not _prospettiva_provata:
@@ -990,7 +996,7 @@ func _finisci_piano() -> void:
 	_sul_piano = false
 
 
-## Dove sta la fila comando-grimorio-cimitero-esilio nel riquadro: sul lato alto per gli avversari ai lati (come
+## Dove sta la fila comando-grimorio-cimitero nel riquadro: sul lato alto per gli avversari ai lati (come
 ## nel mockup), in alto a destra per quello di fronte, in basso a destra per te. Sempre la stessa misura.
 static func testata_3d(r: Rect2, lato: String) -> Rect2:
 	match lato:
@@ -1013,33 +1019,116 @@ static func colore_posto(lato: String) -> Color:
 	return Stile.GIOCATORE_TU
 
 
-## La zona di comando nel riquadro 3D: la cornice dorata, sempre della stessa misura, con il comandante e la tassa.
-## Con due comandanti (compagni) le carte si sovrappongono un poco; se il comandante è in campo resta il suo nome.
+## La zona di comando nel riquadro 3D, come nel mockup: nella cornice dorata, sempre della stessa misura, «COMANDANTE»
+## in alto, la carta piccola del comandante (o «Nome / in campo») e la tassa sotto. Con due comandanti (compagni)
+## le carte stanno affiancate e la tassa dice le due.
 func _zona_comando_3d(id: int, r: Rect2) -> void:
 	var comandanti := stato.comandanti(id)
 	if comandanti.is_empty():
 		return
 	_livello.add_child(Piano3D.cornice_comando(r))
 	var carte: Array = stato.zona(id, "Command").filter(func(c): return int(c) in comandanti)
-	var x0 := r.position.x + (r.size.x - COMANDO.x) / 2.0
+	var alto_eti := Stile.CARATTERE_FORTE.get_height(Stile.TESTO_XS)
+	var alto_tassa := Stile.CARATTERE.get_height(Stile.TESTO_XS)
+	var testo_campo := ""
+	var alto_mezzo := COMANDO_3D.y
 	if carte.is_empty():
 		var in_campo := comandanti.filter(func(c): return int(c) in stato.zona(id, "Battlefield"))
-		var chi := _parola(stato.stato_carta(int(comandanti[0])).get("Name"), "Comandante") if not in_campo.is_empty() else ""
-		var testo := ("%s\nin campo" % chi.get_slice(",", 0)) if chi != "" else "Vuota"
-		var etichetta := _riquadro(testo, r.position + Vector2(6, 30), Vector2(r.size.x - 12, 44), Stile.TESTO_XS,
-				Stile.OTTONE_CHIARO)
-		etichetta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		etichetta.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		_tassa(id, int(comandanti[0]), Vector2(x0, r.position.y + 6 + COMANDO.y))
-	var passo := 0.0 if carte.size() < 2 else minf(COMANDO.x + 6.0, (r.size.x - 12.0 - COMANDO.x) / (carte.size() - 1))
-	if carte.size() > 1:
-		x0 = r.position.x + 6.0
-	for i in carte.size():
-		var posto := Vector2(x0 + i * passo, r.position.y + 6)
-		_metti_carta(carte[i], posto, COMANDO)
-		_tassa(id, carte[i], posto + Vector2(0, COMANDO.y))
+		var chi := _parola(stato.stato_carta(int(comandanti[0])).get("Name"), "Comandante").get_slice(",", 0)
+		testo_campo = "%s\nin campo" % chi if not in_campo.is_empty() else "Vuota"
+		alto_mezzo = Stile.CARATTERE.get_height(Stile.TESTO_S) * (2.0 if not in_campo.is_empty() else 1.0)
+	var y := r.position.y + (r.size.y - (alto_eti + 3.0 + alto_mezzo + 3.0 + alto_tassa)) / 2.0
+	var eti := _testo_piano("COMANDANTE", Stile.TESTO_XS, Stile.OTTONE_CHIARO, true)
+	eti.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	eti.position = Vector2(r.position.x, y)
+	eti.size = Vector2(r.size.x, alto_eti)
+	_livello.add_child(eti)
+	y += alto_eti + 3.0
+	if carte.is_empty():
+		var t := _testo_piano(testo_campo, Stile.TESTO_S, Stile.TAVOLO_TESTO)
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		t.clip_text = true
+		t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		t.position = Vector2(r.position.x + 4.0, y)
+		t.size = Vector2(r.size.x - 8.0, alto_mezzo)
+		_livello.add_child(t)
+	else:
+		var x := r.position.x + (r.size.x - (carte.size() * COMANDO_3D.x + (carte.size() - 1) * 6.0)) / 2.0
+		for c in carte:
+			_metti_carta(c, Vector2(x, y), COMANDO_3D)
+			x += COMANDO_3D.x + 6.0
+	y += alto_mezzo + 3.0
+	var tasse: Array = []
+	for c in comandanti:
+		var tassa := stato.tassa_comandante(id, int(c))
+		tasse.append(str(tassa))
+		if _prova and id == _basso:
+			_tassa_vista = maxi(_tassa_vista, tassa)
+	var t2 := _testo_piano("Tassa " + " · ".join(tasse), Stile.TESTO_XS, Stile.TAVOLO_TESTO_TENUE)
+	t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t2.position = Vector2(r.position.x, y)
+	t2.size = Vector2(r.size.x, alto_tassa)
+	_livello.add_child(t2)
 	if _prova:
 		_comando_visto[id] = true
+
+
+## Una scritta sul piano del tavolo 3D. Il piano è disegnato in un'altra finestra (SubViewport), che non eredita il
+## tema: il carattere si mette qui.
+func _testo_piano(t: String, taglia: int, colore: Color, forte := false) -> Label:
+	var l := _testo(t, taglia, colore)
+	l.add_theme_font_override("font", Stile.CARATTERE_FORTE if forte else Stile.CARATTERE)
+	return l
+
+
+## Il grimorio o il cimitero sul tavolo 3D, come nel mockup: una pila di carte marroni con il bordo d'ottone, il
+## numero grande e il nome sotto. Il cimitero si guarda come prima: passando sopra si vede in grande l'ultima carta
+## arrivata, con un clic si apre la fila di tutte.
+func _mucchio_3d(id: int, zona: String, r: Rect2) -> void:
+	var carte := stato.zona(id, zona)
+	var n := carte.size()
+	for k in [2, 1]:
+		var sotto := ColorRect.new()
+		sotto.color = Stile.TAVOLO_SFONDO if k == 2 else Stile.MUCCHIO_OMBRA
+		sotto.position = r.position + Vector2(2.0 * k, 3.0 * k)
+		sotto.size = r.size
+		sotto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_livello.add_child(sotto)
+	var p := Panel.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Stile.GRIMORIO_3D if zona == "Library" else Stile.CIMITERO_3D
+	st.border_color = Stile.OTTONE_SCURO
+	st.set_border_width_all(3)
+	st.set_corner_radius_all(Stile.RAGGIO_CARTA + 2)
+	st.anti_aliasing_size = 1.0
+	p.add_theme_stylebox_override("panel", st)
+	p.position = r.position
+	p.size = r.size
+	p.name = "mucchio_%s_%d" % [zona, id]
+	_livello.add_child(p)
+	var alto_n := Stile.TITOLO_NERO.get_height(Stile.TAVOLO_MUCCHIO)
+	var alto_nome := Stile.CARATTERE.get_height(Stile.TESTO_S)
+	var y := (r.size.y - alto_n - 2.0 - alto_nome) / 2.0
+	var numero := _testo(str(n), Stile.TAVOLO_MUCCHIO, Stile.TAVOLO_TESTO_FORTE)
+	numero.add_theme_font_override("font", Stile.TITOLO_NERO)
+	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	numero.position = Vector2(0, y)
+	numero.size = Vector2(r.size.x, alto_n)
+	p.add_child(numero)
+	var nome := _testo_piano(NOMI_MUCCHI[zona], Stile.TESTO_S, Stile.TAVOLO_TESTO_RIGA)
+	nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nome.position = Vector2(0, y + alto_n + 2.0)
+	nome.size = Vector2(r.size.x, alto_nome)
+	p.add_child(nome)
+	if zona == "Library" or n == 0:
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.tooltip_text = "%s: %d" % [NOMI_MUCCHI[zona], n]
+		return
+	p.mouse_filter = Control.MOUSE_FILTER_STOP
+	p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	p.tooltip_text = "%s: %d. Clic per vederle tutte" % [NOMI_MUCCHI[zona], n]
+	_zoom_su(p, int(carte[n - 1]))
+	p.gui_input.connect(_su_clic.bind(_apri_fila.bind(id, zona)))
 
 
 ## Le scelte di attacco a più giocatori valgono per tutta la sottofase dei tuoi attacchi (prova a 4 del 13/12/2026).
@@ -1072,13 +1161,15 @@ func _riquadro_3d(id: int, r: Rect2, lato: String, posti: Array) -> void:
 		comando.position.x = pile.end.x + Piano3D.STACCO_TESTATA
 	_zona_comando_3d(id, comando)
 	_livello.add_child(Piano3D.casella(pile))
-	var mucchi := {"Command": Piano3D.sullo_schermo(comando.position + Vector2(18, 6))}
-	var x := pile.position.x + 7.0
-	for zona in ["Library", "Graveyard", "Exile"]:
-		var p := Vector2(x, pile.position.y + 16)
-		_mucchio(id, zona, p, Piano3D.MUCCHIO, true)
+	var mucchi := {"Command": Piano3D.sullo_schermo(comando.position + Vector2(32, 26))}
+	# Come nel mockup nella casella solo grimorio e cimitero; l'esilio sta nel cartellino del giocatore
+	var spazio := (Piano3D.CASELLA_PILE.x - 2.0 * Piano3D.MUCCHIO.x) / 3.0
+	var x := pile.position.x + spazio
+	for zona in ["Library", "Graveyard"]:
+		var p := Vector2(x, pile.position.y + (Piano3D.CASELLA_PILE.y - Piano3D.MUCCHIO.y) / 2.0)
+		_mucchio_3d(id, zona, Rect2(p, Piano3D.MUCCHIO))
 		mucchi[zona] = Piano3D.sullo_schermo(p)
-		x += Piano3D.MUCCHIO.x + 7.0
+		x += Piano3D.MUCCHIO.x + spazio
 	# (la mano degli avversari è il loro ritratto: _avversario_3d mette il centro vero dell'anello)
 	var anello_su := Vector2(ANELLO_3D, ANELLO_3D) * SCALA_SU_3D / 2.0
 	mucchi["Hand"] = {"giu": Vector2(600, 760), "sx": RITRATTO_SX_3D + Vector2(ANELLO_3D, ANELLO_3D) / 2.0,
@@ -1250,15 +1341,16 @@ static func _bordo_riquadro_3d(lato: String, y: float) -> float:
 
 ## Il tuo lato sopra il tavolo 3D, in basso a sinistra: il tuo ritratto grande con la vita e il cartellino con
 ## comandante, tassa e danni da comandante. Zona di comando e pile stanno nel tuo riquadro sul piano.
-func _pannello_mio_3d(io: int) -> void:
+func _pannello_mio_3d(io: int) -> Rect2:
 	var r := _ritratto_3d(io, MIO_RITRATTO_3D, true, Stile.GIOCATORE_TU)
 	_segni_effetti_in_fila(io, Vector2(r.position.x, r.end.y + 6.0), r.size.x)
+	return r
 
 
 ## Ritratto del tavolo 3D, con le misure del mockup: un anello con l'illustrazione del comandante (o le iniziali
 ## su un fondo del colore del posto), il disco della vita sull'angolo e accanto un cartellino scuro largo quanto le
-## sue righe: nome, comandante e tassa, mano ed esilio (per te: comandante e tassa), i danni da comandante se ci
-## sono. L'anello è d'ottone; di turno prende il colore del posto, con la luce. Rosa se lo puoi scegliere o
+## sue righe: nome, comandante e tassa, mano ed esilio (per te: comandante e tassa, l'esilio se c'è), i danni da
+## comandante se ci sono. L'anello è d'ottone; di turno prende il colore del posto, con la luce. Rosa se lo puoi scegliere o
 ## attaccare. Un clic su anello o cartellino sceglie il giocatore, come il segnapunti.
 ## «scala»: il ritratto di fronte è più piccolo (0,82 nel mockup). «fine_destra»: dove finisce il cartellino
 ## (l'avversario a destra sta allineato al bordo destro). «limite»: il cartellino non va oltre questa x.
@@ -1283,9 +1375,15 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 			var c0 := int(comandanti[0])
 			var nome_c := _parola(stato.stato_carta(c0).get("Name"), "Comandante").get_slice(",", 0)
 			righe.append(["%s · Tassa %d" % [nome_c, stato.tassa_comandante(id, c0)], Stile.TAVOLO_TESTO_TENUE])
+		# L'esilio sta qui e non nella casella delle pile (mockup): se c'è qualcosa la scritta è d'ottone e con un
+		# clic si apre la fila delle carte esiliate. Per te solo quando c'è qualcosa: la tua mano la vedi già.
+		var esilio := stato.zona(id, "Exile").size()
+		var testo_esilio := "Esilio %d" % esilio
 		if not grande:
-			righe.append(["Mano %d · Esilio %d" % [stato.zona(id, "Hand").size(), stato.zona(id, "Exile").size()],
-					Stile.TAVOLO_TESTO_TENUE])
+			righe.append(["Mano %d · " % stato.zona(id, "Hand").size(), Stile.TAVOLO_TESTO_TENUE, testo_esilio,
+					Stile.OTTONE_CHIARO if esilio > 0 else Stile.TAVOLO_TESTO_TENUE])
+		elif esilio > 0:
+			righe.append(["", Stile.TAVOLO_TESTO_TENUE, testo_esilio, Stile.OTTONE_CHIARO])
 		var danni := _danni_ricevuti_3d(id)
 		if danni != "":
 			righe.append([danni, Stile.TAVOLO_DANNO])
@@ -1293,7 +1391,7 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 	var pad := 12.0 * scala
 	var largo_testo := Stile.TITOLO.get_string_size(nome_testo, HORIZONTAL_ALIGNMENT_LEFT, -1, taglia_nome).x
 	for riga in righe:
-		largo_testo = maxf(largo_testo, Stile.CARATTERE.get_string_size(String(riga[0]),
+		largo_testo = maxf(largo_testo, Stile.CARATTERE.get_string_size(String(riga[0]) + String(riga[2] if riga.size() > 2 else ""),
 				HORIZONTAL_ALIGNMENT_LEFT, -1, taglia_riga).x)
 	var alto_nome := Stile.TITOLO.get_height(taglia_nome)
 	var alto_riga := Stile.CARATTERE.get_height(taglia_riga)
@@ -1328,6 +1426,7 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 	nome.size = Vector2(r_cart.size.x - pad_sx - pad, alto_nome)
 	cart.add_child(nome)
 	var y := 6.0 * scala + alto_nome + stacco
+	var esilio_dove := Rect2()  # la scritta «Esilio N» nel cartellino, se c'è
 	for riga in righe:
 		var t := _testo(String(riga[0]), taglia_riga, riga[1])
 		t.clip_text = true
@@ -1335,6 +1434,14 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 		t.position = Vector2(pad_sx, y)
 		t.size = Vector2(r_cart.size.x - pad_sx - pad, alto_riga)
 		cart.add_child(t)
+		if riga.size() > 2:
+			var prima := Stile.CARATTERE.get_string_size(String(riga[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, taglia_riga).x
+			var t2 := _testo(String(riga[2]), taglia_riga, riga[3])
+			t2.clip_text = true
+			t2.position = Vector2(pad_sx + prima, y)
+			t2.size = Vector2(maxf(0.0, r_cart.size.x - pad_sx - pad - prima), alto_riga)
+			cart.add_child(t2)
+			esilio_dove = Rect2(r_cart.position + t2.position, t2.size)
 		y += alto_riga + stacco
 	if not fuori and _danni_ricevuti_3d(id) != "":
 		cart.tooltip_text = _danni_ricevuti_3d(id) + "\nUn giocatore perde se riceve 21 danni dallo stesso comandante."
@@ -1408,6 +1515,20 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 		area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_livello.add_child(area)
 	_fisso(area)
+	# L'esilio: le carte volano qui, e con un clic sulla scritta (sopra l'area del giocatore) si apre la sua fila.
+	# Non quando il giocatore è una scelta valida: allora il clic sul cartellino sceglie lui.
+	if _posti_mucchi.has(id):
+		_posti_mucchi[id]["Exile"] = esilio_dove.position if esilio_dove.has_area() else centro
+	if esilio_dove.has_area() and not stato.zona(id, "Exile").is_empty() and not segno["cerchio"]:
+		var apri := Control.new()
+		apri.name = "esilio_%d" % id
+		apri.position = esilio_dove.position
+		apri.size = esilio_dove.size
+		apri.mouse_filter = Control.MOUSE_FILTER_STOP
+		apri.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		apri.tooltip_text = "Esilio: %d. Clic per vederle tutte" % stato.zona(id, "Exile").size()
+		apri.gui_input.connect(_su_clic.bind(_apri_fila.bind(id, "Exile")))
+		_livello.add_child(apri)
 	# (sopra l'anello, ma mai fuori dallo schermo: il ritratto di fronte sta sul bordo alto)
 	_segno_danno_in_arrivo(id, dove + Vector2(d - 30.0, maxf(-12.0, 2.0 - dove.y)))
 	return tutto
@@ -1935,6 +2056,122 @@ func _mano_mia_a_piu(io: int) -> void:
 		x += passo
 
 
+## Tavolo 3D: la tua mano a ventaglio come nel mockup, carte intere di 124×172 che escono dal bordo basso dello
+## schermo, sovrapposte di 22 punti e girate attorno a un punto sotto la mano (da -11 a +11 gradi con sei carte).
+## Centrata sullo schermo come nel mockup, ma fra il tuo ritratto e la colonna di «Passa»: se il cartellino è largo
+## (danni da più comandanti) la mano si sposta a destra, e con tante carte si stringe. Il ventaglio non va mai oltre
+## ±11 gradi (come nel mockup). Passando sopra una carta, si alza e si ingrandisce (_ventaglio_al_mouse).
+const MANO_3D := Vector2(124, 172)
+const MANO_3D_CENTRO_X := 720.0
+const MANO_3D_Y := 760.0
+## Dal tuo cartellino e dalla colonna di «Passa»: le carte ai lati, girate, sporgono in alto di quasi 40 punti
+const MANO_3D_STACCO := 56.0
+const MANO_3D_LARGA := 720.0  # oltre, le carte si sovrappongono di più (il mockup ne ha sei in 640 punti)
+const MANO_3D_PASSO := 102.0  # mockup: carte di 124 sovrapposte di 22
+const MANO_3D_ANGOLO := 4.4  # gradi fra una carta e la seguente
+const MANO_3D_ANGOLO_MAX := 11.0
+const MANO_3D_ALZATA := Vector2(0, -70)  # mockup: translateY(-70px) scale(1.3)
+const MANO_3D_SCALA := 1.3
+var _mano_3d: Array = []  # le carte della mano disegnate: {"vista", "id", "pos", "rot", "indice"}
+var _mano_alzata := -1  # la carta della mano sotto il mouse, alzata
+var _mano_alzata_vista := 0  # instance id della carta alzata: dopo un ridisegno la carta nuova si alza subito
+
+
+func _mano_ventaglio(io: int, sinistra: float) -> void:
+	var carte := stato.zona(io, "Hand")
+	var n := carte.size()
+	if n == 0:
+		return
+	var destra := PASSA_3D.position.x - MANO_3D_STACCO
+	var largo := minf(destra - sinistra, MANO_3D_LARGA)
+	var passo := MANO_3D_PASSO if n < 2 else minf(MANO_3D_PASSO, (largo - MANO_3D.x) / (n - 1))
+	var angolo := MANO_3D_ANGOLO if n < 2 else minf(MANO_3D_ANGOLO, 2.0 * MANO_3D_ANGOLO_MAX / (n - 1))
+	var totale := passo * (n - 1) + MANO_3D.x
+	var x0 := clampf(MANO_3D_CENTRO_X, sinistra + totale / 2.0, maxf(sinistra + totale / 2.0, destra - totale / 2.0)) \
+			- totale / 2.0
+	for i in n:
+		var c: int = carte[i]
+		var k := i - (n - 1) / 2.0
+		# Le carte ai lati scendono un poco, di più quanto più sono girate (mockup: 3, 11 e 26 punti a 2, 6,5 e 11 gradi)
+		var dove := Vector2(x0 + i * passo, MANO_3D_Y + 2.0 + 0.2 * k * angolo * k * angolo)
+		if c == _mano_alzata:
+			# La carta alzata resta alzata (_ventaglio_al_mouse la rimette su subito): nessun movimento dal posto di prima
+			_attuale.erase(c)
+		_metti_carta(c, dove, MANO_3D, true, k * angolo, Vector2(MANO_3D.x / 2.0, MANO_3D.y * 1.2))
+		var vista: Control = _viste.get(c)
+		if vista == null:
+			continue
+		_mano_3d.append({"vista": vista, "id": c, "pos": dove, "rot": vista.rotation, "indice": vista.get_index()})
+
+
+## Ogni fotogramma, col tavolo 3D: la carta della mano sotto il mouse si alza, si raddrizza e si ingrandisce (come
+## nel mockup) e il suo ingrandimento grande compare; le altre tornano al loro posto. La carta alzata resta su
+## finché il mouse sta su di lei o sul suo posto in basso: senza, sotto la carta alzata si scoprirebbe la vicina e
+## le due si alzerebbero a turno. Sta sopra le altre anche per i clic.
+func _ventaglio_al_mouse() -> void:
+	if _mano_3d.is_empty():
+		_mano_alzata = -1
+		return
+	var mouse := get_viewport().get_mouse_position()
+	var sopra := -1
+	for e in _mano_3d:
+		if int(e["id"]) == _mano_alzata and is_instance_valid(e["vista"]) \
+				and (contiene_punto(e["vista"], mouse) or Rect2(e["pos"], MANO_3D).has_point(mouse)):
+			sopra = _mano_alzata
+	if sopra < 0:
+		for i in range(_mano_3d.size() - 1, -1, -1):
+			var e: Dictionary = _mano_3d[i]
+			if is_instance_valid(e["vista"]) and contiene_punto(e["vista"], mouse):
+				sopra = int(e["id"])
+				break
+	if sopra != _mano_alzata:
+		for e in _mano_3d:
+			if int(e["id"]) == _mano_alzata:
+				_abbassa_carta(e)
+		_mano_alzata = sopra
+		_mano_alzata_vista = 0
+	if sopra < 0:
+		return
+	for e in _mano_3d:
+		var v: Variant = e["vista"]
+		if int(e["id"]) == sopra and is_instance_valid(v) and (v as Control).get_instance_id() != _mano_alzata_vista:
+			# Appena passato sopra: si alza piano. Dopo un ridisegno la carta nuova è già alzata.
+			_alza_carta(e, _mano_alzata_vista == 0)
+			_mano_alzata_vista = (v as Control).get_instance_id()
+	if _dettaglio_id != sopra:
+		_mostra_dettaglio(sopra)
+
+
+func _alza_carta(e: Dictionary, piano: bool) -> void:
+	var vista: Control = e["vista"]
+	vista.get_parent().move_child(vista, -1)
+	var arrivo := {"position": Vector2(e["pos"]) + MANO_3D_ALZATA, "rotation": 0.0,
+			"scale": Vector2.ONE * MANO_3D_SCALA}
+	if not piano or Movimenti.spente():
+		for k in arrivo:
+			vista.set(k, arrivo[k])
+		return
+	var t := vista.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	for k in arrivo:
+		t.tween_property(vista, k, arrivo[k], Movimenti.durata(Stile.RAPIDO))
+
+
+func _abbassa_carta(e: Dictionary) -> void:
+	var vista: Variant = e["vista"]
+	if not is_instance_valid(vista):
+		return
+	var v := vista as Control
+	v.get_parent().move_child(v, int(e["indice"]))
+	var arrivo := {"position": Vector2(e["pos"]), "rotation": float(e["rot"]), "scale": Vector2.ONE}
+	if Movimenti.spente():
+		for k in arrivo:
+			v.set(k, arrivo[k])
+		return
+	var t := v.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	for k in arrivo:
+		t.tween_property(v, k, arrivo[k], Movimenti.durata(Stile.RAPIDO))
+
+
 ## Segnapunti del giocatore (Fase 8, «Tavolo di casa»): un foglietto a righe con la spirale, il nome in alto,
 ## la vita attuale grande scritta a pennarello e quella di prima barrata sopra. Con la priorità c'è un tratto
 ## di evidenziatore dietro; se lo puoi scegliere (bersaglio, avversario da attaccare) è cerchiato in rosa.
@@ -2153,11 +2390,10 @@ const NOMI_MUCCHI := {"Library": "Grimorio", "Graveyard": "Cimitero", "Exile": "
 ## Una pila come nel mockup «Pile e mana»: il grimorio sono dorsi uno sull'altro; cimitero ed esilio mostrano
 ## in cima l'ultima carta arrivata, scoperta. Il numero dorato (grigio per l'esilio) conta le carte.
 ## Un clic su cimitero o esilio apre la fila delle carte, dalla più recente.
-func _mucchio(id: int, zona: String, dove: Vector2, misura: Vector2, sempre := false) -> void:
+func _mucchio(id: int, zona: String, dove: Vector2, misura: Vector2) -> void:
 	var carte := stato.zona(id, zona)
 	var n := carte.size()
-	# Tavolo 3D («sempre»): anche l'esilio vuoto ha il suo posto nella casella, uguale per tutti
-	if zona == "Exile" and n == 0 and not sempre:
+	if zona == "Exile" and n == 0:
 		return
 	if n == 0:
 		var vuoto := Panel.new()
@@ -2242,7 +2478,8 @@ func _prova_fila(io: int) -> void:
 
 func _vista_mucchio(c: int, misura: Vector2) -> Control:
 	var s := stato.stato_carta(c)
-	var v: Control = CartaVista.dorso(misura) if s.is_empty() else CartaVista.fronte(s, false, misura)
+	var v: Control = CartaVista.dorso(misura) if s.is_empty() \
+			else (CartaVista.sul_tavolo(s, false, misura) if _in_3d else CartaVista.fronte(s, false, misura))
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return v
 
@@ -2284,18 +2521,23 @@ func _disegna_fila() -> void:
 		_fila_aperta = {}
 		_da_ridisegnare = true))
 	_livello.add_child(chiudi)
-	var fondo := Panel.new()
-	var st := StyleBoxFlat.new()
-	st.bg_color = Stile.PANNELLO_CHIARO
-	st.border_color = ACCENTO
-	st.set_border_width_all(1)
-	st.set_corner_radius_all(10)
-	fondo.add_theme_stylebox_override("panel", st)
-	fondo.position = Vector2(x, y)
-	fondo.size = Vector2(larga, alta)
+	var fondo: Panel
+	if _in_3d:
+		# Tavolo 3D: lo stesso pannello scuro della pila
+		fondo = Piano3D.pannello_scuro(Rect2(x, y, larga, alta), Stile.OTTONE_SCURO, 0.94)
+	else:
+		fondo = Panel.new()
+		var st := StyleBoxFlat.new()
+		st.bg_color = Stile.PANNELLO_CHIARO
+		st.border_color = ACCENTO
+		st.set_border_width_all(1)
+		st.set_corner_radius_all(10)
+		fondo.add_theme_stylebox_override("panel", st)
+		fondo.position = Vector2(x, y)
+		fondo.size = Vector2(larga, alta)
 	fondo.mouse_filter = Control.MOUSE_FILTER_STOP
 	_livello.add_child(fondo)
-	var titolo := _testo(intestazione, 12, GRIGIO_CHIARO)
+	var titolo := _testo(intestazione, 12, Stile.OTTONE_CHIARO if _in_3d else GRIGIO_CHIARO)
 	titolo.position = Vector2(12, 8)
 	fondo.add_child(titolo)
 	for k in quante:
@@ -2306,7 +2548,7 @@ func _disegna_fila() -> void:
 		_zoom_su(v, c)
 		fondo.add_child(v)
 	if carte.size() > massime:
-		var altre := _testo("… altre %d" % (carte.size() - massime), 12, GRIGIO_CHIARO)
+		var altre := _testo("… altre %d" % (carte.size() - massime), 12, Stile.TAVOLO_TESTO_TENUE if _in_3d else GRIGIO_CHIARO)
 		altre.position = Vector2(20 + quante * (misura.x + 6.0), 34 + misura.y / 2.0 - 8)
 		fondo.add_child(altre)
 
@@ -2575,13 +2817,22 @@ func _mano(id: int, _x: float, y: float, sono_io: bool) -> void:
 		_scrivi("Mano: " + quante, Vector2(x_mano, 12), Stile.TESTO_S, Stile.CHIARO)
 
 
-func _metti_carta(id: int, dove: Vector2, misura: Vector2, intera := false) -> void:
+## «gradi» e «perno»: una carta girata attorno a un punto (la mano a ventaglio del tavolo 3D), già prima del
+## movimento, così il movimento va verso la posizione girata.
+func _metti_carta(id: int, dove: Vector2, misura: Vector2, intera := false, gradi := 0.0,
+		perno := Vector2(-1, -1)) -> void:
 	var s := stato.stato_carta(id)
 	var vista: Control
 	if s.is_empty():
 		vista = CartaVista.dorso(misura)
 	else:
-		vista = CartaVista.intera(s, misura) if intera else CartaVista.fronte(s, _tappata(id), misura)
+		if intera:
+			vista = CartaVista.intera(s, misura)
+		elif _sul_piano:
+			# Tavolo 3D: la carta del mockup, con «×N» dentro per un mucchio di carte uguali
+			vista = CartaVista.sul_tavolo(s, _tappata(id), misura, _quante.get(id, 1))
+		else:
+			vista = CartaVista.fronte(s, _tappata(id), misura)
 		vista.mouse_filter = Control.MOUSE_FILTER_STOP
 		_zoom_su(vista, id)
 		if not stato.miei.is_empty():
@@ -2592,9 +2843,12 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2, intera := false) -> v
 		_danno_su_carta(vista, id, misura)
 		# La carta intera non si vela: Scryfall non permette di scurire l'immagine
 		if _spenta(id, s) and not vista.has_meta("intera"):
-			vista.add_child(CartaVista.velo(misura, CartaVista.e_terra(s)))
+			vista.add_child(CartaVista.velo_3d(misura, float(vista.get_meta("fascia"))) if vista.has_meta("fascia")
+					else CartaVista.velo(misura, CartaVista.e_terra(s)))
 	vista.position = dove
-	vista.pivot_offset = misura / 2
+	vista.pivot_offset = misura / 2 if perno.x < 0.0 else perno
+	if gradi != 0.0:
+		vista.rotation_degrees = gradi
 	_viste[id] = vista
 	if _sul_piano:
 		# Tavolo 3D: per zoom, frecce, movimenti e prove conta dove la carta si vede sullo schermo
@@ -2606,7 +2860,7 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2, intera := false) -> v
 		_dove[m] = _dove[id]
 	_metti_alone(vista, id, misura)
 	var quante: int = _quante.get(id, 1)
-	if quante > 1:
+	if quante > 1 and not vista.has_meta("fascia"):
 		# Due dorsi sfalsati dietro la carta danno l'idea del mucchio
 		for k in [2, 1]:
 			var dietro := CartaVista.fronte(s, _tappata(id), misura)
@@ -3172,7 +3426,8 @@ func _muovi(vista: Control, id: int) -> void:
 	t.tween_property(vista, "position", fine_pos, durata)
 	t.tween_property(vista, "rotation", fine_rot, durata)
 	t.tween_property(vista, "scale", Vector2.ONE, durata)
-	if gira:
+	# (solo una carta che si tappa o si stappa: le carte della mano a ventaglio girano anche quando cambia la mano)
+	if gira and (absf(fine_rot) > 1.0 or absf(float(a["rot"])) > 1.0):
 		_conta("tappa")
 
 
@@ -3454,7 +3709,8 @@ func _segnalini(vista: Control, id: int, misura: Vector2) -> void:
 		return
 	var scala := misura.x / CartaVista.GRANDE.x
 	var taglia := maxi(8, int(round(11.0 * scala)))
-	var y := misura.y * 0.16
+	# Sul tavolo 3D sotto la fascia del nome
+	var y := float(vista.get_meta("fascia")) + 3.0 if vista.has_meta("fascia") else misura.y * 0.16
 	for t in testi.slice(0, 4):
 		var l := _testo(t, taglia, Stile.INCHIOSTRO)
 		var st := StyleBoxFlat.new()
@@ -4085,7 +4341,9 @@ func _vola(c: int, da: Vector2, arrivo: Vector2, rotazione: float, misura: Vecto
 	volo.size = misura
 	volo.pivot_offset = misura / 2
 	volo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var faccia := CartaVista.dorso(misura) if s.is_empty() else CartaVista.fronte(s, false, misura)
+	# (tavolo 3D: la carta intera, come in mano e nell'ingrandimento)
+	var faccia := CartaVista.dorso(misura) if s.is_empty() \
+			else (CartaVista.intera(s, misura) if _in_3d else CartaVista.fronte(s, false, misura))
 	faccia.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	volo.add_child(faccia)
 	volo.position = da
@@ -4180,6 +4438,9 @@ func _segni(vista: Control, id: int, misura: Vector2) -> void:
 		segno = "giocabile"
 	elif c.get("Attacking") == true:
 		segno = "attacca"
+	if _in_3d:
+		_segno_3d(vista, segno, misura)
+		return
 	match segno:
 		"giocabile":
 			# Dietro la carta (primo figlio), così non copre mai cornice e illustrazione
@@ -4201,6 +4462,43 @@ func _segni(vista: Control, id: int, misura: Vector2) -> void:
 				riga.pivot_offset = riga.size / 2.0
 				riga.rotation = -vista.rotation
 			vista.add_child(riga)
+
+
+## Tavolo 3D, come nel mockup: niente segni fatti a mano, un contorno pulito con un poco di luce attorno alla carta.
+## Ottone per una carta che puoi giocare (come le carte giocabili della mano nel mockup), rosa per una scelta valida
+## (più spesso e più acceso quando è già scelta), arancio per una creatura che attacca.
+func _segno_3d(vista: Control, segno: String, misura: Vector2) -> void:
+	var colore: Color
+	match segno:
+		"giocabile":
+			colore = Stile.OTTONE_CHIARO
+		"sceglibile", "scelta":
+			colore = Stile.ROSA
+		"attacca":
+			colore = Stile.COMBATTIMENTO
+		_:
+			return
+	var scelta := segno == "scelta"
+	var luce := Piano3D.luce_attorno(Rect2(Vector2.ZERO, misura), Color(colore, 0.95 if scelta else 0.75),
+			24.0 if scelta else 18.0)
+	luce.name = "Luce"
+	vista.add_child(luce)
+	vista.move_child(luce, 0)
+	var anello := Panel.new()
+	var st := StyleBoxFlat.new()
+	st.draw_center = false
+	st.border_color = colore
+	st.set_border_width_all(3 if scelta else 2)
+	st.set_corner_radius_all(Stile.RAGGIO_CARTA + 2)
+	st.set_expand_margin_all(2.0)
+	st.anti_aliasing_size = 1.0
+	anello.add_theme_stylebox_override("panel", st)
+	anello.size = misura
+	anello.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if segno == "sceglibile" and stato.scelta_sul_tavolo():
+		# Scelta valida sul tavolo: la prova la cerca per nome
+		anello.name = "Valida"
+	vista.add_child(anello)
 
 
 func _su_clic(evento: InputEvent, azione: Callable) -> void:
@@ -4866,7 +5164,7 @@ func _pannello_azioni() -> void:
 			titolo = attacco["titolo"]
 			testo = attacco["corpo"]
 		if stato.scelta_sul_tavolo():
-			testo += "\nLe scelte valide sono cerchiate in rosa."
+			testo += "\nLe scelte valide hanno il contorno rosa." if _in_3d else "\nLe scelte valide sono cerchiate in rosa."
 		if senza_pagamento_automatico(stato.pulsanti):
 			testo += "\n" + avviso_senza_mana(nomi["ok"], etichette["annulla"])
 		var condizione := _condizione_pagamento()
@@ -5218,17 +5516,19 @@ func _riga_cronistoria(voce: Dictionary, largo: float) -> Control:
 		colore_nome = colore if avviso else _colori_posti.get(chi, Stile.OTTONE_CHIARO)
 	var nome := _testo(_chi_breve(chi), Stile.TESTO_S, colore_nome)
 	nome.add_theme_font_override("font", Stile.CARATTERE_FORTE)
+	# (prima clip_text, poi la misura: un'etichetta non diventa più stretta del suo testo intero, e un avviso lungo
+	# usciva dal pannello delle ultime azioni)
+	nome.clip_text = true
 	nome.position = Vector2(0, 0)
 	nome.size = Vector2(40, 20)
-	nome.clip_text = true
 	nome.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	riga.add_child(nome)
 	var cosa := _testo(testo_voce(voce, chi == stato.io() and not stato.miei.is_empty()), Stile.TESTO_S, colore)
 	var x := 0.0 if avviso else 44.0
-	cosa.position = Vector2(x, 0)
-	cosa.size = Vector2(largo - x, 20)
 	cosa.clip_text = true
 	cosa.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	cosa.position = Vector2(x, 0)
+	cosa.size = Vector2(largo - x, 20)
 	cosa.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	riga.add_child(cosa)
 	riga.tooltip_text = cosa.text if cosa.text.length() > 40 else ""
@@ -7158,6 +7458,8 @@ func _zoom_su(c: Control, id: int) -> void:
 
 ## Il mouse sta sopra una carta disegnata con questo numero?
 func _carta_sotto_il_mouse(id: int) -> bool:
+	if id >= 0 and id == _mano_alzata:
+		return true
 	var mouse := get_viewport().get_mouse_position()
 	var vive: Array = []
 	var trovata := false
