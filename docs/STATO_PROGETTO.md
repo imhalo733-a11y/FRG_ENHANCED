@@ -1,11 +1,11 @@
 # Stato del progetto FRG_ENHANCED
 
-Fotografia aggiornata al 13/12/2026. Descrive lo stato corrente; le attività future sono nelle GitHub Issues.
+Fotografia aggiornata al 19/12/2026. Descrive lo stato corrente; le attività future sono nelle GitHub Issues.
 
 ## Riferimenti correnti
 
 - Versione: **0.7.0-alpha.32** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
-- **Lavoro corrente: Fase 8 — Veste grafica** (`docs/PIANO.md` sezione 6): stile «Tavolo di casa» su tutto il gioco (Issue #54), pila leggibile, animazioni ed effetti che spiegano cosa succede (Issue #68). La Fase 7 è chiusa (Issue #21 e #22): versioni da 0.6.0-alpha.1 a 0.6.0-alpha.7.
+- **Lavoro corrente: Fase 8 — Veste grafica** (`docs/PIANO.md` sezione 6): dal 19/12/2026 il tavolo della partita diventa 3D come nel concept del responsabile (Issue #114, mockup approvato, sei blocchi con l'interruttore «Tavolo 3D (in prova)»); prima stile «Tavolo di casa» su tutto il gioco (Issue #54), pila leggibile, animazioni ed effetti che spiegano cosa succede (Issue #68). La Fase 7 è chiusa (Issue #21 e #22): versioni da 0.6.0-alpha.1 a 0.6.0-alpha.7.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
 - Responsabile e titolare: Daniele Diciolla. Licenze (`LICENZE.md`): client Godot tutti i diritti riservati dalla 0.7.0-alpha.25, ponte e resto GPL-3.0.
