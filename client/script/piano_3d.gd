@@ -280,6 +280,28 @@ static func casella(r: Rect2) -> Control:
 	return c
 
 
+## Il riquadro di chi è attaccato, come nel mockup: bordo tratteggiato arancio, una luce che entra e una che esce.
+## Si mette sopra il riquadro normale.
+static func sotto_attacco(r: Rect2) -> Control:
+	var c := Control.new()
+	c.position = r.position
+	c.size = r.size
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(luce_attorno(Rect2(Vector2.ZERO, r.size), Color(Stile.COMBATTIMENTO, 0.45), 26.0))
+	var dentro := StyleBoxFlat.new()
+	dentro.bg_color = Color(Stile.COMBATTIMENTO, 0.06)
+	dentro.border_color = Color(Stile.COMBATTIMENTO, 0.3)
+	dentro.set_border_width_all(30)
+	dentro.border_blend = true
+	dentro.set_corner_radius_all(Stile.RAGGIO_RIQUADRO)
+	c.add_child(_pannello(Rect2(Vector2.ZERO, r.size), dentro))
+	var tratto := Tratteggio.new()
+	tratto.size = r.size
+	tratto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(tratto)
+	return c
+
+
 ## La cornice dorata della zona di comando, con un poco di luce attorno.
 static func cornice_comando(r: Rect2) -> Control:
 	var c := Control.new()
@@ -403,6 +425,14 @@ static func _pannello(r: Rect2, st: StyleBox) -> Panel:
 	p.size = r.size
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p
+
+
+class Tratteggio:
+	extends Control
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		Casa.tratteggio(self, Casa.contorno(r.grow(-1.5), Stile.RAGGIO_RIQUADRO - 1.5), Stile.COMBATTIMENTO, 3.0)
 
 
 class Casella:

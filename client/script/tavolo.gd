@@ -248,6 +248,7 @@ var _righe_pila_max := RIGHE_PILA
 var _fila_aperta := {}
 var _fila_provata := false
 var _posti_mucchi: Dictionary = {}  # giocatore → zona → punto, per i movimenti (tavolo a più giocatori)
+var _riquadri_3d: Dictionary = {}  # tavolo 3D: giocatore → [riquadro sul piano, lato]
 var _dove_prima: Dictionary = {}
 ## Per ogni carta che sta volando: quante copie volano ancora e quando finisce l'ultima (ms)
 var _voli_attivi: Dictionary = {}
@@ -946,6 +947,7 @@ func _tavolo_3d(giocatori: Array, io: int, transito: Array, iniziale: bool) -> v
 	var posti: Array = []
 	_calcola_attaccate(giocatori)
 	_inizia_piano()
+	_riquadri_3d.clear()
 	for k in mini(altri.size(), lati.size()):
 		var r := RIQUADRO_3D_UNO if altri.size() == 1 else _rettangolo_riquadro_3d(String(lati[k]))
 		_riquadro_3d(altri[k], r, String(lati[k]), posti)
@@ -953,9 +955,12 @@ func _tavolo_3d(giocatori: Array, io: int, transito: Array, iniziale: bool) -> v
 	if altri.size() == 1:
 		# A due, uno di fronte all'altro come nel tavolo classico: chi blocca va davanti all'attaccante
 		_bloccanti_davanti(posti)
+	else:
+		_ordina_combattimento_3d(posti)
 	posti = _metti_attaccate(posti)
 	for p in posti:
 		_metti_carta(p[0], p[1], p[2])
+	_etichette_combattimento_3d(posti)
 	_finisci_piano()
 	_suoni_tappate(giocatori)
 	for k in mini(altri.size(), lati.size()):
@@ -1147,11 +1152,15 @@ func _tieni_scelte_di_attacco(io: int) -> void:
 ## Il riquadro di un giocatore sul piano: il tappetino, la fila comando-pile e le carte in campo. Le creature
 ## stanno verso il centro del tavolo, terre, artefatti e incantesimi verso il bordo (richiesta del 13/12/2026).
 func _riquadro_3d(id: int, r: Rect2, lato: String, posti: Array) -> void:
+	_riquadri_3d[id] = [r, lato]
 	var di_turno := _numero(stato.partita().get("PlayerTurn"), -1) == id and not stato.eliminato(id)
 	var fondo := Piano3D.riquadro(r, colore_posto(lato), di_turno)
 	if stato.eliminato(id):
 		fondo.modulate = Color(Stile.BIANCO, 0.45)
 	_livello.add_child(fondo)
+	# Sotto attacco, come nel mockup: bordo tratteggiato arancio con la luce
+	if _attaccato(id):
+		_livello.add_child(Piano3D.sotto_attacco(r))
 	var t := testata_3d(r, lato)
 	# La cornice del comandante verso il centro del tavolo, la casella delle pile verso il bordo
 	var comando := Rect2(t.position, Piano3D.CORNICE_COMANDO)
@@ -1529,8 +1538,9 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 		apri.tooltip_text = "Esilio: %d. Clic per vederle tutte" % stato.zona(id, "Exile").size()
 		apri.gui_input.connect(_su_clic.bind(_apri_fila.bind(id, "Exile")))
 		_livello.add_child(apri)
-	# (sopra l'anello, ma mai fuori dallo schermo: il ritratto di fronte sta sul bordo alto)
-	_segno_danno_in_arrivo(id, dove + Vector2(d - 30.0, maxf(-12.0, 2.0 - dove.y)))
+	# In basso a sinistra sull'anello, accanto al disco della vita («40» e «→ −2» si leggono insieme): sopra
+	# l'anello copriva il nome del ritratto di fronte (sul bordo alto) e il pulsante «Menu».
+	_segno_danno_in_arrivo(id, dove + Vector2(-8.0, d - 22.0), true)
 	return tutto
 
 
@@ -2349,15 +2359,16 @@ func _stile_ritratto(id: int, sono_io: bool, raggio: int) -> StyleBoxFlat:
 
 
 ## «−N» rosso sopra il ritratto: il danno da combattimento in arrivo a quel giocatore.
-func _segno_danno_in_arrivo(id: int, dove: Vector2) -> void:
+## Sul tavolo 3D (scuro) è nei colori del combattimento: fondo scuro, bordo e scritta arancio come le frecce.
+func _segno_danno_in_arrivo(id: int, dove: Vector2, scuro := false) -> void:
 	var in_arrivo := _danno_in_arrivo(id)
 	if in_arrivo > 0:
 		# Seconda prova del 10/12/2026: l'anteprima non deve sembrare un danno già subito (pillola rossa piena).
 		# Qui è un'etichetta di carta col bordo a penna rossa e la freccia; il danno vero resta la pillola rossa piena.
 		var segno := Panel.new()
 		var ss := StyleBoxFlat.new()
-		ss.bg_color = Stile.FOGLIO
-		ss.border_color = Stile.PENNA_ROSSA
+		ss.bg_color = Stile.TAVOLO_PANNELLO if scuro else Stile.FOGLIO
+		ss.border_color = Stile.COMBATTIMENTO if scuro else Stile.PENNA_ROSSA
 		ss.set_border_width_all(2)
 		ss.set_corner_radius_all(Stile.RAGGIO)
 		ss.shadow_color = Color(Stile.OMBRA, 0.55)
@@ -2368,7 +2379,7 @@ func _segno_danno_in_arrivo(id: int, dove: Vector2) -> void:
 		segno.position = dove
 		segno.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		segno.tooltip_text = "Danno in arrivo se nessuno blocca"
-		var t := _testo("→ −%d" % in_arrivo, Stile.TESTO_M, Stile.PENNA_ROSSA)
+		var t := _testo("→ −%d" % in_arrivo, Stile.TESTO_M, Stile.COMBATTIMENTO_CHIARO if scuro else Stile.PENNA_ROSSA)
 		t.add_theme_font_override("font", Stile.CARATTERE_FORTE)
 		t.size = segno.size
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -3539,7 +3550,10 @@ func _frecce() -> void:
 		_frecce_inizio.clear()
 		return
 	var f := Frecce.new()
+	f.stile_3d = _in_3d
 	_frecce_disegnate.clear()
+	# Tavolo 3D: le frecce d'attacco arrivano sul bordo del riquadro di chi è attaccato, ognuna nel suo punto
+	var arrivi := _arrivi_attacco_3d(gruppi) if _in_3d else {}
 	for gruppo in gruppi:
 		var bloccanti := _bloccanti_di(gruppo)
 		var d: Variant = gruppo.get("difensore")
@@ -3557,12 +3571,267 @@ func _frecce() -> void:
 			# Attacco bloccato: resta solo la freccia azzurra del blocco, il danno non arriva al giocatore.
 			# Niente scritte sulle frecce: colore e direzione bastano, il danno in arrivo è sulla vita.
 			if bersaglio != Vector2.INF and bloccanti.is_empty():
-				_aggiungi_freccia(f, "a%d" % a, ca, bersaglio, "attacco", 60.0)
+				if arrivi.has(a):
+					_aggiungi_freccia(f, "a%d" % a, ca, arrivi[a], "attacco", 0.0)
+				else:
+					_aggiungi_freccia(f, "a%d" % a, ca, bersaglio, "attacco", 60.0)
 			for b in bloccanti:
 				if _dove.has(b):
-					_aggiungi_freccia(f, "b%d>%d" % [b, a], _centro_carta(b), ca, "blocco", 50.0)
+					if _in_3d:
+						# Lo scontro: la freccia dell'attaccante e quella del bloccante si incontrano sullo scudo
+						_aggiungi_freccia(f, "b%d>%d" % [b, a], ca, _centro_carta(b), "scontro", 40.0)
+					else:
+						_aggiungi_freccia(f, "b%d>%d" % [b, a], _centro_carta(b), ca, "blocco", 50.0)
 	_dimentica_frecce_tolte()
 	_livello.add_child(f)
+	# Tavolo 3D: le frecce stanno sul tavolo, sotto quello che sta dritto sopra (pila, ritratti, pannelli), che
+	# altrimenti tagliavano. Non quando c'è la fila degli attaccanti: le frecce arrivano alle sue carte.
+	if _in_3d and not _mostra_fila_attaccanti():
+		_livello.move_child(f, 0)
+
+
+## Il riassunto del combattimento per il riquadro della richiesta, come nel mockup: [titolo, riga]. «Attacchi IA 2
+## con 3 creature» / «5 danni se non blocca nessuno»; dopo i blocchi «IA 2 blocca 1 creatura» / «Ne passano 2: 4
+## danni»; quando attaccano te «IA 1 ti attacca con 2 creature» / «6 danni se non blocchi». Vuoto se non c'è.
+func _riassunto_combattimento_3d() -> Array:
+	var io := stato.io()
+	var miei: Array = []
+	var contro_me: Array = []
+	for gruppo in _combattimento():
+		var att := _ids(gruppo.get("attaccanti"))
+		if att.is_empty():
+			continue
+		var d: Variant = gruppo.get("difensore")
+		if _numero(stato.carta(att[0]).get("Controller"), -1) == io:
+			miei.append(gruppo)
+		elif d is Dictionary and String(d.get("rif", "")) == "giocatore" and int(d.get("id", -1)) == io:
+			contro_me.append(gruppo)
+	var gruppi := miei if not miei.is_empty() else contro_me
+	if gruppi.is_empty():
+		return []
+	var quante := 0
+	var bloccate := 0
+	var danni := 0
+	var chi := {}  # i difensori (miei attacchi) o gli attaccanti (contro di me), per nome
+	for gruppo in gruppi:
+		var att := _ids(gruppo.get("attaccanti"))
+		var bloccato := not _bloccanti_di(gruppo).is_empty()
+		var d: Variant = gruppo.get("difensore")
+		if not miei.is_empty():
+			if d is Dictionary:
+				var did := int(d.get("id", -1))
+				chi[_parola(stato.giocatore(did).get("Name"), "?") if String(d.get("rif", "")) == "giocatore"
+						else _parola(stato.stato_carta(did).get("Name"), "?")] = true
+		else:
+			chi[_parola(stato.giocatore(_numero(stato.carta(att[0]).get("Controller"), -1)).get("Name"), "?")] = true
+		for a in att:
+			quante += 1
+			if bloccato:
+				bloccate += 1
+			else:
+				danni += maxi(0, _numero(stato.stato_carta(a).get("Power")))
+	var creature := func(n: int) -> String: return "%d creatura" % n if n == 1 else "%d creature" % n
+	var nomi := ", ".join(chi.keys())
+	if not miei.is_empty():
+		if bloccate > 0:
+			return ["%s blocca %s" % [nomi, creature.call(bloccate)] if chi.size() == 1 else "Bloccate %s" % creature.call(bloccate),
+					"Ne passano %d: %d danni." % [quante - bloccate, danni] if quante > bloccate else "Nessuna passa."]
+		return ["Attacchi %s con %s" % [nomi, creature.call(quante)] if chi.size() == 1 else "Attacchi con %s" % creature.call(quante),
+				"%d danni se non blocca nessuno." % danni]
+	if bloccate > 0:
+		return ["Blocchi %s" % creature.call(bloccate),
+				"Ti arrivano %d danni." % danni if quante > bloccate else "Le hai bloccate tutte."]
+	return ["%s ti attacca con %s" % [nomi, creature.call(quante)] if chi.size() == 1 else "Ti attaccano %s" % creature.call(quante),
+			"%d danni se non blocchi." % danni]
+
+
+## L'attaccante è bloccato da qualcuno?
+func _bloccata(id: int) -> bool:
+	for gruppo in _combattimento():
+		if id in _ids(gruppo.get("attaccanti")) and not _bloccanti_di(gruppo).is_empty():
+			return true
+	return false
+
+
+## Il giocatore è attaccato da qualcuno nel combattimento di adesso?
+func _attaccato(id: int) -> bool:
+	for gruppo in _combattimento():
+		var d: Variant = gruppo.get("difensore")
+		if d is Dictionary and String(d.get("rif", "")) == "giocatore" and int(d.get("id", -1)) == id \
+				and not _ids(gruppo.get("attaccanti")).is_empty():
+			return true
+	return false
+
+
+## Tavolo 3D: dove arriva la freccia di ogni attaccante non bloccato che va contro un giocatore (punti dello
+## schermo). Come nel mockup sul bordo del riquadro di chi è attaccato, dal lato verso il centro del tavolo, in punti
+## distribuiti lungo il bordo; ogni attaccante prende il punto che non fa incrociare la sua freccia con le altre.
+func _arrivi_attacco_3d(gruppi: Array) -> Dictionary:
+	var per_difensore := {}  # giocatore → attaccanti
+	for gruppo in gruppi:
+		var d: Variant = gruppo.get("difensore")
+		if not (d is Dictionary and String(d.get("rif", "")) == "giocatore") or not _bloccanti_di(gruppo).is_empty():
+			continue
+		var did := int(d.get("id", -1))
+		if not _riquadri_3d.has(did):
+			continue
+		for a in _ids(gruppo.get("attaccanti")):
+			if _dove.has(a):
+				if not per_difensore.has(did):
+					per_difensore[did] = []
+				per_difensore[did].append(a)
+	var arrivi := {}
+	for did in per_difensore:
+		var attaccanti: Array = per_difensore[did]
+		var punti := punti_sul_bordo_3d(_riquadri_3d[did][0], String(_riquadri_3d[did][1]), attaccanti.size())
+		var partenze: Array = attaccanti.map(func(a): return _centro_carta(int(a)))
+		var scelta := senza_incroci(partenze, punti)
+		for i in attaccanti.size():
+			arrivi[attaccanti[i]] = punti[scelta[i]]
+	return arrivi
+
+
+## «quanti» punti dello schermo lungo il lato del riquadro «r» (punti del piano) che guarda il centro del tavolo.
+static func punti_sul_bordo_3d(r: Rect2, lato: String, quanti: int) -> Array:
+	var punti: Array = []
+	for i in quanti:
+		var t := (i + 1.0) / (quanti + 1.0)
+		var p: Vector2
+		match lato:
+			"sx":
+				p = Vector2(r.end.x, lerpf(r.position.y + 170.0, r.end.y - 40.0, t))
+			"dx":
+				p = Vector2(r.position.x, lerpf(r.position.y + 170.0, r.end.y - 40.0, t))
+			"giu":
+				p = Vector2(lerpf(r.position.x + 60.0, r.end.x - 60.0, t), r.position.y)
+			_:
+				p = Vector2(lerpf(r.position.x + 60.0, r.end.x - 60.0, t), r.end.y)
+		punti.append(Piano3D.sullo_schermo(p))
+	return punti
+
+
+## Chi va dove senza incroci: a ogni partenza un arrivo diverso, scambiando due arrivi finché lo scambio accorcia
+## la somma delle distanze. Due segmenti che si incrociano si possono sempre scambiare accorciando la somma: alla
+## fine nessuno si incrocia. Dice, per ogni partenza, l'indice del suo arrivo.
+static func senza_incroci(partenze: Array, arrivi: Array) -> Array:
+	var scelta: Array = range(partenze.size())
+	var cambiato := true
+	var giri := 0
+	while cambiato and giri < 50:
+		cambiato = false
+		giri += 1
+		for i in partenze.size():
+			for j in range(i + 1, partenze.size()):
+				var ora: float = (partenze[i] as Vector2).distance_to(arrivi[scelta[i]]) \
+						+ (partenze[j] as Vector2).distance_to(arrivi[scelta[j]])
+				var scambiati: float = (partenze[i] as Vector2).distance_to(arrivi[scelta[j]]) \
+						+ (partenze[j] as Vector2).distance_to(arrivi[scelta[i]])
+				if scambiati < ora - 0.5:
+					var k: int = scelta[i]
+					scelta[i] = scelta[j]
+					scelta[j] = k
+					cambiato = true
+	return scelta
+
+
+## Tavolo 3D a più giocatori: le frecce non si incrociano (regola del responsabile, 19/12/2026). In ogni riquadro le
+## creature che combattono si scambiano i posti fra loro (le altre restano ferme) finché nessuno scambio accorcia la
+## somma delle distanze dai loro bersagli: chi attacca senza blocco verso il riquadro di chi è attaccato, chi è
+## bloccato verso chi lo blocca, chi blocca verso il suo attaccante. «posti»: [carta, punto del piano, misura].
+func _ordina_combattimento_3d(posti: Array) -> void:
+	var gruppi := _combattimento()
+	if gruppi.is_empty():
+		return
+	var indice := {}
+	for i in posti.size():
+		indice[int(posti[i][0])] = i
+	var centro := func(c: int) -> Vector2:
+		return Vector2(posti[indice[c]][1]) + Vector2(posti[indice[c]][2]) / 2.0
+	# Due passate: i bersagli di una creatura dipendono dai posti delle altre
+	for _passata in 2:
+		var bersagli := {}
+		for gruppo in gruppi:
+			var bloccanti: Array = _bloccanti_di(gruppo).filter(func(b): return indice.has(int(b)))
+			var d: Variant = gruppo.get("difensore")
+			var verso := Vector2.INF
+			if d is Dictionary:
+				var did := int(d.get("id", -1))
+				if String(d.get("rif", "")) == "giocatore" and _riquadri_3d.has(did):
+					verso = (_riquadri_3d[did][0] as Rect2).get_center()
+				elif String(d.get("rif", "")) == "carta" and indice.has(did):
+					verso = centro.call(did)
+			for a in _ids(gruppo.get("attaccanti")):
+				if not indice.has(a):
+					continue
+				if not bloccanti.is_empty():
+					var somma := Vector2.ZERO
+					for b in bloccanti:
+						somma += centro.call(int(b))
+						bersagli[int(b)] = centro.call(a)
+					bersagli[a] = somma / bloccanti.size()
+				elif verso != Vector2.INF:
+					bersagli[a] = verso
+		# Si scambiano solo carte dello stesso giocatore e della stessa misura (la stessa fila o colonna)
+		var insieme := {}
+		for c in bersagli:
+			var chiave := "%d|%s" % [_numero(stato.carta(c).get("Controller"), -1), str(posti[indice[c]][2])]
+			if not insieme.has(chiave):
+				insieme[chiave] = []
+			insieme[chiave].append(c)
+		for chiave in insieme:
+			var carte: Array = insieme[chiave]
+			if carte.size() < 2:
+				continue
+			var posti_liberi: Array = carte.map(func(c): return centro.call(int(c)))
+			var scelta := senza_incroci(carte.map(func(c): return bersagli[c]), posti_liberi)
+			var vecchi: Array = carte.map(func(c): return Vector2(posti[indice[c]][1]))
+			for i in carte.size():
+				posti[indice[carte[i]]][1] = vecchi[scelta[i]]
+
+
+## Tavolo 3D: sotto ogni creatura che attacca un'etichetta come nel mockup: «attacca» mentre si dichiara, poi
+## «passa» (arancio) o «bloccata» (rossa). Sta sul bordo basso della carta, anche girata, e non copre altre carte.
+func _etichette_combattimento_3d(posti: Array) -> void:
+	var fase := String(stato.partita().get("Phase", "")) if stato.partita().get("Phase") != null else ""
+	var dopo_i_blocchi := fase in ["COMBAT_FIRST_STRIKE_DAMAGE", "COMBAT_DAMAGE", "COMBAT_END"]
+	var bloccate := {}
+	for gruppo in _combattimento():
+		if not _bloccanti_di(gruppo).is_empty():
+			for a in _ids(gruppo.get("attaccanti")):
+				bloccate[a] = true
+	# Dove sta davvero ogni carta (una tappata è sdraiata dentro il suo posto)
+	var viste := {}
+	for p in posti:
+		var m: Vector2 = p[2]
+		var visto := Vector2(m.y, m.x) if _tappata(int(p[0])) else m
+		viste[int(p[0])] = Rect2(Vector2(p[1]) + (m - visto) / 2.0, visto)
+	for p in posti:
+		var c := int(p[0])
+		if stato.carta(c).get("Attacking") != true:
+			continue
+		var testo := "bloccata" if bloccate.has(c) else ("passa" if dopo_i_blocchi else "attacca")
+		var l := _testo_piano(testo, Stile.TESTO_XS, Stile.TAVOLO_TESTO_FORTE if bloccate.has(c) else Stile.TAVOLO_INCHIOSTRO, true)
+		var st := StyleBoxFlat.new()
+		st.bg_color = Stile.BLOCCO_ETICHETTA if bloccate.has(c) else Stile.COMBATTIMENTO
+		st.set_corner_radius_all(Stile.RAGGIO)
+		st.content_margin_left = 7
+		st.content_margin_right = 7
+		l.add_theme_stylebox_override("normal", st)
+		l.size = l.get_minimum_size()
+		# Come nel mockup, sotto la carta: mai sopra la sua forza e costituzione o il suo nome. Se lì sotto c'è
+		# un'altra carta (creature impilate a colonna) l'etichetta non si mette: la freccia dice già tutto.
+		var carta: Rect2 = viste[c]
+		var qui := Rect2(Vector2(carta.get_center().x - l.size.x / 2.0, carta.end.y + 3.0), l.size)
+		var copre := false
+		for altra in viste:
+			if altra != c and viste[altra].intersects(qui):
+				copre = true
+				break
+		if copre:
+			continue
+		l.position = qui.position
+		l.name = "etichetta_combattimento"
+		_livello.add_child(l)
 
 
 ## Prima del primo turno (chi inizia, mulligan, carte da mettere in fondo): la mano è grande al centro,
@@ -4439,6 +4708,9 @@ func _segni(vista: Control, id: int, misura: Vector2) -> void:
 	elif c.get("Attacking") == true:
 		segno = "attacca"
 	if _in_3d:
+		# Come nel mockup: chi blocca e chi è bloccato hanno il contorno rosso dello scontro
+		if segno in ["", "attacca"] and (c.get("Blocking") == true or (c.get("Attacking") == true and _bloccata(id))):
+			segno = "scontro"
 		_segno_3d(vista, segno, misura)
 		return
 	match segno:
@@ -4476,6 +4748,8 @@ func _segno_3d(vista: Control, segno: String, misura: Vector2) -> void:
 			colore = Stile.ROSA
 		"attacca":
 			colore = Stile.COMBATTIMENTO
+		"scontro":
+			colore = Stile.BLOCCO
 		_:
 			return
 	var scelta := segno == "scelta"
@@ -5205,6 +5479,13 @@ func _pannello_azioni() -> void:
 ## durante il combattimento; rosa chiaro quando lampeggia (un avviso).
 func _richiesta_3d(titolo: String, testo: String, lampeggia: bool, combattimento: bool) -> void:
 	var largo := RICHIESTA_3D.size.x
+	# Nel combattimento, come il riquadro del mockup: chi attacca chi, con quante creature, e quanti danni
+	if combattimento:
+		var riassunto := _riassunto_combattimento_3d()
+		if not riassunto.is_empty():
+			if Stile.TITOLO.get_string_size(riassunto[0], HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.TAVOLO_NOME).x <= largo - 32.0:
+				titolo = riassunto[0]
+			testo = riassunto[1] + ("\n" + testo if testo != "" else "")
 	var alto_testo := 0.0
 	if testo != "":
 		alto_testo = Stile.CARATTERE.get_multiline_string_size(testo, HORIZONTAL_ALIGNMENT_CENTER, largo - 32.0,
