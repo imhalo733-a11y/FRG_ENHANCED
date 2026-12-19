@@ -1664,11 +1664,12 @@ func _mostra_fila_attaccanti() -> bool:
 func _fila_attaccanti() -> void:
 	var attaccanti := _attaccanti() if _attaccanti_finti.is_empty() else _attaccanti_finti
 	var fila := _rettangolo_fila_attaccanti()
-	_livello.add_child(Casa.tappetino(fila, Stile.CUCITURA, Stile.RAGGIO_ZONA))
+	_livello.add_child(Piano3D.pannello_scuro(fila, Stile.OTTONE_SCURO, 0.95) if _in_3d
+			else Casa.tappetino(fila, Stile.CUCITURA, Stile.RAGGIO_ZONA))
 	var titolo := _scrivi("Attaccanti contro di te: %d" % attaccanti.size(), fila.position + Vector2(10, -10),
-			Stile.TESTO_XS, Stile.CUCITURA)
+			Stile.TESTO_XS, Stile.OTTONE_CHIARO if _in_3d else Stile.CUCITURA)
 	var fondo := StyleBoxFlat.new()
-	fondo.bg_color = Stile.TAPPETINO
+	fondo.bg_color = Stile.TAVOLO_PANNELLO if _in_3d else Stile.TAPPETINO
 	fondo.content_margin_left = 5
 	fondo.content_margin_right = 5
 	titolo.add_theme_stylebox_override("normal", fondo)
@@ -1685,7 +1686,7 @@ func _fila_attaccanti() -> void:
 		var a: int = attaccanti[i]
 		var s := stato.stato_carta(a)
 		var posto: Rect2 = posti[i]
-		var vista := CartaVista.dorso(posto.size) if s.is_empty() else CartaVista.fronte(s, false, posto.size)
+		var vista := CartaVista.dorso(posto.size) if s.is_empty() else _faccia(s, posto.size)
 		vista.position = posto.position
 		if not s.is_empty():
 			vista.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -1694,7 +1695,10 @@ func _fila_attaccanti() -> void:
 			_zoom_su(vista, a)
 			_segnalini(vista, a, posto.size)
 			_danno_su_carta(vista, a, posto.size)
-		if bloccati.has(a):
+		if _in_3d:
+			# Come sul tavolo: rosso chi è già bloccata, arancio chi attacca
+			_segno_3d(vista, "scontro" if bloccati.has(a) else "attacca", posto.size)
+		elif bloccati.has(a):
 			vista.add_child(Casa.cerchio(posto.size, Stile.ROSA, true))
 		else:
 			vista.add_child(Casa.sottolineatura(posto.size))
@@ -3278,14 +3282,16 @@ func _annuncia_fine() -> void:
 	# Fase 8: la finestra è un tappetino cucito appoggiato sul tavolo (si allarga con il riquadro)
 	var riquadro := Panel.new()
 	riquadro.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	var tappetino := Casa.tappetino(Rect2(), Stile.CUCITURA)
+	var tappetino := _fondo_finestra(Rect2(), Stile.CUCITURA)
 	tappetino.set_anchors_preset(Control.PRESET_FULL_RECT)
 	riquadro.add_child(tappetino)
 	riquadro.position = Vector2(420, 380)
 	riquadro.size = Vector2(600, 100)
 	riquadro.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_livello.add_child(riquadro)
-	var t := _scrivi(testo, Vector2(0, 400), 48, ACCENTO)
+	var t := _scrivi(testo, Vector2(0, 400), 48, _c_accento())
+	if _in_3d:
+		t.add_theme_font_override("font", Stile.TITOLO_NERO)  # Alegreya, come i nomi e «Passa»
 	t.size = Vector2(LARGHEZZA, 60)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if not _prova and not stato.miei.is_empty():
@@ -3296,6 +3302,8 @@ func _annuncia_fine() -> void:
 		torna.add_theme_font_size_override("font_size", 18)
 		torna.position = Vector2(620, 496)
 		torna.size = Vector2(200, 48)
+		if _in_3d:
+			_stile_finestra_3d(torna, true)
 		torna.pressed.connect(func() -> void: get_tree().reload_current_scene())
 		_livello.add_child(torna)
 
@@ -3857,7 +3865,7 @@ func _mano_iniziale(io: int) -> void:
 	# La finestra è grande quanto serve (prima sempre 1140×520, anche per la sola domanda della moneta):
 	# larga per la mano, stretta per una domanda; alta quanto testo, carte o giocatori e pulsanti.
 	var largo := 1140.0 if not carte.is_empty() else maxf(FINESTRA_INIZIO_MIN, chi_inizia.size() * 236.0 + 40.0)
-	var testo := _testo(parole, 16, TESTO)
+	var testo := _testo(parole, 16, _c_testo())
 	testo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var font := testo.get_theme_font("font")
 	var alto_testo := clampf(font.get_multiline_string_size(parole, HORIZONTAL_ALIGNMENT_LEFT, largo - 56.0, 16).y, 24.0, 140.0)
@@ -3871,7 +3879,7 @@ func _mano_iniziale(io: int) -> void:
 	# Fase 8: la finestra è un tappetino cucito appoggiato sul tavolo (si allarga con il riquadro)
 	var riquadro := Panel.new()
 	riquadro.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	var tappetino := Casa.tappetino(Rect2(), Stile.CUCITURA)
+	var tappetino := _fondo_finestra(Rect2(), Stile.CUCITURA)
 	tappetino.set_anchors_preset(Control.PRESET_FULL_RECT)
 	riquadro.add_child(tappetino)
 	riquadro.size = Vector2(largo, alto)
@@ -4196,6 +4204,9 @@ func _finestra_carte_fuori() -> void:
 	var st := StyleBoxFlat.new()
 	st.bg_color = Stile.FINESTRA_FONDO
 	st.border_color = ACCENTO
+	if _in_3d:
+		st.bg_color = Color(Stile.TAVOLO_PANNELLO, 0.97)
+		st.border_color = Stile.OTTONE_SCURO
 	st.set_border_width_all(2)
 	st.set_corner_radius_all(14)
 	fondo.add_theme_stylebox_override("panel", st)
@@ -4207,7 +4218,9 @@ func _finestra_carte_fuori() -> void:
 	for c in carte:
 		zone[_nome_zona(_parola(stato.carta(c).get("Zone")))] = true
 	var titolo := "Scegli fra queste carte" + (" (%s)" % ", ".join(PackedStringArray(zone.keys())) if not zone.is_empty() else "")
-	_scrivi(titolo, dove + Vector2(24, 16), 15, TESTO)
+	var t_fuori := _scrivi(titolo, dove + Vector2(24, 16), 15, Stile.OTTONE_CHIARO if _in_3d else TESTO)
+	if _in_3d:
+		t_fuori.add_theme_font_override("font", Stile.TITOLO)
 	for i in carte.size():
 		var riga := i / per_riga
 		var col := i % per_riga
@@ -4410,6 +4423,8 @@ func _aggiungi_freccia(f: Frecce, chiave: String, da: Vector2, a: Vector2, tipo:
 		_ridisegna_tra(inizio - Time.get_ticks_msec() + durata + 300)
 	if Time.get_ticks_msec() > inizio + durata + 200:
 		_foto_una("frecce-combattimento.png")
+		if tipo in ["blocco", "scontro"]:
+			_foto_una("frecce-blocco.png")  # il primo blocco, per vedere lo scontro con lo scudo
 	var dir := (a - da).normalized()
 	f.frecce.append({"da": da + dir * 40.0, "a": a - dir * margine, "tipo": tipo,
 		"inizio": inizio, "durata": durata})
@@ -5704,9 +5719,108 @@ func _pulsante(testo: String, dove: Vector2, misura: Vector2, taglia: int, attiv
 	b.add_theme_stylebox_override("pressed", sopra)
 	b.add_theme_stylebox_override("disabled", spento)
 	b.add_theme_color_override("font_disabled_color", TESTO_SPENTO)
+	if _in_3d:
+		_stile_finestra_3d(b, principale)
 	b.pressed.connect(azione)
 	_livello.add_child(b)
 	return b
+
+
+# ---------------------------------------------------------------- finestre del tavolo 3D (Issue #114, blocco 5a)
+# Sul tavolo 3D finestre, riquadri e avvisi sono pannelli scuri con il filo d'ottone, come i pannelli del mockup
+# sopra il tavolo; il pulsante da premere è arancione come «Passa». Nel tavolo classico restano tappetino cucito,
+# foglietti di carta ed evidenziatore. Le scritte prendono il colore adatto al fondo.
+
+## Il fondo di una finestra o di un riquadro: pannello scuro (3D) o tappetino cucito (classico).
+func _fondo_finestra(r: Rect2, cucitura: Color) -> Control:
+	if _in_3d:
+		return Piano3D.pannello_scuro(r, Stile.OTTONE_SCURO, 0.97)
+	return Casa.tappetino(r, cucitura)
+
+
+## Un riquadro dentro una finestra (il testo di una carta, la cronistoria): più chiaro e con il filo (3D), o di carta.
+func _foglietto(r: Rect2, storto: float) -> Control:
+	if _in_3d:
+		var f := Piano3D.pannello_scuro(r, Stile.TAVOLO_FILO, 1.0, Stile.RAGGIO, false)
+		(f.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Stile.TAVOLO_FOGLIETTO
+		return f
+	return Casa.foglio(r, false, storto)
+
+
+## Colori delle scritte nelle finestre: sul tavolo 3D quelli del mockup (crema, crema tenue, ottone).
+func _c_testo() -> Color:
+	return Stile.TAVOLO_TESTO if _in_3d else TESTO
+
+
+func _c_tenue() -> Color:
+	return Stile.TAVOLO_TESTO_TENUE if _in_3d else TESTO_SPENTO
+
+
+func _c_accento() -> Color:
+	return Stile.OTTONE_CHIARO if _in_3d else ACCENTO
+
+
+## Scritte che nel tavolo classico stanno sul foglietto di carta (a matita) o sul tappetino.
+func _c_matita() -> Color:
+	return Stile.TAVOLO_TESTO if _in_3d else Stile.MATITA
+
+
+func _c_rosso() -> Color:
+	return Stile.TAVOLO_DANNO if _in_3d else Stile.PENNA_ROSSA
+
+
+func _c_spento() -> Color:
+	return Stile.TAVOLO_TESTO_TENUE if _in_3d else Stile.SPENTO
+
+
+func _c_scelta() -> Color:
+	return Stile.ROSA if _in_3d else VERDE_SCELTA
+
+
+## Il colore del posto di un giocatore sul tavolo 3D (tu verde, gli avversari blu, crema, rosso).
+func _colore_giocatore(id: int) -> Color:
+	return _colori_posti.get(id, Stile.GIOCATORE_TU)
+
+
+## Una carta piccola fuori dal tavolo (righe delle finestre, riquadri, fila degli attaccanti): sul tavolo 3D come
+## le carte del piano (bordo del colore, illustrazione, fascia del nome), nel classico la cornice di sempre.
+func _faccia(s: Dictionary, misura: Vector2) -> Control:
+	return CartaVista.sul_tavolo(s, false, misura) if _in_3d else CartaVista.fronte(s, false, misura)
+
+
+## Il pulsante di una finestra sul tavolo 3D: il principale arancione come «Passa», gli altri scuri con il filo
+## d'ottone spento (come «Concludi il turno»). Spento resta leggibile ma tenue.
+func _stile_finestra_3d(b: Button, principale: bool) -> void:
+	var st := StyleBoxFlat.new()
+	var scritta := Stile.OTTONE_CHIARO
+	if principale:
+		st.bg_color = Stile.PASSA
+		st.border_color = Stile.PASSA_BORDO
+		scritta = Stile.PASSA_TESTO
+	else:
+		st.bg_color = Color(Stile.TAVOLO_INCHIOSTRO, 0.85)
+		st.border_color = Stile.OTTONE_SPENTO
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(Stile.RAGGIO)
+	st.content_margin_left = 10
+	st.content_margin_right = 10
+	var sopra := st.duplicate() as StyleBoxFlat
+	sopra.bg_color = Stile.PASSA_SOPRA if principale else st.bg_color.lightened(0.12)
+	sopra.border_color = Stile.PASSA_BORDO if principale else Stile.OTTONE
+	var spento := st.duplicate() as StyleBoxFlat
+	spento.bg_color = Color(st.bg_color.darkened(0.45), 0.7)
+	spento.border_color = Stile.OTTONE_SPENTO
+	b.add_theme_stylebox_override("normal", st)
+	b.add_theme_stylebox_override("hover", sopra)
+	b.add_theme_stylebox_override("pressed", sopra)
+	b.add_theme_stylebox_override("hover_pressed", sopra)
+	b.add_theme_stylebox_override("disabled", spento)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	for n in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(n, scritta)
+	b.add_theme_color_override("font_disabled_color", Color(Stile.TAVOLO_TESTO_TENUE, 0.55))
+	# I simboli (− + ▲ ▼) nel carattere dei testi: in Alegreya i triangoli vengono minuscoli
+	b.add_theme_font_override("font", Stile.TITOLO if principale and b.text.length() > 1 else Stile.CARATTERE_FORTE)
 
 
 # ---------------------------------------------------------------- cronistoria e riquadri (15/12/2026)
@@ -5838,9 +5952,10 @@ func _riga_grande(voce: Dictionary, largo: float) -> Control:
 	riga.add_child(fila)
 	var chi := int(voce.get("chi", -1))
 	var avviso: bool = voce.get("avviso", false)
-	var colore := Stile.PENNA_ROSSA if avviso else Stile.MATITA
+	var colore := _c_rosso() if avviso else _c_matita()
 	if not avviso:
-		var nome := _testo(_chi_breve(chi), Stile.TESTO_S, colore)
+		# Sul tavolo 3D il nome nel colore del posto, come nelle «Ultime azioni»
+		var nome := _testo(_chi_breve(chi), Stile.TESTO_S, _colore_giocatore(chi) if _in_3d else colore)
 		nome.add_theme_font_override("font", Stile.CARATTERE_FORTE)
 		nome.custom_minimum_size = Vector2(40, 0)
 		fila.add_child(nome)
@@ -5874,10 +5989,11 @@ func _apri_cronistoria() -> void:
 	_cronistoria_grande.position = r.position
 	_cronistoria_grande.size = r.size
 	_cronistoria_grande.mouse_filter = Control.MOUSE_FILTER_STOP
-	var fondo := Casa.foglio(Rect2(Vector2.ZERO, r.size), false, 22.0)
+	var fondo := Piano3D.pannello_scuro(Rect2(Vector2.ZERO, r.size), Stile.OTTONE_SCURO, 0.97) if _in_3d \
+			else Casa.foglio(Rect2(Vector2.ZERO, r.size), false, 22.0)
 	_cronistoria_grande.add_child(fondo)
-	var titolo := _testo("Cronistoria della partita", Stile.TESTO_L, Stile.MATITA)
-	titolo.add_theme_font_override("font", Stile.CARATTERE_FORTE)
+	var titolo := _testo("Cronistoria della partita", Stile.TESTO_L, Stile.OTTONE_CHIARO if _in_3d else Stile.MATITA)
+	titolo.add_theme_font_override("font", Stile.TITOLO if _in_3d else Stile.CARATTERE_FORTE)
 	titolo.position = Vector2(26, 6)
 	_cronistoria_grande.add_child(titolo)
 	var chiudi := Button.new()
@@ -5886,8 +6002,8 @@ func _apri_cronistoria() -> void:
 	chiudi.focus_mode = Control.FOCUS_NONE
 	chiudi.position = Vector2(r.size.x - 96, 6)
 	chiudi.size = Vector2(86, 26)
-	chiudi.add_theme_color_override("font_color", Stile.MATITA_TENUE)
-	chiudi.add_theme_color_override("font_hover_color", Stile.MATITA)
+	chiudi.add_theme_color_override("font_color", Stile.TAVOLO_TESTO_TENUE if _in_3d else Stile.MATITA_TENUE)
+	chiudi.add_theme_color_override("font_hover_color", Stile.OTTONE_CHIARO if _in_3d else Stile.MATITA)
 	chiudi.pressed.connect(_chiudi_cronistoria)
 	_cronistoria_grande.add_child(chiudi)
 	_scorri_grande = ScrollContainer.new()
@@ -5934,8 +6050,9 @@ func _aggiorna_cronistoria_grande() -> void:
 		var voce: Dictionary = voci[i]
 		if int(voce.get("giro", 0)) != _giro_grande:
 			_giro_grande = int(voce.get("giro", 0))
-			var giro := _testo("giro %d" % _giro_grande, Stile.TESTO_L, Stile.MATITA_TENUE)
-			giro.add_theme_font_override("font", Stile.CARATTERE_PENNA_LEGGERO)
+			var giro := _testo("Giro %d" % _giro_grande if _in_3d else "giro %d" % _giro_grande, Stile.TESTO_L,
+					Stile.OTTONE if _in_3d else Stile.MATITA_TENUE)
+			giro.add_theme_font_override("font", Stile.TITOLO if _in_3d else Stile.CARATTERE_PENNA_LEGGERO)
 			giro.custom_minimum_size = Vector2(largo, 26)
 			_righe_grandi.add_child(giro)
 		_righe_grandi.add_child(_riga_grande(voce, largo))
@@ -5964,15 +6081,16 @@ func _avviso_combattimento() -> void:
 	if _in_3d:
 		r = Rect2(485, 248, 470, 22)
 	var scritte_prima := _scritte.size()
-	var fondo := Casa.foglio(r, false, 100.0)
+	var fondo := Piano3D.pannello_scuro(r, Stile.TAVOLO_FILO, 0.94, Stile.RAGGIO, false) if _in_3d else Casa.foglio(r, false, 100.0)
 	_livello.add_child(fondo)
 	_fisso(fondo)
-	var segno := ColorRect.new()
-	segno.color = Stile.ROSA
-	segno.position = r.position
-	segno.size = Vector2(5, r.size.y)
-	_livello.add_child(segno)
-	var t := _riquadro(String(voce.get("testo", "")), r.position + Vector2(12, 2), r.size - Vector2(16, 4), Stile.TESTO_S, Stile.MATITA)
+	if not _in_3d:
+		var segno := ColorRect.new()
+		segno.color = Stile.ROSA
+		segno.position = r.position
+		segno.size = Vector2(5, r.size.y)
+		_livello.add_child(segno)
+	var t := _riquadro(String(voce.get("testo", "")), r.position + Vector2(12, 2), r.size - Vector2(16, 4), Stile.TESTO_S, _c_matita())
 	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_avvisi_combattimento_disegnati += 1
 	_scritte.resize(scritte_prima)
@@ -6004,13 +6122,13 @@ func _riquadro_bersaglio() -> void:
 	# Il riquadro sta sopra le carte di proposito: le sue scritte non vanno nel controllo «scritta sopra una carta»
 	var scritte_prima := _scritte.size()
 	_riquadro_area = area
-	_livello.add_child(Casa.tappetino(area, Stile.ROSA))
+	_livello.add_child(_fondo_finestra(area, Stile.ROSA))
 	var bordo := Panel.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color.TRANSPARENT
 	sb.border_color = Stile.ROSA
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(Stile.RAGGIO_TAPPETINO)
+	sb.set_border_width_all(2 if _in_3d else 3)
+	sb.set_corner_radius_all(Stile.RAGGIO_FINESTRA_3D if _in_3d else Stile.RAGGIO_TAPPETINO)
 	bordo.add_theme_stylebox_override("panel", sb)
 	bordo.position = area.position
 	bordo.size = area.size
@@ -6022,20 +6140,20 @@ func _riquadro_bersaglio() -> void:
 	var cosa := "una tua carta" if carte.size() == 1 else "%d tue carte" % carte.size()
 	if r.get("te", false):
 		cosa = "te" if carte.is_empty() else "te e " + cosa
-	var titolo := _testo("%s ha preso di mira %s" % [chi, cosa], Stile.TESTO_L, Stile.CHIARO)
-	titolo.add_theme_font_override("font", Stile.CARATTERE_FORTE)
+	var titolo := _testo("%s ha preso di mira %s" % [chi, cosa], Stile.TESTO_L, Stile.TAVOLO_TESTO_FORTE if _in_3d else Stile.CHIARO)
+	titolo.add_theme_font_override("font", Stile.TITOLO if _in_3d else Stile.CARATTERE_FORTE)
 	titolo.position = area.position + Vector2(26, 16)
 	_livello.add_child(titolo)
 	_fisso(titolo)
 	if _cronistoria.riquadri.size() > 1:
-		var conta := _testo("1 di %d" % _cronistoria.riquadri.size(), Stile.TESTO_S, Stile.SPENTO)
+		var conta := _testo("1 di %d" % _cronistoria.riquadri.size(), Stile.TESTO_S, _c_spento())
 		conta.position = area.position + Vector2(area.size.x - 76, 19)
 		_livello.add_child(conta)
 	var misura := Vector2(150, 210)
 	var y := area.position.y + 54
 	var fonte := int(r["fonte"])
 	var s := stato.stato_carta(fonte)
-	var vista_fonte := CartaVista.dorso(misura) if s.is_empty() else CartaVista.fronte(s, false, misura)
+	var vista_fonte := CartaVista.dorso(misura) if s.is_empty() else _faccia(s, misura)
 	vista_fonte.position = Vector2(area.position.x + 26, y)
 	if not s.is_empty():
 		_zoom_su(vista_fonte, fonte)
@@ -6052,7 +6170,7 @@ func _riquadro_bersaglio() -> void:
 	if not carte.is_empty():
 		var b := int(carte[0])
 		var sb2 := stato.stato_carta(b)
-		var vista_b := CartaVista.dorso(misura) if sb2.is_empty() else CartaVista.fronte(sb2, false, misura)
+		var vista_b := CartaVista.dorso(misura) if sb2.is_empty() else _faccia(sb2, misura)
 		vista_b.position = Vector2(x_bersaglio, y)
 		if not sb2.is_empty():
 			_zoom_su(vista_b, b)
@@ -6060,22 +6178,23 @@ func _riquadro_bersaglio() -> void:
 		var dove := String(stato.carta(b).get("Zone", ""))
 		if dove != String(r["zone"].get(b, "")) and Cronistoria.DOVE.has(dove):
 			var striscia := _riquadro("ora " + String(Cronistoria.DOVE[dove]).trim_prefix("finita ").trim_prefix("tornata "),
-					Vector2(x_bersaglio + 6, y + misura.y - 34), Vector2(misura.x - 12, 24), Stile.TESTO_S, Stile.FOGLIO)
+					Vector2(x_bersaglio + 6, y + misura.y - 34), Vector2(misura.x - 12, 24), Stile.TESTO_S,
+					Stile.TAVOLO_TESTO if _in_3d else Stile.FOGLIO)
 			var st_s := StyleBoxFlat.new()
-			st_s.bg_color = Stile.MATITA
+			st_s.bg_color = Color(Stile.TAVOLO_INCHIOSTRO, 0.9) if _in_3d else Stile.MATITA
 			st_s.set_corner_radius_all(Stile.RAGGIO_CARTA)
 			striscia.add_theme_stylebox_override("normal", st_s)
 			striscia.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			striscia.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	else:
-		var te := Casa.foglio(Rect2(Vector2(x_bersaglio, y), misura), false, 22.0)
+		var te := _foglietto(Rect2(Vector2(x_bersaglio, y), misura), 22.0)
 		_livello.add_child(te)
 		var scritta := _riquadro("Te\n\nvita %d" % _numero(stato.giocatore(stato.io()).get("Life")),
-				Vector2(x_bersaglio + 20, y + 40), misura - Vector2(30, 60), Stile.TESTO_L, Stile.MATITA)
-		scritta.add_theme_font_override("font", Stile.CARATTERE_FORTE)
+				Vector2(x_bersaglio + 20, y + 40), misura - Vector2(30, 60), Stile.TESTO_L, _c_matita())
+		scritta.add_theme_font_override("font", Stile.TITOLO if _in_3d else Stile.CARATTERE_FORTE)
 	# Il foglio: cosa fa, a chi, com'è finita
 	var foglio_r := Rect2(Vector2(x_bersaglio + misura.x + 16, y), Vector2(area.end.x - (x_bersaglio + misura.x + 16) - 26, misura.y))
-	_livello.add_child(Casa.foglio(foglio_r, false, 20.0))
+	_livello.add_child(_foglietto(foglio_r, 20.0))
 	var nome_fonte := _parola(s.get("Name"), "Una carta coperta")
 	var come: String = {"lancia": "lanciata da %s", "attiva": "abilità attivata da %s", "innesca": "abilità innescata di %s"} \
 			.get(String(r.get("verbo", "lancia")), "di %s") % chi
@@ -6084,7 +6203,7 @@ func _riquadro_bersaglio() -> void:
 		bersagli.append(_parola(stato.stato_carta(int(c)).get("Name"), "una tua carta"))
 	if r.get("te", false):
 		bersagli.append("te")
-	var nome_l := _testo(nome_fonte, Stile.TESTO_S, Stile.MATITA)
+	var nome_l := _testo(nome_fonte, Stile.TESTO_S, Stile.OTTONE_CHIARO if _in_3d else Stile.MATITA)
 	nome_l.add_theme_font_override("font", Stile.CARATTERE_FORTE)
 	nome_l.position = foglio_r.position + Vector2(22, 1)
 	nome_l.size = Vector2(foglio_r.size.x - 26, 20)
@@ -6092,13 +6211,13 @@ func _riquadro_bersaglio() -> void:
 	nome_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_livello.add_child(nome_l)
 	var corpo := _riquadro("%s\n\nBersaglio: %s" % [come, ", ".join(bersagli)], foglio_r.position + Vector2(22, 21),
-			Vector2(foglio_r.size.x - 26, 100), Stile.TESTO_S, Stile.MATITA)
+			Vector2(foglio_r.size.x - 26, 100), Stile.TESTO_S, _c_matita())
 	corpo.add_theme_constant_override("line_spacing", int(20.0 - Stile.CARATTERE.get_height(Stile.TESTO_S)))
 	var esito := _riquadro(Cronistoria.esito_riquadro(r, stato), foglio_r.position + Vector2(22, 141),
-			Vector2(foglio_r.size.x - 26, 66), Stile.TESTO_S, Stile.PENNA_ROSSA)
+			Vector2(foglio_r.size.x - 26, 66), Stile.TESTO_S, _c_rosso())
 	esito.add_theme_constant_override("line_spacing", int(20.0 - Stile.CARATTERE.get_height(Stile.TESTO_S)))
 	var nota := _riquadro("Il gioco va avanti mentre leggi.\nSe Forge ti chiede di scegliere sul tavolo, questo riquadro si toglie.",
-			Vector2(area.position.x + 26, area.end.y - 66), Vector2(360, 44), Stile.TESTO_S, Stile.SPENTO)
+			Vector2(area.position.x + 26, area.end.y - 66), Vector2(360, 44), Stile.TESTO_S, _c_spento())
 	nota.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_pulsante("OK", Vector2(area.end.x - 176, area.end.y - 66), Vector2(150, 44), Stile.TESTO_L, true, true, _chiudi_riquadro)
 	_scritte.resize(scritte_prima)
@@ -6130,28 +6249,28 @@ func _avviso_condizione_al_centro(prova := false) -> void:
 	var etichette := _etichette()
 	var area := _rettangolo_avviso_condizione()
 	var scritte_prima := _scritte.size()
-	_livello.add_child(Casa.tappetino(area, Stile.ROSA))
+	_livello.add_child(_fondo_finestra(area, Stile.ROSA))
 	var bordo := Panel.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color.TRANSPARENT
 	sb.border_color = Stile.ROSA
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(Stile.RAGGIO_TAPPETINO)
+	sb.set_border_width_all(2 if _in_3d else 3)
+	sb.set_corner_radius_all(Stile.RAGGIO_FINESTRA_3D if _in_3d else Stile.RAGGIO_TAPPETINO)
 	bordo.add_theme_stylebox_override("panel", sb)
 	bordo.position = area.position
 	bordo.size = area.size
 	bordo.mouse_filter = Control.MOUSE_FILTER_STOP
 	_livello.add_child(bordo)
 	_fisso(bordo)
-	var titolo := _testo("Adesso non farà nulla", Stile.TESTO_L, Stile.CHIARO)
-	titolo.add_theme_font_override("font", Stile.CARATTERE_FORTE)
+	var titolo := _testo("Adesso non farà nulla", Stile.TESTO_L, Stile.TAVOLO_TESTO_FORTE if _in_3d else Stile.CHIARO)
+	titolo.add_theme_font_override("font", Stile.TITOLO if _in_3d else Stile.CARATTERE_FORTE)
 	titolo.position = area.position + Vector2(26, 16)
 	_livello.add_child(titolo)
 	_fisso(titolo)
 	var foglio_r := Rect2(area.position + Vector2(26, 54), Vector2(area.size.x - 52, 110))
-	_livello.add_child(Casa.foglio(foglio_r, false, 20.0))
+	_livello.add_child(_foglietto(foglio_r, 20.0))
 	var corpo := _riquadro("La condizione di questa abilità adesso non è soddisfatta: se paghi spendi il mana e non succede niente.\n«%s»" % condizione,
-			foglio_r.position + Vector2(18, 4), foglio_r.size - Vector2(24, 8), Stile.TESTO_S, Stile.PENNA_ROSSA)
+			foglio_r.position + Vector2(18, 4), foglio_r.size - Vector2(24, 8), Stile.TESTO_S, _c_rosso())
 	corpo.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var annulla: Dictionary = stato.pulsanti.get("annulla", {})
 	var ok: Dictionary = stato.pulsanti.get("ok", {})
@@ -6237,7 +6356,7 @@ func _finestra_richiesta() -> void:
 	# Fase 8: la finestra è un tappetino cucito appoggiato sul tavolo (si allarga con il riquadro)
 	var riquadro := Panel.new()
 	riquadro.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	var tappetino := Casa.tappetino(Rect2(), Stile.CUCITURA)
+	var tappetino := _fondo_finestra(Rect2(), Stile.CUCITURA)
 	tappetino.set_anchors_preset(Control.PRESET_FULL_RECT)
 	riquadro.add_child(tappetino)
 	# Numeri e domande sì/no occupano meno posto: finestra più bassa, sempre centrata
@@ -6282,7 +6401,7 @@ func _finestra_richiesta() -> void:
 		if nome != "":
 			titolo = nome if titolo == "" else "%s · %s" % [titolo, nome]
 	if titolo != "":
-		colonna.add_child(_testo(titolo, 13, TESTO_SPENTO))
+		colonna.add_child(_testo(titolo, 13, Stile.OTTONE if _in_3d else TESTO_SPENTO))
 	match String(r.get("tipo")):
 		"assegnaDanno":
 			_contenuto_danno(r, colonna)
@@ -6385,7 +6504,7 @@ func _misura_rivela(r: Dictionary) -> Vector2:
 ## testi lunghi (modalità), domande sì/no (si risponde con un clic). Carte solo da vedere: «Ho visto».
 func _contenuto_scelta(r: Dictionary, colonna: VBoxContainer) -> void:
 	var larghezza := colonna.size.x
-	var domanda := _testo(testo_forge(_parola(r.get("testo"))), 16, TESTO)
+	var domanda := _testo(testo_forge(_parola(r.get("testo"))), 16, _c_testo())
 	domanda.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	domanda.custom_minimum_size = Vector2(larghezza, 0)
 	colonna.add_child(domanda)
@@ -6510,10 +6629,10 @@ func _contenuto_numero(r: Dictionary, colonna: VBoxContainer) -> void:
 				if is_instance_valid(_riga_mana) and r.get("mana") is Dictionary:
 					var righe := righe_mana(r.get("mana"), _valore_numero())
 					_riga_mana.text = righe["scelta"]
-					_riga_mana.add_theme_color_override("font_color", Stile.PENNA_ROSSA_CHIARA if righe["troppo"] else TESTO_SPENTO))
+					_riga_mana.add_theme_color_override("font_color", Stile.PENNA_ROSSA_CHIARA if righe["troppo"] else _c_tenue()))
 		fila.add_child(campo)
 	else:
-		var cifra := _testo(str(valore), 56, TESTO)
+		var cifra := _testo(str(valore), 56, _c_testo())
 		cifra.custom_minimum_size = Vector2(140, 80)
 		cifra.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cifra.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -6527,19 +6646,19 @@ func _contenuto_numero(r: Dictionary, colonna: VBoxContainer) -> void:
 	colonna.add_child(fila)
 	var limiti := _testo("da %s in su: scrivi il numero o usa − e +" % _parola(opzioni[numeri[0]].get("testo")) if altro \
 			else "da %s a %s" % [_parola(opzioni[numeri[0]].get("testo")), _parola(opzioni[numeri[-1]].get("testo"))],
-			13, TESTO_SPENTO)
+			13, _c_tenue())
 	limiti.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	limiti.custom_minimum_size = Vector2(colonna.size.x, 0)
 	colonna.add_child(limiti)
 	var mana: Dictionary = r.get("mana") if r.get("mana") is Dictionary else {}
 	if not mana.is_empty():
 		var righe := righe_mana(mana, valore)
-		var disponibile := _testo(righe["disponibile"], 15, TESTO)
+		var disponibile := _testo(righe["disponibile"], 15, _c_testo())
 		disponibile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		disponibile.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		disponibile.custom_minimum_size = Vector2(colonna.size.x, 0)
 		colonna.add_child(disponibile)
-		_riga_mana = _testo(righe["scelta"], 14, Stile.PENNA_ROSSA_CHIARA if righe["troppo"] else TESTO_SPENTO)
+		_riga_mana = _testo(righe["scelta"], 14, Stile.PENNA_ROSSA_CHIARA if righe["troppo"] else _c_tenue())
 		_riga_mana.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_riga_mana.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_riga_mana.custom_minimum_size = Vector2(colonna.size.x, 0)
@@ -6760,10 +6879,17 @@ func _tieni_attivo(campo: LineEdit) -> void:
 
 func _pulsante_secondario(testo: String, azione: Callable) -> Button:
 	var b := _pulsante_finestra(testo, true, azione)
+	_rendi_secondario(b)
+	return b
+
+
+func _rendi_secondario(b: Button) -> void:
+	if _in_3d:
+		_stile_finestra_3d(b, false)
+		return
 	b.add_theme_stylebox_override("normal", _stile_secondario())
 	b.add_theme_stylebox_override("hover", _stile_secondario())
-	b.add_theme_color_override("font_color", TESTO)
-	return b
+	b.add_theme_color_override("font_color", _c_testo())
 
 
 ## Fase 6 (Issue #36): testo o numero da scrivere senza elenco. In partita è il numero che Forge chiede dopo
@@ -6833,7 +6959,7 @@ func _sposta_scritto(passo: int) -> void:
 func _stile_secondario() -> StyleBoxFlat:
 	var st := StyleBoxFlat.new()
 	st.bg_color = Color(Stile.NERO, 0.25)
-	st.border_color = TESTO_SPENTO
+	st.border_color = _c_tenue()
 	st.set_border_width_all(1)
 	st.set_corner_radius_all(22)
 	return st
@@ -6873,7 +6999,7 @@ func _contenuto_carte(r: Dictionary, colonna: VBoxContainer, solo_vedere: bool) 
 				MANO_GRANDE if in_fila else CartaVista.GRANDE))
 	_filtra_carte()
 	if opzioni.size() > 12:
-		colonna.add_child(_testo("%d carte: scorri per vederle tutte." % opzioni.size(), 12, TESTO_SPENTO))
+		colonna.add_child(_testo("%d carte: scorri per vederle tutte." % opzioni.size(), 12, _c_tenue()))
 
 
 ## Una carta della finestra: con l'illustrazione, contorno verde e ✓ se scelta, ingrandita al passaggio del mouse.
@@ -6902,7 +7028,7 @@ func _cella_carta(opzione: Dictionary, i: int, scelta: bool, cliccabile: bool, m
 		var bordo := Panel.new()
 		var st := StyleBoxFlat.new()
 		st.bg_color = Color.TRANSPARENT
-		st.border_color = VERDE_SCELTA
+		st.border_color = _c_scelta()
 		st.set_border_width_all(4)
 		st.set_corner_radius_all(9)
 		bordo.add_theme_stylebox_override("panel", st)
@@ -6912,7 +7038,7 @@ func _cella_carta(opzione: Dictionary, i: int, scelta: bool, cliccabile: bool, m
 		cella.add_child(bordo)
 		var segno := _testo("✓", 18, Stile.INCHIOSTRO)
 		var ss := StyleBoxFlat.new()
-		ss.bg_color = VERDE_SCELTA
+		ss.bg_color = _c_scelta()
 		ss.set_corner_radius_all(12)
 		segno.add_theme_stylebox_override("normal", ss)
 		segno.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -6933,11 +7059,16 @@ func _tessera_giocatore(id: int) -> Control:
 	var st := StyleBoxFlat.new()
 	st.bg_color = Stile.RITRATTO_TUO if id == stato.io() else Stile.RITRATTO_AVVERSARIO
 	st.border_color = Stile.TESTO_CHIARO
+	if _in_3d:
+		st.bg_color = _colore_giocatore(id).darkened(0.64)
+		st.border_color = Stile.OTTONE
 	st.set_border_width_all(3)
 	st.set_corner_radius_all(10)
 	p.add_theme_stylebox_override("panel", st)
 	p.size = CartaVista.GRANDE
-	var nome := _testo(_parola(stato.giocatore(id).get("Name"), "Giocatore"), 15, TESTO)
+	var nome := _testo(_parola(stato.giocatore(id).get("Name"), "Giocatore"), 15, _c_testo())
+	if _in_3d:
+		nome.add_theme_font_override("font", Stile.TITOLO)
 	nome.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nome.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -7003,6 +7134,10 @@ func _tessera(testo: String, scelta: bool, larghezza: float, azione: Callable) -
 	var st := StyleBoxFlat.new()
 	st.bg_color = Stile.FOGLIO if scelta else Stile.TAPPETINO_SOPRA
 	st.border_color = Stile.ROSA if scelta else Color(Stile.CUCITURA, 0.6)
+	if _in_3d:
+		# Tavolo 3D: righe scure con il filo; la scelta ha il contorno rosa, come le scelte sul tavolo
+		st.bg_color = Stile.TAVOLO_FOGLIETTO
+		st.border_color = Stile.ROSA if scelta else Stile.TAVOLO_FILO
 	st.set_border_width_all(3 if scelta else 1)
 	st.set_corner_radius_all(Stile.RAGGIO)
 	st.content_margin_left = 14
@@ -7015,6 +7150,9 @@ func _tessera(testo: String, scelta: bool, larghezza: float, azione: Callable) -
 	b.add_theme_stylebox_override("hover", sopra)
 	b.add_theme_stylebox_override("pressed", sopra)
 	var inchiostro := Stile.MATITA if scelta else Stile.CHIARO
+	if _in_3d:
+		inchiostro = Stile.TAVOLO_TESTO_FORTE if scelta else Stile.TAVOLO_TESTO
+		sopra.border_color = Stile.ROSA if scelta else Stile.OTTONE
 	for n in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(n, inchiostro)
 	b.pressed.connect(azione)
@@ -7038,7 +7176,7 @@ func _contenuto_sottoinsieme(r: Dictionary, colonna: VBoxContainer) -> void:
 			restano.append(i)
 	var gruppo := testo_forge(_parola(r.get("gruppo")))
 	for parte in [["Restano", restano, false], [gruppo if gruppo != "" else "Scelte", _scelte_richiesta, true]]:
-		colonna.add_child(_testo(String(parte[0]), 12, ACCENTO if parte[2] else TESTO_SPENTO))
+		colonna.add_child(_testo(String(parte[0]), 12, _c_accento() if parte[2] else _c_tenue()))
 		var scorri := ScrollContainer.new()
 		scorri.custom_minimum_size = Vector2(colonna.size.x, 150 if carte else 96)
 		scorri.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -7062,9 +7200,9 @@ func _contenuto_sottoinsieme(r: Dictionary, colonna: VBoxContainer) -> void:
 				var testo := ("%d.  " % posto if parte[2] else "") + _parola(opzioni[i_opzione].get("testo"), "?")
 				fila.add_child(_tessera(testo, parte[2], 220, _scegli_opzione.bind(i_opzione, false, massimo)))
 		if (parte[1] as Array).is_empty():
-			fila.add_child(_testo("nessuna", 12, TESTO_SPENTO))
+			fila.add_child(_testo("nessuna", 12, _c_tenue()))
 	colonna.add_child(_testo("Un clic sposta una carta da una fila all'altra; il numero è l'ordine in cui la scegli.", 12,
-			TESTO_SPENTO))
+			_c_tenue()))
 	var pronte := _scelte_richiesta.size() >= minimo and _scelte_richiesta.size() <= massimo
 	var conta := "%d" % _scelte_richiesta.size() if minimo == 0 and massimo == opzioni.size() \
 			else ("%d di %d" % [_scelte_richiesta.size(), massimo] if minimo == massimo \
@@ -7076,7 +7214,7 @@ func _contenuto_sottoinsieme(r: Dictionary, colonna: VBoxContainer) -> void:
 func _bollino(testo: String) -> Label:
 	var n := _testo(testo, 13, Stile.INCHIOSTRO)
 	var st := StyleBoxFlat.new()
-	st.bg_color = ACCENTO
+	st.bg_color = _c_accento()
 	st.set_corner_radius_all(11)
 	n.add_theme_stylebox_override("normal", st)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -7101,7 +7239,7 @@ func _contenuto_ordine(r: Dictionary, colonna: VBoxContainer) -> void:
 	# sopra una volta sola; ogni riga dice solo cosa cambia (per il Monarca: chi lo diventa, con quale creatura)
 	var testi := testi_ordine(opzioni.map(func(o): return _parola(o.get("testo"), "?")), _nome_controllore_di)
 	if String(testi["comune"]) != "":
-		var sopra := _testo(String(testi["comune"]), 15, TESTO)
+		var sopra := _testo(String(testi["comune"]), 15, _c_testo())
 		sopra.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		sopra.custom_minimum_size = Vector2(colonna.size.x, 0)
 		colonna.add_child(sopra)
@@ -7118,7 +7256,7 @@ func _contenuto_ordine(r: Dictionary, colonna: VBoxContainer) -> void:
 		elenco.add_child(_riga_ordine(opzioni[quale], posto, _scelte_richiesta.size(),
 				comune < 0, colonna.size.x - 16, String(testi["righe"][quale])))
 	var nota := _testo("La prima in alto si risolve per prima. Trascina una riga su un'altra per scambiarle, oppure usa ▲ e ▼.",
-			12, TESTO_SPENTO)
+			12, _c_tenue())
 	nota.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	nota.custom_minimum_size = Vector2(colonna.size.x, 0)
 	colonna.add_child(nota)
@@ -7131,10 +7269,10 @@ func _contenuto_ordine(r: Dictionary, colonna: VBoxContainer) -> void:
 		for i in stato.richiesta.get("predefinite", []):
 			_scelte_richiesta.append(int(i))
 		_da_ridisegnare = true)
-	predefinito.add_theme_stylebox_override("normal", _stile_secondario())
-	predefinito.add_theme_stylebox_override("hover", _stile_secondario())
-	for colore in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		predefinito.add_theme_color_override(colore, TESTO)
+	_rendi_secondario(predefinito)
+	if not _in_3d:
+		for colore in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			predefinito.add_theme_color_override(colore, _c_testo())
 	pulsanti.add_child(predefinito)
 	pulsanti.add_child(_pulsante_finestra("Conferma l'ordine", true, func() -> void: _rispondi(_scelte_richiesta.duplicate())))
 	colonna.add_child(pulsanti)
@@ -7215,8 +7353,8 @@ func _nome_controllore_di(carta: int) -> String:
 func _riga_ordine(opzione: Dictionary, posto: int, quante: int, con_carta: bool, larghezza: float, testo_riga := "") -> Control:
 	var riga := PanelContainer.new()
 	var sr := StyleBoxFlat.new()
-	sr.bg_color = Stile.SCELTA_FONDO
-	sr.border_color = ACCENTO if posto == 0 else Stile.SCELTA_BORDO
+	sr.bg_color = Stile.TAVOLO_FOGLIETTO if _in_3d else Stile.SCELTA_FONDO
+	sr.border_color = _c_accento() if posto == 0 else (Stile.TAVOLO_FILO if _in_3d else Stile.SCELTA_BORDO)
 	sr.set_border_width_all(2)
 	sr.set_corner_radius_all(10)
 	sr.content_margin_left = 10
@@ -7232,7 +7370,7 @@ func _riga_ordine(opzione: Dictionary, posto: int, quante: int, con_carta: bool,
 	riga.add_child(dentro)
 	var numero := _testo(str(posto + 1), 15, Stile.INCHIOSTRO)
 	var sn := StyleBoxFlat.new()
-	sn.bg_color = ACCENTO if posto == 0 else GRIGIO_CHIARO
+	sn.bg_color = _c_accento() if posto == 0 else (Stile.TAVOLO_TESTO_TENUE if _in_3d else GRIGIO_CHIARO)
 	sn.set_corner_radius_all(14)
 	numero.add_theme_stylebox_override("normal", sn)
 	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -7247,7 +7385,7 @@ func _riga_ordine(opzione: Dictionary, posto: int, quante: int, con_carta: bool,
 		var figura := Control.new()
 		figura.custom_minimum_size = CartaVista.PICCOLA
 		figura.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var vista := CartaVista.dorso(CartaVista.PICCOLA) if s.is_empty() else CartaVista.fronte(s, false, CartaVista.PICCOLA)
+		var vista := CartaVista.dorso(CartaVista.PICCOLA) if s.is_empty() else _faccia(s, CartaVista.PICCOLA)
 		vista.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		figura.add_child(vista)
 		if not s.is_empty():
@@ -7255,7 +7393,7 @@ func _riga_ordine(opzione: Dictionary, posto: int, quante: int, con_carta: bool,
 			_zoom_su(figura, carta)
 		dentro.add_child(figura)
 		larga_carta = CartaVista.PICCOLA.x + 12.0
-	var testo := _testo(testo_riga if testo_riga != "" else _parola(opzione.get("testo"), "?"), 15, TESTO)
+	var testo := _testo(testo_riga if testo_riga != "" else _parola(opzione.get("testo"), "?"), 15, _c_testo())
 	testo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	testo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	testo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -7271,7 +7409,7 @@ func _riga_ordine(opzione: Dictionary, posto: int, quante: int, con_carta: bool,
 	# Trascinare: si prende una riga e si lascia su un'altra
 	riga.set_drag_forwarding(
 		func(_punto: Vector2) -> Variant:
-			var anteprima := _testo("%d · %s" % [posto + 1, _parola(opzione.get("testo"), "?").left(40)], 13, TESTO)
+			var anteprima := _testo("%d · %s" % [posto + 1, _parola(opzione.get("testo"), "?").left(40)], 13, _c_testo())
 			riga.set_drag_preview(anteprima)
 			return {"posto_ordine": posto},
 		func(_punto: Vector2, dati: Variant) -> bool:
@@ -7323,12 +7461,12 @@ func _contenuto_danno(r: Dictionary, colonna: VBoxContainer) -> void:
 	var assegnato := 0
 	for x in _danni:
 		assegnato += int(x)
-	var domanda := _testo("%s infligge %d danni. Dividili tra le creature che la bloccano." % [attaccante, danno], 15, TESTO)
+	var domanda := _testo("%s infligge %d danni. Dividili tra le creature che la bloccano." % [attaccante, danno], 15, _c_testo())
 	domanda.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	domanda.custom_minimum_size = Vector2(520, 0)
 	colonna.add_child(domanda)
 	if not bool(r.get("ordineLibero", false)):
-		colonna.add_child(_testo("In ordine: una creatura riceve danno solo dopo che quelle prima hanno danno letale.", 12, TESTO_SPENTO))
+		colonna.add_child(_testo("In ordine: una creatura riceve danno solo dopo che quelle prima hanno danno letale.", 12, _c_tenue()))
 	var bloccanti: Array = r.get("bloccanti", [])
 	for i in bloccanti.size():
 		var b: Dictionary = bloccanti[i]
@@ -7338,14 +7476,14 @@ func _contenuto_danno(r: Dictionary, colonna: VBoxContainer) -> void:
 		var dif: Dictionary = r.get("difensore")
 		var nome_dif := _parola(stato.giocatore(int(dif.get("id", -1))).get("Name"), "Difensore")
 		colonna.add_child(_riga_danno(nome_dif, bloccanti.size(), danno - assegnato))
-	colonna.add_child(_testo("Da assegnare: %d" % (danno - assegnato), 13, ACCENTO if danno != assegnato else TESTO_SPENTO))
+	colonna.add_child(_testo("Da assegnare: %d" % (danno - assegnato), 13, _c_accento() if danno != assegnato else _c_tenue()))
 	colonna.add_child(_pulsante_finestra("Conferma", assegnato == danno, func() -> void: _rispondi_danno(_danni.duplicate())))
 
 
 func _riga_danno(nome: String, i: int, resto: int) -> HBoxContainer:
 	var riga := HBoxContainer.new()
 	riga.add_theme_constant_override("separation", 10)
-	var etichetta := _testo(nome, 14, TESTO)
+	var etichetta := _testo(nome, 14, _c_testo())
 	etichetta.custom_minimum_size = Vector2(320, 30)
 	riga.add_child(etichetta)
 	var meno := Button.new()
@@ -7354,7 +7492,7 @@ func _riga_danno(nome: String, i: int, resto: int) -> HBoxContainer:
 	meno.disabled = int(_danni[i]) <= 0
 	meno.pressed.connect(_cambia_danno.bind(i, -1))
 	riga.add_child(meno)
-	var valore := _testo(str(_danni[i]), 18, TESTO)
+	var valore := _testo(str(_danni[i]), 18, _c_testo())
 	valore.custom_minimum_size = Vector2(40, 30)
 	valore.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	riga.add_child(valore)
@@ -7388,7 +7526,7 @@ func _contenuto_dividi(r: Dictionary, colonna: VBoxContainer) -> void:
 	elif cosa.to_lower() == "shield":
 		cosa = "danni da prevenire" # etichetta di Forge non tradotta
 	var domanda := _testo("Dividi %d %s come preferisci.%s" % [quantita, cosa,
-			" Ogni bersaglio ne riceve almeno 1." if almeno else ""], 16, TESTO)
+			" Ogni bersaglio ne riceve almeno 1." if almeno else ""], 16, _c_testo())
 	domanda.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	domanda.custom_minimum_size = Vector2(colonna.size.x, 0)
 	colonna.add_child(domanda)
@@ -7407,7 +7545,7 @@ func _contenuto_dividi(r: Dictionary, colonna: VBoxContainer) -> void:
 	for i in mini(voci.size(), _danni.size()):
 		elenco.add_child(_riga_dividi(voci[i], i, quantita - assegnato, almeno, bool(r.get("danno", false)), colonna.size.x - 16))
 	var resto := _testo("%d da assegnare, su %d" % [quantita - assegnato, quantita], 15,
-			Stile.VERDE_TESTO if assegnato == quantita else ACCENTO)
+			Stile.VERDE_TESTO if assegnato == quantita else _c_accento())
 	resto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	resto.custom_minimum_size = Vector2(colonna.size.x, 0)
 	colonna.add_child(resto)
@@ -7466,12 +7604,15 @@ func _riga_dividi(voce: Dictionary, i: int, resto: int, almeno: bool, danno: boo
 		var st := StyleBoxFlat.new()
 		st.bg_color = Stile.RITRATTO_TUO if id == stato.io() else Stile.RITRATTO_AVVERSARIO
 		st.border_color = GRIGIO_CHIARO
+		if _in_3d:
+			st.bg_color = _colore_giocatore(id).darkened(0.64)
+			st.border_color = Stile.OTTONE
 		st.set_border_width_all(3)
 		st.set_corner_radius_all(28)
 		figura.add_theme_stylebox_override("panel", st)
 		figura.custom_minimum_size = Vector2(56, 56)
 		figura.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var iniziali := _testo(nome.left(2).to_upper() if not nome.begins_with("IA ") else "I" + nome.substr(3, 1), 16, TESTO)
+		var iniziali := _testo(nome.left(2).to_upper() if not nome.begins_with("IA ") else "I" + nome.substr(3, 1), 16, _c_testo())
 		iniziali.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		iniziali.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		iniziali.size = Vector2(56, 56)
@@ -7485,7 +7626,7 @@ func _riga_dividi(voce: Dictionary, i: int, resto: int, almeno: bool, danno: boo
 			sotto += (" · " if sotto != "" else "") + "%d/%d" % [_numero(s.get("Power")), _numero(s.get("Toughness"))]
 		figura = Control.new()
 		figura.custom_minimum_size = CartaVista.PICCOLA
-		var vista := CartaVista.dorso(CartaVista.PICCOLA) if s.is_empty() else CartaVista.fronte(s, false, CartaVista.PICCOLA)
+		var vista := CartaVista.dorso(CartaVista.PICCOLA) if s.is_empty() else _faccia(s, CartaVista.PICCOLA)
 		vista.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		figura.add_child(vista)
 		if not s.is_empty():
@@ -7505,7 +7646,7 @@ func _riga_dividi(voce: Dictionary, i: int, resto: int, almeno: bool, danno: boo
 	nomi.alignment = BoxContainer.ALIGNMENT_CENTER
 	var titolo := HBoxContainer.new()
 	titolo.add_theme_constant_override("separation", 8)
-	titolo.add_child(_testo(nome, 15, TESTO))
+	titolo.add_child(_testo(nome, 15, _c_testo()))
 	var letale := int(voce.get("letale", 0))
 	if danno and letale > 0 and int(_danni[i]) >= letale:
 		var tag := _testo("letale", 11, Color.WHITE)
@@ -7518,7 +7659,7 @@ func _riga_dividi(voce: Dictionary, i: int, resto: int, almeno: bool, danno: boo
 		titolo.add_child(tag)
 	nomi.add_child(titolo)
 	if sotto != "":
-		nomi.add_child(_testo(sotto, 12, TESTO_SPENTO))
+		nomi.add_child(_testo(sotto, 12, _c_tenue()))
 	riga.add_child(nomi)
 	var massimo := int(voce.get("massimo", 999))
 	var meno := _pulsante_finestra("−", int(_danni[i]) > (1 if almeno else 0), _cambia_danno.bind(i, -1))
@@ -7528,7 +7669,7 @@ func _riga_dividi(voce: Dictionary, i: int, resto: int, almeno: bool, danno: boo
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		b.add_theme_font_size_override("font_size", 22)
 	riga.add_child(meno)
-	var valore := _testo(str(_danni[i]), 28, TESTO)
+	var valore := _testo(str(_danni[i]), 28, _c_testo())
 	valore.custom_minimum_size = Vector2(48, 0)
 	valore.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	valore.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -7559,6 +7700,8 @@ func _pulsante_finestra(testo: String, attivo: bool, azione: Callable) -> Button
 	for colore in ["font_color", "font_disabled_color", "font_hover_color", "font_pressed_color",
 			"font_hover_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(colore, Stile.MATITA)
+	if _in_3d:
+		_stile_finestra_3d(b, true)
 	b.pressed.connect(azione)
 	return b
 
