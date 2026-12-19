@@ -2,6 +2,20 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.37 — 19/12/2026
+
+**Tavolo 3D in prova, blocco 4 della Issue #114**: il combattimento come nel mockup.
+
+- **Frecce di luce**: un fascio con l'alone, il bordo scuro che lo stacca dal tavolo, il colore che si accende verso la punta affilata e le scie chiare che corrono verso il bersaglio (ferme con le animazioni spente). Arancio per l'attacco.
+- **Blocco = scontro**: la freccia arancio dell'attaccante e quella rossa del bloccante si incontrano a metà strada, dove c'è uno **scudo** d'ottone con un'esplosione a stella dietro. La carta bloccata e chi la blocca hanno il contorno rosso.
+- **Frecce che non si incrociano**: ogni attaccante libera arriva su un punto diverso del bordo del riquadro attaccato, in un ordine scelto perché le frecce non si taglino; a 3 e 4 giocatori anche le creature si mettono in fila nell'ordine giusto (prima le libere, poi le bloccate nello stesso ordine dei loro bloccanti).
+- **Il giocatore attaccato** ha il riquadro tratteggiato arancio, con la luce.
+- Le frecce stanno sul tavolo: passano sotto la pila, i ritratti e i pannelli invece di tagliarne le scritte.
+- **Etichette** sotto le creature che attaccano, come nel mockup: «attacca», poi «passa» (non bloccata) o «bloccata» in rosso. Se sotto la carta c'è un'altra carta (creature impilate) l'etichetta non c'è: basta la freccia.
+- **Riassunto del combattimento** come titolo del riquadro in basso a destra: «Attacchi Drago con 4 creature» e «7 danni se non blocca nessuno», «Ti attacca con 3 creature» e «5 danni se non blocchi», poi dopo i blocchi «Ne passano 2: 4 danni».
+- Il segno del danno in arrivo («→ −5») sta sull'anello del ritratto, accanto al disco della vita, scuro con la scritta arancio: sopra l'anello copriva il nome dell'avversario di fronte.
+- Spento l'interruttore, il gioco resta quello di sempre.
+
 ## 0.7.0-alpha.36 — 19/12/2026
 
 **Tavolo 3D in prova, blocco 3b della Issue #114**: le carte sul tavolo e in mano come nel mockup.
