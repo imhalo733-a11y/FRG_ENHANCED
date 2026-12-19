@@ -41,8 +41,9 @@ Librerie Java (gioco\ponte)
   Elenco e licenze in LIBRERIE_JAVA.txt e nella cartella librerie.
 
 Caratteri (dentro GIOCA.pck)
-  Source Sans 3 (Adobe) e Kalam (Indian Type Foundry), SIL Open Font License 1.1
-  (OFL-SourceSans3.md, OFL-Kalam.txt).
+  Source Sans 3 (Adobe), Kalam (Indian Type Foundry), Alegreya e Alegreya Sans
+  (Huerta Tipográfica), SIL Open Font License 1.1 (OFL-SourceSans3.md, OFL-Kalam.txt,
+  OFL-Alegreya.txt, OFL-AlegreyaSans.txt).
 
 Suoni (dentro GIOCA.pck)
   Kenney Vleugels (kenney.nl), Creative Commons Zero 1.0: pubblico dominio.

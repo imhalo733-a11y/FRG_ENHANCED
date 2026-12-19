@@ -2,6 +2,19 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.35 — 19/12/2026
+
+**Tavolo 3D in prova, blocco 3a della Issue #114**: quello che sta sopra il tavolo diventa identico al mockup. Il responsabile ha deciso che la grafica nuova è quella del mockup e che lo stile «Tavolo di casa» si abbandona.
+
+- **Caratteri del mockup**: Alegreya per nomi, titoli, numeri e «Passa», Alegreya Sans per tutti i testi (licenza OFL, in `client/caratteri`). Con il tavolo 3D acceso valgono per tutta la finestra.
+- **Ritratti** con le misure del mockup: un anello con l'illustrazione del comandante (o le iniziali su un fondo del colore del posto), il disco della vita sull'angolo e un cartellino scuro con nome, comandante e tassa, carte in mano ed esilio e i danni da comandante ricevuti («12 danni da comandante (Lathliss)»). Di turno l'anello prende il colore del posto, con la luce; rosa quando lo puoi scegliere. Avversari a sinistra e a destra in alto, quello di fronte più piccolo sul bordo alto, tu in basso a sinistra in grande.
+- **Pila in orizzontale** al centro del tavolo, solo quando c'è qualcosa: «Pila» a sinistra, chi risponde a chi a destra, gli oggetti affiancati con la carta in piccolo, l'ordine («1 · in cima»), il nome e cosa fa; quello in cima ha il bordo d'ottone.
+- **In basso a destra**, in colonna come nel mockup: la richiesta di Forge in un riquadro scuro con il titolo centrato (arancione con la luce durante il combattimento), il giro con la fase («Giro 9 · tocca a te», «Principale 1»), il pulsante arancione **Passa** con sotto cosa succede («lascia risolvere …», «vai ai blocchi», «conferma l'attacco») e il pulsante secondario. Il grande è sempre quello che manda avanti, il piccolo sempre «Annulla»; arancione è quello consigliato.
+- Sotto il ritratto a destra: «Tocca o passa sopra una carta del tavolo per vederla in grande».
+- Al posto dei quattro pulsanti in alto a sinistra c'è solo **Menu**: apre il menu di pausa (come Esc), che ora ha anche i tre pulsanti di Animazioni, Suoni e Priorità. «Ultime azioni» è un pannello scuro, con i nomi nel colore del posto.
+- Spento l'interruttore, il gioco resta quello di sempre (anche il menu di pausa e i caratteri).
+- La prova automatica apre il menu di pausa anche con «Menu» e controlla che i tre pulsanti ci siano e funzionino.
+
 ## 0.7.0-alpha.34 — 19/12/2026
 
 **Tavolo 3D in prova, blocco 2 della Issue #114**: riquadri, colori e luce del giocatore di turno come nel mockup approvato.

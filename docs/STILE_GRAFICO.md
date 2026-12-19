@@ -5,6 +5,8 @@ Regole per disegnare l'interfaccia in modo coerente, dal menu al tavolo. Vale pe
 > **Stato:** direzione scelta dal responsabile il 10/12/2026: **«Tavolo di casa»** (sezione 3), con i caratteri «Penna a feltro» (Kalam + Source Sans 3). Si applica nella Fase 8 (Issue #68). Le tavole approvate sono sul canvas «FRG_ENHANCED — Stile: tre mondi», tavole CasaTavolo, CasaPezzi e CasaCaratteri.
 >
 > **Cambio di direzione (18-19/12/2026):** il responsabile vuole una grafica più bella partendo dal suo concept fantasy; «Tavolo di casa» non è più un vincolo e resta solo dove lo stile nuovo non è ancora arrivato. Il tavolo della partita passa per primo, in 3D (sezione 3bis, Issue #114); menu e mazzi dopo, con un loro mockup. Le regole delle sezioni 1, 2, 6 e 9 (token in `stile.gd`, controllo in CI, stati con una forma oltre al colore) valgono anche per lo stile nuovo.
+>
+> **Decisione del 19/12/2026 (responsabile):** la grafica nuova è **identica al mockup** `docs/mockup/tavolo-3d.dc.html` («più moderna, più pulita, dà meno fastidio e fa risaltare la parte 3D»). Lo stile «Tavolo di casa» (carta a righe, tappetini di jeans, nastro di carta, evidenziatore giallo, segnapunti a quaderno, caratteri Kalam e Source Sans 3) **si abbandona**: resta solo nel tavolo classico finché il tavolo 3D è in prova, poi si cancella. Quello che il mockup non mostra (finestre, cronistoria, menu) si disegna con le stesse forme: pannelli scuri, filo d'ottone, titoli in Alegreya.
 
 ## 1. La regola d'oro
 
@@ -171,7 +173,9 @@ Scelta dal responsabile il 10/12/2026 fra tre mondi (I Tavolo di casa, II Astrol
 | Blocco | rosso `#ff5a4e` | freccia del bloccante e contorno |
 | Pulsante «Passa» | `#c4621f`, bordo `#f4c98a` | |
 
-**Caratteri:** Alegreya (titoli, nomi, numeri della vita) e Alegreya Sans (testi), licenza OFL, nel client con il blocco 3.
+**Caratteri:** Alegreya (titoli, nomi, numeri della vita, «Passa») e Alegreya Sans (testi), licenza OFL, nel client dalla 0.7.0-alpha.35 (`client/caratteri`, `Stile.TITOLO`, `Stile.TITOLO_NERO`; con il tavolo 3D acceso Alegreya Sans è il carattere di tutta la finestra).
+
+**Sopra il tavolo** (misure del mockup, larghezze a 9/10 perché lo schermo del gioco è 1440 punti e il mockup 1600): ritratti con anello (72, il tuo 104), disco della vita (44, il tuo 56) e cartellino scuro (nome in Alegreya, comandante e tassa, mano ed esilio, danni da comandante in `#f0a58a`); quello di fronte in scala 0,82. Pila in orizzontale al centro: «Pila» a sinistra, chi risponde a destra, gli oggetti affiancati, quello in cima a sinistra con il bordo d'ottone. In basso a destra, in colonna: la richiesta (riquadro scuro, titolo centrato; arancione con la luce nel combattimento), il giro con la fase, «Passa» e il pulsante secondario. Sotto il ritratto a destra: «Tocca o passa sopra una carta del tavolo per vederla in grande».
 
 **Regole del responsabile (19/12/2026):**
 - **Uniformità e coerenza:** le aree dello stesso tipo (zona di comando, casella di grimorio e cimitero, ritratto) hanno la stessa misura e lo stesso posto nel riquadro di ogni giocatore. I riquadri cambiano forma solo dove lo impone la disposizione a croce (ai lati alti e stretti, in alto largo e basso).

@@ -339,6 +339,63 @@ static func _luce() -> ImageTexture:
 	return _trama_luce
 
 
+# ---------------------------------------------------------------- pezzi sopra il tavolo (dritti, sullo schermo)
+
+## Un pannello scuro sopra il tavolo (pila, richiesta, cartellini dei giocatori), come nel mockup.
+static func pannello_scuro(r: Rect2, bordo: Color, alfa := 0.9, raggio := 10, ombra := true) -> Panel:
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(Stile.TAVOLO_PANNELLO, alfa)
+	st.border_color = bordo
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(raggio)
+	if ombra:
+		st.shadow_color = Color(Stile.OMBRA, 0.6)
+		st.shadow_size = 14
+		st.shadow_offset = Vector2(0, 8)
+	return _pannello(r, st)
+
+
+## Un cerchio (anello del ritratto, disco della vita): fondo, bordo e un filo scuro attorno.
+static func tondo(centro: Vector2, diametro: float, fondo: Color, bordo: Color, spessore: int) -> Panel:
+	var st := StyleBoxFlat.new()
+	st.bg_color = fondo
+	st.border_color = bordo
+	st.set_border_width_all(spessore)
+	st.set_corner_radius_all(int(ceil(diametro / 2.0)))
+	st.anti_aliasing_size = 1.2
+	st.shadow_color = Stile.TAVOLO_INCHIOSTRO
+	st.shadow_size = 2
+	var p := _pannello(Rect2(centro - Vector2(diametro, diametro) / 2.0, Vector2(diametro, diametro)), st)
+	return p
+
+
+## Una luce tonda attorno a un cerchio di «diametro», larga «largo» (il ritratto di chi è di turno).
+static func luce_tonda(centro: Vector2, diametro: float, colore: Color, largo := 18.0) -> Control:
+	var lato := diametro + largo * 2.0
+	var t := GradientTexture2D.new()
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.width = 128
+	t.height = 128
+	var g := Gradient.new()
+	var dentro := diametro / lato
+	g.set_offset(0, 0.0)
+	g.set_color(0, colore)
+	g.set_offset(1, 1.0)
+	g.set_color(1, Color(colore, 0.0))
+	g.add_point(dentro, colore)
+	t.gradient = g
+	var r := TextureRect.new()
+	r.texture = t
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.position = centro - Vector2(lato, lato) / 2.0
+	r.size = Vector2(lato, lato)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+
 static func _pannello(r: Rect2, st: StyleBox) -> Panel:
 	var p := Panel.new()
 	p.add_theme_stylebox_override("panel", st)

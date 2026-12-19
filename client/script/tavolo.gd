@@ -36,6 +36,18 @@ const FASI := {
 	"END_OF_TURN": "Fine del turno",
 	"CLEANUP": "Cancellazione",
 }
+## I nomi corti delle fasi nel pannello sopra «Passa» del tavolo 3D (mockup: «Principale 1», «Bloccanti»).
+const FASI_3D := {
+	"MAIN1": "Principale 1",
+	"COMBAT_BEGIN": "Inizio combattimento",
+	"COMBAT_DECLARE_ATTACKERS": "Dichiara attaccanti",
+	"COMBAT_DECLARE_BLOCKERS": "Bloccanti",
+	"COMBAT_FIRST_STRIKE_DAMAGE": "Attacco improvviso",
+	"COMBAT_DAMAGE": "Danni",
+	"COMBAT_END": "Fine combattimento",
+	"MAIN2": "Principale 2",
+	"END_OF_TURN": "Fine del turno",
+}
 
 const SFONDO := Stile.SFONDO_TAVOLO
 const SFONDO_CENTRO := Stile.SFONDO_CENTRO
@@ -110,6 +122,7 @@ var _mazzo_prova := ""
 ## Dopo «Abbandona»: a fine partita si torna subito al menu
 var _torna_al_menu := false
 var _pulsante_abbandona: Button
+var _pulsante_menu: Button  # tavolo 3D: apre il menu di pausa con le regolazioni
 var _pausa: MenuPausa = null  # menu di pausa aperto con Esc durante la partita (17/12/2026)
 var _pause_viste := 0  # prova: menu di pausa aperti
 var _prova_mazzi := ""
@@ -300,6 +313,7 @@ var _in_3d := false
 var _sul_piano := false
 var _prospettiva_provata := false
 var _visto_3d := false  # la prova ha visto il tavolo 3D almeno una volta
+var _colori_posti: Dictionary = {}  # tavolo 3D: il colore del posto di ogni giocatore (numero → colore)
 var _conteggio_animazioni := {"gioca": 0, "pesca": 0, "tappa": 0, "rivela": 0, "freccia": 0, "danno": 0, "cimitero": 0, "pila": 0}
 
 
@@ -346,6 +360,7 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless" and _cartella_foto == "":
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)
 	# Caratteri e tema unico dello stile (docs/STILE_GRAFICO.md): valgono per ogni schermata della finestra
+	Stile.usa_caratteri_3d(Piano3D.attivo)
 	Stile.applica(get_tree().root)
 	illustrazioni = Illustrazioni.new()
 	illustrazioni.pronta.connect(func(p: String) -> void:
@@ -445,6 +460,22 @@ func _ready() -> void:
 	_pulsante_abbandona.visible = false
 	_pulsante_abbandona.pressed.connect(_chiedi_abbandono)
 	add_child(_pulsante_abbandona)
+
+	# Tavolo 3D (Issue #114): al posto dei quattro pulsanti in alto a sinistra, «Menu» apre il menu di pausa con le
+	# regolazioni (come Esc); lì c'è anche «Menu principale», che abbandona la partita
+	_pulsante_menu = Button.new()
+	_pulsante_menu.text = "Menu"
+	_pulsante_menu.position = Vector2(22, 2)
+	_pulsante_menu.size = Vector2(96, 26)
+	_pulsante_menu.focus_mode = Control.FOCUS_NONE
+	_pulsante_menu.add_theme_font_size_override("font_size", Stile.TESTO_S)
+	_pulsante_menu.tooltip_text = "Animazioni, suoni, priorità e uscita (anche con Esc)"
+	_pulsante_menu.visible = false
+	_stile_pulsante_3d(_pulsante_menu, false, false)
+	_pulsante_menu.pressed.connect(func() -> void:
+		if _pausa_possibile():
+			_apri_pausa())
+	add_child(_pulsante_menu)
 
 	_stato_rete = _testo("", 11, TESTO_SPENTO)
 	_stato_rete.position = Vector2(16, 876)
@@ -611,7 +642,8 @@ func _su_messaggio(m: Dictionary) -> void:
 	if (_mazzi_utente != null or _editor != null) and String(m.get("tipo", "")) == "messaggio" and stato.giocatori().size() < 2:
 		_ricevi_mazzi(m)
 	if _pulsante_abbandona != null:
-		_pulsante_abbandona.visible = not stato.miei.is_empty() and stato.giocatori().size() >= 2 and not stato.e_finita()
+		_pulsante_abbandona.visible = not stato.miei.is_empty() and stato.giocatori().size() >= 2 and not stato.e_finita() \
+				and not _in_3d
 	# Appena la partita c'è e il client gioca, il ponte riceve la scelta sulla priorità
 	if not _priorita_inviata and not stato.miei.is_empty() and stato.giocatori().size() >= 2:
 		_invia_priorita()
@@ -691,12 +723,17 @@ func _ridisegna() -> void:
 	_in_3d = Piano3D.attivo
 	_piano.visible = _in_3d
 	_legno.visible = not _in_3d
+	for b in [_pulsante_animazioni, _pulsante_suoni, _pulsante_priorita]:
+		b.visible = not _in_3d
+	if _in_3d:
+		_pulsante_abbandona.visible = false
+	_pulsante_menu.visible = _in_3d
 	if not _in_3d:
 		_piano.esci_col_mouse()
 	var fondo_pila := _rettangolo_pila()
 	_x_pila = fondo_pila.position.x + 14.0
 	_y_pila = fondo_pila.position.y + 8.0
-	_righe_pila_max = 2 if _a_piu or _in_3d else RIGHE_PILA
+	_righe_pila_max = 3 if _in_3d else (2 if _a_piu else RIGHE_PILA)
 	if _in_dichiarazione_attacchi():
 		_cronistoria.attacco_chiesto_al_turno = _numero(stato.partita().get("Turn"))
 	_posti_mucchi.clear()
@@ -859,12 +896,31 @@ const TESTATA_3D := Vector2(Piano3D.CORNICE_COMANDO.x + Piano3D.STACCO_TESTATA +
 const PASSO_COLONNE_3D := 8.0
 ## Sopra il tavolo (punti dello schermo): pila e fila degli attaccanti al centro, fra i riquadri; richiesta in
 ## basso a destra sopra i pulsanti; ultime azioni in basso a sinistra; avversari accanto ai loro riquadri.
-const PILA_3D := Rect2(532, 280, 376, 194)
+## (mockup: x 470, larga 660 su 1600 punti; qui 9/10 in larghezza, l'altezza uguale)
+const PILA_3D := Rect2(423, 372, 594, 124)
+const PILA_OGGETTO_3D := 74.0
 const FILA_ATTACCANTI_3D := Rect2(530, 270, 380, 224)
-const RICHIESTA_3D := Rect2(1060, 640, 370, 122)
+## (la richiesta di Forge: larga come il riquadro del combattimento del mockup, finisce sopra la fase e cresce in su)
+const RICHIESTA_3D := Rect2(1064, 600, 349, 130)
 const ULTIME_3D := Rect2(16, 636, 300, 98)
-const RITRATTI_3D := {"sx": Vector2(16, 92), "su": Vector2(500, 6), "dx": Vector2(1228, 92)}
-const BLOCCO_3D := Vector2(196, 56)
+## Colonna in basso a destra (mockup: x 1300, larga 270, sul nostro schermo più stretto): fase, «Passa», secondo.
+const FASE_3D := Rect2(1166, 742, 254, 30)
+## Ritratti del tavolo 3D, con le misure del mockup: anello 72 e disco della vita 44 per gli avversari, 104 e 56 per
+## te; quello di fronte in scala 0,82, sul bordo alto sopra il suo riquadro. L'avversario a destra è allineato al
+## bordo destro: dove comincia dipende da quanto è largo il suo cartellino.
+const RITRATTO_SX_3D := Vector2(22, 30)
+const RITRATTO_SU_3D := Vector2(558, 4)
+const RITRATTO_DX_FINE_3D := 1418.0
+## L'anello dell'avversario a destra non comincia prima di qui: più a sinistra c'è la casella delle sue pile (il
+## nostro tavolo è più stretto di quello del mockup); un cartellino più largo si accorcia con i puntini.
+const RITRATTO_DX_INIZIO_MIN_3D := 1192.0
+const SCALA_SU_3D := 0.82
+const ANELLO_3D := 72.0
+const VITA_3D := 44.0
+const MIO_RITRATTO_3D := Vector2(25, 742)
+const MIO_ANELLO_3D := 104.0
+const MIO_VITA_3D := 56.0
+const SUGGERIMENTO_3D_LARGO := 222.0
 
 
 ## Il tavolo 3D (blocco 1 della Issue #114): i riquadri e le carte in campo stanno sul piano inclinato; ritratti,
@@ -872,6 +928,9 @@ const BLOCCO_3D := Vector2(196, 56)
 func _tavolo_3d(giocatori: Array, io: int, transito: Array, iniziale: bool) -> void:
 	var altri := _avversari_in_ordine(giocatori, io)
 	var lati: Array = ["sx", "su", "dx"] if altri.size() >= 3 else (["sx", "dx"] if altri.size() == 2 else ["su"])
+	_colori_posti = {io: Stile.GIOCATORE_TU}
+	for k in mini(altri.size(), lati.size()):
+		_colori_posti[altri[k]] = colore_posto(String(lati[k]))
 	_fase_a_piu(giocatori, io)
 	if not iniziale and _mostra_fila_attaccanti():
 		_fila_attaccanti()
@@ -1020,7 +1079,10 @@ func _riquadro_3d(id: int, r: Rect2, lato: String, posti: Array) -> void:
 		_mucchio(id, zona, p, Piano3D.MUCCHIO, true)
 		mucchi[zona] = Piano3D.sullo_schermo(p)
 		x += Piano3D.MUCCHIO.x + 7.0
-	mucchi["Hand"] = Vector2(600, 760) if lato == "giu" else RITRATTI_3D[lato] + BLOCCO_3D / 2.0
+	# (la mano degli avversari è il loro ritratto: _avversario_3d mette il centro vero dell'anello)
+	var anello_su := Vector2(ANELLO_3D, ANELLO_3D) * SCALA_SU_3D / 2.0
+	mucchi["Hand"] = {"giu": Vector2(600, 760), "sx": RITRATTO_SX_3D + Vector2(ANELLO_3D, ANELLO_3D) / 2.0,
+			"su": RITRATTO_SU_3D + anello_su, "dx": Vector2(RITRATTO_DX_INIZIO_MIN_3D + 36.0, RITRATTO_SX_3D.y + 36.0)}[lato]
 	_posti_mucchi[id] = mucchi
 	var gruppi := _gruppi_campo(id)
 	var terre: Array = gruppi[0]
@@ -1128,40 +1190,259 @@ func _colonne_3d(gruppi: Array, area: Rect2, da_sinistra: bool, avanti: float, p
 
 ## Ritratto, nome, vita e segnalini di un avversario, dritti sopra il tavolo accanto al suo riquadro.
 func _avversario_3d(id: int, lato: String) -> void:
-	var dove: Vector2 = RITRATTI_3D[lato]
-	var fuori := stato.eliminato(id)
-	# Di turno: la stessa luce del suo riquadro sul tavolo, attorno al ritratto
-	if _numero(stato.partita().get("PlayerTurn"), -1) == id and not fuori:
-		_livello.add_child(Piano3D.luce_attorno(Rect2(dove, BLOCCO_3D), Color(colore_posto(lato), 0.8), 14.0))
-	var blocco := _blocco_avversario(id, dove, BLOCCO_3D, fuori)
-	_posti_mucchi[id]["Hand"] = blocco
-	var info := dove + Vector2(0, BLOCCO_3D.y + 6) if lato != "su" else dove + Vector2(BLOCCO_3D.x + 8, 0)
-	var largo := BLOCCO_3D.x if lato != "su" else 170.0
+	var su := lato == "su"
+	var dove: Vector2 = RITRATTO_SU_3D if su else RITRATTO_SX_3D
+	# Ai lati il cartellino non entra nel riquadro sul piano, che scende allargandosi (prova a 4 del 19/12/2026:
+	# una scritta copriva una carta): si ferma prima del suo bordo
+	var limite := INF
+	if lato == "sx":
+		limite = _bordo_riquadro_3d("sx", dove.y + ANELLO_3D + 8.0) - 8.0
+	var r := _ritratto_3d(id, dove, false, colore_posto(lato), SCALA_SU_3D if su else 1.0,
+			RITRATTO_DX_FINE_3D if lato == "dx" else -1.0, limite, RITRATTO_DX_INIZIO_MIN_3D)
+	_posti_mucchi[id]["Hand"] = _centri_giocatore[id]
+	# Gli effetti nella zona di comando (Radiazioni, Monarca…): di fronte a destra del ritratto, ai lati sotto
+	var info := Vector2(r.end.x + 10.0, dove.y + 6.0) if su else Vector2(r.position.x, r.end.y + 8.0)
+	var largo := 1150.0 - info.x if su else r.size.x
+	if lato == "sx":
+		largo = minf(largo, _bordo_riquadro_3d("sx", info.y + 50.0) - 8.0 - info.x)
+	elif lato == "dx":
+		var bordo := _bordo_riquadro_3d("dx", info.y + 50.0) + 8.0
+		if bordo > info.x:
+			largo -= bordo - info.x
+			info.x = bordo
 	var alto := _segni_effetti_in_fila(id, info, largo)
-	var danni := _testo_danni_subiti(id)
-	if danni != "":
-		var riga := _riquadro(danni, info + Vector2(0, alto), Vector2(largo, 18), Stile.TESTO_XS, Stile.PENNA_ROSSA_CHIARA)
-		riga.autowrap_mode = TextServer.AUTOWRAP_OFF
-		riga.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		riga.tooltip_text = danni + "\nUn giocatore perde se riceve 21 danni dallo stesso comandante."
-		riga.mouse_filter = Control.MOUSE_FILTER_STOP
+	if lato == "dx":
+		_suggerimento_3d(info.y + alto)
 
 
-## Il tuo lato sopra il tavolo 3D, in basso a sinistra: nome, danni da comandante e segnapunti. Zona di comando
-## e pile stanno nel tuo riquadro sul piano.
+## Sotto il ritratto a destra, come nel mockup: come si vede una carta in grande. Non entra mai nel riquadro
+## dell'avversario a destra (il suo bordo scende allargandosi verso il centro dello schermo): se non c'è posto
+## (molti effetti sotto il ritratto) non si mostra.
+func _suggerimento_3d(y: float) -> void:
+	var testo := "Tocca o passa sopra una carta del tavolo per vederla in grande"
+	var x := maxf(RITRATTO_DX_FINE_3D - SUGGERIMENTO_3D_LARGO, _bordo_riquadro_3d("dx", y + 60.0) + 8.0)
+	var largo := RITRATTO_DX_FINE_3D - x
+	if largo < 150.0:
+		return
+	var t := _testo(testo, Stile.TESTO_S, Stile.TAVOLO_TESTO_TENUE)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var alto := Stile.CARATTERE.get_multiline_string_size(testo, HORIZONTAL_ALIGNMENT_CENTER, largo - 24.0,
+			Stile.TESTO_S).y + 8.0
+	var fondo := Piano3D.pannello_scuro(Rect2(x, y, largo, alto), Color.TRANSPARENT, 0.7, 12, false)
+	fondo.name = "suggerimento_3d"
+	_livello.add_child(fondo)
+	t.position = Vector2(12, 4)
+	t.size = Vector2(largo - 24.0, alto - 8.0)
+	fondo.add_child(t)
+	_fisso(fondo)
+
+
+## Dove sta sullo schermo, all'altezza «y», il bordo esterno del riquadro di un avversario ai lati (il bordo verso
+## il legno del tavolo): sul piano è una retta, e la prospettiva la lascia retta.
+static func _bordo_riquadro_3d(lato: String, y: float) -> float:
+	var r: Rect2 = RIQUADRO_3D_SX if lato == "sx" else RIQUADRO_3D_DX
+	var x_piano := r.position.x if lato == "sx" else r.end.x
+	var a := Piano3D.sullo_schermo(Vector2(x_piano, r.position.y))
+	var b := Piano3D.sullo_schermo(Vector2(x_piano, r.end.y))
+	return lerpf(a.x, b.x, clampf((y - a.y) / (b.y - a.y), 0.0, 1.0))
+
+
+## Il tuo lato sopra il tavolo 3D, in basso a sinistra: il tuo ritratto grande con la vita e il cartellino con
+## comandante, tassa e danni da comandante. Zona di comando e pile stanno nel tuo riquadro sul piano.
 func _pannello_mio_3d(io: int) -> void:
-	var sono_io := not stato.miei.is_empty()
-	var chi := "Tu" if sono_io else _parola(stato.giocatore(io).get("Name"), "?")
-	if stato.eliminato(io):
-		chi += " (eliminato)" if not sono_io else " (hai perso)"
-	_fisso(_scrivi(chi, Vector2(24, 770), Stile.TESTO_M, Stile.SPENTO if stato.eliminato(io) else Stile.CHIARO))
-	var danni := _testo_danni_subiti(io)
-	if danni != "":
-		_fisso(_riquadro(danni + "\n(si perde a 21 dallo stesso comandante)", Vector2(24, 794), Vector2(290, 52),
-				Stile.TESTO_S, Stile.PENNA_ROSSA_CHIARA))
-	if _numero(stato.partita().get("PlayerTurn"), -1) == io and not stato.eliminato(io):
-		_livello.add_child(Piano3D.luce_attorno(Rect2(Vector2(326, 774), Vector2(88, 108)), Color(Stile.GIOCATORE_TU, 0.8), 14.0))
-	_ritratto(io, Vector2(330, 776), true, true)
+	var r := _ritratto_3d(io, MIO_RITRATTO_3D, true, Stile.GIOCATORE_TU)
+	_segni_effetti_in_fila(io, Vector2(r.position.x, r.end.y + 6.0), r.size.x)
+
+
+## Ritratto del tavolo 3D, con le misure del mockup: un anello con l'illustrazione del comandante (o le iniziali
+## su un fondo del colore del posto), il disco della vita sull'angolo e accanto un cartellino scuro largo quanto le
+## sue righe: nome, comandante e tassa, mano ed esilio (per te: comandante e tassa), i danni da comandante se ci
+## sono. L'anello è d'ottone; di turno prende il colore del posto, con la luce. Rosa se lo puoi scegliere o
+## attaccare. Un clic su anello o cartellino sceglie il giocatore, come il segnapunti.
+## «scala»: il ritratto di fronte è più piccolo (0,82 nel mockup). «fine_destra»: dove finisce il cartellino
+## (l'avversario a destra sta allineato al bordo destro). «limite»: il cartellino non va oltre questa x.
+## Dice il rettangolo occupato da anello, disco e cartellino.
+func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 1.0, fine_destra := -1.0,
+		limite := INF, inizio_min := -INF) -> Rect2:
+	var sono_io := id == _basso and not stato.miei.is_empty()
+	var fuori := stato.eliminato(id)
+	var d := (MIO_ANELLO_3D if grande else ANELLO_3D) * scala
+	var dv := (MIO_VITA_3D if grande else VITA_3D) * scala
+	var piccolo := scala < 1.0
+	# Le righe del cartellino
+	var taglia_nome := Stile.TAVOLO_NOME_MIO if grande else (Stile.TESTO_M if piccolo else Stile.TAVOLO_NOME)
+	var taglia_riga := Stile.TESTO_XS if piccolo else Stile.TESTO_S
+	var nome_testo := "Tu" if sono_io else _parola(stato.giocatore(id).get("Name"), "Giocatore %d" % id)
+	var righe: Array = []
+	if fuori:
+		righe.append(["Hai perso" if sono_io else "Eliminato", Stile.TAVOLO_TESTO_TENUE])
+	else:
+		var comandanti := stato.comandanti(id)
+		if not comandanti.is_empty():
+			var c0 := int(comandanti[0])
+			var nome_c := _parola(stato.stato_carta(c0).get("Name"), "Comandante").get_slice(",", 0)
+			righe.append(["%s · Tassa %d" % [nome_c, stato.tassa_comandante(id, c0)], Stile.TAVOLO_TESTO_TENUE])
+		if not grande:
+			righe.append(["Mano %d · Esilio %d" % [stato.zona(id, "Hand").size(), stato.zona(id, "Exile").size()],
+					Stile.TAVOLO_TESTO_TENUE])
+		var danni := _danni_ricevuti_3d(id)
+		if danni != "":
+			righe.append([danni, Stile.TAVOLO_DANNO])
+	var pad_sx := (12.0 if grande else 28.0) * scala
+	var pad := 12.0 * scala
+	var largo_testo := Stile.TITOLO.get_string_size(nome_testo, HORIZONTAL_ALIGNMENT_LEFT, -1, taglia_nome).x
+	for riga in righe:
+		largo_testo = maxf(largo_testo, Stile.CARATTERE.get_string_size(String(riga[0]),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, taglia_riga).x)
+	var alto_nome := Stile.TITOLO.get_height(taglia_nome)
+	var alto_riga := Stile.CARATTERE.get_height(taglia_riga)
+	var stacco := 3.0 if grande else 2.0
+	var cart_misura := Vector2(pad_sx + ceilf(largo_testo) + pad,
+			6.0 * scala * 2.0 + alto_nome + righe.size() * (alto_riga + stacco))
+	var x_cart_dopo_anello := d + (22.0 * scala if grande else 0.0)
+	if fine_destra > 0.0:
+		cart_misura.x = minf(cart_misura.x, fine_destra - x_cart_dopo_anello - inizio_min)
+		dove.x = fine_destra - cart_misura.x - x_cart_dopo_anello
+	# Il cartellino è centrato sull'anello: se è più alto (il ritratto di fronte, sul bordo alto) tutto scende
+	# quanto basta a non uscire dallo schermo
+	dove.y += maxf(0.0, 2.0 - (dove.y + d / 2.0 - cart_misura.y / 2.0))
+	var centro := dove + Vector2(d, d) / 2.0
+	_centri_giocatore[id] = centro
+	var r_cart := Rect2(Vector2(dove.x + x_cart_dopo_anello, centro.y - cart_misura.y / 2.0), cart_misura)
+	if r_cart.end.x > limite:
+		r_cart.size.x = maxf(limite - r_cart.position.x, pad_sx + 40.0)
+	var segno := _segno_giocatore(id, grande)
+	var di_turno := _numero(stato.partita().get("PlayerTurn"), -1) == id and not fuori
+	if di_turno:
+		_livello.add_child(Piano3D.luce_tonda(centro, d, Color(colore, 0.8), 24.0 * scala if not grande else 26.0))
+	if segno.get("brilla", false):
+		_livello.add_child(Piano3D.luce_tonda(centro, d, Color(Stile.ROSA, 0.7), 12.0))
+	var cart := Piano3D.pannello_scuro(r_cart, Stile.TAVOLO_FILO, 0.78, 6, false)
+	_livello.add_child(cart)
+	var nome := _testo(nome_testo, taglia_nome, Stile.TAVOLO_TESTO_FORTE)
+	nome.add_theme_font_override("font", Stile.TITOLO)
+	nome.clip_text = true
+	nome.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	nome.position = Vector2(pad_sx, 6.0 * scala)
+	nome.size = Vector2(r_cart.size.x - pad_sx - pad, alto_nome)
+	cart.add_child(nome)
+	var y := 6.0 * scala + alto_nome + stacco
+	for riga in righe:
+		var t := _testo(String(riga[0]), taglia_riga, riga[1])
+		t.clip_text = true
+		t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		t.position = Vector2(pad_sx, y)
+		t.size = Vector2(r_cart.size.x - pad_sx - pad, alto_riga)
+		cart.add_child(t)
+		y += alto_riga + stacco
+	if not fuori and _danni_ricevuti_3d(id) != "":
+		cart.tooltip_text = _danni_ricevuti_3d(id) + "\nUn giocatore perde se riceve 21 danni dallo stesso comandante."
+	# L'anello: l'illustrazione del comandante ritagliata nel cerchio, sopra il bordo
+	var bordo := colore if di_turno else Stile.OTTONE
+	var spessore := 4 if grande else 3
+	var dentro := Piano3D.tondo(centro, d - spessore * 2.0, colore.darkened(0.64), colore.darkened(0.64), 0)
+	dentro.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	_livello.add_child(dentro)
+	var comandanti_tutti := stato.comandanti(id)
+	var arte: Texture2D = null
+	if not comandanti_tutti.is_empty() and CartaVista.illustrazioni != null:
+		arte = CartaVista.illustrazioni.trama(_parola(stato.stato_carta(int(comandanti_tutti[0])).get("Scryfall")))
+	if arte != null:
+		var immagine := TextureRect.new()
+		immagine.texture = arte
+		immagine.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		immagine.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		immagine.size = dentro.size
+		immagine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dentro.add_child(immagine)
+	else:
+		# Come nel mockup le iniziali stanno un po' in alto a sinistra, lontane dal disco della vita
+		var sigla := _testo(sigla_giocatore(nome_testo, sono_io),
+				Stile.TAVOLO_SIGLA_MIA if grande else (Stile.TESTO_L if piccolo else Stile.TAVOLO_SIGLA),
+				Stile.TAVOLO_TESTO_FORTE)
+		sigla.add_theme_font_override("font", Stile.TITOLO_NERO)
+		sigla.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sigla.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		sigla.position = Vector2(-1.0, -1.0) * (0.0 if grande else 5.0 * scala)
+		sigla.size = dentro.size
+		dentro.add_child(sigla)
+	if fuori:
+		dentro.modulate = Color(Stile.BIANCO, 0.45)
+	var anello := Piano3D.tondo(centro, d, Color.TRANSPARENT, bordo, spessore)
+	(anello.get_theme_stylebox("panel") as StyleBoxFlat).draw_center = false
+	_livello.add_child(anello)
+	if segno["cerchio"]:
+		var rosa := Piano3D.tondo(centro, d + 10.0, Color.TRANSPARENT, Stile.ROSA, 5 if segno["spunta"] else 3)
+		(rosa.get_theme_stylebox("panel") as StyleBoxFlat).draw_center = false
+		(rosa.get_theme_stylebox("panel") as StyleBoxFlat).shadow_size = 0
+		_livello.add_child(rosa)
+	# Il disco della vita, sporgente sull'angolo in basso a destra dell'anello (mockup: 22 e 10 punti fuori)
+	var fuori_x := (20.0 if grande else 22.0) * scala
+	var fuori_y := (6.0 if grande else 10.0) * scala
+	var r_vita := Rect2(dove + Vector2(d + fuori_x - dv, d + fuori_y - dv), Vector2(dv, dv))
+	var disco := Piano3D.tondo(r_vita.get_center(), dv, Stile.TAVOLO_INCHIOSTRO, Stile.OTTONE, 3 if grande else 2)
+	_livello.add_child(disco)
+	var vita_ora := _numero(stato.giocatore(id).get("Life"))
+	_cambio_vita(id, vita_ora, disco, disco.get_theme_stylebox("panel") as StyleBoxFlat)
+	var scossa := Time.get_ticks_msec() < int(_scossa_fino.get(id, 0))
+	var numero := _testo("—" if fuori else str(vita_ora),
+			Stile.TAVOLO_VITA_MIA if grande else (Stile.TESTO_L if piccolo else Stile.TAVOLO_SIGLA),
+			Stile.TAVOLO_DANNO if scossa else Stile.TAVOLO_TESTO_FORTE)
+	numero.add_theme_font_override("font", Stile.TITOLO_NERO)
+	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	numero.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	numero.size = disco.size
+	disco.add_child(numero)
+	# Tutto il ritratto si clicca, come il segnapunti: bersaglio o difensore da attaccare
+	var tutto := Rect2(dove, Vector2(d, d)).merge(r_cart).merge(r_vita)
+	var area := Control.new()
+	area.position = tutto.position
+	area.size = tutto.size
+	if not stato.miei.is_empty():
+		area.mouse_filter = Control.MOUSE_FILTER_STOP
+		area.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		area.gui_input.connect(_su_clic.bind(_clic_giocatore.bind(id)))
+		area.tooltip_text = cart.tooltip_text
+	else:
+		area.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_livello.add_child(area)
+	_fisso(area)
+	# (sopra l'anello, ma mai fuori dallo schermo: il ritratto di fronte sta sul bordo alto)
+	_segno_danno_in_arrivo(id, dove + Vector2(d - 30.0, maxf(-12.0, 2.0 - dove.y)))
+	return tutto
+
+
+## I danni da comandante ricevuti, come nel mockup: «12 danni da comandante (Lathliss)»; da più comandanti
+## «12 danni da comandante (Lathliss), 4 (Yuriko)». Vuoto se nessuno.
+func _danni_ricevuti_3d(id: int) -> String:
+	if not stato.e_commander():
+		return ""
+	var parti: Array = []
+	var per := stato.danni_da_comandante_per(id)
+	for colpevole in per:
+		if int(per[colpevole]) <= 0:
+			continue
+		var suoi := stato.comandanti(int(colpevole))
+		var chi := _nome_breve(int(colpevole))
+		if not suoi.is_empty():
+			chi = _parola(stato.stato_carta(int(suoi[0])).get("Name"), chi).get_slice(",", 0)
+		parti.append(("%d danni da comandante (%s)" if parti.is_empty() else "%d (%s)") % [int(per[colpevole]), chi])
+	return ", ".join(parti)
+
+
+## Le lettere nell'anello quando l'illustrazione del comandante non c'è: «Tu», un nome corto per intero
+## («IA 1»), altrimenti le iniziali delle prime due parole.
+static func sigla_giocatore(nome: String, sono_io: bool) -> String:
+	if sono_io:
+		return "Tu"
+	if nome.length() <= 4:
+		return nome
+	var parole := nome.split(" ", false)
+	var sigla := ""
+	for p in parole.slice(0, 2):
+		sigla += p.substr(0, 1).to_upper()
+	return sigla
 
 
 ## Prova (una volta per partita sul tavolo 3D): la telecamera di Godot disegna i punti del piano dove li mette il
@@ -1330,10 +1611,12 @@ func _avversari_in_ordine(giocatori: Array, io: int) -> Array:
 
 ## In alto, accanto ai pulsanti: «Giro N» con l'ordine dei turni (chi è di turno in giallo) e il nastro della fase.
 func _fase_a_piu(giocatori: Array, io: int) -> void:
+	if _in_3d:
+		_fase_3d(io)
+		return
 	var p := stato.partita()
 	var di_turno := _numero(p.get("PlayerTurn"), -1)
-	# Tavolo 3D: in alto a destra, nella striscia libera sopra il tavolo
-	var inizio := 880.0 if _in_3d else 384.0
+	var inizio := 384.0
 	var x := inizio
 	var t := _fisso(_scrivi("Giro %d" % _giro(), Vector2(x, 13), Stile.TESTO_S, Stile.CHIARO))
 	x += t.get_minimum_size().x + 8.0
@@ -1344,11 +1627,13 @@ func _fase_a_piu(giocatori: Array, io: int) -> void:
 		# Chi ha perso resta nell'ordine, spento: il suo turno viene saltato
 		var fuori := stato.eliminato(g)
 		# Fase 8: chi ha il turno è evidenziato in giallo; chi è fuori è spento
-		var chip := _scrivi(nome, Vector2(x, 12), Stile.TESTO_S, Stile.MATITA if g == di_turno else (Stile.SPENTO if fuori else Stile.CHIARO))
+		var colore_chip := Stile.MATITA if g == di_turno else (Stile.SPENTO if fuori else Stile.CHIARO)
+		var fondo_chip := Stile.EVIDENZIATORE
+		var chip := _scrivi(nome, Vector2(x, 12), Stile.TESTO_S, colore_chip)
 		if g == di_turno:
 			chip.add_theme_font_override("font", Stile.CARATTERE_FORTE)
 		var st := StyleBoxFlat.new()
-		st.bg_color = Stile.EVIDENZIATORE if g == di_turno else Color.TRANSPARENT
+		st.bg_color = fondo_chip if g == di_turno else Color.TRANSPARENT
 		st.set_corner_radius_all(Stile.RAGGIO)
 		st.content_margin_left = 7
 		st.content_margin_right = 7
@@ -1364,7 +1649,7 @@ func _fase_a_piu(giocatori: Array, io: int) -> void:
 	if di_turno != io:
 		testo = "%s di %s" % [testo, _parola(stato.giocatore(di_turno).get("Name"))]
 	# Fase 8: la fase scritta a mano su un pezzo di nastro di carta
-	var nastro := Casa.nastro(Rect2(inizio, 36 if _in_3d else 42, 340, 30), testo, Stile.TESTO_M)
+	var nastro := Casa.nastro(Rect2(inizio, 42, 340, 30), testo, Stile.TESTO_M)
 	(nastro.get_child(0) as Label).clip_text = true
 	_livello.add_child(nastro)
 	_fisso(nastro)
@@ -2380,6 +2665,41 @@ static func giro_da(turni: Dictionary, turno: int, vivi: int) -> int:
 	return maxi(giro, 1)
 
 
+## Tavolo 3D, come nel mockup: sopra «Passa» un pannello scuro con il giro e di chi è il turno in ottone a sinistra
+## («Giro 9 · tocca a te») e la fase a destra, con i nomi corti del mockup. Se non ci stanno, il giro si toglie.
+func _fase_3d(io: int) -> void:
+	var p := stato.partita()
+	var di_turno := _numero(p.get("PlayerTurn"), -1)
+	var r := FASE_3D
+	var pannello := Piano3D.pannello_scuro(r, Stile.TAVOLO_FILO, 0.85, 6, false)
+	pannello.name = "fase_3d"
+	_livello.add_child(pannello)
+	_fisso(pannello)
+	var chi := "tocca a te" if di_turno == io and not stato.miei.is_empty() \
+			else "turno di %s" % _parola(stato.giocatore(di_turno).get("Name"), "?")
+	var fase := String(p.get("Phase", "")) if p.get("Phase") != null else ""
+	var destra := String(FASI_3D.get(fase, FASI.get(fase, fase)))
+	var sinistra := "Giro %d · %s" % [_giro(), chi]
+	var largo_destra := Stile.CARATTERE.get_string_size(destra, HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.TESTO_S).x
+	var spazio := r.size.x - 24.0 - largo_destra - 10.0
+	if Stile.TITOLO.get_string_size(sinistra, HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.TESTO_M).x > spazio:
+		sinistra = chi.capitalize() if chi == "tocca a te" else "Turno di %s" % _parola(stato.giocatore(di_turno).get("Name"), "?")
+	var t := _testo(sinistra, Stile.TESTO_M, Stile.OTTONE_CHIARO)
+	t.add_theme_font_override("font", Stile.TITOLO)
+	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	t.clip_text = true
+	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	t.position = Vector2(12, 0)
+	t.size = Vector2(spazio, r.size.y)
+	pannello.add_child(t)
+	var f := _testo(destra, Stile.TESTO_S, Stile.TAVOLO_TESTO)
+	f.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	f.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	f.position = Vector2(12, 0)
+	f.size = Vector2(r.size.x - 24.0, r.size.y)
+	pannello.add_child(f)
+
+
 func _fase() -> void:
 	var p := stato.partita()
 	var fase := String(p.get("Phase", "")) if p.get("Phase") != null else ""
@@ -2403,10 +2723,16 @@ func _rettangolo_pila() -> Rect2:
 
 
 func _pila(transito: Array) -> void:
-	# Prova del 15/12/2026: la pila sta su un tappetino, come le cose dei giocatori
-	_livello.add_child(Casa.tappetino(_rettangolo_pila(), Stile.CUCITURA, Stile.RAGGIO_ZONA))
 	var righe := _righe_pila(transito)
-	_disegna_pila(righe, true)
+	if _in_3d:
+		# Tavolo 3D (mockup): un pannello scuro al centro del tavolo, solo quando c'è qualcosa in pila
+		if not righe.is_empty():
+			_livello.add_child(Piano3D.pannello_scuro(_rettangolo_pila(), Stile.OTTONE_SCURO))
+			_disegna_pila(righe, true)
+	else:
+		# Prova del 15/12/2026: la pila sta su un tappetino, come le cose dei giocatori
+		_livello.add_child(Casa.tappetino(_rettangolo_pila(), Stile.CUCITURA, Stile.RAGGIO_ZONA))
+		_disegna_pila(righe, true)
 	_pila_mostrata = righe.map(func(r: Dictionary) -> int: return int(r["carta"]))
 	if _prova and righe.size() >= 2:
 		_pila_piena_vista = maxi(_pila_piena_vista, righe.size())
@@ -2457,9 +2783,14 @@ func _cosa_fa(o: Dictionary) -> String:
 ## Disegna al massimo RIGHE_PILA righe; se sono di più, l'ultima dice quante restano sotto.
 ## «vere»: le carte in lancio sono quelle del tavolo (servono ai movimenti); nella prova finta no.
 func _disegna_pila(righe: Array, vere: bool) -> int:
+	if _in_3d:
+		return _disegna_pila_3d(righe, vere)
 	# Fase 8: niente maiuscole; ogni oggetto della pila è un cartoncino scritto scuro su chiaro
 	var titolo := "Pila: si risolve dall'alto" if righe.size() > 1 else "Pila"
-	_fisso(_scrivi(titolo, Vector2(_x_pila, _y_pila), Stile.TESTO_S, Stile.CHIARO))
+	var scritta := _scrivi(titolo, Vector2(_x_pila, _y_pila), Stile.TESTO_S, Stile.OTTONE_CHIARO if _in_3d else Stile.CHIARO)
+	if _in_3d:
+		scritta.add_theme_font_override("font", Stile.CARATTERE_FORTE)
+	_fisso(scritta)
 	if righe.is_empty():
 		_fisso(_scrivi("Vuota", Vector2(_x_pila, _y_pila + 22), Stile.TESTO_S, Stile.SPENTO))
 		return 0
@@ -2471,6 +2802,111 @@ func _disegna_pila(righe: Array, vere: bool) -> int:
 		_fisso(_scrivi("…e altri %d sotto" % (righe.size() - quante),
 				Vector2(_x_pila, _y_pila + 22 + quante * PASSO_PILA), Stile.TESTO_S, Stile.CHIARO))
 	return quante
+
+
+## La pila del tavolo 3D, come nel mockup: «Pila» in Alegreya a sinistra e a destra chi risponde a chi; sotto gli
+## oggetti uno accanto all'altro, il primo a sinistra è quello in cima (si risolve per primo, bordo d'ottone).
+## Ogni oggetto: la carta in piccolo (chi la lancia la vede volare qui), l'ordine, il nome e cosa fa.
+func _disegna_pila_3d(righe: Array, vere: bool) -> int:
+	var r := _rettangolo_pila()
+	var titolo := _testo("Pila", Stile.TAVOLO_NOME, Stile.OTTONE_CHIARO)
+	titolo.add_theme_font_override("font", Stile.TITOLO)
+	titolo.position = r.position + Vector2(12, 8)
+	_livello.add_child(titolo)
+	if righe.is_empty():
+		return 0
+	var quante: int = mini(righe.size(), _righe_pila_max)
+	var destra := ""
+	if righe.size() > quante:
+		destra = "…e altri %d sotto" % (righe.size() - quante)
+	elif righe.size() >= 2:
+		var chi: int = righe[0]["chi"]
+		var nome := _parola(stato.stato_carta(int(righe[0]["carta"])).get("Name"), "una carta")
+		destra = ("Rispondi con %s" % nome) if chi == stato.io() and not stato.miei.is_empty() \
+				else "%s risponde con %s" % [_parola(stato.giocatore(chi).get("Name"), "?"), nome]
+	if destra != "":
+		var largo_d := Stile.CARATTERE.get_string_size(destra, HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.TESTO_S).x + 4.0
+		largo_d = minf(largo_d, r.size.x - 90.0)
+		var d := _scrivi(destra, r.position + Vector2(r.size.x - 12.0 - largo_d, 12), Stile.TESTO_S, Stile.TAVOLO_TESTO_TENUE)
+		d.size = Vector2(largo_d, 18)
+		d.clip_text = true
+		d.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_fisso(d)
+	var largo := (r.size.x - 24.0 - 8.0 * (quante - 1)) / quante
+	for i in quante:
+		_oggetto_pila_3d(righe[i], i, Rect2(r.position + Vector2(12.0 + i * (largo + 8.0), 40), Vector2(largo, PILA_OGGETTO_3D)), vere)
+	return quante
+
+
+func _oggetto_pila_3d(r: Dictionary, i: int, dove: Rect2, vera: bool) -> void:
+	var c: int = r["carta"]
+	var fondo := Panel.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Stile.PILA_PRIMA if i == 0 else Stile.PILA_ALTRA
+	st.border_color = Stile.OTTONE_CHIARO if i == 0 else Stile.PILA_BORDO
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(Stile.RAGGIO_PILA_3D)
+	fondo.add_theme_stylebox_override("panel", st)
+	fondo.position = dove.position
+	fondo.size = dove.size
+	fondo.mouse_filter = Control.MOUSE_FILTER_PASS
+	if c >= 0 and not stato.stato_carta(c).is_empty():
+		_zoom_su(fondo, c)
+	if vera and r["magia"] and stato.scelta_sul_tavolo() and stato.in_selezione("carte", c):
+		# Una magia sulla pila che puoi scegliere (per esempio da neutralizzare): l'oggetto brilla e si tocca
+		st.border_color = Stile.ROSA
+		st.set_border_width_all(3)
+		fondo.gui_input.connect(_su_clic.bind(_clic_carta.bind(c)))
+		fondo.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_livello.add_child(fondo)
+	if vera:
+		_righe_pila_dove[c] = dove.position + Vector2(0, dove.size.y / 2.0)
+	_righe_pila_disegnate += 1
+	var posto := dove.position + Vector2(7, (dove.size.y - MINI.y) / 2.0)
+	if vera and r["magia"] and c >= 0:
+		_metti_carta(c, posto, MINI)
+	else:
+		var s := stato.stato_carta(c)
+		var mini := CartaVista.dorso(MINI) if s.is_empty() else CartaVista.fronte(s, false, MINI)
+		mini.position = posto
+		mini.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_livello.add_child(mini)
+	var chi: int = r["chi"]
+	var etichetta: String = {"lancio": "in pagamento"}.get(String(r["tipo"]), "")
+	var aspetta := vera and stato.scelta_sul_tavolo() and c == _numero(stato.prompt.get("carta"), -1)
+	if aspetta:
+		etichetta = "sceglie il bersaglio" if chi == stato.io() else "aspetta la tua scelta"
+	var ordine := ("1 · in cima" if i == 0 else str(i + 1)) + ((" · " + etichetta) if etichetta != "" else "")
+	var x := MINI.x + 14.0
+	var w := dove.size.x - x - 8.0
+	var t_ordine := _testo(ordine.to_upper(), Stile.TESTO_XS,
+			Stile.ROSA if aspetta else (Stile.OTTONE_CHIARO if etichetta != "" else Stile.PILA_ORDINE))
+	t_ordine.clip_text = true
+	t_ordine.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	t_ordine.position = Vector2(x, 6)
+	t_ordine.size = Vector2(w, 14)
+	fondo.add_child(t_ordine)
+	var tipo: String = {"innescata": " (innescata)", "attivata": " (attivata)"}.get(String(r["tipo"]), "")
+	var t_nome := _testo(_parola(stato.stato_carta(c).get("Name"), "Carta coperta") + tipo, Stile.TESTO_M,
+			Stile.TAVOLO_TESTO_FORTE)
+	t_nome.add_theme_font_override("font", Stile.CARATTERE_FORTE)
+	t_nome.clip_text = true
+	t_nome.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	t_nome.position = Vector2(x, 20)
+	t_nome.size = Vector2(w, 20)
+	fondo.add_child(t_nome)
+	var di_chi := "tua" if chi == stato.io() else "di " + _parola(stato.giocatore(chi).get("Name"), "?")
+	var cosa := String(r["testo"]).replace("\n", " · ")
+	var t_dett := _testo(di_chi + (" · " + cosa if cosa != "" else ""), Stile.TESTO_XS, Stile.PILA_DETTAGLIO)
+	t_dett.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t_dett.clip_text = true
+	t_dett.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	t_dett.max_lines_visible = 2
+	t_dett.position = Vector2(x, 41)
+	t_dett.size = Vector2(w, dove.size.y - 45.0)
+	fondo.tooltip_text = String(r["testo"])
+	fondo.add_child(t_dett)
 
 
 func _riga_pila(r: Dictionary, i: int, dove: Vector2, vera: bool) -> void:
@@ -4369,6 +4805,10 @@ func _unhandled_input(evento: InputEvent) -> void:
 func _pannello_azioni() -> void:
 	var lampeggia := Time.get_ticks_msec() < _lampeggio_fino
 	var etichette := _etichette()
+	# Nel tavolo 3D il pulsante grande dice «Passa» (con sotto cosa succede): le spiegazioni lo chiamano così
+	var nomi := etichette.duplicate()
+	if _in_3d:
+		nomi["ok"] = passa_e_sottotitolo(String(etichette["ok"]), _parola(stato.stato_carta(_cima_pila()).get("Name")))[0]
 	var titolo := ""
 	var testo := ""
 	# Con la fila «Attaccanti» nella colonna di destra (prova a 4 del 13/12/2026) l'attaccante si clicca anche lì
@@ -4377,7 +4817,7 @@ func _pannello_azioni() -> void:
 		titolo = "Pronte a bloccare"
 		testo = "%s %s quando premi «%s». Nel passo dei blocchi potrai ancora cambiare idea; un clic su una creatura segnata la toglie." % \
 				[_nomi_carte(_bloccanti_preparati), "bloccherà" if _bloccanti_preparati.size() == 1 else "bloccheranno",
-				etichette["ok"]]
+				nomi["ok"]]
 	elif not _bloccanti_scelti.is_empty():
 		titolo = "Blocco"
 		testo = "Ora clicca l'attaccante%s da bloccare con %s. Puoi aggiungere altre tue creature; un clic su una scelta la toglie." % \
@@ -4389,27 +4829,27 @@ func _pannello_azioni() -> void:
 	elif _attacco_in_due_clic() and stato.richiesta.is_empty():
 		titolo = "Attacco"
 		testo = "Clicca le creature con cui attaccare, poi l'avversario. Un clic su una creatura che attacca la toglie, un altro la rimette. %s" % \
-				frase_conferma(etichette["ok"])
+				frase_conferma(nomi["ok"])
 	elif _in_dichiarazione_blocchi() and _attaccanti().size() > 1 and stato.richiesta.is_empty():
 		titolo = "Blocco"
 		testo = "Clicca le tue creature, poi l'attaccante da bloccare%s. Un clic su una creatura che blocca la toglie. %s" % \
-				[anche_sopra, frase_conferma(etichette["ok"])]
+				[anche_sopra, frase_conferma(nomi["ok"])]
 	elif _in_dichiarazione_attacchi() and stato.richiesta.is_empty():
 		# 1 contro 1 (un solo avversario): mai il testo grezzo di Forge (seconda prova del 10/12/2026)
 		titolo = "Attacco"
 		testo = "Clicca le creature con cui attaccare; un clic su una creatura che attacca la toglie. %s" % \
-				frase_conferma(etichette["ok"])
+				frase_conferma(nomi["ok"])
 	elif _in_dichiarazione_blocchi() and stato.richiesta.is_empty() \
 			and (_parola(stato.prompt.get("testo")).contains("da bloccare") or _parola(stato.prompt.get("testo")).contains("dichiarare i difensori")):
 		titolo = "Blocco"
 		testo = "Clicca le tue creature che bloccano l'attaccante; un clic su una creatura che blocca la toglie. %s" % \
-				frase_conferma(etichette["ok"])
+				frase_conferma(nomi["ok"])
 	elif not stato.richiesta.is_empty():
 		titolo = "Tocca a te"
 		testo = "Rispondi nella finestra al centro."
 	elif stato.tocca_a_me():
 		var d := descrizione_forge(_parola(stato.prompt.get("testo")), stato.pila().size(),
-				etichette["ok"])
+				nomi["ok"])
 		titolo = d["titolo"]
 		testo = d["corpo"]
 		if titolo == "":
@@ -4421,14 +4861,14 @@ func _pannello_azioni() -> void:
 		# che non si potesse bloccare. In Forge i bloccanti si scelgono nel passo dopo: lo si dice chiaro.
 		var attacco := attacco_contro_di_me(_parola(stato.partita().get("Phase")),
 				_numero(stato.partita().get("PlayerTurn"), -1) != stato.io(), stato.pila().size(), _attaccanti().size(),
-				_chi_agisce(), etichette["ok"])
+				_chi_agisce(), nomi["ok"])
 		if not attacco.is_empty():
 			titolo = attacco["titolo"]
 			testo = attacco["corpo"]
 		if stato.scelta_sul_tavolo():
 			testo += "\nLe scelte valide sono cerchiate in rosa."
 		if senza_pagamento_automatico(stato.pulsanti):
-			testo += "\n" + avviso_senza_mana(etichette["ok"], etichette["annulla"])
+			testo += "\n" + avviso_senza_mana(nomi["ok"], etichette["annulla"])
 		var condizione := _condizione_pagamento()
 		if condizione != "":
 			titolo = "Adesso non farà nulla"
@@ -4439,26 +4879,11 @@ func _pannello_azioni() -> void:
 		testo = "Tocca all'avversario…" if not _a_piu else "Sta giocando %s…" % _chi_agisce()
 	if titolo == "" and testo == "":
 		return
-	# Colonna di destra: sotto la pila, sopra le ultime azioni (mentre blocchi, sotto la fila degli attaccanti)
-	var r := _rettangolo_richiesta()
-	var dove := r.position
-	var misura := r.size
-	# Fase 8: un cartoncino a righe, come un appunto lasciato sul tavolo
-	var fondo := Casa.foglio(Rect2(dove, misura), false, 20.0)
-	_livello.add_child(fondo)
-	_fisso(fondo)
-	var t := _testo(titolo, Stile.TESTO_M, Stile.PENNA_ROSSA if lampeggia else Stile.MATITA)
-	t.add_theme_font_override("font", Stile.CARATTERE_FORTE)
-	t.clip_text = true
-	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	t.position = dove + Vector2(22, 6)
-	t.size = Vector2(misura.x - 30, 20)
-	_livello.add_child(t)
-	_fisso(t)
-	var righe := _riquadro(testo, dove + Vector2(22, 30), Vector2(misura.x - 30, misura.y - 36), Stile.TESTO_S,
-			Stile.PENNA_ROSSA if lampeggia else Stile.MATITA)
-	# Le righe del testo cadono sulle righe del cartoncino (una ogni 20 punti)
-	righe.add_theme_constant_override("line_spacing", int(20.0 - Stile.CARATTERE.get_height(Stile.TESTO_S)))
+	if _in_3d:
+		var combattimento := titolo in ["Attacco", "Blocco", "Pronte a bloccare"] or _attacco_contro_di_me_aperto()
+		_richiesta_3d(titolo, testo, lampeggia, combattimento)
+	else:
+		_richiesta_classica(titolo, testo, lampeggia)
 	if not stato.tocca_a_me():
 		return
 	var ok: Dictionary = stato.pulsanti.get("ok", {})
@@ -4466,12 +4891,205 @@ func _pannello_azioni() -> void:
 	var evidenziato := String(stato.pulsanti.get("evidenziato", "ok"))
 	if _condizione_pagamento() != "":
 		evidenziato = "annulla"  # giallo su «Lascia stare»: pagando non succederebbe nulla
+	if _in_3d:
+		_pulsanti_3d(etichette, ok, annulla, evidenziato)
+		return
 	if _parola(ok.get("testo")) != "":
 		_pulsante(etichette["ok"], Vector2(1190, 770), Vector2(220, 54), 20, bool(ok.get("attivo", false)),
 				evidenziato == "ok", _premi.bind("ok"))
 	if _parola(annulla.get("testo")) != "":
 		_pulsante(etichette["annulla"], Vector2(1190, 834), Vector2(220, 34), 13, bool(annulla.get("attivo", false)),
 				evidenziato == "annulla", _premi.bind("annulla"))
+
+
+## Tavolo 3D, come il riquadro del combattimento del mockup: un pannello scuro sopra il pannello della fase, alto
+## quanto il suo testo, con il titolo in Alegreya e il testo centrati. Bordo d'ottone; arancione con la luce
+## durante il combattimento; rosa chiaro quando lampeggia (un avviso).
+func _richiesta_3d(titolo: String, testo: String, lampeggia: bool, combattimento: bool) -> void:
+	var largo := RICHIESTA_3D.size.x
+	var alto_testo := 0.0
+	if testo != "":
+		alto_testo = Stile.CARATTERE.get_multiline_string_size(testo, HORIZONTAL_ALIGNMENT_CENTER, largo - 32.0,
+				Stile.TESTO_S).y
+	var alto_titolo := Stile.TITOLO.get_height(Stile.TAVOLO_NOME)
+	var alto := 10.0 + alto_titolo + (3.0 + alto_testo if testo != "" else 0.0) + 10.0
+	var r := Rect2(RICHIESTA_3D.position.x, RICHIESTA_3D.end.y - alto, largo, alto)
+	var bordo := Stile.OTTONE_SCURO
+	var colore_titolo := Stile.OTTONE_CHIARO
+	if lampeggia:
+		bordo = Stile.TAVOLO_DANNO
+		colore_titolo = Stile.TAVOLO_DANNO
+	elif combattimento:
+		bordo = Stile.COMBATTIMENTO
+		colore_titolo = Stile.COMBATTIMENTO_TITOLO
+	var fondo := Piano3D.pannello_scuro(r, bordo)
+	fondo.name = "richiesta_3d"
+	if combattimento and not lampeggia:
+		var st := fondo.get_theme_stylebox("panel") as StyleBoxFlat
+		st.shadow_color = Color(Stile.COMBATTIMENTO, 0.35)
+		st.shadow_size = 22
+		st.shadow_offset = Vector2.ZERO
+	_livello.add_child(fondo)
+	_fisso(fondo)
+	var t := _testo(titolo, Stile.TAVOLO_NOME, colore_titolo)
+	t.add_theme_font_override("font", Stile.TITOLO)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.clip_text = true
+	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	t.position = Vector2(16, 10)
+	t.size = Vector2(largo - 32.0, alto_titolo)
+	fondo.add_child(t)
+	if testo != "":
+		var righe := _testo(testo, Stile.TESTO_S, Stile.TAVOLO_TESTO_RIGA)
+		righe.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		righe.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		righe.position = Vector2(16, 10.0 + alto_titolo + 3.0)
+		righe.size = Vector2(largo - 32.0, alto_testo)
+		fondo.add_child(righe)
+
+
+## Il cartoncino a righe della richiesta, nel tavolo classico (Fase 8).
+func _richiesta_classica(titolo: String, testo: String, lampeggia: bool) -> void:
+	# Colonna di destra: sotto la pila, sopra le ultime azioni (mentre blocchi, sotto la fila degli attaccanti)
+	var r := _rettangolo_richiesta()
+	var dove := r.position
+	var misura := r.size
+	# Fase 8: un cartoncino a righe, come un appunto lasciato sul tavolo
+	var fondo: Control = Casa.foglio(Rect2(dove, misura), false, 20.0)
+	_livello.add_child(fondo)
+	_fisso(fondo)
+	var colore_titolo := Stile.PENNA_ROSSA if lampeggia else Stile.MATITA
+	var colore_testo := colore_titolo
+	var t := _testo(titolo, Stile.TESTO_M, colore_titolo)
+	t.add_theme_font_override("font", Stile.CARATTERE_FORTE)
+	t.clip_text = true
+	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	t.position = dove + Vector2(22, 6)
+	t.size = Vector2(misura.x - 30, 20)
+	_livello.add_child(t)
+	_fisso(t)
+	var righe := _riquadro(testo, dove + Vector2(22, 30), Vector2(misura.x - 30, misura.y - 36), Stile.TESTO_S, colore_testo)
+	# Le righe del testo cadono sulle righe del cartoncino (una ogni 20 punti)
+	righe.add_theme_constant_override("line_spacing", int(20.0 - Stile.CARATTERE.get_height(Stile.TESTO_S)))
+
+
+## I due pulsanti del tavolo 3D (mockup): il principale grande, arancione e tondo; con la priorità dice «Passa» e
+## sotto, in piccolo, che cosa succede passando («lascia risolvere», «vai ai blocchi»…). Il secondo, scuro con la
+## scritta d'ottone. Il giallo di Forge («evidenziato») resta: il pulsante evidenziato è quello arancione.
+func _pulsanti_3d(etichette: Dictionary, ok: Dictionary, annulla: Dictionary, evidenziato: String) -> void:
+	# Come nel tavolo classico, il posto non cambia mai: il grande in basso a destra è sempre quello che manda
+	# avanti (OK di Forge), il piccolo sotto è sempre «Annulla». Arancione è solo il pulsante che Forge evidenzia:
+	# quando l'evidenziato è «Annulla» il grande resta scuro e il piccolo prende il bordo arancione.
+	for chiave in ["ok", "annulla"]:
+		var dati: Dictionary = ok if chiave == "ok" else annulla
+		if _parola(dati.get("testo")) == "":
+			continue
+		var grande: bool = chiave == "ok"
+		var testo: String = etichette[chiave]
+		var sotto := ""
+		if grande:
+			var passa := passa_e_sottotitolo(testo, _parola(stato.stato_carta(_cima_pila()).get("Name")))
+			testo = passa[0]
+			sotto = passa[1]
+		var r := PASSA_3D if grande else PASSA_3D_SECONDO
+		var acceso: bool = chiave == evidenziato
+		if grande:
+			# Mockup: un filo scuro di 3 punti attorno al pulsante e, quando è quello da premere, la luce arancione
+			var alone := Piano3D.pannello_scuro(r.grow(3.0), Color.TRANSPARENT, 1.0, int(r.size.y / 2.0) + 3, false)
+			var st_alone := alone.get_theme_stylebox("panel") as StyleBoxFlat
+			st_alone.bg_color = Stile.TAVOLO_INCHIOSTRO
+			if acceso and bool(dati.get("attivo", false)):
+				st_alone.shadow_color = Color(Stile.PASSA_LUCE, 0.55)
+				st_alone.shadow_size = 24
+			_livello.add_child(alone)
+		var b := _pulsante(testo, r.position, r.size, Stile.TAVOLO_PASSA if grande else Stile.TESTO_S,
+				bool(dati.get("attivo", false)), false, _premi.bind(chiave))
+		_stile_pulsante_3d(b, grande, acceso)
+		if grande and sotto != "":
+			b.text = ""
+			var titolo := _testo(testo, Stile.TAVOLO_PASSA, Stile.PASSA_TESTO if acceso else Stile.TAVOLO_TESTO_FORTE)
+			titolo.add_theme_font_override("font", Stile.TITOLO_NERO)
+			titolo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			titolo.position = Vector2(0, 3)
+			titolo.size = Vector2(r.size.x, 32)
+			b.add_child(titolo)
+			var riga := _testo(sotto, Stile.TESTO_S, Stile.PASSA_SOTTO if acceso else Stile.TAVOLO_TESTO_TENUE)
+			riga.add_theme_font_override("font", Stile.SANS_MEDIO)
+			riga.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			riga.clip_text = true
+			riga.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			riga.position = Vector2(14, 36)
+			riga.size = Vector2(r.size.x - 28, 18)
+			b.add_child(riga)
+
+
+const PASSA_3D := Rect2(1166, 780, 254, 62)
+const PASSA_3D_SECONDO := Rect2(1166, 850, 254, 34)
+
+
+## Il pulsante principale con la priorità: «Passa» e sotto che cosa succede (regola del responsabile, 19/12/2026:
+## «Passa» dice cosa succede). Per le altre scritte (pagare, attaccare, bloccare) la scritta resta quella.
+static func passa_e_sottotitolo(scritta: String, cima: String) -> Array:
+	match scritta:
+		"Avanti":
+			return ["Passa", "vai avanti"]
+		"Lascia risolvere":
+			return ["Passa", ("lascia risolvere %s" % cima) if cima != "" else "lascia risolvere la pila"]
+		"Vai ai blocchi":
+			return ["Passa", "vai ai blocchi"]
+		"Conferma l'attacco":
+			return ["Passa", "conferma l'attacco"]
+	return [scritta, ""]
+
+
+## La carta in cima alla pila (-1 se la pila è vuota).
+func _cima_pila() -> int:
+	var pila := stato.pila()
+	return _numero(pila[0].get("SourceCard"), -1) if not pila.is_empty() else -1
+
+
+## «grande»: il pulsante principale in basso a destra; «acceso»: quello che Forge evidenzia (arancione).
+func _stile_pulsante_3d(b: Button, grande: bool, acceso := true) -> void:
+	# Misure e colori del mockup: il grande arancione tondo con il bordo chiaro, il secondo scuro con il filo
+	# d'ottone spento e la scritta d'ottone chiaro
+	var st := StyleBoxFlat.new()
+	var testo := Stile.OTTONE_CHIARO
+	var sopra_colore := Color.TRANSPARENT
+	if grande and acceso:
+		st.bg_color = Stile.PASSA
+		st.border_color = Stile.PASSA_BORDO
+		st.set_border_width_all(2)
+		testo = Stile.PASSA_TESTO
+		sopra_colore = Stile.PASSA_SOPRA
+	elif grande:
+		st.bg_color = Color(Stile.TAVOLO_INCHIOSTRO, 0.9)
+		st.border_color = Stile.OTTONE
+		st.set_border_width_all(2)
+		testo = Stile.TAVOLO_TESTO_FORTE
+	else:
+		st.bg_color = Color(Stile.TAVOLO_INCHIOSTRO, 0.85)
+		st.border_color = Stile.PASSA_BORDO if acceso else Stile.OTTONE_SPENTO
+		st.set_border_width_all(2 if acceso else 1)
+		if acceso:
+			st.shadow_color = Color(Stile.PASSA_LUCE, 0.45)
+			st.shadow_size = 10
+			testo = Stile.PASSA_SOTTO
+	st.set_corner_radius_all(int(b.size.y / 2.0))
+	st.content_margin_left = 10
+	st.content_margin_right = 10
+	for nome in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(nome, testo)
+	b.add_theme_font_override("font", Stile.TITOLO_NERO if grande else Stile.CARATTERE)
+	var sopra := st.duplicate() as StyleBoxFlat
+	sopra.bg_color = sopra_colore if sopra_colore.a > 0.0 else st.bg_color.lightened(0.12)
+	var spento := st.duplicate() as StyleBoxFlat
+	spento.bg_color = st.bg_color.darkened(0.35)
+	spento.shadow_size = 0
+	b.add_theme_stylebox_override("normal", st)
+	b.add_theme_stylebox_override("hover", sopra)
+	b.add_theme_stylebox_override("pressed", sopra)
+	b.add_theme_stylebox_override("disabled", spento)
+	b.add_theme_color_override("font_disabled_color", Color(Stile.TAVOLO_TESTO_TENUE, 0.6))
 
 
 func _pulsante(testo: String, dove: Vector2, misura: Vector2, taglia: int, attivo: bool, principale: bool, azione: Callable) -> Button:
@@ -4549,30 +5167,35 @@ func _ultime_azioni() -> void:
 	if _a_piu and not _in_3d and _mostra_fila_attaccanti():
 		return
 	var r: Rect2 = ULTIME_3D if _in_3d else (AZIONI_A_PIU if _a_piu else AZIONI_1V1)
-	var fondo := Casa.foglio(r, false, 20.0)
+	# Nel tavolo 3D un pannello scuro come i cartellini dei ritratti (il mockup non ha la cronistoria: stesse
+	# forme e stessi colori degli altri pannelli sopra il tavolo)
+	var fondo: Control = Piano3D.pannello_scuro(r, Stile.TAVOLO_FILO, 0.78, 6, false) if _in_3d \
+			else Casa.foglio(r, false, 20.0)
 	fondo.mouse_filter = Control.MOUSE_FILTER_STOP
 	fondo.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	fondo.tooltip_text = "Clic: tutta la cronistoria della partita"
 	fondo.gui_input.connect(_su_clic.bind(_apri_cronistoria))
 	_livello.add_child(fondo)
 	_fisso(fondo)
-	var titolo := _testo("Ultime azioni", Stile.TESTO_S, Stile.MATITA)
-	titolo.add_theme_font_override("font", Stile.CARATTERE_FORTE)
-	titolo.position = r.position + Vector2(22, 1)
+	var titolo := _testo("Ultime azioni", Stile.TESTO_M if _in_3d else Stile.TESTO_S,
+			Stile.OTTONE_CHIARO if _in_3d else Stile.MATITA)
+	titolo.add_theme_font_override("font", Stile.TITOLO if _in_3d else Stile.CARATTERE_FORTE)
+	var x0 := 12.0 if _in_3d else 22.0
+	titolo.position = r.position + Vector2(x0, 1)
 	_livello.add_child(titolo)
-	var aiuto := _testo("clic per ingrandire", Stile.TESTO_XS, Stile.MATITA_TENUE)
+	var aiuto := _testo("clic per ingrandire", Stile.TESTO_XS, Stile.TAVOLO_TESTO_TENUE if _in_3d else Stile.MATITA_TENUE)
 	aiuto.position = r.position + Vector2(r.size.x - 10 - aiuto.get_minimum_size().x, 3)
 	_livello.add_child(aiuto)
 	var quante := int((r.size.y - 18.0) / 20.0)
 	var voci: Array = _cronistoria.voci.slice(maxi(0, _cronistoria.voci.size() - quante))
 	if voci.is_empty():
-		var vuoto := _testo("Ancora niente.", Stile.TESTO_S, Stile.MATITA_TENUE)
-		vuoto.position = r.position + Vector2(22, 19)
+		var vuoto := _testo("Ancora niente.", Stile.TESTO_S, Stile.TAVOLO_TESTO_TENUE if _in_3d else Stile.MATITA_TENUE)
+		vuoto.position = r.position + Vector2(x0, 19)
 		_livello.add_child(vuoto)
 		return
 	for i in voci.size():
-		var riga := _riga_cronistoria(voci[i], r.size.x - 26.0)
-		riga.position = r.position + Vector2(22, 19 + i * 20)
+		var riga := _riga_cronistoria(voci[i], r.size.x - x0 - 4.0)
+		riga.position = r.position + Vector2(x0, 19 + i * 20)
 		_livello.add_child(riga)
 
 
@@ -4588,7 +5211,12 @@ func _riga_cronistoria(voce: Dictionary, largo: float) -> Control:
 	var chi := int(voce.get("chi", -1))
 	var avviso: bool = voce.get("avviso", false)
 	var colore := Stile.PENNA_ROSSA if avviso else Stile.MATITA
-	var nome := _testo(_chi_breve(chi), Stile.TESTO_S, colore)
+	var colore_nome := colore
+	if _in_3d:
+		# Tavolo 3D: il testo chiaro sul pannello scuro, il nome nel colore del posto di chi agisce
+		colore = Stile.TAVOLO_DANNO if avviso else Stile.TAVOLO_TESTO
+		colore_nome = colore if avviso else _colori_posti.get(chi, Stile.OTTONE_CHIARO)
+	var nome := _testo(_chi_breve(chi), Stile.TESTO_S, colore_nome)
 	nome.add_theme_font_override("font", Stile.CARATTERE_FORTE)
 	nome.position = Vector2(0, 0)
 	nome.size = Vector2(40, 20)
@@ -4607,7 +5235,8 @@ func _riga_cronistoria(voce: Dictionary, largo: float) -> Control:
 	var carta := int(voce.get("carta", -1))
 	if carta >= 0 and not stato.stato_carta(carta).is_empty():
 		_zoom_su(riga, carta)
-		riga.mouse_entered.connect(func() -> void: st.bg_color = Color(Stile.EVIDENZIATORE, 0.75))
+		var sopra := Color(Stile.OTTONE, 0.22) if _in_3d else Color(Stile.EVIDENZIATORE, 0.75)
+		riga.mouse_entered.connect(func() -> void: st.bg_color = sopra)
 		riga.mouse_exited.connect(func() -> void: st.bg_color = Color.TRANSPARENT)
 	return riga
 
@@ -4642,7 +5271,8 @@ func _riga_grande(voce: Dictionary, largo: float) -> Control:
 	var carta := int(voce.get("carta", -1))
 	if carta >= 0 and not stato.stato_carta(carta).is_empty():
 		_zoom_su(riga, carta)
-		riga.mouse_entered.connect(func() -> void: st.bg_color = Color(Stile.EVIDENZIATORE, 0.75))
+		var sopra := Color(Stile.OTTONE, 0.22) if _in_3d else Color(Stile.EVIDENZIATORE, 0.75)
+		riga.mouse_entered.connect(func() -> void: st.bg_color = sopra)
 		riga.mouse_exited.connect(func() -> void: st.bg_color = Color.TRANSPARENT)
 	return riga
 
@@ -7133,6 +7763,8 @@ func _verifica_pila() -> Array:
 	_ridisegna()
 	var prima := _righe_pila_disegnate
 	var scritte_prima := _scritte.size()
+	if _in_3d:
+		_livello.add_child(Piano3D.pannello_scuro(_rettangolo_pila(), Stile.OTTONE_SCURO))
 	var quante := _disegna_pila(righe, false)
 	if quante != _righe_pila_max or _righe_pila_disegnate - prima != _righe_pila_max:
 		errori.append("pila con 6 oggetti: righe disegnate %d invece di %d" % [quante, _righe_pila_max])
@@ -7409,6 +8041,39 @@ func _verifica_menu_pausa() -> Array:
 	await _clic_vero(_pausa.voce("Torna a giocare"))
 	if _pausa != null:
 		errori.append("menu di pausa: «Torna a giocare» non lo chiude")
+	if _in_3d:
+		errori.append_array(await _verifica_pulsante_menu())
+	return errori
+
+
+## Tavolo 3D (Issue #114): il pulsante «Menu» in alto a sinistra apre lo stesso menu di pausa, con le tre regolazioni
+## che prima stavano in alto (Animazioni, Suoni, Priorità). Tre clic su «Suoni» fanno il giro delle tre scelte e
+## tornano a quella di partenza, quindi la prova non cambia niente.
+func _verifica_pulsante_menu() -> Array:
+	if not _pulsante_menu.is_visible_in_tree():
+		return ["tavolo 3D: il pulsante «Menu» non si vede"]
+	await _clic_vero(_pulsante_menu)
+	if _pausa == null:
+		return ["tavolo 3D: il pulsante «Menu» non apre il menu di pausa"]
+	var errori: Array = []
+	for v in ["Animazioni", "Suoni", "Priorità"]:
+		if _pausa.voce(v) == null:
+			errori.append("tavolo 3D: nel menu di pausa manca la regolazione «%s»" % v)
+	var suoni := _pausa.voce("Suoni")
+	if suoni != null:
+		var prima := suoni.text
+		await _clic_vero(suoni)
+		if suoni.text == prima or suoni.text != _pulsante_suoni.text:
+			errori.append("tavolo 3D: «%s» nel menu di pausa non cambia i suoni" % prima)
+		await _clic_vero(suoni)
+		await _clic_vero(suoni)
+		if suoni.text != prima:
+			errori.append("tavolo 3D: tre clic su «Suoni» non tornano a «%s»" % prima)
+	if _cartella_foto != "":
+		await _scatta("menu-pausa-3d.png")
+	await _clic_vero(_pausa.voce("Torna a giocare"))
+	if _pausa != null:
+		errori.append("tavolo 3D: «Torna a giocare» non chiude il menu aperto da «Menu»")
 	return errori
 
 
@@ -7459,6 +8124,10 @@ func _verifica_cronistoria() -> Array:
 						bersaglio = c
 	if fonte < 0 or bersaglio < 0:
 		return errori + ["cronistoria: niente carte scoperte per provare il riquadro"]
+	# Prova del 19/12/2026: a fine partita può esserci ancora un riquadro vero da leggere («1 di 2»): OK chiudeva
+	# quello e il riquadro della prova restava. Quelli veri si mettono da parte e tornano dopo la prova.
+	var veri: Array = _cronistoria.riquadri.duplicate()
+	_cronistoria.riquadri.clear()
 	_cronistoria.riquadri.append({"pila": -1, "fonte": fonte, "chi": _numero(stato.carta(fonte).get("Controller"), -1),
 		"verbo": "lancia", "carte": [bersaglio], "te": true,
 		"zone": {bersaglio: "Battlefield"}, "vita": _numero(stato.giocatore(io).get("Life")) + 3, "descrizione": ""})
@@ -7480,6 +8149,7 @@ func _verifica_cronistoria() -> Array:
 	_chiudi_riquadro()
 	if not _cronistoria.riquadri.is_empty():
 		errori.append("OK non ha chiuso il riquadro")
+	_cronistoria.riquadri.append_array(veri)
 	# Prova del 16/12/2026 (Spinerock Knoll): un'abilità che adesso non farebbe nulla si dice anche al centro
 	var prompt_prima := stato.prompt
 	var pulsanti_prima := stato.pulsanti
@@ -7562,6 +8232,8 @@ func _apri_menu() -> void:
 			"tavolo3d":
 				Piano3D.attivo = not Piano3D.attivo
 				Piano3D.salva()
+				Stile.usa_caratteri_3d(Piano3D.attivo)
+				Stile.applica(get_tree().root)
 		_menu.valori_impostazioni = _valori_impostazioni())
 	add_child(_menu)
 	if _prova:
@@ -7633,12 +8305,28 @@ func _apri_pausa() -> void:
 	_togli_dettaglio()
 	_pausa = MenuPausa.new()
 	# «Menu principale» c'è quando giochi tu; nello spettatore IA contro IA solo a partita finita
-	_pausa.costruisci(not stato.e_finita(), not stato.miei.is_empty() or stato.e_finita())
+	_pausa.costruisci(not stato.e_finita(), not stato.miei.is_empty() or stato.e_finita(), _regolazioni() if _in_3d else [])
 	_pausa.torna.connect(_chiudi_pausa)
 	_pausa.menu_principale.connect(_pausa_menu_principale)
 	_pausa.esci.connect(_pausa_esci)
 	add_child(_pausa)
 	_pause_viste += 1
+
+
+## Le regolazioni della partita nel menu di pausa (sul tavolo 3D sono solo lì): la scritta di ogni pulsante e
+## l'azione, che fa la stessa cosa del pulsante in alto a sinistra del tavolo classico e dice la scritta nuova.
+func _regolazioni() -> Array:
+	return [
+		[_pulsante_animazioni.text, func() -> String:
+			_pulsante_animazioni.pressed.emit()
+			return _pulsante_animazioni.text],
+		[_pulsante_suoni.text, func() -> String:
+			_pulsante_suoni.pressed.emit()
+			return _pulsante_suoni.text],
+		[_pulsante_priorita.text, func() -> String:
+			_pulsante_priorita.pressed.emit()
+			return _pulsante_priorita.text],
+	]
 
 
 func _chiudi_pausa() -> void:
