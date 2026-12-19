@@ -417,8 +417,8 @@ func _costruisci_impostazioni() -> void:
 	var st := _stile(PANNELLO, ORO, 16)
 	st.set_border_width_all(1)
 	p.add_theme_stylebox_override("panel", st)
-	p.position = Vector2(440, 230)
-	p.size = Vector2(560, 420)
+	p.position = Vector2(440, 185)
+	p.size = Vector2(560, 510)
 	add_child(p)
 	var t := _testo("Impostazioni", 28, TESTO, true)
 	t.position = Vector2(28, 22)
@@ -427,6 +427,7 @@ func _costruisci_impostazioni() -> void:
 		["animazioni", "Animazioni", "Velocità dei movimenti sul tavolo"],
 		["suoni", "Suoni", "Volume dei suoni dei gesti"],
 		["priorita", "Priorità", "Automatica: si passa da solo\nse non hai niente da giocare"],
+		["tavolo3d", "Tavolo 3D (in prova)", "Il tavolo nuovo in prospettiva,\nda 3 giocatori in su (Issue #114)"],
 	]
 	var y := 82.0
 	for r in righe:
@@ -445,7 +446,7 @@ func _costruisci_impostazioni() -> void:
 			impostazione.emit(quale)
 			_costruisci())
 		p.add_child(b)
-		y += 66.0
+		y += 72.0
 	# Scaricare tutte le carte (richiesta del responsabile, 16/12/2026): spento finché non lo si accende,
 	# perché sono gigabyte. All'avvio si scaricano comunque le carte dei tuoi mazzi.
 	var nome_carte := _testo("Carte", 17, TESTO, true)
@@ -465,7 +466,7 @@ func _costruisci_impostazioni() -> void:
 		_costruisci())
 	p.add_child(scarica)
 	var chiudi := _bottone("Chiudi", true)
-	chiudi.position = Vector2(560 - 28 - chiudi.size.x, 356)
+	chiudi.position = Vector2(560 - 28 - chiudi.size.x, 446)
 	chiudi.pressed.connect(func() -> void: apri_impostazioni(false))
 	p.add_child(chiudi)
 

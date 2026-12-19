@@ -4,7 +4,7 @@ Fotografia aggiornata al 19/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.7.0-alpha.32** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
+- Versione: **0.7.0-alpha.33** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
 - **Lavoro corrente: Fase 8 — Veste grafica** (`docs/PIANO.md` sezione 6): dal 19/12/2026 il tavolo della partita diventa 3D come nel concept del responsabile (Issue #114, mockup approvato, sei blocchi con l'interruttore «Tavolo 3D (in prova)»); prima stile «Tavolo di casa» su tutto il gioco (Issue #54), pila leggibile, animazioni ed effetti che spiegano cosa succede (Issue #68). La Fase 7 è chiusa (Issue #21 e #22): versioni da 0.6.0-alpha.1 a 0.6.0-alpha.7.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
@@ -12,6 +12,7 @@ Fotografia aggiornata al 19/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Fatto
 
+- 19/12/2026 — Versione 0.7.0-alpha.33: tavolo 3D in prova, blocco 1 della Issue #114. Interruttore «Tavolo 3D (in prova)» nelle Impostazioni (spento all'inizio, `--tavolo=3d|classico` da riga di comando): a 3 e 4 giocatori il piano del tavolo è una scena 3D vera inclinata di 36 gradi (`piano_3d.gd`) con riquadri e carte in campo; clic e ingrandimento passano dalla prospettiva con il calcolo del raggio. La CI gioca una partita a 4 anche sul tavolo 3D.
 - 17/12/2026 — Versione 0.7.0-alpha.32: menu di pausa con Esc durante la partita, chiesto dal responsabile: «Torna a giocare», «Menu principale» (resa, come «Abbandona») ed «Esci dal gioco». Esc chiude prima la cronistoria grande e l'ingrandimento; il gioco non si ferma mentre il menu è aperto.
 - 17/12/2026 — Versione 0.7.0-alpha.31: al tavolo a 3 e 4 giocatori la tua mano mostra la carta intera come a due (`_mano_mia_a_piu` in `tavolo.gd` era rimasta alla cornice dalla alpha.26). La prova del client controlla la mano a fine partita, a 2 e a 4 giocatori.
 - 17/12/2026 — Versione 0.7.0-alpha.30: il pacchetto per Windows parte con il «Controllo intelligente delle app» (Smart App Control) di Windows 11 acceso, che sul PC del responsabile bloccava `GIOCA.exe` della alpha.29. `GIOCA.exe` è il Godot ufficiale firmato che apre il client da `GIOCA.pck`; nel Java ridotto `java.exe` e `javaw.exe` sono quelli firmati del JDK Temurin per Windows. La CI «Pacchetto» controlla le firme di ogni `.exe` e `.dll`. Motivi in `docs/PACCHETTO.md`.

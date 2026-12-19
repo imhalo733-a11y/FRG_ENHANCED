@@ -17,6 +17,8 @@
 ##                                     CARTELLA/gioco e lo chiude all'uscita (docs/PACCHETTO.md); nel GIOCA.exe del
 ##                                     pacchetto succede da solo
 ##   --ponte-argomenti="--seme 7 …"    nel pacchetto: argomenti in più per il ponte avviato dal client
+##   --tavolo=3d|classico              tavolo 3D (Issue #114) o tavolo di sempre da 3 giocatori in su, per questa
+##                                     partita (non viene salvato; senza, vale l'interruttore delle Impostazioni)
 extends Control
 
 const FASI := {
@@ -289,6 +291,15 @@ var _riquadro_area := Rect2()
 var _riquadri_chiusi_dal_pilota := 0  # dove è disegnato il riquadro «ti ha preso di mira», vuoto se non c'è
 var _cronistoria_aperta_vista := false
 var _avvisi_combattimento_disegnati := 0
+## Tavolo 3D (Issue #114): il piano inclinato con riquadri e carte, sotto l'interfaccia. «_in_3d»: questo disegno
+## usa il tavolo 3D; «_sul_piano»: in questo momento si disegna sul piano (_livello è la radice del piano).
+var _piano: Piano3D
+var _legno: Control
+var _livello_schermo: Control
+var _in_3d := false
+var _sul_piano := false
+var _prospettiva_provata := false
+var _visto_3d := false  # la prova ha visto il tavolo 3D almeno una volta
 var _conteggio_animazioni := {"gioca": 0, "pesca": 0, "tappa": 0, "rivela": 0, "freccia": 0, "danno": 0, "cimitero": 0, "pila": 0}
 
 
@@ -298,6 +309,7 @@ func _ready() -> void:
 	var argomenti_ponte := PackedStringArray()
 	Movimenti.carica()
 	Suoni.carica()
+	Piano3D.carica()
 	Telemetria.installa()
 	_carica_priorita()
 	for a in OS.get_cmdline_user_args():
@@ -324,6 +336,8 @@ func _ready() -> void:
 			_giocatori_attesi = clampi(int(a.trim_prefix("--prova-giocatori=")), 2, 4)
 		elif a.begins_with("--priorita="):
 			priorita_automatica = a.trim_prefix("--priorita=") != "completa"
+		elif a.begins_with("--tavolo="):
+			Piano3D.attivo = a.trim_prefix("--tavolo=") == "3d"
 	# Nelle prove della CI niente download, salvo per le foto della revisione grafica
 	if _prova and _cartella_foto == "":
 		Illustrazioni.attive = false
@@ -346,12 +360,18 @@ func _ready() -> void:
 
 	# Fase 8, stile «Tavolo di casa»: sotto tutto il legno del tavolo; i tappetini dei giocatori si
 	# disegnano con il tavolo (dipendono da quanti si gioca)
-	add_child(Casa.legno())
+	_legno = Casa.legno()
+	add_child(_legno)
+	# Tavolo 3D (Issue #114): sopra il legno e sotto tutta l'interfaccia; si vede solo quando il disegno lo usa
+	_piano = Piano3D.new()
+	_piano.visible = false
+	add_child(_piano)
 
 	_livello = Control.new()
 	_livello.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_livello.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_livello)
+	_livello_schermo = _livello
 
 	_effetti = Control.new()
 	_effetti.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -634,10 +654,16 @@ func _su_messaggio(m: Dictionary) -> void:
 func _ridisegna() -> void:
 	# Dove si trova ogni carta adesso, anche a metà di un movimento: il prossimo movimento parte da lì
 	_attuale.clear()
+	# Un disegno interrotto a metà sul piano non lascia il tavolo 3D come livello dell'interfaccia
+	_livello = _livello_schermo
+	_sul_piano = false
 	for id in _viste:
 		var v: Control = _viste[id]
 		if is_instance_valid(v):
-			_attuale[id] = {"pos": v.position, "rot": v.rotation, "scala": v.scale}
+			# Tavolo 3D: «pos» è nei punti del piano per le carte del piano; «schermo» è sempre sullo schermo
+			var piano := _piano.contiene(v)
+			_attuale[id] = {"pos": v.position, "rot": v.rotation, "scala": v.scale, "piano": piano,
+				"schermo": Piano3D.rettangolo_sullo_schermo(Rect2(v.position, v.size), v.rotation).position if piano else v.position}
 			for m in _membri.get(id, []):
 				_attuale[m] = _attuale[id]
 	_viste.clear()
@@ -645,21 +671,31 @@ func _ridisegna() -> void:
 	_righe_pila_dove.clear()
 	_pila_mostrata = null
 	_dove_prima = _dove.duplicate()
-	for figlio in _livello.get_children():
-		_livello.remove_child(figlio)
-		figlio.queue_free()
+	for strato in [_livello, _piano.radice]:
+		for figlio in strato.get_children():
+			strato.remove_child(figlio)
+			figlio.queue_free()
 	_quante.clear()
 	_scritte.clear()
 	var giocatori := stato.giocatori()
 	if giocatori.size() < 2:
+		_piano.visible = false
+		_legno.visible = true
 		_scrivi("In attesa della partita…", Vector2(560, 430), 22, TESTO)
 		return
 	var io: int = int(stato.miei[0]) if not stato.miei.is_empty() else giocatori[0]
 	var avversario: int = giocatori[1] if giocatori[0] == io else giocatori[0]
 	_basso = io
 	_a_piu = giocatori.size() > 2
-	_x_pila = PILA_A_PIU.position.x + 14.0 if _a_piu else PILA_1V1.position.x + 14.0
-	_y_pila = PILA_A_PIU.position.y + 8.0 if _a_piu else PILA_1V1.position.y + 8.0
+	# Tavolo 3D (Issue #114, blocco 1): da 3 giocatori in su, con l'interruttore delle Impostazioni
+	_in_3d = Piano3D.attivo and _a_piu
+	_piano.visible = _in_3d
+	_legno.visible = not _in_3d
+	if not _in_3d:
+		_piano.esci_col_mouse()
+	var fondo_pila := _rettangolo_pila()
+	_x_pila = fondo_pila.position.x + 14.0
+	_y_pila = fondo_pila.position.y + 8.0
 	_righe_pila_max = 2 if _a_piu else RIGHE_PILA
 	if _in_dichiarazione_attacchi():
 		_cronistoria.attacco_chiesto_al_turno = _numero(stato.partita().get("Turn"))
@@ -673,7 +709,9 @@ func _ridisegna() -> void:
 	for gruppo in _combattimento():
 		for c in _ids(gruppo.get("attaccanti")) + _ids(gruppo.get("bloccanti")) + _ids(gruppo.get("bloccantiPrevisti")):
 			_in_combattimento[c] = true
-	if _a_piu:
+	if _in_3d:
+		_tavolo_3d(giocatori, io, transito, iniziale)
+	elif _a_piu:
 		_tavolo_a_piu(giocatori, io, transito, iniziale)
 	else:
 		_tavolo_uno_contro_uno(giocatori, io, avversario, transito, iniziale)
@@ -786,15 +824,7 @@ func _tavolo_a_piu(giocatori: Array, io: int, transito: Array, iniziale: bool) -
 	# Prova a 4 del 13/12/2026: le creature appena mandate all'attacco si dimenticavano al primo ridisegno,
 	# quando Forge non aveva ancora confermato l'attacco, e il clic su un altro avversario non le spostava più.
 	# Ora le scelte valgono per tutta la sottofase dei tuoi attacchi, anche nei momenti in cui Forge non chiede.
-	if not _fase_dei_miei_attacchi():
-		_attaccanti_scelti.clear()
-		_bersaglio_di.clear()
-		_ultimi_attaccanti.clear()
-	else:
-		var in_campo := stato.zona(io, "Battlefield")
-		_ultimi_attaccanti = _ultimi_attaccanti.filter(func(c): return c in in_campo)
-		_attaccanti_scelti = _attaccanti_scelti.filter(func(c): return c in in_campo \
-				and stato.carta(c).get("Attacking") != true)
+	_tieni_scelte_di_attacco(io)
 	var posti: Array = []
 	_calcola_attaccate(giocatori)
 	for k in mini(altri.size(), settori.size()):
@@ -812,12 +842,342 @@ func _tavolo_a_piu(giocatori: Array, io: int, transito: Array, iniziale: bool) -
 		_mano_mia_a_piu(io)
 
 
+# ---------------------------------------------------------------- tavolo 3D (Issue #114)
+
+## Riquadri dei giocatori sul piano del tavolo 3D (punti del piano, Piano3D.MISURA 1350×1000), come nel mockup
+## approvato il 19/12/2026: avversari a sinistra, in alto e a destra nell'ordine dei turni dopo di te, tu in basso.
+const RIQUADRO_3D_SX := Rect2(36, 40, 306, 750)
+const RIQUADRO_3D_SU := Rect2(369, 40, 612, 270)
+const RIQUADRO_3D_DX := Rect2(1008, 40, 306, 750)
+const RIQUADRO_3D_MIO := Rect2(360, 690, 630, 280)
+## Comando, grimorio, cimitero ed esilio in fila, uguali in ogni riquadro (regola del responsabile: aree dello
+## stesso tipo identiche per tutti). Larga: zona di comando 100, poi tre pile da 56 a 8 punti l'una dall'altra.
+const TESTATA_3D := Vector2(296, 124)
+const PASSO_COLONNE_3D := 8.0
+## Sopra il tavolo (punti dello schermo): pila e fila degli attaccanti al centro, fra i riquadri; richiesta in
+## basso a destra sopra i pulsanti; ultime azioni in basso a sinistra; avversari accanto ai loro riquadri.
+const PILA_3D := Rect2(532, 280, 376, 194)
+const FILA_ATTACCANTI_3D := Rect2(530, 270, 380, 224)
+const RICHIESTA_3D := Rect2(1060, 640, 370, 122)
+const ULTIME_3D := Rect2(16, 636, 300, 98)
+const RITRATTI_3D := {"sx": Vector2(16, 92), "su": Vector2(500, 6), "dx": Vector2(1228, 92)}
+const BLOCCO_3D := Vector2(196, 56)
+
+
+## Il tavolo 3D (blocco 1 della Issue #114): i riquadri e le carte in campo stanno sul piano inclinato; ritratti,
+## pila, richiesta, mano e pulsanti restano dritti sopra, sullo schermo.
+func _tavolo_3d(giocatori: Array, io: int, transito: Array, iniziale: bool) -> void:
+	var altri := _avversari_in_ordine(giocatori, io)
+	var lati: Array = ["sx", "su", "dx"] if altri.size() >= 3 else ["sx", "dx"]
+	_fase_a_piu(giocatori, io)
+	if not iniziale and _mostra_fila_attaccanti():
+		_fila_attaccanti()
+	elif not iniziale:
+		_pila(transito)
+	_aggiorna_scelte_di_blocco()
+	_tieni_scelte_di_attacco(io)
+	var posti: Array = []
+	_calcola_attaccate(giocatori)
+	_inizia_piano()
+	for k in mini(altri.size(), lati.size()):
+		_riquadro_3d(altri[k], _rettangolo_riquadro_3d(String(lati[k])), String(lati[k]), posti)
+	_riquadro_3d(io, RIQUADRO_3D_MIO, "giu", posti)
+	posti = _metti_attaccate(posti)
+	for p in posti:
+		_metti_carta(p[0], p[1], p[2])
+	_finisci_piano()
+	_suoni_tappate(giocatori)
+	for k in mini(altri.size(), lati.size()):
+		_avversario_3d(altri[k], String(lati[k]))
+	_pannello_mio_3d(io)
+	if not iniziale:
+		_mano_mia_a_piu(io)
+	if _prova:
+		_visto_3d = true
+		if not _prospettiva_provata:
+			_prospettiva_provata = true
+			_prova_prospettiva()
+		if not _mouse_3d_riuscito and not _mouse_3d_in_corso and Time.get_ticks_msec() >= _mouse_3d_prossimo_ms:
+			_mouse_3d_in_corso = true
+			_prova_mouse_3d.call_deferred()
+
+
+static func _rettangolo_riquadro_3d(lato: String) -> Rect2:
+	match lato:
+		"sx":
+			return RIQUADRO_3D_SX
+		"su":
+			return RIQUADRO_3D_SU
+		"dx":
+			return RIQUADRO_3D_DX
+	return RIQUADRO_3D_MIO
+
+
+## Da qui fino a _finisci_piano() quello che si disegna va sul piano del tavolo 3D.
+func _inizia_piano() -> void:
+	_livello = _piano.radice
+	_sul_piano = true
+
+
+func _finisci_piano() -> void:
+	_livello = _livello_schermo
+	_sul_piano = false
+
+
+## Dove sta la fila comando-grimorio-cimitero-esilio nel riquadro: sul lato alto per gli avversari ai lati (come
+## nel mockup), in alto a destra per quello di fronte, in basso a destra per te. Sempre la stessa misura.
+static func testata_3d(r: Rect2, lato: String) -> Rect2:
+	match lato:
+		"sx", "dx":
+			return Rect2(r.position + Vector2((r.size.x - TESTATA_3D.x) / 2.0, 18), TESTATA_3D)
+		"su":
+			return Rect2(Vector2(r.end.x - TESTATA_3D.x - 10, r.position.y + 18), TESTATA_3D)
+	return Rect2(r.end - TESTATA_3D - Vector2(10, 10), TESTATA_3D)
+
+
+## Le scelte di attacco a più giocatori valgono per tutta la sottofase dei tuoi attacchi (prova a 4 del 13/12/2026).
+func _tieni_scelte_di_attacco(io: int) -> void:
+	if not _fase_dei_miei_attacchi():
+		_attaccanti_scelti.clear()
+		_bersaglio_di.clear()
+		_ultimi_attaccanti.clear()
+	else:
+		var in_campo := stato.zona(io, "Battlefield")
+		_ultimi_attaccanti = _ultimi_attaccanti.filter(func(c): return c in in_campo)
+		_attaccanti_scelti = _attaccanti_scelti.filter(func(c): return c in in_campo \
+				and stato.carta(c).get("Attacking") != true)
+
+
+## Il riquadro di un giocatore sul piano: il tappetino, la fila comando-pile e le carte in campo. Le creature
+## stanno verso il centro del tavolo, terre, artefatti e incantesimi verso il bordo (richiesta del 13/12/2026).
+func _riquadro_3d(id: int, r: Rect2, lato: String, posti: Array) -> void:
+	var di_turno := _numero(stato.partita().get("PlayerTurn"), -1) == id
+	var fondo := Casa.tappetino(r, Stile.EVIDENZIATORE if di_turno else Stile.CUCITURA)
+	if stato.eliminato(id):
+		fondo.modulate = Color(Stile.BIANCO, 0.45)
+	_livello.add_child(fondo)
+	var t := testata_3d(r, lato)
+	_zona_comando(id, t.position, 100.0)
+	var mucchi := {"Command": Piano3D.sullo_schermo(t.position + Vector2(14, 6))}
+	var x := t.position.x + 112.0
+	for zona in ["Library", "Graveyard", "Exile"]:
+		var p := Vector2(x, t.position.y + 12)
+		_mucchio(id, zona, p, MISURA_MUCCHIO)
+		mucchi[zona] = Piano3D.sullo_schermo(p)
+		x += MISURA_MUCCHIO.x + 8.0
+	mucchi["Hand"] = Vector2(600, 760) if lato == "giu" else RITRATTI_3D[lato] + BLOCCO_3D / 2.0
+	_posti_mucchi[id] = mucchi
+	var gruppi := _gruppi_campo(id)
+	var terre: Array = gruppi[0]
+	var dietro: Array = gruppi[1]
+	var altro: Array = gruppi[2]
+	var avanti := 16.0
+	match lato:
+		"sx", "dx":
+			var area := Rect2(r.position.x + 8, t.end.y + 22, r.size.x - 16, r.end.y - t.end.y - 30)
+			var ordine := [[terre, CartaVista.PICCOLA], [dietro, CartaVista.PICCOLA], [altro, MEDIA]]
+			_colonne_3d(ordine, area, lato == "sx", avanti if lato == "sx" else -avanti, posti)
+		"su":
+			var stacco := terre.size() if not dietro.is_empty() and not terre.is_empty() else -1
+			_fila(terre + dietro, r.position.y + 14, r.position.x + 8, t.position.x - 18 - r.position.x, 0.0, posti,
+					stacco, CartaVista.PICCOLA, true)
+			_fila(altro, r.end.y - 8 - MEDIA.y, r.position.x + 8, r.size.x - 16, avanti, posti, -1, MEDIA, true)
+		_:
+			_fila(altro, r.position.y + 12, r.position.x + 8, r.size.x - 16, -avanti, posti, -1, MEDIA, true)
+			var stacco := terre.size() if not dietro.is_empty() and not terre.is_empty() else -1
+			_fila(terre + dietro, r.end.y - 8 - CartaVista.PICCOLA.y, r.position.x + 8, t.position.x - 18 - r.position.x,
+					0.0, posti, stacco, CartaVista.PICCOLA, true)
+
+
+## Le carte in campo di un giocatore divise come in _campo: terre, artefatti e incantesimi non creature, il resto.
+## Mucchi di carte uguali già fatti (_raggruppa).
+func _gruppi_campo(id: int) -> Array:
+	var terre: Array = []
+	var dietro: Array = []
+	var altro: Array = []
+	for c in stato.zona(id, "Battlefield"):
+		if _ospite.has(c):
+			continue
+		var s := stato.stato_carta(c)
+		if CartaVista.e_terra(s):
+			terre.append(c)
+		elif _in_seconda_fila(s):
+			dietro.append(c)
+		else:
+			altro.append(c)
+	return [_raggruppa(terre), _raggruppa(dietro), _raggruppa(altro)]
+
+
+## Carte in colonne dentro «area» (riquadri ai lati del tavolo 3D). «gruppi»: [carte, misura] dal bordo del tavolo
+## verso il centro: da sinistra nel riquadro di sinistra, da destra in quello di destra («da_sinistra» falso), così
+## le terre stanno sempre sul bordo anche quando sono le sole carte. Ogni gruppo con carte ha almeno una colonna
+## larga quanto la carta tappata; le colonne che avanzano vanno ai gruppi che non ci stanno. Se le carte di una
+## colonna non ci stanno in altezza, si sovrappongono e resta visibile la striscia del nome. «avanti»: lo
+## spostamento verso il centro di chi attacca o blocca.
+func _colonne_3d(gruppi: Array, area: Rect2, da_sinistra: bool, avanti: float, posti: Array) -> void:
+	var colonne: Array = []
+	var pieni: Array = []
+	var larghezza := -PASSO_COLONNE_3D
+	for g in gruppi:
+		var quante: int = (g[0] as Array).size()
+		colonne.append(1 if quante > 0 else 0)
+		if quante > 0:
+			pieni.append(g)
+			larghezza += (g[1] as Vector2).y + PASSO_COLONNE_3D
+	if pieni.is_empty():
+		return
+	# Colonne in più finché ce n'è posto, al gruppo che ne ha più bisogno
+	while true:
+		var peggiore := -1
+		var bisogno_max := 1.0
+		for i in gruppi.size():
+			if colonne[i] == 0:
+				continue
+			var m: Vector2 = gruppi[i][1]
+			var per_colonna := maxi(1, int(floor((area.size.y + 6.0) / (m.y + 6.0))))
+			var bisogno: float = float((gruppi[i][0] as Array).size()) / float(per_colonna * int(colonne[i]))
+			if bisogno > bisogno_max and larghezza + m.y + PASSO_COLONNE_3D <= area.size.x:
+				bisogno_max = bisogno
+				peggiore = i
+		if peggiore < 0:
+			break
+		colonne[peggiore] += 1
+		larghezza += (gruppi[peggiore][1] as Vector2).y + PASSO_COLONNE_3D
+	var scala := minf(1.0, area.size.x / maxf(1.0, larghezza))
+	# «x»: il bordo della colonna verso il bordo del tavolo (sinistro a sinistra, destro a destra)
+	var x := area.position.x if da_sinistra else area.end.x
+	var verso := 1.0 if da_sinistra else -1.0
+	for i in gruppi.size():
+		if colonne[i] == 0:
+			continue
+		var carte: Array = gruppi[i][0]
+		var m: Vector2 = gruppi[i][1]
+		var per_colonna := int(ceil(float(carte.size()) / colonne[i]))
+		var passo := m.y + 6.0
+		if per_colonna > 1 and per_colonna * passo - 6.0 > area.size.y:
+			passo = maxf(14.0, (area.size.y - m.y) / (per_colonna - 1))
+		for k in carte.size():
+			var c: int = carte[k]
+			var col := floori(float(k) / per_colonna)
+			var riga := k % per_colonna
+			var bordo := x + verso * col * (m.y + PASSO_COLONNE_3D) * scala
+			var sinistra := bordo if da_sinistra else bordo - m.y
+			var dove := Vector2(sinistra + (m.y - m.x) / 2.0, area.position.y + riga * passo)
+			if stato.carta(c).get("Attacking") == true or stato.carta(c).get("Blocking") == true:
+				dove.x += avanti
+			posti.append([c, dove, m])
+		x += verso * colonne[i] * (m.y + PASSO_COLONNE_3D) * scala
+
+
+## Ritratto, nome, vita e segnalini di un avversario, dritti sopra il tavolo accanto al suo riquadro.
+func _avversario_3d(id: int, lato: String) -> void:
+	var dove: Vector2 = RITRATTI_3D[lato]
+	var fuori := stato.eliminato(id)
+	var blocco := _blocco_avversario(id, dove, BLOCCO_3D, fuori)
+	_posti_mucchi[id]["Hand"] = blocco
+	var info := dove + Vector2(0, BLOCCO_3D.y + 6) if lato != "su" else dove + Vector2(BLOCCO_3D.x + 8, 0)
+	var largo := BLOCCO_3D.x if lato != "su" else 170.0
+	var alto := _segni_effetti_in_fila(id, info, largo)
+	var danni := _testo_danni_subiti(id)
+	if danni != "":
+		var riga := _riquadro(danni, info + Vector2(0, alto), Vector2(largo, 18), Stile.TESTO_XS, Stile.PENNA_ROSSA_CHIARA)
+		riga.autowrap_mode = TextServer.AUTOWRAP_OFF
+		riga.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		riga.tooltip_text = danni + "\nUn giocatore perde se riceve 21 danni dallo stesso comandante."
+		riga.mouse_filter = Control.MOUSE_FILTER_STOP
+
+
+## Il tuo lato sopra il tavolo 3D, in basso a sinistra: nome, danni da comandante e segnapunti. Zona di comando
+## e pile stanno nel tuo riquadro sul piano.
+func _pannello_mio_3d(io: int) -> void:
+	var sono_io := not stato.miei.is_empty()
+	var chi := "Tu" if sono_io else _parola(stato.giocatore(io).get("Name"), "?")
+	if stato.eliminato(io):
+		chi += " (eliminato)" if not sono_io else " (hai perso)"
+	_fisso(_scrivi(chi, Vector2(24, 770), Stile.TESTO_M, Stile.SPENTO if stato.eliminato(io) else Stile.CHIARO))
+	var danni := _testo_danni_subiti(io)
+	if danni != "":
+		_fisso(_riquadro(danni + "\n(si perde a 21 dallo stesso comandante)", Vector2(24, 794), Vector2(290, 52),
+				Stile.TESTO_S, Stile.PENNA_ROSSA_CHIARA))
+	_ritratto(io, Vector2(330, 776), true, true)
+
+
+## Prova (una volta per partita sul tavolo 3D): la telecamera di Godot disegna i punti del piano dove li mette il
+## calcolo a mano, e un punto dello schermo torna al punto del piano da cui viene. Se non fosse così, i clic
+## finirebbero su carte diverse da quelle che si vedono.
+func _prova_prospettiva() -> void:
+	for p in [Vector2.ZERO, Piano3D.MISURA, Vector2(Piano3D.MISURA.x, 0), RIQUADRO_3D_SU.get_center(), RIQUADRO_3D_MIO.position]:
+		var mano := Piano3D.sullo_schermo(p)
+		var godot := _piano.sullo_schermo_secondo_godot(p)
+		var ritorno := Piano3D.sul_piano(mano)
+		if mano.distance_to(godot) > 0.5 or ritorno.distance_to(p) > 0.5:
+			_scritte_sbagliate["prospettiva"] = "tavolo 3D: il punto %s del piano è a %s per il calcolo e a %s per la telecamera (ritorno %s)" % [
+					str(p), str(mano), str(godot), str(ritorno)]
+			return
+	print("[client] tavolo 3D: prospettiva della telecamera uguale al calcolo dei clic")
+
+
+## Prova del mouse vero sul tavolo 3D: un movimento del mouse sullo schermo, dove si vede una carta del piano, deve
+## aprire l'ingrandimento proprio di quella carta (il mouse passa davvero dalla prospettiva). Si provano fino a sei
+## carte: basta che una riesca, perché le altre possono stare sotto un pannello dritto sopra il tavolo (la pila, un
+## ritratto, una finestra di Forge) che giustamente si prende il mouse. Se non riesce si riprova due secondi dopo;
+## a fine partita è un errore se non è mai riuscita (_verifica_mouse_3d).
+var _mouse_3d_riuscito := false
+var _mouse_3d_in_corso := false
+var _mouse_3d_prossimo_ms := 0
+var _mouse_3d_tentativi := 0
+var _mouse_3d_ultimo := ""
+
+
+func _prova_mouse_3d() -> void:
+	var provate: Array = []
+	for v in _viste_zoom.duplicate():
+		if provate.size() >= 6 or not _in_3d:
+			break
+		var c: Variant = v[0]
+		if not is_instance_valid(c) or not _piano.contiene(c as Control) or not (c as Control).is_visible_in_tree():
+			continue
+		var id := int(v[1])
+		var punto := _piano.centro_sullo_schermo(c as Control)
+		provate.append("%d a %s" % [id, str(punto.round())])
+		await _muovi_mouse_vero(punto)
+		if _dettaglio_id == id and _carta_sotto_il_mouse(id):
+			_mouse_3d_riuscito = true
+			print("[client] tavolo 3D: il mouse sopra la carta %d del piano ne apre l'ingrandimento" % id)
+			break
+	await _muovi_mouse_vero(Vector2(-50, -50))
+	if not provate.is_empty():
+		_mouse_3d_tentativi += 1
+		_mouse_3d_ultimo = ", ".join(provate)
+	_mouse_3d_prossimo_ms = Time.get_ticks_msec() + 2000
+	_mouse_3d_in_corso = false
+
+
+func _verifica_mouse_3d() -> Array:
+	if not _visto_3d or _mouse_3d_riuscito:
+		return []
+	return ["tavolo 3D: il mouse sopra le carte del piano non ne apre mai l'ingrandimento (%d tentativi, l'ultimo: %s)" % [
+			_mouse_3d_tentativi, _mouse_3d_ultimo]]
+
+
+func _muovi_mouse_vero(punto: Vector2) -> void:
+	var mossa := InputEventMouseMotion.new()
+	mossa.position = punto
+	mossa.global_position = punto
+	get_viewport().push_input(mossa, true)
+	await get_tree().process_frame
+
+
 ## Prova a 4 del 13/12/2026: quando IA 3 attaccava con una dozzina di creature, sul suo tappetino erano così
 ## ammassate che per bloccarle non si riusciva a cliccarle. Scelto dal responsabile: mentre dichiari i blocchi
 ## (pila vuota, almeno due attaccanti contro di te) la colonna della pila diventa un tappetino «Attaccanti»
 ## con ogni attaccante in piccolo, separato dagli altri: un clic vale come il clic sulla carta del tavolo,
 ## il mouse sopra apre l'ingrandimento. Chi ha già un bloccante ha il cerchio con la spunta.
 const FILA_ATTACCANTI := Rect2(1040, 352, 380, 224)
+
+
+func _rettangolo_fila_attaccanti() -> Rect2:
+	return FILA_ATTACCANTI_3D if _in_3d else FILA_ATTACCANTI
 
 
 func _mostra_fila_attaccanti() -> bool:
@@ -829,8 +1189,9 @@ func _mostra_fila_attaccanti() -> bool:
 
 func _fila_attaccanti() -> void:
 	var attaccanti := _attaccanti() if _attaccanti_finti.is_empty() else _attaccanti_finti
-	_livello.add_child(Casa.tappetino(FILA_ATTACCANTI, Stile.CUCITURA, Stile.RAGGIO_ZONA))
-	var titolo := _scrivi("Attaccanti contro di te: %d" % attaccanti.size(), FILA_ATTACCANTI.position + Vector2(10, -10),
+	var fila := _rettangolo_fila_attaccanti()
+	_livello.add_child(Casa.tappetino(fila, Stile.CUCITURA, Stile.RAGGIO_ZONA))
+	var titolo := _scrivi("Attaccanti contro di te: %d" % attaccanti.size(), fila.position + Vector2(10, -10),
 			Stile.TESTO_XS, Stile.CUCITURA)
 	var fondo := StyleBoxFlat.new()
 	fondo.bg_color = Stile.TAPPETINO
@@ -845,7 +1206,7 @@ func _fila_attaccanti() -> void:
 				bloccati[a] = true
 	if not _attaccanti_finti.is_empty():
 		bloccati = {_attaccanti_finti[0]: true}
-	var posti := posti_fila_attaccanti(attaccanti.size(), FILA_ATTACCANTI.grow_individual(-12, -16, -12, -10))
+	var posti := posti_fila_attaccanti(attaccanti.size(), fila.grow_individual(-12, -16, -12, -10))
 	for i in attaccanti.size():
 		var a: int = attaccanti[i]
 		var s := stato.stato_carta(a)
@@ -909,7 +1270,9 @@ func _avversari_in_ordine(giocatori: Array, io: int) -> Array:
 func _fase_a_piu(giocatori: Array, io: int) -> void:
 	var p := stato.partita()
 	var di_turno := _numero(p.get("PlayerTurn"), -1)
-	var x := 384.0
+	# Tavolo 3D: in alto a destra, nella striscia libera sopra il tavolo
+	var inizio := 880.0 if _in_3d else 384.0
+	var x := inizio
 	var t := _fisso(_scrivi("Giro %d" % _giro(), Vector2(x, 13), Stile.TESTO_S, Stile.CHIARO))
 	x += t.get_minimum_size().x + 8.0
 	var ordine: Array = [io] + _avversari_in_ordine(giocatori, io)
@@ -939,7 +1302,7 @@ func _fase_a_piu(giocatori: Array, io: int) -> void:
 	if di_turno != io:
 		testo = "%s di %s" % [testo, _parola(stato.giocatore(di_turno).get("Name"))]
 	# Fase 8: la fase scritta a mano su un pezzo di nastro di carta
-	var nastro := Casa.nastro(Rect2(384, 42, 340, 30), testo, Stile.TESTO_M)
+	var nastro := Casa.nastro(Rect2(inizio, 36 if _in_3d else 42, 340, 30), testo, Stile.TESTO_M)
 	(nastro.get_child(0) as Label).clip_text = true
 	_livello.add_child(nastro)
 	_fisso(nastro)
@@ -1885,7 +2248,12 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2, intera := false) -> v
 	vista.position = dove
 	vista.pivot_offset = misura / 2
 	_viste[id] = vista
-	_dove[id] = {"pos": dove, "rot": vista.rotation, "misura": misura}
+	if _sul_piano:
+		# Tavolo 3D: per zoom, frecce, movimenti e prove conta dove la carta si vede sullo schermo
+		var r := Piano3D.rettangolo_sullo_schermo(Rect2(dove, misura), vista.rotation)
+		_dove[id] = {"pos": r.position, "rot": 0.0, "misura": r.size, "piano": true}
+	else:
+		_dove[id] = {"pos": dove, "rot": vista.rotation, "misura": misura}
 	for m in _membri.get(id, []):
 		_dove[m] = _dove[id]
 	_metti_alone(vista, id, misura)
@@ -1964,9 +2332,16 @@ func _fase() -> void:
 
 ## Pila leggibile (mockup Fase 5): una riga per oggetto, dall'alto, cioè nell'ordine in cui si risolve.
 ## Ogni riga ha la carta in piccolo, chi l'ha giocata e cosa fa. La carta che stai pagando va in cima.
+## Dove sta il tappetino della pila: al centro sul tavolo 3D, nella colonna di destra altrimenti.
+func _rettangolo_pila() -> Rect2:
+	if _in_3d:
+		return PILA_3D
+	return PILA_A_PIU if _a_piu else PILA_1V1
+
+
 func _pila(transito: Array) -> void:
 	# Prova del 15/12/2026: la pila sta su un tappetino, come le cose dei giocatori
-	_livello.add_child(Casa.tappetino(PILA_A_PIU if _a_piu else PILA_1V1, Stile.CUCITURA, Stile.RAGGIO_ZONA))
+	_livello.add_child(Casa.tappetino(_rettangolo_pila(), Stile.CUCITURA, Stile.RAGGIO_ZONA))
 	var righe := _righe_pila(transito)
 	_disegna_pila(righe, true)
 	_pila_mostrata = righe.map(func(r: Dictionary) -> int: return int(r["carta"]))
@@ -2277,6 +2652,12 @@ func _muovi(vista: Control, id: int) -> void:
 	if not _attuale.has(id) or Movimenti.spente():
 		return
 	var a: Dictionary = _attuale[id]
+	var sul_piano := _piano.contiene(vista)
+	if bool(a.get("piano", false)) != sul_piano:
+		# Tavolo 3D: dalla mano (schermo) al campo (piano) o al contrario, la carta parte dal punto dove si vedeva
+		var centro: Vector2 = Vector2(a["schermo"]) + vista.size / 2.0
+		a = a.duplicate()
+		a["pos"] = (Piano3D.sul_piano(centro) if sul_piano else centro) - vista.size / 2.0
 	var fine_pos := vista.position
 	var fine_rot := vista.rotation
 	var sposta: bool = (a["pos"] as Vector2).distance_to(fine_pos) > 1.5
@@ -3169,7 +3550,7 @@ func _cambio_zona(c: int, da: String, a: String, chi: int) -> void:
 ## Dove si trovava la carta prima di cambiare zona: il suo ultimo posto disegnato, o il mucchio.
 func _posto_prima(c: int, zona: String, chi: int) -> Vector2:
 	if _attuale.has(c):
-		return _attuale[c]["pos"]
+		return _attuale[c].get("schermo", _attuale[c]["pos"])
 	if _dove_prima.has(c):
 		return _dove_prima[c]["pos"]
 	return _posto_mucchio(chi, zona)
@@ -4072,6 +4453,8 @@ func _pulsante(testo: String, dove: Vector2, misura: Vector2, taglia: int, attiv
 
 ## Dove sta il foglietto della richiesta nella colonna di destra.
 func _rettangolo_richiesta() -> Rect2:
+	if _in_3d:
+		return RICHIESTA_3D
 	if not _a_piu:
 		return RICHIESTA_1V1
 	return RICHIESTA_CON_FILA if _mostra_fila_attaccanti() else RICHIESTA_A_PIU
@@ -4100,9 +4483,9 @@ static func testo_voce(voce: Dictionary, mio: bool) -> String:
 
 ## Foglio «Ultime azioni» sotto la richiesta: le ultime righe della cronistoria; un clic la apre grande.
 func _ultime_azioni() -> void:
-	if _a_piu and _mostra_fila_attaccanti():
+	if _a_piu and not _in_3d and _mostra_fila_attaccanti():
 		return
-	var r: Rect2 = AZIONI_A_PIU if _a_piu else AZIONI_1V1
+	var r: Rect2 = ULTIME_3D if _in_3d else (AZIONI_A_PIU if _a_piu else AZIONI_1V1)
 	var fondo := Casa.foglio(r, false, 20.0)
 	fondo.mouse_filter = Control.MOUSE_FILTER_STOP
 	fondo.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -4204,6 +4587,8 @@ func _riga_grande(voce: Dictionary, largo: float) -> Control:
 ## Cronistoria grande: tutta la partita, divisa per giri, con la barra per scorrere. Resta aperta finché non
 ## la chiudi; non sta sul livello del tavolo, così non riparte dall'inizio a ogni ridisegno.
 func _rettangolo_cronistoria() -> Rect2:
+	if _in_3d:
+		return Rect2(504, 90, 432, 660)
 	return Rect2(596, 88, 432, 680) if _a_piu else Rect2(690, 40, 450, 720)
 
 
@@ -4302,6 +4687,8 @@ func _avviso_combattimento() -> void:
 		return
 	# A più giocatori sfiora il bordo dei tappetini avversari: è un foglietto appoggiato sopra, per pochi secondi
 	var r := Rect2(384, 72, 470, 22) if _a_piu else Rect2(COLONNA_SINISTRA + Vector2(0, 60), Vector2(250, 44))
+	if _in_3d:
+		r = Rect2(485, 248, 470, 22)
 	var scritte_prima := _scritte.size()
 	var fondo := Casa.foglio(r, false, 100.0)
 	_livello.add_child(fondo)
@@ -4322,6 +4709,8 @@ func _avviso_combattimento() -> void:
 ## il gioco: resta finché premi OK. Se Forge ti chiede di scegliere qualcosa sul tavolo (bersagli, attacchi,
 ## blocchi) si toglie da solo per non coprire le scelte; se c'è una finestra di scelta aspetta che finisca.
 func _rettangolo_riquadro() -> Rect2:
+	if _in_3d:
+		return Rect2(420, 250, 600, 372)
 	return Rect2(220, 356, 600, 372) if _a_piu else Rect2(450, 250, 600, 372)
 
 
@@ -4517,6 +4906,8 @@ func _riserva_mana(id: int) -> void:
 		# arriva fino alla mano e sotto ci sono la mano e i pulsanti
 		var k := riserva.keys().find(colore)
 		var posto := Vector2(428.0 + k * 66.0, 352.0) if _a_piu else Vector2(x, 650)
+		if _in_3d:
+			posto = Vector2(24.0 + k * 66.0, 740.0)
 		var b := _pulsante("     ×%d" % riserva[colore], posto, Vector2(60, 26), 12,
 				stato.tocca_a_me(), false, _comando.bind({"azione": "mana", "colore": colore}))
 		b.tooltip_text = "Usa questo mana %s dalla riserva" % Mana.NOMI.get(colore, colore)
@@ -4531,7 +4922,13 @@ func _riserva_mana(id: int) -> void:
 func _avviso() -> void:
 	if Time.get_ticks_msec() > _avviso_fino or _ultimo_avviso == "":
 		return
-	if _a_piu:
+	if _in_3d:
+		var riga := _riquadro(_ultimo_avviso, Vector2(460, 476), Vector2(520, 24), 13, TESTO)
+		riga.autowrap_mode = TextServer.AUTOWRAP_OFF
+		riga.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		riga.tooltip_text = _ultimo_avviso
+		riga.mouse_filter = Control.MOUSE_FILTER_STOP
+	elif _a_piu:
 		_riquadro(_ultimo_avviso, Vector2(740, 8), Vector2(688, 68), 13, TESTO)
 	else:
 		_riquadro(_ultimo_avviso, COLONNA_SINISTRA + Vector2(0, 64), Vector2(250, 76), 13, TESTO)
@@ -4684,7 +5081,10 @@ func _carta_della_scelta_sul_tavolo() -> void:
 		return
 	var vista := CartaVista.dettaglio(s)
 	vista.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if _a_piu:
+	if _in_3d:
+		vista.scale = Vector2(0.75, 0.75)  # a sinistra, fra il ritratto di chi siede a sinistra e le ultime azioni
+		vista.position = Vector2(16, 150)
+	elif _a_piu:
 		vista.scale = Vector2(0.75, 0.75)  # sotto la zona di comando (che finisce a y 578), fino al fondo
 		vista.position = Vector2(24, ALTEZZA - CartaVista.DETTAGLIO.y * 0.75 - 4)
 	else:
@@ -6075,7 +6475,7 @@ func _carta_sotto_il_mouse(id: int) -> bool:
 		vive.append(v)
 		var controllo := c as Control
 		if int(v[1]) == id and controllo.is_inside_tree() and controllo.is_visible_in_tree() \
-				and contiene_punto(controllo, mouse):
+				and contiene_punto(controllo, _piano.mouse_in_pixel() if _piano.contiene(controllo) else mouse):
 			trovata = true
 	_viste_zoom = vive
 	return trovata
@@ -6319,7 +6719,9 @@ func _riquadro(t: String, dove: Vector2, misura: Vector2, taglia: int, colore: C
 
 ## Scritte del tavolo che non devono coprire carte né uscire dallo schermo (controllate nella prova).
 func _fisso(c: Control) -> Control:
-	_scritte.append(c)
+	# Le scritte sul piano del tavolo 3D stanno dentro i riquadri: il controllo delle scritte guarda lo schermo
+	if not _sul_piano:
+		_scritte.append(c)
 	return c
 
 
@@ -6676,7 +7078,7 @@ func _verifica_pila() -> Array:
 		var c: Control = _scritte[k]
 		if c is Label and (c as Label).text == "…e altri %d sotto" % (6 - _righe_pila_max):
 			altri = true
-		var fondo_pila: Rect2 = PILA_A_PIU if _a_piu else PILA_1V1
+		var fondo_pila: Rect2 = _rettangolo_pila()
 		if c.position.y + c.size.y > fondo_pila.end.y or c.position.x + c.size.x > LARGHEZZA:
 			errori.append("pila: «%s» esce dal suo spazio: %s" % [(c as Label).text if c is Label else "?", str(Rect2(c.position, c.size))])
 			break
@@ -6826,6 +7228,7 @@ func _concludi_prova() -> void:
 			errori.append("nessuna magia lanciata e pagata dal giocatore")
 		for e in _scritte_sbagliate.values():
 			errori.append(e)
+		errori.append_array(_verifica_mouse_3d())
 		# Passaggio automatico: Forge non deve fermare il pilota quando non ha niente da giocare
 		if priorita_automatica and int(_fermate["inutili"]) > 0:
 			errori.append("priorità automatica: fermate senza niente da giocare %d (con qualcosa: %d)" % [
@@ -7097,6 +7500,9 @@ func _apri_menu() -> void:
 				priorita_automatica = not priorita_automatica
 				_salva_priorita()
 				_aggiorna_pulsante_priorita()
+			"tavolo3d":
+				Piano3D.attivo = not Piano3D.attivo
+				Piano3D.salva()
 		_menu.valori_impostazioni = _valori_impostazioni())
 	add_child(_menu)
 	if _prova:
@@ -7151,6 +7557,7 @@ func _valori_impostazioni() -> Dictionary:
 		"animazioni": String(Movimenti.NOMI[Movimenti.scelta]),
 		"suoni": String(Suoni.NOMI[Suoni.scelta]),
 		"priorita": "Automatica" if priorita_automatica else "Completa",
+		"tavolo3d": "Acceso" if Piano3D.attivo else "Spento",
 	}
 
 
