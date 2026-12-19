@@ -132,6 +132,11 @@ const FELTRO := Color("#2a251d")  ## il panno del tavolo
 const FELTRO_LUCE := Color("#3a3428")  ## il panno al centro, dove arriva la luce
 const OTTONE := Color("#c9a35a")  ## cornici, titoli e filo del panno
 const OTTONE_CHIARO := Color("#e2c27e")  ## ottone in luce: zona di comando, titoli importanti
+# Il colore di ogni posto al tavolo 3D: il bordo del riquadro e la luce di chi è di turno (mockup del 19/12/2026)
+const GIOCATORE_TU := Color8(111, 194, 79)  ## tu, in basso: verde
+const GIOCATORE_SINISTRA := Color8(91, 155, 224)  ## l'avversario a sinistra: blu
+const GIOCATORE_ALTO := Color8(240, 223, 168)  ## l'avversario di fronte: crema
+const GIOCATORE_DESTRA := Color8(232, 96, 58)  ## l'avversario a destra: rosso
 
 # --- Caratteri (client/caratteri, licenza OFL: vedi FONTI.md) ---
 # Source Sans 3 per tutta l'interfaccia; Kalam solo dove al tavolo si scriverebbe a mano
@@ -167,6 +172,7 @@ const RAGGIO_TAPPETINO := 22  ## tappetini dei giocatori e finestre
 const RAGGIO_ZONA := 12  ## tappetini piccoli (zona di comando)
 const RAGGIO_TAVOLO := 54  ## il bordo di legno del tavolo 3D
 const RAGGIO_FELTRO := 36  ## il panno del tavolo 3D
+const RAGGIO_RIQUADRO := 18  ## i riquadri dei giocatori sul tavolo 3D
 
 
 # --- Movimento: tre durate a velocità normale, in secondi (sezione 8); Movimenti.durata() le adatta ---

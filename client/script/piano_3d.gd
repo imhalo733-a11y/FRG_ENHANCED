@@ -220,6 +220,146 @@ func _adatta_risoluzione() -> void:
 	radice.scale = Vector2.ONE * _scala_piano
 
 
+# ---------------------------------------------------------------- pezzi del piano (mockup del 19/12/2026)
+
+## Quanto esce la luce attorno a un riquadro acceso, in punti del piano (mockup: 28px).
+const LUCE_FUORI := 28.0
+## Quanto entra la luce dentro il riquadro acceso (mockup: 34px).
+const LUCE_DENTRO := 34.0
+## Fila «comando, grimorio-cimitero-esilio» in ogni riquadro: la cornice dorata del comandante e la casella delle
+## pile, sempre di queste misure per tutti i giocatori (regola del responsabile: aree dello stesso tipo identiche).
+const CORNICE_COMANDO := Vector2(108, 124)
+const CASELLA_PILE := Vector2(174, 124)
+const STACCO_TESTATA := 8.0
+const MUCCHIO := Vector2(50, 70)
+
+static var _trama_luce: ImageTexture
+
+
+## Il riquadro di un giocatore sul panno: bordo sottile del suo colore. Quando è il suo turno il bordo si accende,
+## con un filo interno e una luce che sfuma verso il centro del riquadro e appena fuori (richiesta del 19/12/2026:
+## «il bordino interno con un po' di luminescenza»).
+static func riquadro(r: Rect2, colore: Color, di_turno: bool) -> Control:
+	var c := Control.new()
+	c.position = r.position
+	c.size = r.size
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if di_turno:
+		c.add_child(luce_attorno(Rect2(Vector2.ZERO, r.size), Color(colore, 0.5)))
+	var fondo := StyleBoxFlat.new()
+	fondo.bg_color = Color(colore, 0.07) if di_turno else Color(Stile.OMBRA, 0.18)
+	fondo.border_color = Color(colore, 1.0 if di_turno else 0.28)
+	fondo.set_border_width_all(2)
+	fondo.set_corner_radius_all(Stile.RAGGIO_RIQUADRO)
+	fondo.anti_aliasing_size = 1.2
+	c.add_child(_pannello(Rect2(Vector2.ZERO, r.size), fondo))
+	if di_turno:
+		var filo := StyleBoxFlat.new()
+		filo.draw_center = false
+		filo.border_color = Color(colore, 0.9)
+		filo.set_border_width_all(2)
+		filo.set_corner_radius_all(Stile.RAGGIO_RIQUADRO - 2)
+		c.add_child(_pannello(Rect2(Vector2(2, 2), r.size - Vector2(4, 4)), filo))
+		# La luce che entra: un bordo largo che sfuma fino a sparire verso il centro
+		var dentro := StyleBoxFlat.new()
+		dentro.draw_center = false
+		dentro.border_color = Color(colore, 0.45)
+		dentro.set_border_width_all(int(LUCE_DENTRO))
+		dentro.border_blend = true
+		dentro.set_corner_radius_all(Stile.RAGGIO_RIQUADRO)
+		c.add_child(_pannello(Rect2(Vector2.ZERO, r.size), dentro))
+	return c
+
+
+## La casella delle pile (grimorio, cimitero, esilio): fondo scuro e bordo tratteggiato d'ottone, come nel mockup.
+static func casella(r: Rect2) -> Control:
+	var c := Casella.new()
+	c.position = r.position
+	c.size = r.size
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+
+## La cornice dorata della zona di comando, con un poco di luce attorno.
+static func cornice_comando(r: Rect2) -> Control:
+	var c := Control.new()
+	c.position = r.position
+	c.size = r.size
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(luce_attorno(Rect2(Vector2.ZERO, r.size), Color(Stile.OTTONE_CHIARO, 0.35), 16.0))
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(Stile.OTTONE_CHIARO, 0.09)
+	st.border_color = Stile.OTTONE_CHIARO
+	st.set_border_width_all(3)
+	st.set_corner_radius_all(Stile.RAGGIO_ZONA)
+	st.anti_aliasing_size = 1.2
+	c.add_child(_pannello(Rect2(Vector2.ZERO, r.size), st))
+	return c
+
+
+## Una luce che sfuma verso l'esterno attorno al rettangolo «r» (come «box-shadow: 0 0 28px» del mockup): una trama
+## fatta una volta sola e allungata a nove pezzi, colorata con «colore». Con «largo» più corto la trama si
+## rimpicciolisce, e con lei l'arrotondamento degli angoli (per la cornice del comandante va bene così).
+static func luce_attorno(r: Rect2, colore: Color, largo := LUCE_FUORI) -> Control:
+	var luce := NinePatchRect.new()
+	luce.texture = _luce()
+	var margine := int(LUCE_FUORI) + Stile.RAGGIO_RIQUADRO
+	luce.patch_margin_left = margine
+	luce.patch_margin_top = margine
+	luce.patch_margin_right = margine
+	luce.patch_margin_bottom = margine
+	var scala := largo / LUCE_FUORI
+	luce.scale = Vector2(scala, scala)
+	luce.size = (r.size + Vector2(largo, largo) * 2.0) / scala
+	luce.position = r.position - Vector2(largo, largo)
+	luce.modulate = colore
+	luce.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return luce
+
+
+static func _luce() -> ImageTexture:
+	if _trama_luce != null:
+		return _trama_luce
+	var margine := int(LUCE_FUORI) + Stile.RAGGIO_RIQUADRO
+	var lato := margine * 2 + 1
+	var img := Image.create(lato, lato, false, Image.FORMAT_RGBA8)
+	var dentro := Rect2(LUCE_FUORI, LUCE_FUORI, lato - LUCE_FUORI * 2.0, lato - LUCE_FUORI * 2.0)
+	var raggio := float(Stile.RAGGIO_RIQUADRO)
+	for y in lato:
+		for x in lato:
+			# Distanza dal rettangolo arrotondato: 0 sul bordo e dentro, cresce fuori
+			var p := Vector2(x + 0.5, y + 0.5)
+			var q := Vector2(clampf(p.x, dentro.position.x + raggio, dentro.end.x - raggio),
+					clampf(p.y, dentro.position.y + raggio, dentro.end.y - raggio))
+			var d := maxf(0.0, p.distance_to(q) - raggio)
+			var dentro_rett := p.distance_to(q) <= raggio
+			var forza := 0.0 if dentro_rett else pow(clampf(1.0 - d / LUCE_FUORI, 0.0, 1.0), 2.0)
+			img.set_pixel(x, y, Color(Stile.BIANCO, forza))
+	_trama_luce = ImageTexture.create_from_image(img)
+	return _trama_luce
+
+
+static func _pannello(r: Rect2, st: StyleBox) -> Panel:
+	var p := Panel.new()
+	p.add_theme_stylebox_override("panel", st)
+	p.position = r.position
+	p.size = r.size
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+
+class Casella:
+	extends Control
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		var fondo := StyleBoxFlat.new()
+		fondo.bg_color = Color(Stile.OMBRA, 0.32)
+		fondo.set_corner_radius_all(Stile.RAGGIO_ZONA)
+		draw_style_box(fondo, r)
+		Casa.tratteggio(self, Casa.contorno(r.grow(-1.0), Stile.RAGGIO_ZONA - 1.0), Color(Stile.OTTONE_CHIARO, 0.55), 2.0)
+
+
 # ---------------------------------------------------------------- prospettiva
 
 ## Il punto dello schermo dove si vede il punto «p» del piano.
