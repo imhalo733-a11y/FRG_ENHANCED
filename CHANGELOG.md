@@ -2,6 +2,17 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.38 — 19/12/2026
+
+**Tavolo 3D in prova, blocco 5a della Issue #114**: le finestre sopra il tavolo nello stile del mockup. Via jeans, cuciture, foglietti di carta ed evidenziatore giallo anche qui.
+
+- **Finestre di scelta** (modalità, carte da cercare, numero, X da pagare, ordine, carte rivelate, carte da mettere in fondo, divisione del danno o del mana, domande sì/no, chi inizia, mano iniziale): pannello scuro con il filo d'ottone, titolo d'ottone, testi color crema. Il pulsante da premere è **arancione come «Passa»**, gli altri sono scuri con il filo d'ottone. Le voci da scegliere sono righe scure; quella scelta ha il contorno **rosa**, come le scelte sul tavolo (anche le carte scelte nelle finestre). I campi da scrivere sono scuri con il bordo d'ottone.
+- **Cronistoria grande**, **riquadro «ti ha preso di mira»**, **avviso «Adesso non farà nulla»**, **fila degli attaccanti** e l'avviso del combattimento saltato: pannelli scuri; dentro, il testo della carta su un riquadro più chiaro. Nella cronistoria i nomi hanno il colore del posto, come nelle «Ultime azioni», e i giri sono in Alegreya d'ottone. Le carte piccole in questi riquadri sono come quelle del tavolo.
+- **Fine partita**: «Vince …» in Alegreya d'ottone su un pannello scuro, «Torna al menu» arancione.
+- Suggerimenti (il testo che compare tenendo il mouse fermo) scuri, come i pannelli.
+- La foto della CI scatta anche il primo blocco («frecce-blocco»), per vedere lo scontro con lo scudo.
+- Spento l'interruttore, il gioco resta quello di sempre.
+
 ## 0.7.0-alpha.37 — 19/12/2026
 
 **Tavolo 3D in prova, blocco 4 della Issue #114**: il combattimento come nel mockup.

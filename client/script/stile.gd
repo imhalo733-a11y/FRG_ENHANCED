@@ -137,6 +137,7 @@ const OTTONE_CHIARO := Color("#e2c27e")  ## ottone in luce: zona di comando, tit
 const TAVOLO_INCHIOSTRO := Color("#17110c")  ## dischi della vita, contorno dei ritratti
 const TAVOLO_PANNELLO := Color("#120c08")  ## fondo dei pannelli sopra il tavolo (con trasparenza)
 const TAVOLO_FILO := Color("#6e5532")  ## bordo dei cartellini dei giocatori
+const TAVOLO_FOGLIETTO := Color("#241a12")  ## riquadri dentro le finestre del tavolo 3D (testo di una carta, «Te»)
 const OTTONE_SCURO := Color("#b8904f")  ## bordo della pila e del filo del panno
 const TAVOLO_TESTO := Color("#f1e6cf")  ## testo chiaro sopra il tavolo
 const TAVOLO_TESTO_TENUE := Color("#cdbd9c")  ## testo secondario sopra il tavolo
@@ -202,6 +203,12 @@ static var _SANS_FORTE: Font = _carattere("res://caratteri/AlegreyaSans-Bold.ttf
 static func usa_caratteri_3d(si: bool) -> void:
 	CARATTERE = _SANS if si else _SOURCE
 	CARATTERE_FORTE = _SANS_FORTE if si else _SOURCE_FORTE
+	scuro = si
+
+
+## Con il tavolo 3D anche il tema è quello del mockup: pulsanti senza stile proprio, campi da scrivere e
+## suggerimenti scuri con il filo d'ottone (blocco 5a della Issue #114).
+static var scuro := false
 
 
 ## Un carattere variabile (Alegreya ha un solo file per tutti i pesi) al peso voluto, da 400 a 900.
@@ -251,6 +258,7 @@ const RAGGIO_FELTRO := 36  ## il panno del tavolo 3D
 const RAGGIO_RIQUADRO := 18  ## i riquadri dei giocatori sul tavolo 3D
 const RAGGIO_PILA_3D := 6  ## gli oggetti della pila sul tavolo 3D
 const RAGGIO_CARTELLINO := 3  ## forza/costituzione e «×N» sulle carte del tavolo 3D
+const RAGGIO_FINESTRA_3D := 10  ## finestre, riquadri e pannelli sopra il tavolo 3D
 
 
 # --- Movimento: tre durate a velocità normale, in secondi (sezione 8); Movimenti.durata() le adatta ---
@@ -299,4 +307,35 @@ static func tema() -> Theme:
 	suggerimento.set_corner_radius_all(2)
 	suggerimento.set_content_margin_all(8)
 	t.set_stylebox("panel", "TooltipPanel", suggerimento)
+	if scuro:
+		_tema_scuro(t, normale, sopra, suggerimento)
 	return t
+
+
+## Il tema del tavolo 3D sopra quello di base: cambia solo i colori.
+static func _tema_scuro(t: Theme, normale: StyleBoxFlat, sopra: StyleBoxFlat, suggerimento: StyleBoxFlat) -> void:
+	normale.bg_color = Color(TAVOLO_INCHIOSTRO, 0.85)
+	normale.border_color = OTTONE_SPENTO
+	sopra.bg_color = normale.bg_color.lightened(0.12)
+	sopra.border_color = OTTONE
+	for n in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		t.set_color(n, "Button", OTTONE_CHIARO)
+	t.set_color("font_disabled_color", "Button", TAVOLO_TESTO_TENUE)
+	suggerimento.bg_color = TAVOLO_PANNELLO
+	suggerimento.border_color = TAVOLO_FILO
+	suggerimento.set_border_width_all(1)
+	suggerimento.set_corner_radius_all(RAGGIO)
+	t.set_color("font_color", "TooltipLabel", TAVOLO_TESTO)
+	var campo := StyleBoxFlat.new()
+	campo.bg_color = TAVOLO_FOGLIETTO
+	campo.border_color = TAVOLO_FILO
+	campo.set_border_width_all(1)
+	campo.set_corner_radius_all(RAGGIO)
+	campo.set_content_margin_all(8)
+	var campo_attivo := campo.duplicate() as StyleBoxFlat
+	campo_attivo.border_color = OTTONE
+	t.set_stylebox("normal", "LineEdit", campo)
+	t.set_stylebox("focus", "LineEdit", campo_attivo)
+	t.set_color("font_color", "LineEdit", TAVOLO_TESTO)
+	t.set_color("font_placeholder_color", "LineEdit", Color(TAVOLO_TESTO_TENUE, 0.7))
+	t.set_color("caret_color", "LineEdit", OTTONE_CHIARO)
