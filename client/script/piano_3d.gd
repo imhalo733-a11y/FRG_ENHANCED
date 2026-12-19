@@ -226,12 +226,12 @@ func _adatta_risoluzione() -> void:
 const LUCE_FUORI := 28.0
 ## Quanto entra la luce dentro il riquadro acceso (mockup: 34px).
 const LUCE_DENTRO := 34.0
-## Fila «comando, grimorio-cimitero-esilio» in ogni riquadro: la cornice dorata del comandante e la casella delle
+## Fila «comando, grimorio-cimitero» in ogni riquadro: la cornice dorata del comandante e la casella delle
 ## pile, sempre di queste misure per tutti i giocatori (regola del responsabile: aree dello stesso tipo identiche).
 const CORNICE_COMANDO := Vector2(108, 124)
 const CASELLA_PILE := Vector2(174, 124)
 const STACCO_TESTATA := 8.0
-const MUCCHIO := Vector2(50, 70)
+const MUCCHIO := Vector2(74, 104)
 
 static var _trama_luce: ImageTexture
 
@@ -271,7 +271,7 @@ static func riquadro(r: Rect2, colore: Color, di_turno: bool) -> Control:
 	return c
 
 
-## La casella delle pile (grimorio, cimitero, esilio): fondo scuro e bordo tratteggiato d'ottone, come nel mockup.
+## La casella delle pile (grimorio e cimitero): fondo scuro e bordo tratteggiato d'ottone, come nel mockup.
 static func casella(r: Rect2) -> Control:
 	var c := Casella.new()
 	c.position = r.position

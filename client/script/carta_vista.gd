@@ -26,6 +26,8 @@ static var illustrazioni: Illustrazioni = null
 static var disegnate_con_illustrazione := 0
 ## Quante carte intere sono state disegnate (per le prove).
 static var disegnate_intere := 0
+## Tavolo 3D acceso (lo imposta il tavolo): i dorsi sono marroni con il bordo d'ottone, come grimorio e cimitero.
+static var aspetto_3d := false
 
 
 static func e_terra(stato: Dictionary) -> bool:
@@ -48,7 +50,8 @@ static func dorso(misura: Vector2 = PICCOLA) -> Control:
 	var p := Panel.new()
 	p.custom_minimum_size = misura
 	p.size = misura
-	p.add_theme_stylebox_override("panel", _stile(DORSO, BORDO_DORSO, 6))
+	p.add_theme_stylebox_override("panel", _stile(Stile.GRIMORIO_3D, Stile.OTTONE_SCURO, Stile.RAGGIO_CARTA + 1) if aspetto_3d
+			else _stile(DORSO, BORDO_DORSO, 6))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p
 
@@ -117,6 +120,156 @@ static func fronte(stato: Dictionary, tappata: bool, misura: Vector2 = GRANDE, s
 	if tappata:
 		radice.pivot_offset = misura / 2
 		radice.rotation_degrees = 90
+	return radice
+
+
+## Il bordo di una carta sul tavolo 3D, come nel mockup del 19/12/2026: il colore della carta, pieno; le terre base
+## il colore del loro mana, le altre terre un grigio bruno.
+static func colore_3d(stato: Dictionary) -> Color:
+	if e_terra(stato):
+		var tipo := _testo_di(stato.get("Type"))
+		if tipo.contains("Basic"):
+			for coppia in [["Plains", "W"], ["Island", "U"], ["Swamp", "B"], ["Mountain", "R"], ["Forest", "G"]]:
+				if tipo.contains(coppia[0]):
+					return Mana.CORNICI_3D[coppia[1]]
+		return Mana.CORNICE_3D_TERRA
+	var c := _testo_di(stato.get("Colors"))
+	if c.length() == 1 and Mana.CORNICI_3D.has(c):
+		return Mana.CORNICI_3D[c]
+	if c.length() > 1:
+		return Mana.CORNICE_3D_MULTI
+	return Mana.CORNICE_3D_INCOLORE
+
+
+## La taglia del nome sul piano: quella del mockup per le carte medie, in proporzione per le altre.
+static func taglia_nome_3d(misura: Vector2) -> int:
+	return clampi(roundi(Stile.TAVOLO_CARTA * misura.x / 64.0), 8, 15)
+
+
+## La carta appoggiata sul piano del tavolo 3D, come nel mockup approvato (docs/mockup/tavolo-3d.dc.html): il bordo
+## del colore della carta, l'illustrazione che la riempie (finché non arriva, il colore pieno), il nome su una
+## fascia scura in alto, forza/costituzione su un'etichetta chiara in basso a destra e, per un mucchio di carte
+## uguali, «×N» su un'etichetta d'ottone in basso a sinistra. Niente costo, tipo e illustratore: a questa misura non
+## si leggono, e l'ingrandimento li mostra. «tappata» la gira di 90 gradi e scurisce bordo e fascia, mai
+## l'illustrazione (regola di Scryfall). L'altezza della fascia è nel meta «fascia»: i segnalini vanno sotto.
+static func sul_tavolo(stato: Dictionary, tappata: bool, misura: Vector2, quante := 1) -> Control:
+	var radice := Control.new()
+	radice.custom_minimum_size = misura
+	radice.size = misura
+	var colore := colore_3d(stato)
+	var bordo := colore.darkened(0.2) if tappata else colore
+	var p := Panel.new()
+	p.size = misura
+	var st := StyleBoxFlat.new()
+	st.bg_color = colore
+	st.border_color = bordo
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(Stile.RAGGIO_CARTA)
+	st.shadow_color = Color(Stile.TAVOLO_INCHIOSTRO, 0.6)
+	st.shadow_offset = Vector2(0, 4)
+	st.shadow_size = 4
+	st.anti_aliasing_size = 1.0
+	p.add_theme_stylebox_override("panel", st)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	radice.add_child(p)
+	var dentro := Rect2(Vector2(2, 2), misura - Vector2(4, 4))
+	var t: Texture2D = null
+	if illustrazioni != null:
+		t = illustrazioni.trama(_testo_di(stato.get("Scryfall")))
+	if t != null:
+		var arte := TextureRect.new()
+		arte.texture = t
+		arte.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		arte.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		arte.position = dentro.position
+		arte.size = dentro.size
+		arte.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var taglio := Control.new()
+		taglio.clip_contents = true
+		taglio.position = Vector2.ZERO
+		taglio.size = misura
+		taglio.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		taglio.add_child(arte)
+		radice.add_child(taglio)
+		disegnate_con_illustrazione += 1
+
+	# Il nome: una o due righe sulla fascia scura (mockup: rgba(18,12,8,.86), testo #f1e6cf)
+	var taglia := taglia_nome_3d(misura)
+	var nome := _testo_di(stato.get("Name"), "?")
+	var largo := dentro.size.x - 8.0
+	var righe := 1 if Stile.CARATTERE.get_string_size(nome, HORIZONTAL_ALIGNMENT_LEFT, -1, taglia).x <= largo else 2
+	# Le righe un poco strette (mockup: line-height 1.12); l'etichetta è alta quanto il suo testo, la fascia 3 punti
+	# in più sopra e sotto
+	var alto_testo := righe * Stile.CARATTERE.get_height(taglia) - (righe - 1) * 2.0
+	var fascia_alta := alto_testo + 6.0
+	var fascia := ColorRect.new()
+	fascia.color = Color(Stile.TAVOLO_PANNELLO, 0.86).darkened(0.2 if tappata else 0.0)
+	fascia.position = dentro.position
+	fascia.size = Vector2(dentro.size.x, fascia_alta)
+	fascia.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	radice.add_child(fascia)
+	var l := _etichetta(nome, taglia, false)
+	l.add_theme_font_override("font", Stile.CARATTERE)
+	l.add_theme_color_override("font_color", Stile.TAVOLO_TESTO)
+	l.add_theme_constant_override("line_spacing", -2)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.max_lines_visible = 2
+	l.clip_text = true
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.position = Vector2(4, 3)
+	l.size = Vector2(largo, alto_testo + 1.0)
+	fascia.add_child(l)
+	radice.set_meta("fascia", dentro.position.y + fascia_alta)
+
+	var taglia_forza := Stile.TAVOLO_FORZA if misura.x <= 70.0 else Stile.TESTO_S + 1
+	if ha_forza(stato) and not e_terra(stato):
+		var fc := _cartellino("%d/%d" % [_valore(stato.get("Power")), _valore(stato.get("Toughness"))], taglia_forza,
+				Stile.TAVOLO_TESTO)
+		fc.position = misura - fc.size - Vector2(3, 3)
+		radice.add_child(fc)
+	if quante > 1:
+		var conto := _cartellino("×%d" % quante, taglia_forza, Stile.OTTONE)
+		conto.name = "Conto"
+		conto.position = Vector2(3, misura.y - conto.size.y - 3)
+		radice.add_child(conto)
+
+	if tappata:
+		radice.pivot_offset = misura / 2
+		radice.rotation_degrees = 90
+	return radice
+
+
+## L'etichetta di forza/costituzione o «×N» delle carte sul piano: testo scuro in grassetto su un fondo chiaro.
+static func _cartellino(testo: String, taglia: int, fondo: Color) -> Label:
+	var l := _etichetta(testo, taglia, true)
+	l.add_theme_font_override("font", Stile.CARATTERE_FORTE)
+	l.add_theme_color_override("font_color", Stile.TAVOLO_INCHIOSTRO)
+	var st := StyleBoxFlat.new()
+	st.bg_color = fondo
+	st.set_corner_radius_all(Stile.RAGGIO_CARTELLINO)
+	st.content_margin_left = 4
+	st.content_margin_right = 4
+	l.add_theme_stylebox_override("normal", st)
+	var m := Stile.CARATTERE_FORTE.get_string_size(testo, HORIZONTAL_ALIGNMENT_LEFT, -1, taglia)
+	l.size = Vector2(ceilf(m.x) + 8.0, Stile.CARATTERE_FORTE.get_height(taglia))
+	return l
+
+
+## Il velo di una carta del piano che ora non puoi scegliere: copre bordo e fascia del nome, mai l'illustrazione
+## (regola di Scryfall). Si chiama «Velo» come quello di fronte(): la prova lo cerca per nome.
+static func velo_3d(misura: Vector2, fascia: float) -> Control:
+	var radice := Control.new()
+	radice.name = "Velo"
+	radice.size = misura
+	radice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for r in [Rect2(0, 0, misura.x, fascia), Rect2(0, misura.y - 3, misura.x, 3), Rect2(0, fascia, 3, misura.y - fascia),
+			Rect2(misura.x - 3, fascia, 3, misura.y - fascia)]:
+		var pezzo := ColorRect.new()
+		pezzo.color = Color(Stile.TAVOLO_INCHIOSTRO, 0.62)
+		pezzo.position = r.position
+		pezzo.size = r.size
+		pezzo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		radice.add_child(pezzo)
 	return radice
 
 

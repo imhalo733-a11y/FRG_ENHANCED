@@ -157,6 +157,10 @@ const PILA_ORDINE := Color("#a8987a")  ## «1 · in cima»
 const PILA_DETTAGLIO := Color("#d8cbb0")  ## chi l'ha lanciata e cosa fa
 const COMBATTIMENTO := Color("#f2994a")  ## arancio del combattimento: bordo del riquadro, frecce d'attacco
 const COMBATTIMENTO_TITOLO := Color("#f6c48f")
+const GRIMORIO_3D := Color("#3b2a1a")  ## il grimorio sul tavolo 3D (bordo OTTONE_SCURO)
+const CIMITERO_3D := Color("#2a2119")  ## il cimitero sul tavolo 3D
+const MUCCHIO_OMBRA := Color("#1a120c")  ## le carte sotto, che sporgono dal grimorio e dal cimitero
+const MANO_SPENTA := Color("#2b3a24")  ## bordo delle carte in mano che ora non puoi giocare
 # Il colore di ogni posto al tavolo 3D: il bordo del riquadro e la luce di chi è di turno (mockup del 19/12/2026)
 const GIOCATORE_TU := Color8(111, 194, 79)  ## tu, in basso: verde
 const GIOCATORE_SINISTRA := Color8(91, 155, 224)  ## l'avversario a sinistra: blu
@@ -225,6 +229,9 @@ const TAVOLO_SIGLA := 22  ## iniziali nell'anello dell'avversario, la sua vita
 const TAVOLO_VITA_MIA := 27  ## la tua vita
 const TAVOLO_SIGLA_MIA := 34  ## «Tu» nell'anello
 const TAVOLO_PASSA := 25  ## «Passa»
+const TAVOLO_MUCCHIO := 26  ## quante carte nel grimorio e nel cimitero
+const TAVOLO_CARTA := 11  ## nome delle carte medie sul piano (64 punti), in proporzione per le altre
+const TAVOLO_FORZA := 12  ## forza/costituzione e «×N» sulle carte del piano
 
 # --- Raggi degli angoli (sezione 5.3) ---
 const RAGGIO_CARTA := 5
@@ -235,6 +242,7 @@ const RAGGIO_TAVOLO := 54  ## il bordo di legno del tavolo 3D
 const RAGGIO_FELTRO := 36  ## il panno del tavolo 3D
 const RAGGIO_RIQUADRO := 18  ## i riquadri dei giocatori sul tavolo 3D
 const RAGGIO_PILA_3D := 6  ## gli oggetti della pila sul tavolo 3D
+const RAGGIO_CARTELLINO := 3  ## forza/costituzione e «×N» sulle carte del tavolo 3D
 
 
 # --- Movimento: tre durate a velocità normale, in secondi (sezione 8); Movimenti.durata() le adatta ---

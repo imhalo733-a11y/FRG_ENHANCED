@@ -2,6 +2,20 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.36 — 19/12/2026
+
+**Tavolo 3D in prova, blocco 3b della Issue #114**: le carte sul tavolo e in mano come nel mockup.
+
+- **Carte sul tavolo**: bordo del colore della carta (le terre base del colore del loro mana), l'illustrazione che le riempie (finché non arriva, il colore pieno), il nome su una fascia scura in alto (una o due righe), forza/costituzione su un'etichetta chiara in basso a destra e, per un mucchio di carte uguali, «×N» su un'etichetta d'ottone in basso a sinistra. Costo, tipo e illustratore non ci sono più: a quella misura non si leggevano, e l'ingrandimento li mostra. Una carta tappata è girata e ha bordo e fascia più scuri; l'illustrazione non si scurisce mai (regola di Scryfall).
+- **Segni puliti** al posto di quelli fatti a mano: contorno d'ottone con un poco di luce per una carta che puoi giocare, rosa per una scelta valida (più acceso quando è scelta), arancio per una creatura che attacca.
+- **Grimorio e cimitero** come nel mockup: pile marroni con il bordo d'ottone, il numero grande e il nome sotto. Passando sopra il cimitero si vede in grande l'ultima carta, con un clic si apre la fila di tutte (ora in un pannello scuro).
+- **Esilio nel cartellino** del giocatore, come nel mockup («Mano 4 · Esilio 2»; per te solo quando c'è qualcosa): se c'è qualcosa la scritta è d'ottone e con un clic si apre la fila delle carte esiliate.
+- **Zona di comando**: «COMANDANTE» in alto, la carta piccola del comandante (o «Nome in campo») e la tassa sotto, come nel mockup.
+- **Mano a ventaglio**: carte intere di 124×172 un poco girate, che escono dal bordo basso dello schermo; passando sopra una carta si alza, si raddrizza e si ingrandisce, e a lato compare in grande. Le carte che puoi giocare hanno il contorno d'ottone.
+- Le carte che volano sul tavolo (la carta giocata da un avversario mostrata al centro, quelle che vanno al cimitero) sono carte intere come in mano; i dorsi sono marroni con il bordo d'ottone, come il grimorio.
+- Corretto anche nel tavolo classico: un avviso lungo nelle «Ultime azioni» usciva dal pannello invece di finire con i puntini.
+- Spento l'interruttore, il gioco resta quello di sempre.
+
 ## 0.7.0-alpha.35 — 19/12/2026
 
 **Tavolo 3D in prova, blocco 3a della Issue #114**: quello che sta sopra il tavolo diventa identico al mockup. Il responsabile ha deciso che la grafica nuova è quella del mockup e che lo stile «Tavolo di casa» si abbandona.

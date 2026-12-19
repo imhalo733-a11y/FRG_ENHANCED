@@ -34,6 +34,18 @@ const CORNICI := {
 }
 const CORNICE_MULTI := Color("#ead9a6")
 const CORNICE_INCOLORE := Color("#d9d5c9")
+## Tavolo 3D (mockup del 19/12/2026): il bordo delle carte sul piano, più scuro e pieno. Le terre base hanno il
+## colore del loro mana (Foresta verde), le altre terre CORNICE_3D_TERRA.
+const CORNICI_3D := {
+	"W": Color("#cdbb8c"),
+	"U": Color("#3a6ea5"),
+	"B": Color("#5b4b66"),
+	"R": Color("#b0482c"),
+	"G": Color("#4c7a3c"),
+}
+const CORNICE_3D_MULTI := Color("#b08a3c")
+const CORNICE_3D_INCOLORE := Color("#857a68")
+const CORNICE_3D_TERRA := Color("#6d6250")
 const NOMI := {"W": "bianco", "U": "blu", "B": "nero", "R": "rosso", "G": "verde", "C": "incolore"}
 
 
