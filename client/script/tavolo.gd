@@ -687,8 +687,8 @@ func _ridisegna() -> void:
 	var avversario: int = giocatori[1] if giocatori[0] == io else giocatori[0]
 	_basso = io
 	_a_piu = giocatori.size() > 2
-	# Tavolo 3D (Issue #114, blocco 1): da 3 giocatori in su, con l'interruttore delle Impostazioni
-	_in_3d = Piano3D.attivo and _a_piu
+	# Tavolo 3D (Issue #114): con l'interruttore delle Impostazioni, a 2, 3 e 4 giocatori (dal blocco 2)
+	_in_3d = Piano3D.attivo
 	_piano.visible = _in_3d
 	_legno.visible = not _in_3d
 	if not _in_3d:
@@ -696,7 +696,7 @@ func _ridisegna() -> void:
 	var fondo_pila := _rettangolo_pila()
 	_x_pila = fondo_pila.position.x + 14.0
 	_y_pila = fondo_pila.position.y + 8.0
-	_righe_pila_max = 2 if _a_piu else RIGHE_PILA
+	_righe_pila_max = 2 if _a_piu or _in_3d else RIGHE_PILA
 	if _in_dichiarazione_attacchi():
 		_cronistoria.attacco_chiesto_al_turno = _numero(stato.partita().get("Turn"))
 	_posti_mucchi.clear()
@@ -850,9 +850,12 @@ const RIQUADRO_3D_SX := Rect2(36, 40, 306, 750)
 const RIQUADRO_3D_SU := Rect2(369, 40, 612, 270)
 const RIQUADRO_3D_DX := Rect2(1008, 40, 306, 750)
 const RIQUADRO_3D_MIO := Rect2(360, 690, 630, 280)
+## A due giocatori l'avversario ha un riquadro largo di fronte a te, che finisce dove comincia la pila al centro.
+const RIQUADRO_3D_UNO := Rect2(150, 40, 1050, 330)
 ## Comando, grimorio, cimitero ed esilio in fila, uguali in ogni riquadro (regola del responsabile: aree dello
-## stesso tipo identiche per tutti). Larga: zona di comando 100, poi tre pile da 56 a 8 punti l'una dall'altra.
-const TESTATA_3D := Vector2(296, 124)
+## stesso tipo identiche per tutti): la cornice dorata del comandante e la casella tratteggiata delle tre pile.
+const TESTATA_3D := Vector2(Piano3D.CORNICE_COMANDO.x + Piano3D.STACCO_TESTATA + Piano3D.CASELLA_PILE.x,
+		Piano3D.CORNICE_COMANDO.y)
 const PASSO_COLONNE_3D := 8.0
 ## Sopra il tavolo (punti dello schermo): pila e fila degli attaccanti al centro, fra i riquadri; richiesta in
 ## basso a destra sopra i pulsanti; ultime azioni in basso a sinistra; avversari accanto ai loro riquadri.
@@ -868,7 +871,7 @@ const BLOCCO_3D := Vector2(196, 56)
 ## pila, richiesta, mano e pulsanti restano dritti sopra, sullo schermo.
 func _tavolo_3d(giocatori: Array, io: int, transito: Array, iniziale: bool) -> void:
 	var altri := _avversari_in_ordine(giocatori, io)
-	var lati: Array = ["sx", "su", "dx"] if altri.size() >= 3 else ["sx", "dx"]
+	var lati: Array = ["sx", "su", "dx"] if altri.size() >= 3 else (["sx", "dx"] if altri.size() == 2 else ["su"])
 	_fase_a_piu(giocatori, io)
 	if not iniziale and _mostra_fila_attaccanti():
 		_fila_attaccanti()
@@ -880,8 +883,12 @@ func _tavolo_3d(giocatori: Array, io: int, transito: Array, iniziale: bool) -> v
 	_calcola_attaccate(giocatori)
 	_inizia_piano()
 	for k in mini(altri.size(), lati.size()):
-		_riquadro_3d(altri[k], _rettangolo_riquadro_3d(String(lati[k])), String(lati[k]), posti)
+		var r := RIQUADRO_3D_UNO if altri.size() == 1 else _rettangolo_riquadro_3d(String(lati[k]))
+		_riquadro_3d(altri[k], r, String(lati[k]), posti)
 	_riquadro_3d(io, RIQUADRO_3D_MIO, "giu", posti)
+	if altri.size() == 1:
+		# A due, uno di fronte all'altro come nel tavolo classico: chi blocca va davanti all'attaccante
+		_bloccanti_davanti(posti)
 	posti = _metti_attaccate(posti)
 	for p in posti:
 		_metti_carta(p[0], p[1], p[2])
@@ -929,10 +936,51 @@ func _finisci_piano() -> void:
 static func testata_3d(r: Rect2, lato: String) -> Rect2:
 	match lato:
 		"sx", "dx":
-			return Rect2(r.position + Vector2((r.size.x - TESTATA_3D.x) / 2.0, 18), TESTATA_3D)
+			return Rect2(r.position + Vector2((r.size.x - TESTATA_3D.x) / 2.0, 10), TESTATA_3D)
 		"su":
-			return Rect2(Vector2(r.end.x - TESTATA_3D.x - 10, r.position.y + 18), TESTATA_3D)
+			return Rect2(Vector2(r.end.x - TESTATA_3D.x - 10, r.position.y + 10), TESTATA_3D)
 	return Rect2(r.end - TESTATA_3D - Vector2(10, 10), TESTATA_3D)
+
+
+## Il colore di un posto al tavolo 3D: il bordo del riquadro e la luce quando è il turno di chi ci siede.
+static func colore_posto(lato: String) -> Color:
+	match lato:
+		"sx":
+			return Stile.GIOCATORE_SINISTRA
+		"su":
+			return Stile.GIOCATORE_ALTO
+		"dx":
+			return Stile.GIOCATORE_DESTRA
+	return Stile.GIOCATORE_TU
+
+
+## La zona di comando nel riquadro 3D: la cornice dorata, sempre della stessa misura, con il comandante e la tassa.
+## Con due comandanti (compagni) le carte si sovrappongono un poco; se il comandante è in campo resta il suo nome.
+func _zona_comando_3d(id: int, r: Rect2) -> void:
+	var comandanti := stato.comandanti(id)
+	if comandanti.is_empty():
+		return
+	_livello.add_child(Piano3D.cornice_comando(r))
+	var carte: Array = stato.zona(id, "Command").filter(func(c): return int(c) in comandanti)
+	var x0 := r.position.x + (r.size.x - COMANDO.x) / 2.0
+	if carte.is_empty():
+		var in_campo := comandanti.filter(func(c): return int(c) in stato.zona(id, "Battlefield"))
+		var chi := _parola(stato.stato_carta(int(comandanti[0])).get("Name"), "Comandante") if not in_campo.is_empty() else ""
+		var testo := ("%s\nin campo" % chi.get_slice(",", 0)) if chi != "" else "Vuota"
+		var etichetta := _riquadro(testo, r.position + Vector2(6, 30), Vector2(r.size.x - 12, 44), Stile.TESTO_XS,
+				Stile.OTTONE_CHIARO)
+		etichetta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		etichetta.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		_tassa(id, int(comandanti[0]), Vector2(x0, r.position.y + 6 + COMANDO.y))
+	var passo := 0.0 if carte.size() < 2 else minf(COMANDO.x + 6.0, (r.size.x - 12.0 - COMANDO.x) / (carte.size() - 1))
+	if carte.size() > 1:
+		x0 = r.position.x + 6.0
+	for i in carte.size():
+		var posto := Vector2(x0 + i * passo, r.position.y + 6)
+		_metti_carta(carte[i], posto, COMANDO)
+		_tassa(id, carte[i], posto + Vector2(0, COMANDO.y))
+	if _prova:
+		_comando_visto[id] = true
 
 
 ## Le scelte di attacco a più giocatori valgono per tutta la sottofase dei tuoi attacchi (prova a 4 del 13/12/2026).
@@ -951,20 +999,27 @@ func _tieni_scelte_di_attacco(io: int) -> void:
 ## Il riquadro di un giocatore sul piano: il tappetino, la fila comando-pile e le carte in campo. Le creature
 ## stanno verso il centro del tavolo, terre, artefatti e incantesimi verso il bordo (richiesta del 13/12/2026).
 func _riquadro_3d(id: int, r: Rect2, lato: String, posti: Array) -> void:
-	var di_turno := _numero(stato.partita().get("PlayerTurn"), -1) == id
-	var fondo := Casa.tappetino(r, Stile.EVIDENZIATORE if di_turno else Stile.CUCITURA)
+	var di_turno := _numero(stato.partita().get("PlayerTurn"), -1) == id and not stato.eliminato(id)
+	var fondo := Piano3D.riquadro(r, colore_posto(lato), di_turno)
 	if stato.eliminato(id):
 		fondo.modulate = Color(Stile.BIANCO, 0.45)
 	_livello.add_child(fondo)
 	var t := testata_3d(r, lato)
-	_zona_comando(id, t.position, 100.0)
-	var mucchi := {"Command": Piano3D.sullo_schermo(t.position + Vector2(14, 6))}
-	var x := t.position.x + 112.0
+	# La cornice del comandante verso il centro del tavolo, la casella delle pile verso il bordo
+	var comando := Rect2(t.position, Piano3D.CORNICE_COMANDO)
+	var pile := Rect2(t.position + Vector2(Piano3D.CORNICE_COMANDO.x + Piano3D.STACCO_TESTATA, 0), Piano3D.CASELLA_PILE)
+	if lato == "sx":
+		pile.position.x = t.position.x
+		comando.position.x = pile.end.x + Piano3D.STACCO_TESTATA
+	_zona_comando_3d(id, comando)
+	_livello.add_child(Piano3D.casella(pile))
+	var mucchi := {"Command": Piano3D.sullo_schermo(comando.position + Vector2(18, 6))}
+	var x := pile.position.x + 7.0
 	for zona in ["Library", "Graveyard", "Exile"]:
-		var p := Vector2(x, t.position.y + 12)
-		_mucchio(id, zona, p, MISURA_MUCCHIO)
+		var p := Vector2(x, pile.position.y + 16)
+		_mucchio(id, zona, p, Piano3D.MUCCHIO, true)
 		mucchi[zona] = Piano3D.sullo_schermo(p)
-		x += MISURA_MUCCHIO.x + 8.0
+		x += Piano3D.MUCCHIO.x + 7.0
 	mucchi["Hand"] = Vector2(600, 760) if lato == "giu" else RITRATTI_3D[lato] + BLOCCO_3D / 2.0
 	_posti_mucchi[id] = mucchi
 	var gruppi := _gruppi_campo(id)
@@ -972,6 +1027,8 @@ func _riquadro_3d(id: int, r: Rect2, lato: String, posti: Array) -> void:
 	var dietro: Array = gruppi[1]
 	var altro: Array = gruppi[2]
 	var avanti := 16.0
+	# A due giocatori c'è spazio: creature grandi come nel tavolo classico
+	var creature := CartaVista.GRANDE if not _a_piu else MEDIA
 	match lato:
 		"sx", "dx":
 			var area := Rect2(r.position.x + 8, t.end.y + 22, r.size.x - 16, r.end.y - t.end.y - 30)
@@ -981,9 +1038,9 @@ func _riquadro_3d(id: int, r: Rect2, lato: String, posti: Array) -> void:
 			var stacco := terre.size() if not dietro.is_empty() and not terre.is_empty() else -1
 			_fila(terre + dietro, r.position.y + 14, r.position.x + 8, t.position.x - 18 - r.position.x, 0.0, posti,
 					stacco, CartaVista.PICCOLA, true)
-			_fila(altro, r.end.y - 8 - MEDIA.y, r.position.x + 8, r.size.x - 16, avanti, posti, -1, MEDIA, true)
+			_fila(altro, r.end.y - 8 - creature.y, r.position.x + 8, r.size.x - 16, avanti, posti, -1, creature, true)
 		_:
-			_fila(altro, r.position.y + 12, r.position.x + 8, r.size.x - 16, -avanti, posti, -1, MEDIA, true)
+			_fila(altro, r.position.y + 12, r.position.x + 8, r.size.x - 16, -avanti, posti, -1, creature, true)
 			var stacco := terre.size() if not dietro.is_empty() and not terre.is_empty() else -1
 			_fila(terre + dietro, r.end.y - 8 - CartaVista.PICCOLA.y, r.position.x + 8, t.position.x - 18 - r.position.x,
 					0.0, posti, stacco, CartaVista.PICCOLA, true)
@@ -1073,6 +1130,9 @@ func _colonne_3d(gruppi: Array, area: Rect2, da_sinistra: bool, avanti: float, p
 func _avversario_3d(id: int, lato: String) -> void:
 	var dove: Vector2 = RITRATTI_3D[lato]
 	var fuori := stato.eliminato(id)
+	# Di turno: la stessa luce del suo riquadro sul tavolo, attorno al ritratto
+	if _numero(stato.partita().get("PlayerTurn"), -1) == id and not fuori:
+		_livello.add_child(Piano3D.luce_attorno(Rect2(dove, BLOCCO_3D), Color(colore_posto(lato), 0.8), 14.0))
 	var blocco := _blocco_avversario(id, dove, BLOCCO_3D, fuori)
 	_posti_mucchi[id]["Hand"] = blocco
 	var info := dove + Vector2(0, BLOCCO_3D.y + 6) if lato != "su" else dove + Vector2(BLOCCO_3D.x + 8, 0)
@@ -1099,6 +1159,8 @@ func _pannello_mio_3d(io: int) -> void:
 	if danni != "":
 		_fisso(_riquadro(danni + "\n(si perde a 21 dallo stesso comandante)", Vector2(24, 794), Vector2(290, 52),
 				Stile.TESTO_S, Stile.PENNA_ROSSA_CHIARA))
+	if _numero(stato.partita().get("PlayerTurn"), -1) == io and not stato.eliminato(io):
+		_livello.add_child(Piano3D.luce_attorno(Rect2(Vector2(326, 774), Vector2(88, 108)), Color(Stile.GIOCATORE_TU, 0.8), 14.0))
 	_ritratto(io, Vector2(330, 776), true, true)
 
 
@@ -1806,10 +1868,11 @@ const NOMI_MUCCHI := {"Library": "Grimorio", "Graveyard": "Cimitero", "Exile": "
 ## Una pila come nel mockup «Pile e mana»: il grimorio sono dorsi uno sull'altro; cimitero ed esilio mostrano
 ## in cima l'ultima carta arrivata, scoperta. Il numero dorato (grigio per l'esilio) conta le carte.
 ## Un clic su cimitero o esilio apre la fila delle carte, dalla più recente.
-func _mucchio(id: int, zona: String, dove: Vector2, misura: Vector2) -> void:
+func _mucchio(id: int, zona: String, dove: Vector2, misura: Vector2, sempre := false) -> void:
 	var carte := stato.zona(id, zona)
 	var n := carte.size()
-	if zona == "Exile" and n == 0:
+	# Tavolo 3D («sempre»): anche l'esilio vuoto ha il suo posto nella casella, uguale per tutti
+	if zona == "Exile" and n == 0 and not sempre:
 		return
 	if n == 0:
 		var vuoto := Panel.new()
@@ -3161,12 +3224,12 @@ func _finestra_carte_fuori() -> void:
 	velo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_livello.add_child(velo)
 	# A più giocatori al massimo 5 per fila: la finestra resta fra il tuo lato e la descrizione a destra (x 1040)
-	var per_riga := mini(carte.size(), 5 if _a_piu else 6)
+	var per_riga := mini(carte.size(), 5 if _a_piu or _in_3d else 6)
 	var righe := ceili(carte.size() / float(per_riga))
 	var misura := CartaVista.GRANDE
 	var largo := per_riga * (misura.x + 12.0) - 12.0 + 48.0
 	var alto := righe * (misura.y + 12.0) - 12.0 + 72.0
-	var centro := Vector2(735, 470) if _a_piu else Vector2(720, 430)
+	var centro := Vector2(735, 470) if _a_piu or _in_3d else Vector2(720, 430)
 	var dove := centro - Vector2(largo, alto) / 2.0
 	var fondo := Panel.new()
 	var st := StyleBoxFlat.new()
@@ -7367,14 +7430,10 @@ func _verifica_cronistoria() -> Array:
 	var voci := _cronistoria.voci
 	if voci.is_empty():
 		return ["cronistoria vuota a fine partita"]
-	var mie := {"gioca": false, "lancia": false}
-	for v in voci:
-		if int(v.get("chi", -2)) == io:
-			for k in mie:
-				if String(v.get("testo", "")).begins_with(k + " "):
-					mie[k] = true
-	for k in mie:
-		if not mie[k]:
+	# Seconda partita a 4 sul tavolo 3D (19/12/2026, 72 turni): le righe del pilota, eliminato presto, erano già
+	# uscite dalla cronistoria (tiene le ultime 600 voci). Conta ogni riga aggiunta, anche quelle uscite.
+	for k in ["gioca", "lancia"]:
+		if not _cronistoria.verbi_visti.has("%d %s" % [io, k]):
 			errori.append("cronistoria: nessuna riga «%s» del pilota" % k)
 	if testo_voce({"testo": "lancia Despark su Lathliss"}, true) != "lanci Despark su Lathliss":
 		errori.append("cronistoria: il verbo non passa alla seconda persona")

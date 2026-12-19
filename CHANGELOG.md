@@ -2,6 +2,16 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.34 — 19/12/2026
+
+**Tavolo 3D in prova, blocco 2 della Issue #114**: riquadri, colori e luce del giocatore di turno come nel mockup approvato.
+
+- Ogni posto al tavolo ha il suo colore: tu verde, l'avversario a sinistra blu, quello di fronte crema, quello a destra rosso. Il riquadro ha un bordo sottile di quel colore; quando è il turno di chi ci siede il bordo si accende, con un filo interno e una luce che sfuma verso il centro e appena fuori. La stessa luce compare attorno al suo ritratto.
+- In ogni riquadro la stessa fila, delle stesse misure per tutti: la **cornice dorata del comandante** (con il comandante e la tassa; se è in campo resta il suo nome) e la **casella tratteggiata delle pile** con grimorio, cimitero ed esilio, sempre tutte e tre anche quando l'esilio è vuoto. Per gli avversari ai lati la casella sta verso il bordo del tavolo e la cornice verso il centro.
+- Il tavolo 3D c'è anche **a due giocatori**: l'avversario di fronte in un riquadro largo, con creature grandi come nel tavolo classico; chi blocca va davanti all'attaccante.
+- Spento l'interruttore, il gioco resta quello di sempre.
+- La CI gioca anche una partita a 2 sul tavolo 3D. La prova di fine partita sulla cronistoria («nessuna riga del pilota») non sbaglia più nelle partite lunghe, quando le prime righe sono già uscite dalle 600 tenute.
+
 ## 0.7.0-alpha.33 — 19/12/2026
 
 **Tavolo 3D in prova (blocco 1 della Issue #114)**, dal mockup approvato dal responsabile il 19/12/2026.

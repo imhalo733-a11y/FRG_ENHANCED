@@ -427,7 +427,7 @@ func _costruisci_impostazioni() -> void:
 		["animazioni", "Animazioni", "Velocità dei movimenti sul tavolo"],
 		["suoni", "Suoni", "Volume dei suoni dei gesti"],
 		["priorita", "Priorità", "Automatica: si passa da solo\nse non hai niente da giocare"],
-		["tavolo3d", "Tavolo 3D (in prova)", "Il tavolo nuovo in prospettiva,\nda 3 giocatori in su (Issue #114)"],
+		["tavolo3d", "Tavolo 3D (in prova)", "Il tavolo nuovo in prospettiva,\nancora in costruzione (Issue #114)"],
 	]
 	var y := 82.0
 	for r in righe:

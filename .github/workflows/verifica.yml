@@ -238,6 +238,19 @@ jobs:
           grep -q "PROVA CLIENT OK" godot-tavolo4.log
           ! grep -E "SCRIPT ERROR|Parse Error|Informazione nascosta" godot-tavolo4.log
 
+      - name: Client - partita Commander a 2 sul tavolo 3D in prova, giocata dal pilota (Fase 8, Issue #114)
+        if: steps.cosa.outputs.modo == 'completa'
+        run: |
+          # Dal blocco 2 il tavolo 3D c'è anche a due giocatori: avversario di fronte in un riquadro largo
+          (cd bridge && mvn -B -q exec:java -Dexec.args="--seme 7 --porta 8776 --attesa-client 300 --durata-max 900" > ../ponte-uno3d.log 2>&1 &)
+          timeout 900 "$GODOT" --headless --path client -- --prova --tavolo=3d "--prova-mazzi=Arm for Battle [CMR] [2020];Arcane Maelstrom [C20] [2020]" --indirizzo=ws://127.0.0.1:8776 > godot-uno3d.log 2>&1 || true
+          grep -v "^\[client\] comando" godot-uno3d.log | tail -n 30
+          grep -q "(Commander)" ponte-uno3d.log
+          grep -q "tavolo 3D: prospettiva della telecamera uguale al calcolo dei clic" godot-uno3d.log
+          grep -q "tavolo 3D: il mouse sopra la carta .* del piano ne apre l'ingrandimento" godot-uno3d.log
+          grep -q "PROVA CLIENT OK" godot-uno3d.log
+          ! grep -E "SCRIPT ERROR|Parse Error|Informazione nascosta" godot-uno3d.log
+
       - name: Client - partita Commander a 4 sul tavolo 3D in prova, giocata dal pilota (Fase 8, Issue #114)
         if: steps.cosa.outputs.modo == 'completa'
         run: |
@@ -284,6 +297,8 @@ jobs:
           tail -n 80 godot-commander.log || true
           tail -n 80 ponte-tavolo4.log || true
           tail -n 80 godot-tavolo4.log || true
+          tail -n 80 ponte-uno3d.log || true
+          tail -n 80 godot-uno3d.log || true
           tail -n 80 ponte-tavolo3d.log || true
           tail -n 80 godot-tavolo3d.log || true
           tail -n 40 ponte-a4.log || true

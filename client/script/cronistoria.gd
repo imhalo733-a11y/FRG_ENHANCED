@@ -14,6 +14,9 @@ extends RefCounted
 const MASSIMO_VOCI := 600
 
 var voci: Array = []
+## «chi verbo» di ogni voce aggiunta, anche di quelle già uscite oltre MASSIMO_VOCI (per la prova di fine partita:
+## in una partita lunga le prime righe del giocatore escono dalla cronistoria).
+var verbi_visti: Dictionary = {}
 var riquadri: Array = []
 ## Il tavolo dice quando ti ha chiesto di dichiarare gli attacchi in questo turno (turno di Forge)
 var attacco_chiesto_al_turno := -1
@@ -316,6 +319,7 @@ func _racconta_attacchi(stato: StatoPartita, giro: int, turno: int) -> void:
 
 func _aggiungi(giro: int, chi: int, testo: String, carta: int, avviso := false) -> void:
 	voci.append({"giro": giro, "chi": chi, "testo": testo, "carta": carta, "avviso": avviso, "ms": Time.get_ticks_msec()})
+	verbi_visti["%d %s" % [chi, testo.get_slice(" ", 0)]] = true
 	if voci.size() > MASSIMO_VOCI:
 		voci = voci.slice(voci.size() - MASSIMO_VOCI)
 
