@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Tavolo a 4 in prospettiva 3D</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&amp;family=Alegreya+Sans:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#120d09}
+.mano-carta{transition:transform .18s ease}
+.mano-carta:hover{transform:translateY(-70px) scale(1.3) rotate(0deg)!important;z-index:9}
+.carta3d{cursor:pointer;transition:transform .12s ease}
+.carta3d:hover{transform:translateZ(14px)}
+.pulsante-passa:hover{background:#d9782f}
+.flusso{stroke-dasharray:18 34;animation:flusso .7s linear infinite;opacity:.75}
+@keyframes flusso{to{stroke-dashoffset:-52}}
+@media (prefers-reduced-motion: reduce){.mano-carta,.carta3d{transition:none}.flusso{animation:none}}
+</style>
+</helmet>
+<div style="width: 1600px; height: 900px; position: relative; overflow: hidden; background: radial-gradient(ellipse at 50% 18%, #3a2818 0%, #1d140d 55%, #120d09 100%); font-family: 'Alegreya Sans', 'Segoe UI', sans-serif; color: #f1e6cf">
+
+  <!-- IL PIANO DEL TAVOLO, INCLINATO IN 3D -->
+  <div style="position: absolute; left: 0; top: 0; width: 1600px; height: 900px; perspective: 1600px; perspective-origin: 50% 40%">
+    <div style="position: absolute; left: 50px; top: -230px; width: 1500px; height: 1000px; transform: rotateX(36deg); transform-origin: 50% 100%; transform-style: preserve-3d">
+      <!-- legno e panno -->
+      <div style="position: absolute; inset: 0; border-radius: 60px; background: #4a2f1c; box-shadow: 0 0 0 3px #2b1a0f, 0 40px 80px rgba(0,0,0,.7)"></div>
+      <div style="position: absolute; left: 30px; top: 30px; right: 30px; bottom: 30px; border-radius: 40px; background: radial-gradient(ellipse at 50% 55%, #3a3428 0%, #2a251d 60%, #211d17 100%); box-shadow: inset 0 0 0 2px #b8904f, inset 0 0 120px rgba(0,0,0,.55)"></div>
+
+      <!-- tappetini dei giocatori -->
+      <sc-for list="{{zone}}" as="z" hint-placeholder-count="4">
+        <div style="{{z.style}}">
+          <sc-for list="{{z.gruppi}}" as="g" hint-placeholder-count="3">
+            <div style="{{g.style}}">
+              <sc-for list="{{g.carte}}" as="c" hint-placeholder-count="5">
+                <div class="carta3d" style="{{c.box}}" onMouseEnter="{{c.mostra}}" onMouseLeave="{{nascondi}}" onClick="{{c.mostra}}">
+                  <div style="{{c.face}}">
+                    <div style="{{c.nameStyle}}">{{c.name}}</div>
+                    <sc-if value="{{c.pt}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; right: 3px; bottom: 3px; background: #f1e7cf; color: #17110c; font-size: 12px; font-weight: 700; padding: 0 4px; border-radius: 3px">{{c.pt}}</span></sc-if>
+                    <sc-if value="{{c.count}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; left: 3px; bottom: 3px; background: #c9a35a; color: #17110c; font-size: 12px; font-weight: 700; padding: 0 4px; border-radius: 3px">{{c.count}}</span></sc-if>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+          </sc-for>
+        </div>
+      </sc-for>
+
+      <!-- COMBATTIMENTO: frecce disegnate sul tavolo e carte che avanzano -->
+      <svg style="position: absolute; left: 0; top: 0; width: 1500px; height: 1000px; overflow: visible; pointer-events: none" viewBox="0 0 1500 1000" aria-hidden="true">
+        <defs>
+          <filter id="bagliore" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"></feGaussianBlur></filter>
+          <marker id="punta-arancio" viewBox="0 0 14 14" refX="7" refY="7" markerUnits="userSpaceOnUse" markerWidth="34" markerHeight="34" orient="auto"><path d="M0,1 L14,7 L0,13 L4,7 Z" fill="#ffe2b8" stroke="#f2994a" stroke-width="1.2"></path></marker>
+          <marker id="punta-rossa" viewBox="0 0 14 14" refX="7" refY="7" markerUnits="userSpaceOnUse" markerWidth="34" markerHeight="34" orient="auto"><path d="M0,1 L14,7 L0,13 L4,7 Z" fill="#ffd0c8" stroke="#ff5a4e" stroke-width="1.2"></path></marker>
+        </defs>
+        <sc-for list="{{frecce}}" as="a" hint-placeholder-count="0">
+          <g>
+            <defs>
+              <linearGradient id="{{a.gid}}" gradientUnits="userSpaceOnUse" x1="{{a.x1}}" y1="{{a.y1}}" x2="{{a.x2}}" y2="{{a.y2}}">
+                <stop offset="0" stop-color="{{a.col}}" stop-opacity="0.35"></stop>
+                <stop offset="0.45" stop-color="{{a.col}}" stop-opacity="1"></stop>
+                <stop offset="1" stop-color="{{a.chiaro}}" stop-opacity="1"></stop>
+              </linearGradient>
+            </defs>
+            <path d="{{a.d}}" stroke="{{a.col}}" stroke-width="26" fill="none" stroke-linecap="round" opacity="0.6" filter="url(#bagliore)"></path>
+            <path d="{{a.d}}" stroke="#0e0906" stroke-width="14" fill="none" stroke-linecap="round" opacity="0.35"></path>
+            <path d="{{a.d}}" stroke="{{a.grad}}" stroke-width="10" fill="none" stroke-linecap="round" marker-end="{{a.marker}}"></path>
+            <path class="flusso" d="{{a.d}}" stroke="#fff6e6" stroke-width="3" fill="none" stroke-linecap="round"></path>
+            <circle cx="{{a.x1}}" cy="{{a.y1}}" r="9" fill="{{a.col}}" opacity="0.9" filter="url(#bagliore)"></circle>
+          </g>
+        </sc-for>
+        <sc-for list="{{scudi}}" as="sc" hint-placeholder-count="0">
+          <g transform="{{sc}}">
+            <polygon points="0,-62 12,-22 50,-40 26,-6 62,8 22,16 34,52 0,28 -34,52 -22,16 -62,8 -26,-6 -50,-40 -12,-22" fill="#ff7a3c" opacity="0.55" filter="url(#bagliore)"></polygon>
+            <polygon points="0,-50 10,-20 40,-32 22,-6 50,6 18,14 28,42 0,24 -28,42 -18,14 -50,6 -22,-6 -40,-32 -10,-20" fill="#ffb36b" opacity="0.8"></polygon>
+            <path d="M0,-32 L27,-21 L27,4 C27,20 14,30 0,36 C-14,30 -27,20 -27,4 L-27,-21 Z" fill="#e2c27e" stroke="#17110c" stroke-width="5"></path>
+            <path d="M0,-21 L16,-14 L16,4 C16,13 9,20 0,24 C-9,20 -16,13 -16,4 L-16,-14 Z" fill="#b0482c"></path>
+          </g>
+        </sc-for>
+      </svg>
+      <sc-for list="{{campo}}" as="f" hint-placeholder-count="0">
+        <div class="carta3d" style="{{f.pos}}" onMouseEnter="{{f.c.mostra}}" onMouseLeave="{{nascondi}}" onClick="{{f.c.mostra}}">
+          <div style="{{f.c.face}}">
+            <div style="{{f.c.nameStyle}}">{{f.c.name}}</div>
+            <sc-if value="{{f.c.pt}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; right: 3px; bottom: 3px; background: #f1e7cf; color: #17110c; font-size: 12px; font-weight: 700; padding: 0 4px; border-radius: 3px">{{f.c.pt}}</span></sc-if>
+            <sc-if value="{{f.c.count}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; left: 3px; bottom: 3px; background: #c9a35a; color: #17110c; font-size: 12px; font-weight: 700; padding: 0 4px; border-radius: 3px">{{f.c.count}}</span></sc-if>
+          </div>
+          <span style="{{f.etiStyle}}">{{f.eti}}</span>
+        </div>
+      </sc-for>
+
+      <!-- grimori e cimiteri appoggiati sul tavolo (dorsi neutri, nessun marchio) -->
+      <sc-for list="{{slot}}" as="q" hint-placeholder-count="4">
+        <div style="{{q}}"></div>
+      </sc-for>
+      <sc-for list="{{comandi}}" as="k" hint-placeholder-count="4">
+        <div style="{{k.style}}">
+          <span style="font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #e2c27e">Comandante</span>
+          <sc-if value="{{k.carta}}" hint-placeholder-val="{{ false }}">
+            <div class="carta3d" style="{{k.carta.box}}" onMouseEnter="{{k.carta.mostra}}" onMouseLeave="{{nascondi}}" onClick="{{k.carta.mostra}}">
+              <div style="{{k.carta.face}}"><div style="{{k.carta.nameStyle}}">{{k.carta.name}}</div></div>
+            </div>
+          </sc-if>
+          <sc-if value="{{k.inCampo}}" hint-placeholder-val="{{ true }}">
+            <span style="font-size: 13px; color: #f1e6cf; text-align: center; line-height: 1.2">{{k.nome}}<br>in campo</span>
+          </sc-if>
+          <span style="font-size: 12px; color: #cdbd9c">Tassa {{k.tassa}}</span>
+        </div>
+      </sc-for>
+      <sc-for list="{{mazzi}}" as="m" hint-placeholder-count="8">
+        <div style="{{m.style}}"><span style="font-family: Alegreya, Georgia, serif; font-weight: 800; font-size: 26px; color: #f6ecd6">{{m.n}}</span><span style="font-size: 13px; color: #e8dcc0">{{m.nome}}</span></div>
+      </sc-for>
+    </div>
+  </div>
+
+  <!-- RITRATTI DEGLI AVVERSARI (dritti, sopra il tavolo) -->
+  <sc-for list="{{ritratti}}" as="o" hint-placeholder-count="3">
+    <div style="{{o.pos}}">
+      <div style="position: relative; width: 72px; height: 72px; flex: none">
+        <div style="{{o.ring}}"><span style="font-family: Alegreya, Georgia, serif; font-weight: 800; font-size: 22px; color: #f6ecd6; margin: -10px 0 0 -10px">{{o.sigla}}</span></div>
+        <div style="position: absolute; right: -22px; bottom: -10px; width: 44px; height: 44px; box-sizing: border-box; border-radius: 50%; background: #17110c; border: 2px solid #c9a35a; display: flex; align-items: center; justify-content: center; font-family: Alegreya, Georgia, serif; font-weight: 800; font-size: 22px; color: #f6ecd6">{{o.vita}}</div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 2px; padding: 6px 12px 6px 28px; background: rgba(18,12,8,.78); border: 1px solid #6e5532; border-radius: 6px">
+        <span style="font-family: Alegreya, Georgia, serif; font-weight: 700; font-size: 18px; color: #f6ecd6; white-space: nowrap">{{o.nome}}</span>
+        <span style="font-size: 12.5px; color: #cdbd9c; white-space: nowrap">{{o.comandante}}</span>
+        <span style="font-size: 12.5px; color: #cdbd9c; white-space: nowrap">Mano {{o.mano}} · Esilio {{o.esilio}}</span>
+      </div>
+    </div>
+  </sc-for>
+
+  <!-- PILA: dritta, al centro del tavolo -->
+  <sc-if value="{{inPila}}" hint-placeholder-val="{{ true }}">
+  <aside style="position: absolute; left: 470px; top: 372px; width: 660px; box-sizing: border-box; padding: 10px 12px; background: rgba(18,12,8,.9); border: 1px solid #b8904f; border-radius: 10px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 12px 30px rgba(0,0,0,.6)">
+    <div style="display: flex; justify-content: space-between; align-items: baseline">
+      <span style="font-family: Alegreya, Georgia, serif; font-weight: 700; font-size: 18px; color: #e2c27e">Pila</span>
+      <span style="font-size: 12.5px; color: #cdbd9c">Mago Silente risponde con Counterspell</span>
+    </div>
+    <div style="display: flex; gap: 8px">
+      <sc-for list="{{pila}}" as="p" hint-placeholder-count="3">
+        <div style="{{p.style}}">
+          <span style="font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: #a8987a">{{p.ordine}}</span>
+          <span style="font-size: 14.5px; font-weight: 700; color: #f6ecd6">{{p.nome}}</span>
+          <span style="font-size: 12px; color: #d8cbb0; line-height: 1.3">{{p.dettaglio}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </aside>
+  </sc-if>
+  <sc-if value="{{inCombattimento}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; left: 1182px; top: 540px; width: 388px; box-sizing: border-box; padding: 10px 16px; background: rgba(18,12,8,.9); border: 1px solid #f2994a; border-radius: 10px; box-shadow: 0 0 22px rgba(242,153,74,.35); display: flex; flex-direction: column; gap: 3px; text-align: center">
+      <span style="font-family: Alegreya, Georgia, serif; font-weight: 700; font-size: 18px; color: #f6c48f">{{banner.titolo}}</span>
+      <span style="font-size: 13.5px; color: #e8dcc0">{{banner.testo}}</span>
+    </div>
+  </sc-if>
+
+  <!-- CARTA INGRANDITA: compare dal lato opposto alla carta toccata -->
+  <sc-if value="{{zoom}}" hint-placeholder-val="{{ false }}">
+    <div style="{{zoom.pos}}">
+      <div style="{{zoom.face}}">
+        <div style="display: flex; justify-content: space-between; gap: 6px; padding: 8px 10px; background: #f1e7cf; color: #17110c">
+          <span style="font-size: 17px; font-weight: 700; line-height: 1.15">{{zoom.name}}</span>
+        </div>
+        <div style="flex: 1"></div>
+        <div style="padding: 6px 10px; background: #f1e7cf; color: #3a2e22; font-size: 13px">{{zoom.tipo}} · di {{zoom.chi}}</div>
+        <div style="height: 64px; padding: 8px 10px; background: #f1e7cf; color: #5a4a38; font-size: 12.5px; border-top: 1px solid #d6c8a8">Qui il testo intero della carta, già scaricato da Scryfall.</div>
+        <sc-if value="{{zoom.pt}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; right: 10px; bottom: 82px; background: #f1e7cf; color: #17110c; font-size: 18px; font-weight: 800; padding: 2px 8px; border-radius: 4px; border: 1px solid #17110c">{{zoom.pt}}</span></sc-if>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- IL MIO RITRATTO -->
+  <div style="position: absolute; left: 28px; top: 742px; display: flex; align-items: center; gap: 22px">
+    <div style="position: relative; width: 104px; height: 104px">
+      <div style="width: 104px; height: 104px; box-sizing: border-box; border-radius: 50%; {{mioRing}} display: flex; align-items: center; justify-content: center"><span style="font-family: Alegreya, Georgia, serif; font-weight: 800; font-size: 34px; color: #f6ecd6">Tu</span></div>
+      <div style="position: absolute; right: -20px; bottom: -6px; width: 56px; height: 56px; box-sizing: border-box; border-radius: 50%; background: #17110c; border: 3px solid #c9a35a; display: flex; align-items: center; justify-content: center; font-family: Alegreya, Georgia, serif; font-weight: 800; font-size: 27px; color: #f6ecd6">24</div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 3px; padding: 6px 12px; background: rgba(18,12,8,.78); border: 1px solid #6e5532; border-radius: 6px">
+      <span style="font-family: Alegreya, Georgia, serif; font-weight: 700; font-size: 20px; color: #f6ecd6">Dani</span>
+      <span style="font-size: 13px; color: #cdbd9c">Ezuri, Renegade Leader · Tassa 2</span>
+      <span style="font-size: 13px; color: #f0a58a">12 danni da comandante (Lathliss)</span>
+    </div>
+  </div>
+
+  <!-- MANO A VENTAGLIO -->
+  <div style="position: absolute; left: 470px; top: 760px; width: 660px; height: 200px; display: flex; justify-content: center">
+    <sc-for list="{{mano}}" as="h" hint-placeholder-count="6">
+      <div class="mano-carta" style="{{h.style}}">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 4px; padding: 4px 6px; background: #f1e7cf; color: #17110c; border-radius: 5px 5px 0 0">
+          <span style="font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{h.nome}}</span>
+          <span style="font-size: 11px; font-weight: 700; color: #2d4a2a; flex: none">{{h.costo}}</span>
+        </div>
+        <div style="{{h.arte}}"></div>
+        <div style="padding: 3px 6px; background: #f1e7cf; color: #3a2e22; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{h.tipo}}</div>
+      </div>
+    </sc-for>
+  </div>
+
+  <!-- DI CHI È IL TURNO (solo per il mockup) -->
+  <div style="position: absolute; left: 24px; top: 856px; width: 420px; display: flex; gap: 4px">
+    <sc-for list="{{turni}}" as="b" hint-placeholder-count="4">
+      <button style="{{b.style}}" onClick="{{b.scegli}}">{{b.etichetta}}</button>
+    </sc-for>
+  </div>
+
+  <!-- MOMENTO DELLA PARTITA (solo per il mockup) -->
+  <div style="position: absolute; left: 1300px; top: 692px; width: 270px; display: flex; gap: 4px">
+    <sc-for list="{{momenti}}" as="b" hint-placeholder-count="3">
+      <button style="{{b.style}}" onClick="{{b.scegli}}">{{b.etichetta}}</button>
+    </sc-for>
+  </div>
+
+  <!-- FASI E PASSA -->
+  <div style="position: absolute; left: 1300px; top: 742px; width: 270px; display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline; padding: 6px 12px; background: rgba(18,12,8,.85); border: 1px solid #6e5532; border-radius: 6px">
+      <span style="font-family: Alegreya, Georgia, serif; font-weight: 700; font-size: 15px; color: #e2c27e">{{turnoTesto}}</span>
+      <span style="font-size: 13px; color: #f1e6cf">{{fase}}</span>
+    </div>
+    <button class="pulsante-passa" style="height: 62px; border-radius: 31px; border: 2px solid #f4c98a; background: #c4621f; color: #fff7ea; font-family: Alegreya, Georgia, serif; font-weight: 800; font-size: 25px; box-shadow: 0 0 0 3px #17110c, 0 0 24px rgba(232,140,60,.55); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05">Passa<span style="font-family: 'Alegreya Sans', sans-serif; font-weight: 500; font-size: 13px; color: #ffe9cf">{{passaSotto}}</span></button>
+    <button style="height: 34px; border-radius: 17px; border: 1px solid #8a6c3c; background: rgba(23,17,12,.85); color: #e2c27e; font-family: 'Alegreya Sans', sans-serif; font-size: 14px; cursor: pointer">Concludi il turno</button>
+  </div>
+
+  <div style="position: absolute; left: 1330px; top: 112px; width: 246px; box-sizing: border-box; text-align: center; padding: 4px 12px; border-radius: 12px; background: rgba(18,12,8,.7); font-size: 12.5px; color: #cdbd9c">Tocca o passa sopra una carta del tavolo per vederla in grande</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const K = {W:'#cdbb8c',U:'#3a6ea5',B:'#5b4b66',R:'#b0482c',G:'#4c7a3c',C:'#857a68',M:'#b08a3c',L:'#6d6250'};
+    const SZ = {xs:[44,62,8.5], s:[56,78,10.5], m:[66,92,11]};
+    const self = this;
+    const card = (name, col, sz, o, tipo, chi, lato) => {
+      o = o || {};
+      const [w, h, fs] = SZ[sz];
+      return {
+        name, pt: o.pt || '', count: o.n ? ('×' + o.n) : '',
+        box: `width:${o.tap ? h : w}px;height:${h}px;display:flex;align-items:center;justify-content:center;flex:none`,
+        face: `width:${w}px;height:${h}px;box-sizing:border-box;border-radius:5px;border:2px solid ${K[col]};background:${K[col]};position:relative;overflow:hidden;box-shadow:0 4px 6px rgba(0,0,0,.6);${o.tap ? 'transform:rotate(90deg);filter:brightness(.8) saturate(.85);' : ''}`,
+        nameStyle: `background:rgba(18,12,8,.86);color:#f1e6cf;font-size:${fs}px;line-height:1.12;padding:3px 4px;max-height:${Math.round(fs*2.4)}px;overflow:hidden`,
+        mostra: () => self.setState({ zoom: { name: name + (o.n ? ' ×' + o.n : '') + (o.tap ? ' (tappata)' : ''), pt: o.pt || '', tipo, chi, col: K[col], lato } })
+      };
+    };
+    const gruppo = (carte, dir) => ({ carte, style: `display:flex;flex-direction:${dir};flex-wrap:wrap;gap:6px;align-items:center` });
+    const COL = { mago:[91,155,224], leone:[240,223,168], drago:[232,96,58], io:[111,194,79] };
+    const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+    const momento = (this.state && this.state.momento) || 'blocco';
+    const combat = momento !== 'pila';
+    const turno = combat ? 'io' : ((this.state && this.state.turno) || 'io');
+    const ATT = ['Ezuri, Renegade Leader','Elvish Archdruid','Elvish Visionary','Elf Warrior'];
+    const gruppoStretto = (carte, dir) => { const g = gruppo(carte, dir); return { ...g, style: g.style + ';max-width:480px' }; };
+    const zona = (x, y, w, h, chi, dir, gruppi) => {
+      const c = COL[chi], on = turno === chi;
+      const luce = on
+        ? `border:2px solid ${rgba(c,1)};box-shadow:inset 0 0 0 2px ${rgba(c,.9)}, inset 0 0 34px ${rgba(c,.45)}, 0 0 28px ${rgba(c,.5)};background:${rgba(c,.07)}`
+        : `border:2px solid ${rgba(c,.28)};box-shadow:inset 0 0 0 1px rgba(0,0,0,.3);background:rgba(0,0,0,.18)`;
+      const bersaglio = combat && chi === 'drago';
+      const luce2 = bersaglio ? `border:3px dashed #f2994a;box-shadow:inset 0 0 30px rgba(242,153,74,.3), 0 0 26px rgba(242,153,74,.45);background:rgba(242,153,74,.06)` : luce;
+      gruppi = gruppi.map(g => ({ ...g, carte: g.carte.filter(c => !(combat && chi === 'io' && ATT.includes(c.name))).map(c => (momento === 'blocco' && (c.name === 'Goldspan Dragon' || c.name === 'Hellkite Charger')) ? { ...c, face: c.face + ';box-shadow:0 0 0 2px #ff5a4e, 0 0 18px #ff5a4e' } : c) }));
+      return { gruppi, style: `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;box-sizing:border-box;padding:${(chi==='mago'||chi==='drago') ? '164px 14px 14px' : (chi==='leone' ? '14px 210px 14px 14px' : '14px')};border-radius:18px;${luce2};display:flex;flex-direction:${dir};gap:14px;justify-content:space-between;transition:box-shadow .3s ease, border-color .3s ease` };
+    };
+    const NOMI = { io:'Tu', mago:'Mago Silente', leone:'Leone Argenteo', drago:'Drago Rosso' };
+    const turni = ['io','mago','leone','drago'].map(id => ({ etichetta: NOMI[id], scegli: () => this.setState({ turno: id }),
+      style: `flex:1;height:40px;border-radius:20px;font-family:'Alegreya Sans',sans-serif;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;${turno===id ? `background:${rgba(COL[id],1)};color:#17110c;border:1px solid ${rgba(COL[id],1)};box-shadow:0 0 14px ${rgba(COL[id],.6)}` : `background:rgba(23,17,12,.85);color:${rgba(COL[id],1)};border:1px solid ${rgba(COL[id],.5)}`}` }));
+    const turnoTesto = turno === 'io' ? 'Giro 9 · tocca a te' : 'Giro 9 · turno di ' + NOMI[turno];
+
+    // Mago Silente (sinistra): creature verso il centro, quindi colonna a destra
+    const ms = (n, c, s, o, t) => card(n, c, s, o, t, 'Mago Silente', 'sx');
+    const la = (n, c, s, o, t) => card(n, c, s, o, t, 'Leone Argenteo', 'su');
+    const dr = (n, c, s, o, t) => card(n, c, s, o, t, 'Drago Rosso', 'dx');
+    const io = (n, c, s, o, t) => card(n, c, s, o, t, 'te', 'giu');
+    const zone = [
+      zona(40, 40, 340, 750, 'mago', 'row', [
+        gruppo([ms('Island','U','s',{n:2,tap:1},'Terra'), ms('Island','U','s',{n:2},'Terra'), ms('Swamp','B','s',{n:3},'Terra'), ms('Watery Grave','L','s',{},'Terra'), ms('Command Tower','L','s',{},'Terra')], 'column'),
+        gruppo([ms('Sol Ring','C','s',{},'Artefatto'), ms('Arcane Signet','C','s',{},'Artefatto'), ms('Mystic Remora','U','s',{},'Incantesimo'), ms('Rhystic Study','U','s',{},'Incantesimo')], 'column'),
+        gruppo([ms('Ninja of the Deep Hours','U','m',{pt:'2/2'},'Creatura'), ms('Siren Stormtamer','U','m',{pt:'1/1'},'Creatura'), ms('Changeling Outcast','B','m',{pt:'1/1'},'Creatura'), ms('Thieves\u2019 Guild Enforcer','B','m',{pt:'1/2'},'Creatura'), ms('Ornithopter','C','m',{pt:'0/2'},'Creatura')], 'column')
+      ]),
+      zona(1120, 40, 340, 750, 'drago', 'row', [
+        gruppo([dr('Lathliss, Dragon Queen','R','m',{pt:'6/6'},'Creatura leggendaria'), dr('Dragon','R','m',{pt:'5/5',n:2},'Pedina creatura'), dr('Goldspan Dragon','R','m',{pt:'4/4'},'Creatura'), dr('Hellkite Charger','R','m',{pt:'5/5'},'Creatura'), dr('Scourge of Valkas','R','m',{pt:'4/4'},'Creatura')], 'column'),
+        gruppo([dr('Dragon\u2019s Hoard','C','s',{},'Artefatto'), dr('Fire Diamond','C','s',{},'Artefatto'), dr('Sol Ring','C','s',{},'Artefatto'), dr('Sarkhan\u2019s Unsealing','R','s',{},'Incantesimo')], 'column'),
+        gruppo([dr('Mountain','R','s',{n:8},'Terra'), dr('Castle Embereth','L','s',{},'Terra'), dr('Command Tower','L','s',{},'Terra')], 'column')
+      ]),
+      zona(410, 40, 680, 270, 'leone', 'column', [
+        gruppo([la('Plains','W','s',{n:6},'Terra'), la('Castle Ardenvale','L','s',{},'Terra'), la('Temple of the False God','L','s',{},'Terra'), la('Smothering Tithe','W','s',{},'Incantesimo'), la('Anointed Procession','W','s',{},'Incantesimo'), la('Sol Ring','C','s',{},'Artefatto'), la('Treasure','C','s',{n:3},'Pedina artefatto')], 'row'),
+        gruppo([la('Adeline','W','m',{pt:'10/4'},'Creatura leggendaria'), la('Human Soldier','W','m',{pt:'1/1',n:6},'Pedina creatura'), la('Mentor of the Meek','W','m',{pt:'2/2'},'Creatura'), la('Esper Sentinel','W','m',{pt:'1/1'},'Creatura'), la('Thalia, Guardian of Thraben','W','m',{pt:'2/1'},'Creatura')], 'row')
+      ]),
+      zona(400, 690, 700, 280, 'io', 'column', [
+        gruppo([io('Ezuri, Renegade Leader','G','m',{pt:'2/2'},'Creatura leggendaria'), io('Elvish Archdruid','G','m',{pt:'2/2'},'Creatura'), io('Llanowar Elves','G','m',{pt:'1/1',tap:1},'Creatura'), io('Elvish Mystic','G','m',{pt:'1/1',tap:1},'Creatura'), io('Priest of Titania','G','m',{pt:'1/1',tap:1},'Creatura'), io('Elvish Visionary','G','m',{pt:'1/1'},'Creatura'), io('Wirewood Symbiote','G','m',{pt:'1/1'},'Creatura'), io('Elf Warrior','G','m',{pt:'1/1',n:2},'Pedina creatura')], 'row'),
+        gruppoStretto([io('Forest','G','s',{n:5,tap:1},'Terra'), io('Forest','G','s',{n:3},'Terra'), io('Gaea\u2019s Cradle','L','s',{tap:1},'Terra'), io('Sol Ring','C','s',{tap:1},'Artefatto'), io('Skullclamp','C','s',{},'Artefatto'), io('Concordant Crossroads','G','s',{},'Incantesimo')], 'row')
+      ])
+    ];
+
+    const pila3 = (x, y, n, nome, scuro) => ({ n, nome, style: `position:absolute;left:${x}px;top:${y}px;width:76px;height:104px;box-sizing:border-box;border-radius:7px;background:${scuro ? '#2a2119' : '#3b2a1a'};border:3px solid #b8904f;box-shadow:2px 3px 0 #1a120c, 4px 6px 0 #120d09;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px` });
+    const mazzi = [
+      pila3(58, 54, 58, 'Grimorio'), pila3(146, 54, 11, 'Cimitero', 1),
+      pila3(1366, 54, 54, 'Grimorio'), pila3(1278, 54, 15, 'Cimitero', 1),
+      pila3(994, 54, 61, 'Grimorio'), pila3(906, 54, 7, 'Cimitero', 1),
+      pila3(994, 852, 49, 'Grimorio'), pila3(906, 852, 9, 'Cimitero', 1)
+    ];
+
+    const casella = (x, y) => `position:absolute;left:${x}px;top:${y}px;width:186px;height:124px;box-sizing:border-box;border-radius:12px;border:2px dashed rgba(226,194,126,.55);background:rgba(0,0,0,.32);box-shadow:inset 0 0 14px rgba(0,0,0,.5)`;
+    const boxCom = (x, y, w, h) => `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;box-sizing:border-box;border-radius:12px;border:3px solid #e2c27e;background:rgba(226,194,126,.09);box-shadow:0 0 16px rgba(226,194,126,.35), inset 0 0 12px rgba(226,194,126,.15);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px`;
+    const comandi = [
+      { style: boxCom(242, 44, 126, 124), carta: ms('Yuriko, the Tiger’s Shadow','M','xs',{pt:'1/3'},'Creatura leggendaria (comandante)'), inCampo: false, nome: '', tassa: 2 },
+      { style: boxCom(956, 178, 126, 124), carta: null, inCampo: true, nome: 'Adeline', tassa: 0 },
+      { style: boxCom(1136, 44, 126, 124), carta: null, inCampo: true, nome: 'Lathliss', tassa: 2 },
+      { style: boxCom(262, 842, 126, 124), carta: null, inCampo: true, nome: 'Ezuri', tassa: 2 }
+    ];
+    const slot = [casella(48, 44), casella(1268, 44), casella(896, 44), casella(896, 842)];
+    const ring = (bg, chi) => `width:72px;height:72px;box-sizing:border-box;border-radius:50%;border:3px solid ${turno===chi ? rgba(COL[chi],1) : '#c9a35a'};background:${bg};box-shadow:0 0 0 2px #17110c, ${turno===chi ? `0 0 24px ${rgba(COL[chi],.8)}` : '0 6px 14px rgba(0,0,0,.6)'};display:flex;align-items:center;justify-content:center`;
+    const ritratti = [
+      { nome:'Mago Silente', sigla:'MS', vita:31, comandante:'Yuriko · Tassa 2', mano:4, esilio:2, ring: ring('#24384f','mago'), pos:'position:absolute;left:24px;top:40px;display:flex;align-items:center' },
+      { nome:'Leone Argenteo', sigla:'LA', vita:36, comandante:'Adeline · Tassa 0', mano:3, esilio:0, ring: ring('#4f4630','leone'), pos:'position:absolute;left:620px;top:4px;display:flex;align-items:center;transform:scale(.82);transform-origin:50% 0%' },
+      { nome:'Drago Rosso', sigla:'DR', vita:22, comandante:'Lathliss · Tassa 2', mano:2, esilio:3, ring: ring('#4f2418','drago'), pos:'position:absolute;right:24px;top:40px;display:flex;align-items:center;flex-direction:row' }
+    ];
+
+    const pila = [
+      { ordine:'1 · in cima', nome:'Counterspell', dettaglio:'di Mago Silente · bersaglio: la tua Shamanic Revelation' },
+      { ordine:'2', nome:'Rhystic Study (innescata)', dettaglio:'di Mago Silente · paghi 1 o lui pesca' },
+      { ordine:'3', nome:'Shamanic Revelation', dettaglio:'tua · peschi una carta per creatura (9)' }
+    ].map((p, i) => ({ ...p, style: `flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:6px;background:${i===0?'#3a2a17':'#231b14'};border:1px solid ${i===0?'#e2c27e':'#4b3d2c'}` }));
+
+    const manoDati = [
+      ['Autumn\u2019s Veil','G','Istantaneo',1], ['Craterhoof Behemoth','5GGG','Creatura — Bestia',0], ['Forest','','Terra base — Foresta',0],
+      ['Beast Whisperer','2GG','Creatura — Elfo Druido',0], ['Eternal Witness','1GG','Creatura — Elfo Sciamano',0], ['Cultivate','2G','Stregoneria',0]
+    ];
+    const ang = [-11,-6.5,-2,2,6.5,11], dy = [26,11,3,3,11,26];
+    const mano = manoDati.map(([nome, costo, tipo, gioc], i) => ({ nome, costo, tipo,
+      arte: `height:116px;background:#4c7a3c;${gioc ? '' : 'filter:brightness(.85)'}`,
+      style: `flex:none;width:124px;height:172px;box-sizing:border-box;margin-left:${i ? -22 : 0}px;border-radius:7px;border:3px solid ${gioc ? '#e2c27e' : '#2b3a24'};background:#f1e7cf;overflow:hidden;display:flex;flex-direction:column;transform:translateY(${dy[i]}px) rotate(${ang[i]}deg);transform-origin:50% 120%;box-shadow:${gioc ? '0 0 0 2px #17110c,0 0 18px rgba(226,194,126,.75)' : '0 6px 14px rgba(0,0,0,.6)'};position:relative;z-index:${i+1}` }));
+
+    let zoom = (this.state && this.state.zoom) || null;
+    if (zoom) {
+      const aDestra = zoom.lato === 'sx' || zoom.lato === 'giu';
+      zoom = { ...zoom,
+        pos: `position:absolute;top:150px;${aDestra ? 'right:40px' : 'left:40px'};z-index:50;filter:drop-shadow(0 18px 30px rgba(0,0,0,.75))`,
+        face: `position:relative;width:250px;height:350px;box-sizing:border-box;border-radius:12px;border:6px solid ${zoom.col};background:${zoom.col};overflow:hidden;display:flex;flex-direction:column` };
+    }
+    const mioRing = turno==='io' ? 'border: 4px solid #6fc24f; background: #2d4a2a; box-shadow: 0 0 0 2px #17110c, 0 0 26px rgba(111,194,79,.8);' : 'border: 4px solid #c9a35a; background: #2d4a2a; box-shadow: 0 0 0 2px #17110c;';
+    const libera = (c, x, y, col, eti) => ({ c: { ...c, face: c.face + `;box-shadow:0 0 0 2px ${col}, 0 0 18px ${col}, 0 14px 18px rgba(0,0,0,.7)` },
+      pos: `position:absolute;left:${x}px;top:${y}px;transform:translateZ(22px);display:flex;flex-direction:column;align-items:center;gap:4px`,
+      eti, etiStyle: `font-size:12px;font-weight:700;color:${col === '#ff5a4e' ? '#ffffff' : '#17110c'};background:${col === '#ff5a4e' ? '#a3241c' : col};padding:1px 7px;border-radius:8px;white-space:nowrap` });
+    const AR = '#f2994a', RO = '#ff5a4e';
+    const xs = [600, 700, 800, 900];
+    const C = { ez: io('Ezuri, Renegade Leader','G','m',{pt:'2/2'},'Creatura leggendaria'), ar: io('Elvish Archdruid','G','m',{pt:'2/2'},'Creatura'), vi: io('Elvish Visionary','G','m',{pt:'1/1'},'Creatura'), ew: io('Elf Warrior','G','m',{pt:'1/1',n:2},'Pedina creatura') };
+    let campo = [], frecce = [], scudi = [];
+    let nf = 0;
+    const freccia = (d, col) => { const n = d.match(/-?\d+(\.\d+)?/g).map(Number); const gid = 'grad' + (nf++);
+      return { d, col, gid, grad: `url(#${gid})`, chiaro: col === AR ? '#ffe2b8' : '#ffd0c8', x1: n[0], y1: n[1], x2: n[n-2], y2: n[n-1], marker: col === AR ? 'url(#punta-arancio)' : 'url(#punta-rossa)' }; };
+    if (momento === 'attacco') {
+      // tutte verso Drago Rosso: la più a sinistra arriva più in alto, così le curve non si incrociano
+      campo = [C.ez, C.ar, C.vi, C.ew].map((c, i) => libera(c, xs[i], 560, AR, 'attacca'));
+      frecce = xs.map((x, i) => freccia(`M ${x+33} 556 Q ${x+150} ${400 - i*20} 1105 ${240 + i*70}`, AR));
+    } else if (momento === 'blocco') {
+      // regola: prima le attaccanti libere (a sinistra), poi le bloccate nello stesso ordine dall'alto in basso dei bloccanti
+      campo = [libera(C.ez, 600, 560, AR, 'passa'), libera(C.ew, 700, 560, AR, 'passa'), libera(C.ar, 800, 560, RO, 'bloccata'), libera(C.vi, 900, 560, RO, 'bloccata')];
+      frecce = [
+        freccia('M 633 556 Q 760 360 1105 230', AR),
+        freccia('M 733 556 Q 860 400 1105 300', AR),
+        freccia('M 833 556 Q 880 486 958 474', AR), freccia('M 1130 406 Q 1070 436 1012 464', RO),
+        freccia('M 933 556 Q 970 548 1016 544', AR), freccia('M 1130 504 Q 1100 520 1068 534', RO)
+      ];
+      scudi = ['translate(985 470) scale(.8)', 'translate(1042 540) scale(.8)'];
+    }
+    const banner = momento === 'attacco'
+      ? { titolo: 'Attacchi Drago Rosso con 4 creature', testo: '7 danni se non blocca nessuno. Tocca una creatura per toglierla dall’attacco.' }
+      : { titolo: 'Drago Rosso blocca 2 creature', testo: 'Goldspan Dragon ferma Elvish Archdruid, Hellkite Charger ferma Elvish Visionary. Passano Ezuri ed Elf Warrior ×2: Drago Rosso scende da 22 a 18.' };
+    const momenti = [['pila','Pila'],['attacco','Attacco'],['blocco','Blocco']].map(([id, etichetta]) => ({ etichetta, scegli: () => this.setState({ momento: id }),
+      style: `flex:1;height:40px;border-radius:20px;font-family:'Alegreya Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer;${momento===id ? 'background:#e2c27e;color:#17110c;border:1px solid #e2c27e' : 'background:rgba(23,17,12,.85);color:#e2c27e;border:1px solid #8a6c3c'}` }));
+    const fase = combat ? (momento === 'attacco' ? 'Dichiara attaccanti' : 'Bloccanti') : 'Principale 1';
+    const passaSotto = momento === 'attacco' ? 'conferma l’attacco' : (momento === 'blocco' ? 'vai ai danni' : 'lascia risolvere Counterspell');
+    return { comandi, slot, scudi, momenti, campo, frecce, banner, fase, passaSotto, inPila: !combat, inCombattimento: combat, turni, turnoTesto, mioRing, zone, mazzi, ritratti, pila, mano, zoom, nascondi: () => this.setState({ zoom: null }) };
+  }
+}
+</script>
+</body>
+</html>

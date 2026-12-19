@@ -3,6 +3,8 @@
 Regole per disegnare l'interfaccia in modo coerente, dal menu al tavolo. Vale per ogni schermata nuova e per ogni modifica grafica. Issue di riferimento: #54.
 
 > **Stato:** direzione scelta dal responsabile il 10/12/2026: **«Tavolo di casa»** (sezione 3), con i caratteri «Penna a feltro» (Kalam + Source Sans 3). Si applica nella Fase 8 (Issue #68). Le tavole approvate sono sul canvas «FRG_ENHANCED — Stile: tre mondi», tavole CasaTavolo, CasaPezzi e CasaCaratteri.
+>
+> **Cambio di direzione (18-19/12/2026):** il responsabile vuole una grafica più bella partendo dal suo concept fantasy; «Tavolo di casa» non è più un vincolo e resta solo dove lo stile nuovo non è ancora arrivato. Il tavolo della partita passa per primo, in 3D (sezione 3bis, Issue #114); menu e mazzi dopo, con un loro mockup. Le regole delle sezioni 1, 2, 6 e 9 (token in `stile.gd`, controllo in CI, stati con una forma oltre al colore) valgono anche per lo stile nuovo.
 
 ## 1. La regola d'oro
 
@@ -147,6 +149,39 @@ Scelta dal responsabile il 10/12/2026 fra tre mondi (I Tavolo di casa, II Astrol
 **Cosa non cambia:** layout del tavolo, misure delle carte, cornice delle carte (approvata il 07/12), icone e colori del mana.
 
 **Cosa si evita** (i segni tipici della grafica generata, vedi la skill in sezione 11): texture fotografiche pesanti o nei loro colori originali (le nostre trame danno solo la grana, sezione 2.5), ombre morbide grigie uguali dappertutto, etichette in MAIUSCOLO, carte-pannello tutte uguali, un solo colore acido su fondo nero.
+
+
+## 3bis. Direzione dal 19/12/2026: il tavolo 3D caldo
+
+**L'idea.** Il concept del responsabile: un tavolo di legno scuro con il feltro, visto da chi siede al suo posto. Gli avversari siedono intorno (a sinistra, di fronte, a destra) e le loro carte sono appoggiate sul tavolo, in prospettiva; tutto quello che si legge e si tocca spesso (ritratti con la vita, pila, mano, «Passa») sta dritto sopra il tavolo. Mockup approvato: `docs/mockup/tavolo-3d.dc.html`.
+
+**Come è fatto in Godot.** Il piano del tavolo è una scena 3D vera: una telecamera inclinata di 36° inquadra un piano su cui sono disegnati feltro, riquadri, carte e frecce, come nel mockup. Le carte restano quelle di `carta_vista.gd`, disegnate sul piano; il clic sul piano si traduce nel punto della carta. Ciò che sta sopra il tavolo è interfaccia 2D normale.
+
+**Materiali e colori** (valori del mockup; diventano token di `stile.gd` con il blocco che li usa):
+
+| Cosa | Colore | Note |
+| --- | --- | --- |
+| Sfondo intorno al tavolo | da `#3a2818` a `#120d09`, sfumato | sobrio, nessun disegno |
+| Bordo di legno del tavolo | `#4a2f1c`, filo `#2b1a0f` | |
+| Feltro | da `#3a3428` a `#211d17`, filo d'ottone `#b8904f` | |
+| Ottone (cornici, titoli) | `#c9a35a`, chiaro `#e2c27e` | anche il riquadro della zona di comando |
+| Testo chiaro | `#f1e6cf`, secondario `#cdbd9c` | |
+| Colori dei giocatori | Tu `#6fc24f`, primo avversario `#5b9be0`, secondo `#f0dfa8`, terzo `#e8603a` | bordo luminoso e ritratto di chi è di turno |
+| Attacco | arancio `#f2994a` | frecce e riquadro del difensore tratteggiato |
+| Blocco | rosso `#ff5a4e` | freccia del bloccante e contorno |
+| Pulsante «Passa» | `#c4621f`, bordo `#f4c98a` | |
+
+**Caratteri:** Alegreya (titoli, nomi, numeri della vita) e Alegreya Sans (testi), licenza OFL, nel client con il blocco 3.
+
+**Regole del responsabile (19/12/2026):**
+- **Uniformità e coerenza:** le aree dello stesso tipo (zona di comando, casella di grimorio e cimitero, ritratto) hanno la stessa misura e lo stesso posto nel riquadro di ogni giocatore. I riquadri cambiano forma solo dove lo impone la disposizione a croce (ai lati alti e stretti, in alto largo e basso).
+- **Di chi è il turno:** il bordo interno del suo riquadro si accende del suo colore con un alone leggero; si accende anche il ritratto.
+- **Grimorio e cimitero** dentro il riquadro del giocatore, in una casella delimitata che non copre mai carte. **Zona di comando** in un riquadro dorato a parte.
+- **Frecce:** fasci di luce con alone e scie che corrono verso il bersaglio (ferme con «Animazioni spente»), contorno scuro per leggerle su ogni fondo. Il blocco è una freccia arancione e una rossa che si scontrano, con uno scudo e un'esplosione al centro. Le frecce non si incrociano mai: attaccanti libere a sinistra, bloccate a destra nello stesso ordine, dall'alto in basso, delle creature che le bloccano.
+- **Niente marchi Magic**: dorsi di grimorio e cimitero neutri, nessun simbolo di Wizards.
+- **«Passa» dice cosa succede:** con una magia in pila «lascia risolvere», nel combattimento «conferma l'attacco» o «vai ai danni».
+
+**Limite noto:** le carte in fondo al tavolo sono piccole; il nome e il testo si leggono con l'ingrandimento, che compare dal lato opposto alla carta toccata.
 
 ## 4. Colori
 
