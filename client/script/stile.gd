@@ -122,6 +122,17 @@ const PENNA_ROSSA := Color("#c62f2a")  ## PERICOLO sul foglio: danni, attacchi
 const PENNA_ROSSA_CHIARA := Color("#ff8f80")  ## PERICOLO sul tappetino: Abbandona, errori
 const OMBRA := Color("#120a05")  ## ombre dure degli oggetti sul tavolo (con trasparenza)
 
+# --- Tavolo 3D (docs/STILE_GRAFICO.md, sezione 3bis; Issue #114): colori del mockup approvato il 19/12/2026 ---
+# Per ora li usa solo il tavolo 3D (interruttore «Tavolo 3D (in prova)»); il resto del gioco resta «Tavolo di casa».
+const TAVOLO_SFONDO := Color("#120d09")  ## la stanza intorno al tavolo, ai bordi
+const TAVOLO_SFONDO_CENTRO := Color("#3a2818")  ## la stanza intorno al tavolo, dietro il lato lontano (luce calda)
+const TAVOLO_LEGNO := Color("#4a2f1c")  ## il bordo di legno del tavolo
+const TAVOLO_LEGNO_FILO := Color("#2b1a0f")  ## il filo scuro attorno al legno
+const FELTRO := Color("#2a251d")  ## il panno del tavolo
+const FELTRO_LUCE := Color("#3a3428")  ## il panno al centro, dove arriva la luce
+const OTTONE := Color("#c9a35a")  ## cornici, titoli e filo del panno
+const OTTONE_CHIARO := Color("#e2c27e")  ## ottone in luce: zona di comando, titoli importanti
+
 # --- Caratteri (client/caratteri, licenza OFL: vedi FONTI.md) ---
 # Source Sans 3 per tutta l'interfaccia; Kalam solo dove al tavolo si scriverebbe a mano
 # (segnapunti e nastro dei turni). CARATTERE diventa il carattere di tutta la finestra con applica().
@@ -154,6 +165,8 @@ const RAGGIO_CARTA := 5
 const RAGGIO := 8  ## pulsanti, campi, riquadri piccoli
 const RAGGIO_TAPPETINO := 22  ## tappetini dei giocatori e finestre
 const RAGGIO_ZONA := 12  ## tappetini piccoli (zona di comando)
+const RAGGIO_TAVOLO := 54  ## il bordo di legno del tavolo 3D
+const RAGGIO_FELTRO := 36  ## il panno del tavolo 3D
 
 
 # --- Movimento: tre durate a velocità normale, in secondi (sezione 8); Movimenti.durata() le adatta ---

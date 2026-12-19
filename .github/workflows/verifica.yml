@@ -238,6 +238,21 @@ jobs:
           grep -q "PROVA CLIENT OK" godot-tavolo4.log
           ! grep -E "SCRIPT ERROR|Parse Error|Informazione nascosta" godot-tavolo4.log
 
+      - name: Client - partita Commander a 4 sul tavolo 3D in prova, giocata dal pilota (Fase 8, Issue #114)
+        if: steps.cosa.outputs.modo == 'completa'
+        run: |
+          # Stessa partita del passo prima, ma sul tavolo 3D (--tavolo=3d, come l'interruttore delle Impostazioni):
+          # carte e riquadri sul piano inclinato, clic e ingrandimenti che passano dalla prospettiva. Il tavolo
+          # classico resta provato dal passo prima finché è quello predefinito.
+          (cd bridge && mvn -B -q exec:java -Dexec.args="--seme 7 --porta 8772 --attesa-client 300 --durata-max 1500" > ../ponte-tavolo3d.log 2>&1 &)
+          timeout 1500 "$GODOT" --headless --path client -- --prova --tavolo=3d --prova-giocatori=4 "--prova-mazzi=Elven Empire [KHC] [2021];;Draconic Domination [C17] [2017];Planeswalker Party [CMM] [2023]" --indirizzo=ws://127.0.0.1:8772 > godot-tavolo3d.log 2>&1 || true
+          grep "\[ponte\] Mazzi\|\[ponte\] Esito\|Nuova partita" ponte-tavolo3d.log || true
+          grep -v "^\[client\] comando" godot-tavolo3d.log | tail -n 30
+          grep -q "tavolo 3D: prospettiva della telecamera uguale al calcolo dei clic" godot-tavolo3d.log
+          grep -q "tavolo 3D: il mouse sopra la carta .* del piano ne apre l'ingrandimento" godot-tavolo3d.log
+          grep -q "PROVA CLIENT OK" godot-tavolo3d.log
+          ! grep -E "SCRIPT ERROR|Parse Error|Informazione nascosta" godot-tavolo3d.log
+
       - name: Registri delle partite di prova (riepiloghi in cima ai file)
         if: steps.cosa.outputs.modo == 'completa'
         run: |
@@ -269,6 +284,8 @@ jobs:
           tail -n 80 godot-commander.log || true
           tail -n 80 ponte-tavolo4.log || true
           tail -n 80 godot-tavolo4.log || true
+          tail -n 80 ponte-tavolo3d.log || true
+          tail -n 80 godot-tavolo3d.log || true
           tail -n 40 ponte-a4.log || true
           tail -n 40 client-a4.log || true
 

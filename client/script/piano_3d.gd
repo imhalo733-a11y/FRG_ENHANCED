@@ -1,0 +1,331 @@
+## Il piano del tavolo in 3D (Issue #114, mockup approvato docs/mockup/tavolo-3d.dc.html).
+##
+## Il tavolo è una scena 3D vera: una telecamera inclinata guarda un piano su cui sono disegnati feltro,
+## riquadri e carte. Il disegno del piano è interfaccia 2D normale (le carte di carta_vista.gd), fatta in un
+## SubViewport che diventa la trama del piano: così clic, ingrandimento e frecce restano quelli di sempre.
+##
+## Coordinate:
+##   - schermo: i punti della finestra base 1440×900 del client;
+##   - piano: i punti del disegno del piano, da (0, 0) in alto a sinistra a MISURA in basso a destra.
+## La prospettiva è quella del mockup (CSS «perspective: 1600px», «rotateX(36deg)» attorno al bordo basso del
+## piano): sullo_schermo() e sul_piano() la calcolano a mano, e la telecamera di Godot è messa in modo da
+## disegnare esattamente la stessa cosa (la prova del client lo controlla). Il clic sullo schermo diventa un
+## clic nel punto del piano.
+##
+## Questo nodo copre lo schermo, sotto l'interfaccia: disegna la stanza, la scena 3D e, quando il mouse non è
+## su un pannello dell'interfaccia, passa mouse e clic al disegno del piano.
+class_name Piano3D
+extends Control
+
+const SCHERMO := Vector2(1440, 900)
+## Inclinazione del piano, in gradi (mockup: rotateX(36deg)).
+const INCLINAZIONE := 36.0
+## Distanza dell'occhio dallo schermo, in punti (mockup: perspective 1600px).
+const DISTANZA := 1600.0
+## Il punto dello schermo verso cui fugge il tavolo (mockup: perspective-origin 50% 40%).
+const FUGA := Vector2(720, 360)
+## Il disegno del piano, in punti del piano (il mockup largo 1500 riportato ai 1440 punti del client).
+const MISURA := Vector2(1350, 1000)
+## Il bordo vicino del piano sullo schermo: x del suo angolo sinistro, y (resta fermo quando il piano si inclina).
+const BORDO_VICINO := Vector2(45, 770)
+## Il legno attorno al panno, in punti del piano.
+const LEGNO := 27.0
+## Il punto del piano dove finisce il mouse quando esce dal piano (sopra un pannello): lontano da ogni carta.
+const FUORI := Vector2(-100000, -100000)
+const FILE := "user://impostazioni.cfg"
+
+## Interruttore «Tavolo 3D (in prova)» delle Impostazioni: finché il tavolo nuovo non è completo è spento,
+## e da 3 giocatori in su si vede il tavolo di sempre.
+static var attivo := false
+
+## Il disegno del piano che cambia a ogni ridisegno: i controlli figli usano i punti del piano.
+var radice: Control
+var _fondo: Control  # legno e panno, disegnati una volta sola
+var _vista_piano: SubViewport
+var _vista_3d: SubViewport
+var _immagine: TextureRect
+var _telecamera: Camera3D
+var _tavola: MeshInstance3D
+var _scala_piano := 1.0  # pixel della trama del piano per punto del piano
+var _mouse_piano := FUORI  # ultimo punto del piano passato al disegno
+
+
+static func carica() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(FILE) == OK:
+		attivo = bool(cfg.get_value("tavolo", "tavolo_3d", false))
+
+
+static func salva() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(FILE)
+	cfg.set_value("tavolo", "tavolo_3d", attivo)
+	cfg.save(FILE)
+
+
+func _init() -> void:
+	name = "Piano3D"
+	size = SCHERMO
+	mouse_filter = Control.MOUSE_FILTER_STOP
+
+	# La stanza: scura ai bordi, una luce calda dietro il lato lontano del tavolo
+	var stanza := TextureRect.new()
+	var luce := GradientTexture2D.new()
+	luce.fill = GradientTexture2D.FILL_RADIAL
+	luce.fill_from = Vector2(0.5, 0.18)
+	luce.fill_to = Vector2(1.05, 1.0)
+	var g := Gradient.new()
+	g.set_color(0, Stile.TAVOLO_SFONDO_CENTRO)
+	g.set_color(1, Stile.TAVOLO_SFONDO)
+	luce.gradient = g
+	stanza.texture = luce
+	stanza.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	stanza.stretch_mode = TextureRect.STRETCH_SCALE
+	stanza.size = SCHERMO
+	stanza.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(stanza)
+
+	_vista_piano = SubViewport.new()
+	_vista_piano.name = "VistaPiano"
+	_vista_piano.transparent_bg = true
+	_vista_piano.disable_3d = true
+	_vista_piano.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(_vista_piano)
+	_fondo = _legno_e_panno()
+	_vista_piano.add_child(_fondo)
+	radice = Control.new()
+	radice.name = "Radice"
+	radice.size = MISURA
+	radice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vista_piano.add_child(radice)
+
+	_vista_3d = SubViewport.new()
+	_vista_3d.name = "Vista3D"
+	_vista_3d.own_world_3d = true
+	_vista_3d.transparent_bg = true
+	_vista_3d.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_vista_3d.msaa_3d = Viewport.MSAA_4X
+	_vista_3d.gui_disable_input = true
+	add_child(_vista_3d)
+
+	_telecamera = Camera3D.new()
+	_telecamera.projection = Camera3D.PROJECTION_FRUSTUM
+	_telecamera.keep_aspect = Camera3D.KEEP_HEIGHT
+	_telecamera.near = 10.0
+	_telecamera.far = 20000.0
+	# Unità della scena = punti dello schermo; asse y verso l'alto (sullo schermo è verso il basso)
+	_telecamera.position = Vector3(FUGA.x, -FUGA.y, DISTANZA)
+	_telecamera.size = SCHERMO.y * _telecamera.near / DISTANZA
+	_telecamera.frustum_offset = Vector2(SCHERMO.x / 2.0 - FUGA.x, FUGA.y - SCHERMO.y / 2.0) * _telecamera.near / DISTANZA
+	_telecamera.current = true
+	_vista_3d.add_child(_telecamera)
+
+	_tavola = MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = MISURA
+	_tavola.mesh = quad
+	var materiale := StandardMaterial3D.new()
+	# Senza luci: i colori del disegno (e le illustrazioni di Scryfall, che non si scuriscono) restano quelli veri
+	materiale.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	materiale.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	materiale.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	materiale.albedo_texture = _vista_piano.get_texture()
+	_tavola.material_override = materiale
+	_tavola.transform = trasformazione_tavola()
+	_vista_3d.add_child(_tavola)
+
+	_immagine = TextureRect.new()
+	_immagine.texture = _vista_3d.get_texture()
+	_immagine.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_immagine.stretch_mode = TextureRect.STRETCH_SCALE
+	_immagine.size = SCHERMO
+	_immagine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_immagine)
+
+
+func _ready() -> void:
+	get_viewport().size_changed.connect(_adatta_risoluzione)
+	_adatta_risoluzione()
+	_disegna_se_visibile()
+
+
+## Dove sta il piano nella scena 3D: il centro del disegno, inclinato attorno al bordo vicino.
+static func trasformazione_tavola() -> Transform3D:
+	var a := deg_to_rad(INCLINAZIONE)
+	var meta := MISURA.y / 2.0
+	return Transform3D(Basis(Vector3.RIGHT, -a),
+			Vector3(BORDO_VICINO.x + MISURA.x / 2.0, -(BORDO_VICINO.y - meta * cos(a)), -meta * sin(a)))
+
+
+## Il bordo di legno e il panno con il filo d'ottone, come nel mockup.
+static func _legno_e_panno() -> Control:
+	var c := Control.new()
+	c.name = "Fondo"
+	c.size = MISURA
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var legno := Panel.new()
+	var sl := StyleBoxFlat.new()
+	sl.bg_color = Stile.TAVOLO_LEGNO
+	sl.border_color = Stile.TAVOLO_LEGNO_FILO
+	sl.set_border_width_all(3)
+	sl.set_corner_radius_all(Stile.RAGGIO_TAVOLO)
+	legno.add_theme_stylebox_override("panel", sl)
+	legno.size = MISURA
+	legno.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(legno)
+	var panno := Panel.new()
+	var sp := StyleBoxFlat.new()
+	sp.bg_color = Stile.FELTRO
+	sp.border_color = Color(Stile.OTTONE, 0.85)
+	sp.set_border_width_all(2)
+	sp.set_corner_radius_all(Stile.RAGGIO_FELTRO)
+	sp.anti_aliasing_size = 1.5
+	panno.add_theme_stylebox_override("panel", sp)
+	panno.position = Vector2(LEGNO, LEGNO)
+	panno.size = MISURA - Vector2(LEGNO, LEGNO) * 2.0
+	panno.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panno.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	c.add_child(panno)
+	# La luce sul panno: più chiara al centro, sfuma verso i bordi
+	var luce := TextureRect.new()
+	var t := GradientTexture2D.new()
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.55)
+	t.fill_to = Vector2(1.0, 1.05)
+	var g := Gradient.new()
+	g.set_color(0, Stile.FELTRO_LUCE)
+	g.set_color(1, Color(Stile.FELTRO_LUCE, 0.0))
+	t.gradient = g
+	luce.texture = t
+	luce.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	luce.stretch_mode = TextureRect.STRETCH_SCALE
+	luce.size = panno.size
+	luce.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panno.add_child(luce)
+	return c
+
+
+## La scena 3D si disegna con i pixel veri della finestra (testo nitido anche su uno schermo grande), il piano
+## con un poco di margine in più perché la parte lontana si vede rimpicciolita.
+func _adatta_risoluzione() -> void:
+	var scala := 1.0
+	if DisplayServer.get_name() != "headless":
+		var visibile := get_viewport().get_visible_rect().size
+		var reale := Vector2(get_window().size)
+		scala = clampf(minf(reale.x / visibile.x, reale.y / visibile.y), 1.0, 3.0)
+	_vista_3d.size = Vector2i((SCHERMO * scala).round())
+	_scala_piano = clampf(scala * 1.25, 1.0, 3.0) if DisplayServer.get_name() != "headless" else 1.0
+	_vista_piano.size = Vector2i((MISURA * _scala_piano).round())
+	_fondo.scale = Vector2.ONE * _scala_piano
+	radice.scale = Vector2.ONE * _scala_piano
+
+
+# ---------------------------------------------------------------- prospettiva
+
+## Il punto dello schermo dove si vede il punto «p» del piano.
+static func sullo_schermo(p: Vector2) -> Vector2:
+	var a := deg_to_rad(INCLINAZIONE)
+	var l := MISURA.y - p.y  # distanza dal bordo vicino, lungo il piano
+	var x := BORDO_VICINO.x + p.x
+	var y := BORDO_VICINO.y - l * cos(a)
+	var z := -l * sin(a)
+	var s := DISTANZA / (DISTANZA - z)
+	return Vector2(FUGA.x + (x - FUGA.x) * s, FUGA.y + (y - FUGA.y) * s)
+
+
+## Il punto del piano che si vede nel punto «q» dello schermo (anche fuori dal disegno: il piano è infinito).
+static func sul_piano(q: Vector2) -> Vector2:
+	var a := deg_to_rad(INCLINAZIONE)
+	# Il raggio dall'occhio (FUGA, DISTANZA) al punto dello schermo (q, 0), fino al piano inclinato
+	var t := (cos(a) * DISTANZA + sin(a) * (BORDO_VICINO.y - FUGA.y)) / (sin(a) * (q.y - FUGA.y) + cos(a) * DISTANZA)
+	var x := FUGA.x + t * (q.x - FUGA.x)
+	var z := DISTANZA * (1.0 - t)
+	var l := -z / sin(a)
+	return Vector2(x - BORDO_VICINO.x, MISURA.y - l)
+
+
+## Quanto è rimpicciolito il piano nel punto «p» (1 sul bordo vicino, meno di 1 lontano).
+static func scala_in(p: Vector2) -> float:
+	var a := deg_to_rad(INCLINAZIONE)
+	return DISTANZA / (DISTANZA + (MISURA.y - p.y) * sin(a))
+
+
+## Il rettangolo dritto dello schermo che contiene il rettangolo «r» del piano, girato di «radianti» attorno al centro.
+static func rettangolo_sullo_schermo(r: Rect2, radianti := 0.0) -> Rect2:
+	var c := r.get_center()
+	var meta := r.size / 2.0
+	var angoli: Array = [Vector2(-meta.x, -meta.y), Vector2(meta.x, -meta.y), Vector2(meta.x, meta.y), Vector2(-meta.x, meta.y)]
+	var fuori := Rect2(sullo_schermo(c + (angoli[0] as Vector2).rotated(radianti)), Vector2.ZERO)
+	for k in range(1, 4):
+		fuori = fuori.expand(sullo_schermo(c + (angoli[k] as Vector2).rotated(radianti)))
+	return fuori
+
+
+## Per la prova: dove la telecamera di Godot disegna il punto «p» del piano, in punti dello schermo.
+func sullo_schermo_secondo_godot(p: Vector2) -> Vector2:
+	var locale := Vector3(p.x - MISURA.x / 2.0, MISURA.y / 2.0 - p.y, 0.0)
+	var mondo := trasformazione_tavola() * locale
+	return _telecamera.unproject_position(mondo) * SCHERMO.x / float(_vista_3d.size.x)
+
+
+## Il punto della trama del piano (pixel del SubViewport) per un punto del piano.
+func in_pixel(p: Vector2) -> Vector2:
+	return p * _scala_piano
+
+
+## Dove si trova adesso il mouse nel disegno del piano, in pixel della sua trama (come get_global_transform dei
+## controlli del piano). FUORI se il mouse è su un pannello sopra il tavolo.
+func mouse_in_pixel() -> Vector2:
+	return in_pixel(_mouse_piano) if _mouse_piano != FUORI else FUORI
+
+
+## Il controllo appartiene al disegno del piano?
+func contiene(c: Node) -> bool:
+	return c != null and c.is_inside_tree() and c.get_viewport() == _vista_piano
+
+
+## Il punto dello schermo dove si vede il centro del controllo «c» del piano (per i clic veri della prova).
+func centro_sullo_schermo(c: Control) -> Vector2:
+	var centro: Vector2 = c.get_global_transform() * (c.size / 2.0)
+	return sullo_schermo(centro / _scala_piano)
+
+
+# ---------------------------------------------------------------- mouse e clic
+
+func _gui_input(evento: InputEvent) -> void:
+	if not evento is InputEventMouse:
+		return
+	var e := evento.duplicate() as InputEventMouse
+	_mouse_piano = sul_piano(e.position)
+	e.position = in_pixel(_mouse_piano)
+	e.global_position = e.position
+	if e is InputEventMouseMotion:
+		var m := e as InputEventMouseMotion
+		var s := scala_in(_mouse_piano)
+		m.relative = m.relative / s * _scala_piano
+		m.velocity = m.velocity / s * _scala_piano
+	_vista_piano.push_input(e, true)
+	accept_event()
+
+
+func _notification(cosa: int) -> void:
+	if cosa == NOTIFICATION_MOUSE_EXIT:
+		esci_col_mouse()
+	elif cosa == NOTIFICATION_VISIBILITY_CHANGED:
+		_disegna_se_visibile()
+
+
+## Nascosto (tavolo classico, interruttore spento) il piano non si disegna: niente lavoro in più per la scheda video.
+func _disegna_se_visibile() -> void:
+	var modo := SubViewport.UPDATE_ALWAYS if is_inside_tree() and is_visible_in_tree() else SubViewport.UPDATE_DISABLED
+	_vista_piano.render_target_update_mode = modo
+	_vista_3d.render_target_update_mode = modo
+
+
+## Il mouse è andato su un pannello sopra il tavolo: per il disegno del piano è uscito da ogni carta.
+func esci_col_mouse() -> void:
+	_mouse_piano = FUORI
+	var e := InputEventMouseMotion.new()
+	e.position = FUORI
+	e.global_position = FUORI
+	_vista_piano.push_input(e, true)

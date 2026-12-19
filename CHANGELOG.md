@@ -2,6 +2,17 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.33 — 19/12/2026
+
+**Tavolo 3D in prova (blocco 1 della Issue #114)**, dal mockup approvato dal responsabile il 19/12/2026.
+
+- Nelle Impostazioni c'è un interruttore nuovo, **Tavolo 3D (in prova)**, spento all'inizio. Acceso, il tavolo a 3 e 4 giocatori si vede in prospettiva: un tavolo di legno con il panno scuro e il filo d'ottone, inclinato come nel mockup, con gli avversari a sinistra, in alto e a destra e il tuo riquadro in basso. A 2 giocatori il tavolo resta quello di prima fino al prossimo blocco.
+- Sul piano stanno i riquadri dei giocatori e le carte in campo, con le creature verso il centro e terre e artefatti verso il bordo. In ogni riquadro la stessa fila: zona di comando, grimorio, cimitero, esilio. Ritratti degli avversari, pila, richiesta di Forge, mano e pulsanti restano dritti sopra il tavolo.
+- Clic, ingrandimento al passaggio del mouse, attacchi, blocchi, frecce e movimenti delle carte funzionano anche sulle carte del piano.
+- Questo blocco porta solo il piano e la disposizione. Caselle di grimorio e cimitero uguali per tutti, riquadro dorato del comandante, bordo luminoso del giocatore di turno, ritratti con cornice, mano a ventaglio, «Passa» grande e frecce di luce arrivano nei blocchi seguenti.
+- Spento l'interruttore (come lo trova il beta tester), il gioco è identico alla 0.7.0-alpha.32.
+- La CI gioca una partita a 4 anche sul tavolo 3D e controlla che la prospettiva della telecamera sia uguale al calcolo dei clic e che il mouse vero sopra una carta del piano ne apra l'ingrandimento.
+
 ## 0.7.0-alpha.32 — 17/12/2026
 
 **Menu di pausa con Esc**, chiesto dal responsabile.
