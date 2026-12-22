@@ -5144,15 +5144,15 @@ func _riquadro_bersaglio() -> void:
 		bersagli.append("te")
 	var nome_l := _testo(nome_fonte, Stile.TESTO_S, Stile.OTTONE_CHIARO)
 	nome_l.add_theme_font_override("font", Stile.CARATTERE_FORTE)
-	nome_l.position = foglio_r.position + Vector2(22, 1)
+	nome_l.position = foglio_r.position + Vector2(18, 8)
 	nome_l.size = Vector2(foglio_r.size.x - 26, 20)
 	nome_l.clip_text = true
 	nome_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_livello.add_child(nome_l)
-	var corpo := _riquadro("%s\n\nBersaglio: %s" % [come, ", ".join(bersagli)], foglio_r.position + Vector2(22, 21),
+	var corpo := _riquadro("%s\n\nBersaglio: %s" % [come, ", ".join(bersagli)], foglio_r.position + Vector2(18, 28),
 			Vector2(foglio_r.size.x - 26, 100), Stile.TESTO_S, _c_testo())
 	corpo.add_theme_constant_override("line_spacing", int(20.0 - Stile.CARATTERE.get_height(Stile.TESTO_S)))
-	var esito := _riquadro(Cronistoria.esito_riquadro(r, stato), foglio_r.position + Vector2(22, 141),
+	var esito := _riquadro(Cronistoria.esito_riquadro(r, stato), foglio_r.position + Vector2(18, 142),
 			Vector2(foglio_r.size.x - 26, 66), Stile.TESTO_S, _c_rosso())
 	esito.add_theme_constant_override("line_spacing", int(20.0 - Stile.CARATTERE.get_height(Stile.TESTO_S)))
 	var nota := _riquadro("Il gioco va avanti mentre leggi.\nSe Forge ti chiede di scegliere sul tavolo, questo riquadro si toglie.",
@@ -6304,7 +6304,7 @@ func _riga_ordine(opzione: Dictionary, posto: int, quante: int, con_carta: bool,
 	for b in [su, giu]:
 		b.custom_minimum_size = Vector2(44, 36)
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		b.add_theme_font_size_override("font_size", 14)
+		b.add_theme_font_size_override("font_size", Stile.TESTO_XL)  # i triangoli di Alegreya sono piccoli
 		dentro.add_child(b)
 	# Trascinare: si prende una riga e si lascia su un'altra
 	riga.set_drag_forwarding(

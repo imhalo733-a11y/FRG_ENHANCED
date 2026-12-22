@@ -9,7 +9,7 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - Via l'interruttore «Tavolo 3D (in prova)» dalle Impostazioni e l'opzione `--tavolo` da riga di comando: ogni partita, a 2, 3 e 4 giocatori o da spettatore, si gioca sul tavolo 3D.
 - **Tolte più di mille righe** di codice del tavolo classico, con i suoi colori, i caratteri Source Sans 3 e Kalam e la trama della carta. I caratteri del gioco sono Alegreya e Alegreya Sans, anche nei menu.
 - **Menu, «Nuova partita» e mazzi hanno ancora il legno**: cambiano stile dopo, con un loro mockup.
-- Piccole correzioni: scritte centrate nelle etichette delle carte (forza, «×N», «attacca», «bloccata»), a due giocatori le frecce delle creature non bloccate vanno dritte e non tagliano lo scudo, «Menu» non tocca più il ritratto, la finestra per dividere il danno è alta quanto le righe, in «Nuova partita» la carta del comandante non copre più «L'avversario (IA)».
+- Piccole correzioni: scritte centrate nelle etichette delle carte (forza, «×N», «attacca», «bloccata»), a due giocatori le frecce delle creature non bloccate vanno dritte e non tagliano lo scudo, «Menu» non tocca più il ritratto, la finestra per dividere il danno è alta quanto le righe, i tre pulsanti del menu di pausa non si toccano, il nome della carta non esce dal riquadro «ti ha preso di mira», in «Nuova partita» la carta del comandante non copre più «L'avversario (IA)».
 - La CI gioca tutte le partite sul tavolo 3D: i due passi in più «sul tavolo 3D» si sono uniti a quelli Commander a 2 e a 4, che ora fanno anche i loro controlli (clic, ingrandimento, nitidezza).
 
 ## 0.7.0-alpha.39 — 22/12/2026

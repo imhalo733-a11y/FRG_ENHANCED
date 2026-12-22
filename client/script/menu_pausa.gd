@@ -51,10 +51,10 @@ func costruisci(in_partita: bool, con_menu: bool, regolazioni: Array) -> void:
 		b.name = "regolazione_%d" % regolazioni.find(r)
 		b.clip_text = true  # prima della misura: altrimenti il pulsante resta largo quanto la scritta
 		b.position = Vector2(xr, y - 14.0)
-		b.size = Vector2(largo, 32.0)
 		var azione: Callable = r[1]
 		b.pressed.connect(func() -> void: b.text = String(azione.call()))
 		add_child(b)
+		b.size = Vector2(largo, 32.0)  # dopo add_child: prima si misura con un altro carattere e resta più largo
 		_voci[String(r[0]).get_slice(":", 0)] = b
 		xr += largo + 8.0
 	y += 40.0

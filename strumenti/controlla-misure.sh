@@ -12,7 +12,7 @@
 # Uso, dalla radice del repository: strumenti/controlla-misure.sh
 set -euo pipefail
 
-MASSIMO=26
+MASSIMO=25
 
 RADICE="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$RADICE"
