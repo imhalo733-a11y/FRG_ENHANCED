@@ -1,24 +1,18 @@
-## Frecce di combattimento (mockup «Combattimento con le frecce», Issue #13).
-##
-## Rossa: attacca, dall'attaccante a chi subisce il danno. Azzurra: blocca, dal bloccante
-## all'attaccante. Niente scritte né tratteggi (decisione del responsabile, 07/12/2026).
-## Fase 5 (mockup approvato l'08/12/2026): la freccia «bersaglio», azzurra e tratteggiata,
-## va dalla magia che stai lanciando alla scelta valida sotto il mouse. Non è di combattimento.
+## Frecce del tavolo 3D (mockup del 19/12/2026, richiesta del responsabile: frecce «meno da sketch»): fasci di luce
+## arancio (attacco) e rossi (blocco) con alone, contorno scuro, colore che si accende verso la punta e scie di luce
+## che corrono verso il bersaglio (ferme con le animazioni spente). Il blocco è uno scontro: la freccia
+## dell'attaccante e quella del bloccante si incontrano su uno scudo con un'esplosione dietro.
+## Fase 5 (mockup approvato l'08/12/2026): la freccia «bersaglio», azzurra e tratteggiata, va dalla magia che stai
+## lanciando alla scelta valida sotto il mouse. Non è di combattimento.
 ## Ogni freccia si disegna dalla sua partenza in 0,2 s, a partire dal suo «inizio».
 class_name Frecce
 extends Control
 
-const ROSSO := Stile.ROSSO
 const AZZURRO := Stile.AZZURRO
 
 ## Elenco di {da, a, tipo ("attacco", "blocco", "scontro"), inizio (ms), durata (ms)}
-## «scontro» (tavolo 3D): da = l'attaccante, a = chi lo blocca; le due frecce si incontrano con lo scudo.
+## «scontro»: da = l'attaccante, a = chi lo blocca; le due frecce si incontrano con lo scudo.
 var frecce: Array = []
-## Tavolo 3D (mockup del 19/12/2026, richiesta del responsabile: frecce «meno da sketch»): fasci di luce arancio
-## (attacco) e rossi (blocco) con alone, contorno scuro, colore che si accende verso la punta e scie di luce che
-## corrono verso il bersaglio (ferme con le animazioni spente). Il blocco è uno scontro: la freccia dell'attaccante
-## e quella del bloccante si incontrano su uno scudo con un'esplosione dietro.
-var stile_3d := false
 const SCIA_PIENO := 18.0
 const SCIA_VUOTO := 34.0
 const SCIA_PERIODO := 0.7  # secondi per un passo di scia (mockup: 0,7 s)
@@ -34,7 +28,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if stile_3d and not frecce.is_empty() and not Movimenti.spente():
+	if not frecce.is_empty() and not Movimenti.spente():
 		queue_redraw()
 		return
 	var ora := Time.get_ticks_msec()
@@ -63,28 +57,16 @@ func _draw() -> void:
 		if avanzamento <= 0.0:
 			continue
 		var tipo := String(f["tipo"])
-		if stile_3d and tipo != "bersaglio":
-			_disegna_3d(f, tipo, avanzamento)
+		if tipo != "bersaglio":
+			_disegna_luce(f, tipo, avanzamento)
 			continue
-		var colore := AZZURRO if tipo in ["blocco", "bersaglio"] else ROSSO
-		var spessore := 7.0
 		var tutti := punti(f["da"], f["a"])
-		if tipo == "bersaglio":
-			spessore = 6.0
-			for tratto in tratteggio(tutti, 14.0, 10.0):
-				draw_polyline(tratto, colore, spessore, true)
-			_punta(tutti, colore, spessore)
-			continue
-		var quanti := int(round((tutti.size() - 1) * avanzamento)) + 1
-		var tratto := tutti.slice(0, max(2, quanti))
-		# Alone sotto la linea, poi la linea
-		draw_polyline(tratto, Color(colore, 0.25), spessore + 8.0, true)
-		draw_polyline(tratto, colore, spessore, true)
-		if avanzamento >= 1.0:
-			_punta(tutti, colore, spessore)
+		for tratto in tratteggio(tutti, 14.0, 10.0):
+			draw_polyline(tratto, AZZURRO, 6.0, true)
+		_punta(tutti, AZZURRO, 6.0)
 
 
-func _disegna_3d(f: Dictionary, tipo: String, avanzamento: float) -> void:
+func _disegna_luce(f: Dictionary, tipo: String, avanzamento: float) -> void:
 	var da: Vector2 = f["da"]
 	var a: Vector2 = f["a"]
 	if tipo == "scontro":

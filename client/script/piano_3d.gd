@@ -36,11 +36,6 @@ const FUORI := Vector2(-100000, -100000)
 const SCALA_MASSIMA := 4.8
 ## Pixel della trama del piano per punto, almeno (è la misura di uno schermo QHD).
 const TRAMA_MINIMA := 2.0
-const FILE := "user://impostazioni.cfg"
-
-## Interruttore «Tavolo 3D (in prova)» delle Impostazioni: finché il tavolo nuovo non è completo è spento,
-## e da 3 giocatori in su si vede il tavolo di sempre.
-static var attivo := false
 
 ## Il disegno del piano che cambia a ogni ridisegno: i controlli figli usano i punti del piano.
 var radice: Control
@@ -52,19 +47,6 @@ var _telecamera: Camera3D
 var _tavola: MeshInstance3D
 var _scala_piano := 1.0  # pixel della trama del piano per punto del piano
 var _mouse_piano := FUORI  # ultimo punto del piano passato al disegno
-
-
-static func carica() -> void:
-	var cfg := ConfigFile.new()
-	if cfg.load(FILE) == OK:
-		attivo = bool(cfg.get_value("tavolo", "tavolo_3d", false))
-
-
-static func salva() -> void:
-	var cfg := ConfigFile.new()
-	cfg.load(FILE)
-	cfg.set_value("tavolo", "tavolo_3d", attivo)
-	cfg.save(FILE)
 
 
 func _init() -> void:
@@ -469,7 +451,7 @@ class Tratteggio:
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
-		Casa.tratteggio(self, Casa.contorno(r.grow(-1.5), Stile.RAGGIO_RIQUADRO - 1.5), Stile.COMBATTIMENTO, 3.0)
+		Piano3D.tratteggio(self, Piano3D.contorno(r.grow(-1.5), Stile.RAGGIO_RIQUADRO - 1.5), Stile.COMBATTIMENTO, 3.0)
 
 
 class Casella:
@@ -481,7 +463,46 @@ class Casella:
 		fondo.bg_color = Color(Stile.OMBRA, 0.32)
 		fondo.set_corner_radius_all(Stile.RAGGIO_ZONA)
 		draw_style_box(fondo, r)
-		Casa.tratteggio(self, Casa.contorno(r.grow(-1.0), Stile.RAGGIO_ZONA - 1.0), Color(Stile.OTTONE_CHIARO, 0.55), 2.0)
+		Piano3D.tratteggio(self, Piano3D.contorno(r.grow(-1.0), Stile.RAGGIO_ZONA - 1.0), Color(Stile.OTTONE_CHIARO, 0.55), 2.0)
+
+
+## Contorno di un rettangolo con gli angoli arrotondati, come elenco di punti chiuso.
+static func contorno(r: Rect2, raggio: float, passi: int = 8) -> PackedVector2Array:
+	var punti := PackedVector2Array()
+	var raggio_vero := minf(raggio, minf(r.size.x, r.size.y) / 2.0)
+	var centri := [
+		[Vector2(r.position.x + raggio_vero, r.position.y + raggio_vero), PI],
+		[Vector2(r.end.x - raggio_vero, r.position.y + raggio_vero), PI * 1.5],
+		[Vector2(r.end.x - raggio_vero, r.end.y - raggio_vero), 0.0],
+		[Vector2(r.position.x + raggio_vero, r.end.y - raggio_vero), PI * 0.5],
+	]
+	for c in centri:
+		for k in passi + 1:
+			var a: float = c[1] + PI * 0.5 * k / passi
+			punti.append(c[0] + Vector2(cos(a), sin(a)) * raggio_vero)
+	punti.append(punti[0])
+	return punti
+
+
+## Linea tratteggiata lungo una serie di punti (la cucitura dei tappetini).
+static func tratteggio(dove: CanvasItem, punti: PackedVector2Array, colore: Color, spessore: float,
+		tratto: float = 7.0, vuoto: float = 5.0) -> void:
+	var acceso := true
+	var resta := tratto
+	for i in punti.size() - 1:
+		var a := punti[i]
+		var b := punti[i + 1]
+		var lungo := a.distance_to(b)
+		var fatto := 0.0
+		while fatto < lungo - 0.001:
+			var passo := minf(resta, lungo - fatto)
+			if acceso:
+				dove.draw_line(a.lerp(b, fatto / lungo), a.lerp(b, (fatto + passo) / lungo), colore, spessore, true)
+			fatto += passo
+			resta -= passo
+			if resta <= 0.001:
+				acceso = not acceso
+				resta = tratto if acceso else vuoto
 
 
 # ---------------------------------------------------------------- prospettiva
@@ -579,7 +600,7 @@ func _notification(cosa: int) -> void:
 		_disegna_se_visibile()
 
 
-## Nascosto (tavolo classico, interruttore spento) il piano non si disegna: niente lavoro in più per la scheda video.
+## Nascosto (menu, «Nuova partita», mazzi) il piano non si disegna: niente lavoro in più per la scheda video.
 func _disegna_se_visibile() -> void:
 	var modo := SubViewport.UPDATE_ALWAYS if is_inside_tree() and is_visible_in_tree() else SubViewport.UPDATE_DISABLED
 	_vista_piano.render_target_update_mode = modo

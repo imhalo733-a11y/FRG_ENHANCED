@@ -99,10 +99,6 @@ jobs:
           timeout 900 xvfb-run -a -s "-screen 0 1440x900x24" "$GODOT" --path client --rendering-driver opengl3 -- --prova --prova-giocatori=4 "--prova-mazzi=Elven Empire [KHC] [2021];;Draconic Domination [C17] [2017];Planeswalker Party [CMM] [2023]" --indirizzo=ws://127.0.0.1:8771 --foto="$GITHUB_WORKSPACE/foto-a4" 2>&1 | grep -v "^\[client\] comando" | tail -n 5
           mkdir -p foto
           for f in foto-a4/*.png; do [ -f "$f" ] && mv "$f" "foto/a4-$(basename "$f")"; done
-          # Dalla Fase 8 anche il tavolo 3D in prova (Issue #114): foto con il nome che inizia per «t3d-»
-          (cd bridge && mvn -B -q exec:java -Dexec.args="--seme 7 --porta 8773 --attesa-client 300 --durata-max 1500" > ../ponte-foto3d.log 2>&1 &)
-          timeout 900 xvfb-run -a -s "-screen 0 1440x900x24" "$GODOT" --path client --rendering-driver opengl3 -- --prova --tavolo=3d --prova-giocatori=4 "--prova-mazzi=Elven Empire [KHC] [2021];;Draconic Domination [C17] [2017];Planeswalker Party [CMM] [2023]" --indirizzo=ws://127.0.0.1:8773 --foto="$GITHUB_WORKSPACE/foto-3d" 2>&1 | grep -v "^\[client\] comando" | tail -n 5
-          for f in foto-3d/*.png; do [ -f "$f" ] && mv "$f" "foto/t3d-$(basename "$f")"; done
 
       - name: Client - foto nel registro della CI (base64, per la revisione)
         # Lo spazio per gli artifact dell'account è esaurito: le foto escono come testo nel registro

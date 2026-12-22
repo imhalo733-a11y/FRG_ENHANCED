@@ -17,8 +17,6 @@ const MULTICOLORE := Mana.CORNICE_MULTI
 const INCOLORE := Mana.CORNICE_INCOLORE
 const BORDO := Stile.CARTA_BORDO
 const INCHIOSTRO := Stile.INCHIOSTRO
-const DORSO := Stile.CARTA_DORSO
-const BORDO_DORSO := Stile.CARTA_BORDO_DORSO
 
 ## Fonte delle illustrazioni (la crea il tavolo); senza, le carte restano senza immagine.
 static var illustrazioni: Illustrazioni = null
@@ -26,8 +24,6 @@ static var illustrazioni: Illustrazioni = null
 static var disegnate_con_illustrazione := 0
 ## Quante carte intere sono state disegnate (per le prove).
 static var disegnate_intere := 0
-## Tavolo 3D acceso (lo imposta il tavolo): i dorsi sono marroni con il bordo d'ottone, come grimorio e cimitero.
-static var aspetto_3d := false
 
 
 static func e_terra(stato: Dictionary) -> bool:
@@ -50,8 +46,7 @@ static func dorso(misura: Vector2 = PICCOLA) -> Control:
 	var p := Panel.new()
 	p.custom_minimum_size = misura
 	p.size = misura
-	p.add_theme_stylebox_override("panel", _stile(Stile.GRIMORIO_3D, Stile.OTTONE_SCURO, Stile.RAGGIO_CARTA + 1) if aspetto_3d
-			else _stile(DORSO, BORDO_DORSO, 6))
+	p.add_theme_stylebox_override("panel", _stile(Stile.GRIMORIO_3D, Stile.OTTONE_SCURO, Stile.RAGGIO_CARTA + 1))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p
 
@@ -223,12 +218,12 @@ static func sul_tavolo(stato: Dictionary, tappata: bool, misura: Vector2, quante
 
 	var taglia_forza := Stile.TAVOLO_FORZA if misura.x <= 70.0 else Stile.TESTO_S + 1
 	if ha_forza(stato) and not e_terra(stato):
-		var fc := _cartellino("%d/%d" % [_valore(stato.get("Power")), _valore(stato.get("Toughness"))], taglia_forza,
+		var fc := cartellino("%d/%d" % [_valore(stato.get("Power")), _valore(stato.get("Toughness"))], taglia_forza,
 				Stile.TAVOLO_TESTO)
 		fc.position = misura - fc.size - Vector2(3, 3)
 		radice.add_child(fc)
 	if quante > 1:
-		var conto := _cartellino("×%d" % quante, taglia_forza, Stile.OTTONE)
+		var conto := cartellino("×%d" % quante, taglia_forza, Stile.OTTONE)
 		conto.name = "Conto"
 		conto.position = Vector2(3, misura.y - conto.size.y - 3)
 		radice.add_child(conto)
@@ -239,20 +234,29 @@ static func sul_tavolo(stato: Dictionary, tappata: bool, misura: Vector2, quante
 	return radice
 
 
-## L'etichetta di forza/costituzione o «×N» delle carte sul piano: testo scuro in grassetto su un fondo chiaro.
-static func _cartellino(testo: String, taglia: int, fondo: Color) -> Label:
-	var l := _etichetta(testo, taglia, true)
-	l.add_theme_font_override("font", Stile.CARATTERE_FORTE)
-	l.add_theme_color_override("font_color", Stile.TAVOLO_INCHIOSTRO)
+## Un'etichetta piena del piano, con la scritta in grassetto al centro: forza/costituzione, «×N», «attacca»…
+## Il fondo è un pannello alto quanto la scritta: un'etichetta di Godot, misurata prima di entrare nella scena, usa
+## il carattere di base e resta più alta del suo testo.
+static func cartellino(testo: String, taglia: int, fondo: Color, colore := Stile.TAVOLO_INCHIOSTRO,
+		raggio := Stile.RAGGIO_CARTELLINO, margine := Vector2(4, 0)) -> Panel:
+	var p := Panel.new()
 	var st := StyleBoxFlat.new()
 	st.bg_color = fondo
-	st.set_corner_radius_all(Stile.RAGGIO_CARTELLINO)
-	st.content_margin_left = 4
-	st.content_margin_right = 4
-	l.add_theme_stylebox_override("normal", st)
-	var m := Stile.CARATTERE_FORTE.get_string_size(testo, HORIZONTAL_ALIGNMENT_LEFT, -1, taglia)
-	l.size = Vector2(ceilf(m.x) + 8.0, Stile.CARATTERE_FORTE.get_height(taglia))
-	return l
+	st.set_corner_radius_all(raggio)
+	p.add_theme_stylebox_override("panel", st)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.size = (Stile.CARATTERE_FORTE.get_string_size(testo, HORIZONTAL_ALIGNMENT_LEFT, -1, taglia) + margine * 2.0).ceil()
+	var l := _etichetta(testo, taglia, true)
+	l.name = "Testo"
+	l.add_theme_font_override("font", Stile.CARATTERE_FORTE)
+	l.add_theme_color_override("font_color", colore)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	l.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	l.grow_vertical = Control.GROW_DIRECTION_BOTH
+	p.add_child(l)
+	return p
 
 
 ## Il velo di una carta del piano che ora non puoi scegliere: copre bordo e fascia del nome, mai l'illustrazione
@@ -608,13 +612,6 @@ static func voce_interna(nome: String) -> bool:
 	if due_punti <= 0 or due_punti == nome.length() - 1 or nome[due_punti + 1] == " ":
 		return false
 	return not nome.substr(0, due_punti).contains(" ")
-
-
-static func costo_breve(v: Variant) -> String:
-	var costo := _testo_di(v)
-	if costo == "" or costo == "no cost":
-		return ""
-	return costo.replace("}{", "").replace("{", "").replace("}", "").replace(" ", "")
 
 
 static func _tipo_breve(v: Variant) -> String:

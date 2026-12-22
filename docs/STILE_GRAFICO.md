@@ -6,7 +6,7 @@ Regole per disegnare l'interfaccia in modo coerente, dal menu al tavolo. Vale pe
 >
 > **Cambio di direzione (18-19/12/2026):** il responsabile vuole una grafica più bella partendo dal suo concept fantasy; «Tavolo di casa» non è più un vincolo e resta solo dove lo stile nuovo non è ancora arrivato. Il tavolo della partita passa per primo, in 3D (sezione 3bis, Issue #114); menu e mazzi dopo, con un loro mockup. Le regole delle sezioni 1, 2, 6 e 9 (token in `stile.gd`, controllo in CI, stati con una forma oltre al colore) valgono anche per lo stile nuovo.
 >
-> **Decisione del 19/12/2026 (responsabile):** la grafica nuova è **identica al mockup** `docs/mockup/tavolo-3d.dc.html` («più moderna, più pulita, dà meno fastidio e fa risaltare la parte 3D»). Lo stile «Tavolo di casa» (carta a righe, tappetini di jeans, nastro di carta, evidenziatore giallo, segnapunti a quaderno, caratteri Kalam e Source Sans 3) **si abbandona**: resta solo nel tavolo classico finché il tavolo 3D è in prova, poi si cancella. Quello che il mockup non mostra (finestre, cronistoria, menu) si disegna con le stesse forme: pannelli scuri, filo d'ottone, titoli in Alegreya.
+> **Decisione del 19/12/2026 (responsabile):** la grafica nuova è **identica al mockup** `docs/mockup/tavolo-3d.dc.html` («più moderna, più pulita, dà meno fastidio e fa risaltare la parte 3D»). Lo stile «Tavolo di casa» (carta a righe, tappetini di jeans, nastro di carta, evidenziatore giallo, segnapunti a quaderno, caratteri Kalam e Source Sans 3) **si abbandona**: dalla 0.7.0-alpha.40 il tavolo classico non esiste più; legno e tappetini restano solo in menu, «Nuova partita» e mazzi, finché non hanno il loro mockup. Quello che il mockup non mostra (finestre, cronistoria, menu) si disegna con le stesse forme: pannelli scuri, filo d'ottone, titoli in Alegreya.
 
 ## 1. La regola d'oro
 
@@ -110,7 +110,7 @@ Stesso trattamento, più avanti, per le taglie di carattere scritte come numero 
 
 ### 2.4 Caratteri inclusi nel client
 
-Due famiglie con licenza **SIL OFL 1.1** in `client/caratteri/`, con la licenza e la fonte accanto ai file (come `client/suoni/FONTI.md`). Scelte dal responsabile il 10/12/2026 («Penna a feltro»):
+Due famiglie con licenza **SIL OFL 1.1** in `client/caratteri/`, con la licenza e la fonte accanto ai file (come `client/suoni/FONTI.md`). Dalla 0.7.0-alpha.40 sono **Alegreya** e **Alegreya Sans** (sezione 3bis). Quelle che seguono, scelte dal responsabile il 10/12/2026 («Penna a feltro»), sono state tolte con il tavolo classico:
 
 - **Source Sans 3** (Adobe) per tutta l'interfaccia: nomi, pulsanti, finestre, testo delle carte. Ha un vero semigrassetto e un vero grassetto, quindi sparisce il grassetto simulato con il contorno di `Ui.testo`.
 - **Kalam** (Indian Type Foundry) **solo** dove nella realtà si scriverebbe a mano: i numeri del segnapunti (vita, danni da comandante) e il nastro dei turni. Mai nei pulsanti, mai nei testi lunghi: è la cosa che dà il carattere, e funziona solo se resta rara.
@@ -119,7 +119,7 @@ Scartati: Shantell Sans e Atkinson Hyperlegible Next («un po' bambinesco», 10/
 
 ### 2.5 Trame di legno, tappetino e carta
 
-Scelte dal responsabile l'11/12/2026 dopo il confronto con le foto del gioco vero (canvas «Tavolo con trame vere»): tre foto con licenza **CC0** in `client/trame/`, fonti e procedura in `client/trame/FONTI.md`.
+Dalla 0.7.0-alpha.40 restano solo legno e tappetino, per le schermate dei menu; la carta è stata tolta. Scelte dal responsabile l'11/12/2026 dopo il confronto con le foto del gioco vero (canvas «Tavolo con trame vere»): tre foto con licenza **CC0** in `client/trame/`, fonti e procedura in `client/trame/FONTI.md`.
 
 - **Una fonte per materiale**: legno da ambientCG (Wood051, venatura calma, le scritte sul legno restano leggibili), tappetino da Poly Haven (tessuto denim, sembra un playmat), carta da ambientCG (Paper001; Poly Haven non ha carta).
 - **Dalla foto si prende solo la grana, mai il colore**: `strumenti/trame/tingi.py` porta ogni foto al grigio e la tinge con il colore del materiale in `stile.gd` (`LEGNO`, `TAPPETINO`, `FOGLIO`). Cambiare un colore in `stile.gd` richiede di rilanciare lo script.
@@ -127,6 +127,8 @@ Scelte dal responsabile l'11/12/2026 dopo il confronto con le foto del gioco ver
 - Se un file manca, quel pezzo si disegna come prima, a tinta piatta: il gioco non dipende dalle trame.
 
 ## 3. Direzione: «Tavolo di casa»
+
+> **Superata** il 19/12/2026 (sezione 3bis) e tolta dalla partita con la 0.7.0-alpha.40. Resta qui per sapere da dove si viene; i colori della sezione 4 valgono solo per le schermate dei menu.
 
 **L'idea.** Una partita Commander vera si gioca su un tavolo di casa: ognuno ha il suo tappetino di neoprene con il bordo cucito, la vita si segna a penna su un blocchetto, chi deve agire lo si capisce perché tutti guardano lui. L'interfaccia è quel tavolo visto dall'alto: non un'app con un tema «fantasy», ma oggetti che chiunque abbia giocato al tavolo riconosce.
 
@@ -173,7 +175,7 @@ Scelta dal responsabile il 10/12/2026 fra tre mondi (I Tavolo di casa, II Astrol
 | Blocco | rosso `#ff5a4e` | freccia del bloccante e contorno |
 | Pulsante «Passa» | `#c4621f`, bordo `#f4c98a` | |
 
-**Caratteri:** Alegreya (titoli, nomi, numeri della vita, «Passa») e Alegreya Sans (testi), licenza OFL, nel client dalla 0.7.0-alpha.35 (`client/caratteri`, `Stile.TITOLO`, `Stile.TITOLO_NERO`; con il tavolo 3D acceso Alegreya Sans è il carattere di tutta la finestra).
+**Caratteri:** Alegreya (titoli, nomi, numeri della vita, «Passa») e Alegreya Sans (testi), licenza OFL, nel client dalla 0.7.0-alpha.35 (`client/caratteri`, `Stile.TITOLO`, `Stile.TITOLO_NERO`; Alegreya Sans è il carattere di tutta la finestra).
 
 **Sopra il tavolo** (misure del mockup, larghezze a 9/10 perché lo schermo del gioco è 1440 punti e il mockup 1600): ritratti con anello (72, il tuo 104), disco della vita (44, il tuo 56) e cartellino scuro (nome in Alegreya, comandante e tassa, mano ed esilio, danni da comandante in `#f0a58a`); quello di fronte in scala 0,82. Pila in orizzontale al centro: «Pila» a sinistra, chi risponde a destra, gli oggetti affiancati, quello in cima a sinistra con il bordo d'ottone. In basso a destra, in colonna: la richiesta (riquadro scuro, titolo centrato; arancione con la luce nel combattimento), il giro con la fase, «Passa» e il pulsante secondario. Sotto il ritratto a destra: «Tocca o passa sopra una carta del tavolo per vederla in grande».
 
@@ -183,7 +185,7 @@ Scelta dal responsabile il 10/12/2026 fra tre mondi (I Tavolo di casa, II Astrol
 
 **Finestre** (dalla 0.7.0-alpha.38): pannello scuro `#120c08` con il filo d'ottone `#b8904f` e raggio `RAGGIO_FINESTRA_3D`; i riquadri dentro (testo di una carta, «Te», righe da scegliere) `#241a12` con il filo `#6e5532`. Titoli d'ottone, testo crema `#f1e6cf`, secondario `#cdbd9c`. Il pulsante da premere arancione come «Passa» (`#c4621f`, bordo `#f4c98a`), gli altri scuri con il filo d'ottone spento `#8a6c3c`. Una scelta è sempre rosa, sul tavolo come nelle finestre.
 
-**Regole del responsabile (19/12/2026):****Regole del responsabile (19/12/2026):**
+**Regole del responsabile (19/12/2026):**
 - **Uniformità e coerenza:** le aree dello stesso tipo (zona di comando, casella di grimorio e cimitero, ritratto) hanno la stessa misura e lo stesso posto nel riquadro di ogni giocatore. I riquadri cambiano forma solo dove lo impone la disposizione a croce (ai lati alti e stretti, in alto largo e basso).
 - **Di chi è il turno:** il bordo interno del suo riquadro si accende del suo colore con un alone leggero; si accende anche il ritratto.
 - **Grimorio e cimitero** dentro il riquadro del giocatore, in una casella delimitata che non copre mai carte. **Zona di comando** in un riquadro dorato a parte.
