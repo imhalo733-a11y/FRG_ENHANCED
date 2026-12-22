@@ -2,6 +2,14 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.39 — 22/12/2026
+
+**Il tavolo 3D non è più sfocato**, a nessuna risoluzione (segnalazione del responsabile, schermo QHD, Issue #114).
+
+- **Causa**: nomi, forza e numeri delle carte in campo erano disegnati piccoli e poi ingranditi. In una finestra QHD l'ingrandimento era quasi del doppio, e più lo schermo era grande più si vedeva. Ora si disegnano alla taglia a cui si vedono.
+- Nelle finestre piccole e in Full HD il tavolo è disegnato con più pixel di prima, così restano leggibili anche le carte lontane. Oltre il 4K la nitidezza continua a salire, fino all'8K.
+- La prova automatica del tavolo 3D controlla la nitidezza da 1440×900 all'8K: se torna sfocato, la CI diventa rossa.
+
 ## 0.7.0-alpha.38 — 19/12/2026
 
 **Tavolo 3D in prova, blocco 5a della Issue #114**: le finestre sopra il tavolo nello stile del mockup. Via jeans, cuciture, foglietti di carta ed evidenziatore giallo anche qui.
