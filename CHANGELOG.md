@@ -10,6 +10,7 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - **Tolte più di mille righe** di codice del tavolo classico, con i suoi colori, i caratteri Source Sans 3 e Kalam e la trama della carta. I caratteri del gioco sono Alegreya e Alegreya Sans, anche nei menu.
 - **Menu, «Nuova partita» e mazzi hanno ancora il legno**: cambiano stile dopo, con un loro mockup.
 - Piccole correzioni: scritte centrate nelle etichette delle carte (forza, «×N», «attacca», «bloccata»), a due giocatori le frecce delle creature non bloccate vanno dritte e non tagliano lo scudo, «Menu» non tocca più il ritratto, la finestra per dividere il danno è alta quanto le righe, i tre pulsanti del menu di pausa non si toccano, il nome della carta non esce dal riquadro «ti ha preso di mira», in «Nuova partita» la carta del comandante non copre più «L'avversario (IA)».
+- Registro di avvio del ponte (`ponte-avvio.log`): la riga con data e versione è sempre la prima, anche se l'IA scrive nello stesso momento. Una prova automatica ogni tanto falliva per questo.
 - La CI gioca tutte le partite sul tavolo 3D: i due passi in più «sul tavolo 3D» si sono uniti a quelli Commander a 2 e a 4, che ora fanno anche i loro controlli (clic, ingrandimento, nitidezza).
 
 ## 0.7.0-alpha.39 — 22/12/2026

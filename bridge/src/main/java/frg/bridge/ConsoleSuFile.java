@@ -57,13 +57,15 @@ final class ConsoleSuFile {
                 Files.move(file, file.resolveSibling(precedente), StandardCopyOption.REPLACE_EXISTING);
             }
             final PrintStream uscita = new PrintStream(new FileOutputStream(file.toFile()), true, StandardCharsets.UTF_8);
-            System.setOut(uscita);
-            System.setErr(uscita);
-            attiva = true;
+            // La riga dell'avvio prima di spostare la console: così è sempre la prima del file, anche se un altro thread
+            // (l'IA di Forge) sta scrivendo proprio adesso
             uscita.println("[ponte] Avvio del " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"))
                     + " · Java " + System.getProperty("java.version") + " (" + System.getProperty("java.vendor") + ")"
                     + " · " + System.getProperty("os.name") + " " + System.getProperty("os.version")
                     + " · memoria massima " + Runtime.getRuntime().maxMemory() / (1024 * 1024) + " MB");
+            System.setOut(uscita);
+            System.setErr(uscita);
+            attiva = true;
             uscita.println("[ponte] Cartella di Forge: " + Ponte.forgeDir());
             return file;
         } catch (final IOException | RuntimeException e) {

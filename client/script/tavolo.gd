@@ -991,7 +991,8 @@ func _riquadro_3d(id: int, r: Rect2, lato: String, posti: Array) -> void:
 					0.0, posti, stacco, CartaVista.PICCOLA, true)
 
 
-## Le carte in campo di un giocatore divise come in _campo: terre, artefatti e incantesimi non creature, il resto.
+## Le carte in campo di un giocatore divise come in Arena (prova del responsabile dell'08/12/2026): terre, artefatti e
+## incantesimi che non sono creature, il resto. Chi è attaccato a una carta sta dietro di lei.
 ## Mucchi di carte uguali già fatti (_raggruppa).
 func _gruppi_campo(id: int) -> Array:
 	var terre: Array = []
@@ -1881,41 +1882,6 @@ func _disegna_fila() -> void:
 		var altre := _testo("… altre %d" % (carte.size() - massime), 12, Stile.TAVOLO_TESTO_TENUE)
 		altre.position = Vector2(20 + quante * (misura.x + 6.0), 34 + misura.y / 2.0 - 8)
 		fondo.add_child(altre)
-
-
-## Campo di un giocatore: una fila per le terre e una per il resto (creature, artefatti...).
-## «avanti» è lo spostamento verso il centro di chi attacca o blocca; i posti finiscono in «posti».
-## Righe come in Arena (prova del responsabile del 08/12/2026): davanti le creature (e gli altri
-## permanenti che combattono, come i planeswalker); dietro le terre e, dopo uno stacco, artefatti e
-## incantesimi che non sono creature. Equipaggiamenti e aure attaccati a una carta stanno dietro di lei.
-## Tavolo a più giocatori: «spazio» dà x e larghezza delle file, «misura» la grandezza delle carte.
-func _campo(id: int, y_terre: float, y_altro: float, avanti: float, posti: Array, spazio := Rect2(),
-		misura := CartaVista.GRANDE, misura_terre := Vector2.ZERO) -> void:
-	var terre: Array = []
-	var dietro: Array = []
-	var altro: Array = []
-	for c in stato.zona(id, "Battlefield"):
-		if _ospite.has(c):
-			continue
-		var s := stato.stato_carta(c)
-		if CartaVista.e_terra(s):
-			terre.append(c)
-		elif _in_seconda_fila(s):
-			dietro.append(c)
-		else:
-			altro.append(c)
-	var fila_dietro := _raggruppa(terre)
-	dietro = _raggruppa(dietro)
-	altro = _raggruppa(altro)
-	var stacco := fila_dietro.size() if not dietro.is_empty() and not fila_dietro.is_empty() else -1
-	fila_dietro.append_array(dietro)
-	if spazio.size.x > 0.0:
-		_fila(fila_dietro, y_terre, spazio.position.x, spazio.size.x, avanti, posti, stacco,
-				misura_terre if misura_terre != Vector2.ZERO else misura, true)
-		_fila(altro, y_altro, spazio.position.x, spazio.size.x, avanti, posti, -1, misura, true)
-		return
-	_fila(fila_dietro, y_terre, 380.0, 760.0, avanti, posti, stacco)
-	_fila(altro, y_altro, 330.0, 780.0, avanti, posti)
 
 
 ## Artefatti e incantesimi che non sono creature vanno nella fila delle terre.
