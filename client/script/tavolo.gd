@@ -1589,6 +1589,11 @@ func _prova_prospettiva() -> void:
 					str(p), str(mano), str(godot), str(ritorno)]
 			return
 	print("[client] tavolo 3D: prospettiva della telecamera uguale al calcolo dei clic")
+	var sfocato := _piano.controlla_nitidezza()
+	if sfocato != "":
+		_scritte_sbagliate["nitidezza"] = "tavolo 3D sfocato: " + sfocato
+		return
+	print("[client] tavolo 3D: lettere del piano disegnate alla taglia vera, dalla finestra piccola all'8K")
 
 
 ## Prova del mouse vero sul tavolo 3D: un movimento del mouse sullo schermo, dove si vede una carta del piano, deve

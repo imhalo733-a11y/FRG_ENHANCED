@@ -32,6 +32,10 @@ const BORDO_VICINO := Vector2(45, 770)
 const LEGNO := 27.0
 ## Il punto del piano dove finisce il mouse quando esce dal piano (sopra un pannello): lontano da ogni carta.
 const FUORI := Vector2(-100000, -100000)
+## Pixel dello schermo per punto oltre i quali non si sale (4,8 = uno schermo 8K).
+const SCALA_MASSIMA := 4.8
+## Pixel della trama del piano per punto, almeno (è la misura di uno schermo QHD).
+const TRAMA_MINIMA := 2.0
 const FILE := "user://impostazioni.cfg"
 
 ## Interruttore «Tavolo 3D (in prova)» delle Impostazioni: finché il tavolo nuovo non è completo è spento,
@@ -205,19 +209,52 @@ static func _legno_e_panno() -> Control:
 	return c
 
 
-## La scena 3D si disegna con i pixel veri della finestra (testo nitido anche su uno schermo grande), il piano
-## con un poco di margine in più perché la parte lontana si vede rimpicciolita.
+## La scena 3D si disegna con i pixel veri della finestra, a qualunque risoluzione (così l'immagine arriva sullo
+## schermo senza essere ingrandita né rimpicciolita).
 func _adatta_risoluzione() -> void:
-	var scala := 1.0
-	if DisplayServer.get_name() != "headless":
-		var visibile := get_viewport().get_visible_rect().size
-		var reale := Vector2(get_window().size)
-		scala = clampf(minf(reale.x / visibile.x, reale.y / visibile.y), 1.0, 3.0)
+	if DisplayServer.get_name() == "headless":
+		_imposta_scala(1.0, 1.0)
+		return
+	var visibile := get_viewport().get_visible_rect().size
+	var reale := Vector2(get_window().size)
+	var scala := clampf(minf(reale.x / visibile.x, reale.y / visibile.y), 1.0, SCALA_MASSIMA)
+	_imposta_scala(scala, scala_trama(scala))
+
+
+## Quanti pixel ha la trama del piano per ogni punto, quando lo schermo ne ha «scala»: un quarto in più, perché
+## l'inclinazione la ricampiona, e mai meno di TRAMA_MINIMA, perché in una finestra piccola le lettere delle carte
+## sono alte pochi pixel e si impasterebbero.
+static func scala_trama(scala: float) -> float:
+	return maxf(scala * 1.25, TRAMA_MINIMA)
+
+
+## «oversampling_override»: in un SubViewport Godot disegna le lettere alla taglia base e poi le ingrandisce con la
+## scala del nodo, quindi sfocate (nella finestra principale ci pensa da solo). Così le disegna alla taglia vera.
+func _imposta_scala(scala: float, trama: float) -> void:
 	_vista_3d.size = Vector2i((SCHERMO * scala).round())
-	_scala_piano = clampf(scala * 1.25, 1.0, 3.0) if DisplayServer.get_name() != "headless" else 1.0
-	_vista_piano.size = Vector2i((MISURA * _scala_piano).round())
-	_fondo.scale = Vector2.ONE * _scala_piano
-	radice.scale = Vector2.ONE * _scala_piano
+	_scala_piano = trama
+	_vista_piano.size = Vector2i((MISURA * trama).round())
+	_vista_piano.oversampling_override = trama
+	_fondo.scale = Vector2.ONE * trama
+	radice.scale = Vector2.ONE * trama
+
+
+## Per la prova: a ogni risoluzione le lettere del piano sono disegnate alla taglia a cui si vedono, e la trama non
+## ha mai meno pixel dello schermo. Rimette tutto com'era. Torna il primo difetto trovato, o "".
+func controlla_nitidezza() -> String:
+	var difetto := ""
+	for scala: float in [1.0, 1.2, 1.6, 2.4, 4.8]:
+		var trama := scala_trama(scala)
+		_imposta_scala(scala, trama)
+		if trama < scala:
+			difetto = "a scala %.1f la trama del piano ha meno pixel dello schermo (%.2f)" % [scala, trama]
+		elif not is_equal_approx(_vista_piano.get_oversampling(), radice.scale.x):
+			difetto = "a scala %.1f le lettere del piano sono disegnate a %.2f e ingrandite a %.2f" % [scala,
+					_vista_piano.get_oversampling(), radice.scale.x]
+		if difetto != "":
+			break
+	_adatta_risoluzione()
+	return difetto
 
 
 # ---------------------------------------------------------------- pezzi del piano (mockup del 19/12/2026)

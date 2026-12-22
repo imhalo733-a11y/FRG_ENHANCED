@@ -4,7 +4,7 @@ Fotografia aggiornata al 19/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.7.0-alpha.38** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
+- Versione: **0.7.0-alpha.39** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
 - **Lavoro corrente: Fase 8 — Veste grafica** (`docs/PIANO.md` sezione 6): dal 19/12/2026 il tavolo della partita diventa 3D come nel concept del responsabile (Issue #114, mockup approvato, sei blocchi con l'interruttore «Tavolo 3D (in prova)»); prima stile «Tavolo di casa» su tutto il gioco (Issue #54), pila leggibile, animazioni ed effetti che spiegano cosa succede (Issue #68). La Fase 7 è chiusa (Issue #21 e #22): versioni da 0.6.0-alpha.1 a 0.6.0-alpha.7.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
@@ -12,6 +12,7 @@ Fotografia aggiornata al 19/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Fatto
 
+- 22/12/2026 — Versione 0.7.0-alpha.39: tavolo 3D nitido a ogni risoluzione (Issue #114, segnalazione del responsabile su schermo QHD). Le lettere nel `SubViewport` del piano erano disegnate alla taglia base e ingrandite: ora `oversampling_override` segue la scala del piano (`_imposta_scala`, `scala_trama`), con una prova automatica (`controlla_nitidezza`).
 - 19/12/2026 — Versione 0.7.0-alpha.38: tavolo 3D in prova, blocco 5a della Issue #114. Finestre, cronistoria grande, riquadri, fila degli attaccanti e fine partita nei pannelli scuri del mockup (`_fondo_finestra`, `_foglietto`, colori `_c_testo`/`_c_tenue`/`_c_accento`…), pulsanti arancioni o scuri (`_stile_finestra_3d`), righe scelte in rosa, tema scuro per suggerimenti e campi (`Stile.scuro`). Foto «frecce-blocco» del primo blocco.
 - 19/12/2026 — Versione 0.7.0-alpha.37: tavolo 3D in prova, blocco 4 della Issue #114. Combattimento come nel mockup: frecce di luce con le scie (`Frecce.stile_3d`, `_fascio`), blocco come scontro con lo scudo (tipo «scontro»), arrivi sul bordo del riquadro attaccato senza incroci (`_arrivi_attacco_3d`, `senza_incroci`) e creature in fila nell'ordine dei bloccanti a 3-4 giocatori (`_ordina_combattimento_3d`), riquadro attaccato tratteggiato arancio (`Piano3D.sotto_attacco`), etichette «attacca / passa / bloccata» sotto le carte, riassunto del combattimento nel riquadro della richiesta (`_riassunto_combattimento_3d`), danno in arrivo sull'anello del ritratto.
 - 19/12/2026 — Versione 0.7.0-alpha.36: tavolo 3D in prova, blocco 3b della Issue #114. Carte del piano come nel mockup (`CartaVista.sul_tavolo`: bordo del colore, illustrazione piena, fascia del nome, forza e «×N»), segni puliti (`_segno_3d`), grimorio e cimitero marroni (`_mucchio_3d`), esilio nel cartellino del giocatore, «COMANDANTE» con la carta piccola, mano a ventaglio che si alza al passaggio del mouse (`_mano_ventaglio`, `_ventaglio_al_mouse`).
