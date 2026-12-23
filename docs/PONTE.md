@@ -73,7 +73,7 @@ Forge sa già giocare con più persone: basta dargli un'interfaccia per ognuna. 
 
 Il registro usa i numeri di Forge, i messaggi di un client i suoi: per la stessa carta sono diversi.
 
-**Le prove.** `NumeriCarteTest` misura quanto indovina un client truccato: non più del caso. `FugheFraPersoneTest` gioca partite fra due persone con mazzi pieni di creature coperte. Una spia confronta ogni messaggio con la partita vera di Forge e fallisce se nomina una carta che l'altro tiene nascosta. Controprova del 23/12/2026: togliendo dal filtro, una per volta, le tre protezioni nuove (dorso, testi interni, dati solo miei), la prova fallisce ogni volta. `PartitaFraPersoneTest` usa collegamenti veri: partita intera, terzo client respinto, chi si scollega, chi abbandona con un'IA al tavolo. Nella `Verifica` due client Godot giocano l'uno contro l'altro.
+**Le prove.** `NumeriCarteTest` misura quanto indovina un client truccato: non più del caso. `FugheFraPersoneTest` gioca partite fra due persone con mazzi pieni di creature coperte. Una spia confronta ogni messaggio con la partita vera di Forge e fallisce se nomina una carta che l'altro tiene nascosta. Una carta coperta che lascia il campo non è più nascosta: chi la possiede la mostra a tutti (regola 708.9), anche se torna in mano. Controprova del 23/12/2026: togliendo dal filtro, una per volta, le tre protezioni nuove (dorso, testi interni, dati solo miei), la prova fallisce ogni volta. `PartitaFraPersoneTest` usa collegamenti veri: partita intera, terzo client respinto, chi si scollega, chi abbandona con un'IA al tavolo. Nella `Verifica` due client Godot giocano l'uno contro l'altro.
 
 Per provarlo a mano: il ponte con `--umani 2`, poi due client Godot.
 
