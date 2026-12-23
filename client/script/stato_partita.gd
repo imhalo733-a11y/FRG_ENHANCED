@@ -285,8 +285,13 @@ func in_selezione(chiave: String, id: int) -> bool:
 
 
 func giocatore_in_selezione(chiave: String, id: int) -> bool:
+	return riferimento_in_selezione(chiave, "giocatore", id)
+
+
+## Un riferimento esplicito ({rif, id}) nella selezione: un giocatore o un oggetto della pila.
+func riferimento_in_selezione(chiave: String, rif: String, id: int) -> bool:
 	for x in selezione.get(chiave, []):
-		if typeof(x) == TYPE_DICTIONARY and String(x.get("rif", "")) == "giocatore" and int(x.get("id", -1)) == id:
+		if typeof(x) == TYPE_DICTIONARY and String(x.get("rif", "")) == rif and int(x.get("id", -1)) == id:
 			return true
 	return false
 

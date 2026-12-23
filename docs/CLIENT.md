@@ -32,6 +32,7 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 | `script/riuso.gd` | Tiene i pezzi del tavolo uguali a prima fra un ridisegno e l'altro (vedi «Si rifà solo ciò che cambia») |
 | `script/tempi.gd` | Misura quanto è fluido il gioco su questo PC e lo manda al registro della partita |
 | `script/pilota_automatico.gd` | Solo per la prova della CI: gioca al posto della persona usando gli stessi comandi dei clic |
+| `script/pilota_a_caso.gd` | Solo per cercare bug (`strumenti/caccia-bug.py`): sceglie a caso fra tutto ciò che Forge dichiara valido |
 
 ## Cosa mostra
 
@@ -65,6 +66,7 @@ Da spettatore entrambe le mani sono coperte: il ponte non manda le carte che nes
 | Andare avanti | Pulsante grande, oppure **barra spaziatrice**: dice dove si va (**Risolvi**, **Vai all'attacco**, **Vai ai danni**, **Fine turno**, **Avanti**…). **Concludi il turno** passa fino alla fine del turno |
 | Rifiutare un effetto facoltativo | Il pulsante piccolo: **Non scartare**, **Non sacrificare**, **Non esiliare**, **Salta** |
 | Attaccare | Nella dichiarazione degli attaccanti: clic sulle creature, poi **Attacca**. **Attacca con tutte** attacca con tutte. A più giocatori: clic sulla tua creatura, poi sul ritratto dell'avversario da attaccare; un clic su una creatura che attacca la toglie |
+| Scegliere una magia o un'abilità sulla pila (contromagie, copie) | Clic sull'oggetto della pila con il **bordo rosa**. Mentre scegli la pila mostra fino a 10 oggetti invece di 3, più stretti (dalla 0.7.0-alpha.54, Issue #139) |
 | Bloccare | Nel turno dell'avversario. Un solo attaccante: clic sulla tua creatura, poi **Blocca**. Più attaccanti: clic sulla tua creatura, poi sull'attaccante che deve bloccare, poi **Blocca**; un secondo clic sulla tua creatura annulla la scelta. Per spostare un blocco rifai i due clic. Un clic su una creatura che blocca già quell'attaccante toglie il blocco |
 | Rispondere a una domanda di Forge | Riquadro al centro: clic sull'opzione; se se ne scelgono più d'una, **Conferma** |
 | Dividere il danno tra più bloccanti | Riquadro con − e + per ogni creatura; **Conferma** quando «Da assegnare» è 0 |
@@ -173,6 +175,10 @@ La partita da spettatore gira con le animazioni **spente**, quella del pilota co
 Controlla anche, senza rete, i percorsi delle illustrazioni accettati e rifiutati, i nomi dei file in cache, la lettura di un'immagine, che una carta (tappata o no) mostri l'immagine senza scurirla, che la carta ingrandita mostri illustratore e copyright, e che nessuna carta coperta abbia l'indirizzo dell'illustrazione. Con il pilota, ognuno dei sette file audio deve essere caricato e partito almeno una volta.
 
 Poi scatta le foto del tavolo, con la partita Commander (la schermata «Nuova partita», a metà e a fine partita, la pila finta piena, la prima scelta sul tavolo, la freccia del bersaglio, le finestre delle carte, del numero, delle carte rivelate e dell'ordine, la mano iniziale, una carta dell'IA al centro, le frecce di combattimento, la tua carta nella pila mentre paghi, una carta ingrandita, più i due riquadri; nella CI le foto scaricano le illustrazioni vere da Scryfall; per questa foto il pilota paga con un secondo di calma) e le scrive nel registro della CI, per la revisione grafica.
+
+### Cercare bug nuovi con molte partite
+
+`strumenti/caccia-bug.py` gioca quante partite vuoi con mazzi Commander sempre diversi e poi riassume i registri: controlli falliti, errori degli script, avvisi, righe di errore di Forge. Con `--caso` gioca `pilota_a_caso.gd`, che lancia magie in ogni fase, risponde nel turno altrui e sceglie bersagli e risposte a caso: è così che il 23/12/2026 è uscito che le contromagie non si potevano usare (Issue #139), dopo settimane di prove verdi con il pilota prudente. Non gira nella CI: una riga «da guardare» va letta, non è per forza un bug.
 
 ## Prova dal vivo con Claude (strumento di sviluppo)
 

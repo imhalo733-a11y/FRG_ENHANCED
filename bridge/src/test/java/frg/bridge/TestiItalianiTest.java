@@ -123,4 +123,42 @@ class TestiItalianiTest {
                 TestiItaliani.pronto("No more than 2 creatures can block each combat."));
         assertEquals("Scegli una carta", TestiItaliani.pronto("Scegli una carta"));
     }
+
+    @Test
+    void testiStortiDellePartiteAutomatiche() {
+        // Issue #142: le frasi viste nei registri di 30 partite automatiche del 23/12/2026
+        final Localizer l = Localizer.getInstance();
+        assertEquals("Scegli le creature che bloccano Orso (7) oppure tocca un altro attaccante.",
+                l.getMessage("lblSelectBlocker") + "Orso (7) " + l.getMessage("lblOrSelectBlockTarget"));
+        assertEquals("Scegli una carta dal tuo grimorio",
+                TestiItaliani.pronto(l.getMessage("lblSelectCardFromPlayerZone", "tu", "grimorio")));
+        assertEquals("Scegli una carta dal cimitero di IA 2",
+                TestiItaliani.pronto(l.getMessage("lblSelectCardFromPlayerZone", "IA 2", "cimitero")));
+        assertEquals("Scegli 2 carte dalla tua mano",
+                TestiItaliani.pronto(l.getMessage("lblSelectNumCardFromPlayerZone", "2", "tu", "mano")));
+        assertEquals("Scegli 1 carta da scartare: a fine turno puoi tenere in mano al massimo 7 carte.",
+                TestiItaliani.pronto(l.getMessage("lblSelectCardsToDiscardHandDownMaximum", "1", "7")));
+        assertEquals("Stai guardando le carte nell'esilio di IA", TestiItaliani.pronto("Stai guardando le carte in esilio di IA"));
+        assertEquals("Scegli la carta o le carte da mettere sul campo di battaglia",
+                TestiItaliani.pronto("Scegli la carta o le carte da mettere in campo di battaglia"));
+        assertEquals("Puoi selezionare fino a 1 carta in più.", TestiItaliani.pronto("Puoi selezionare fino a 1 carta/e in più."));
+        assertEquals("Vuoi pescare una carta?", TestiItaliani.pronto(l.getMessage("lblDoYouWantDrawCards", "a  card")));
+        assertEquals("Sacrifica 1 nontoken artifact.", TestiItaliani.pronto("Seleziona 1 nontoken artifact/i per sacrifica."));
+        assertEquals("Vuoi pagare {E}{E}{E}?\n(Hai 7 {E})", TestiItaliani.pronto("Pay {E}{E}{E}?\n(Hai 7 {E})"));
+        assertEquals("Vuoi pagare {2} per Offspring?", TestiItaliani.pronto("Pay for Offspring? {2}"));
+        assertEquals("Quante volte vuoi pagare {1}{W} per Multikicker?", TestiItaliani.pronto("Choose Amount for Multikicker: {1}{W}"));
+        assertEquals("Hai più permanenti leggendari di nome «Mizzix»: scegli quello che resta in campo, gli altri vanno nel cimitero.",
+                TestiItaliani.pronto("You have multiple legendary permanents named \"Mizzix\" in play.\n\n"
+                        + "Choose the one to stay on battlefield (the rest will be moved to graveyard)"));
+        // I testi delle carte restano in inglese
+        assertEquals("Select target creature", TestiItaliani.pronto("Select target creature"));
+    }
+
+    @Test
+    void votiLeggibiliSenzaRigheVuote() {
+        assertEquals("IA vota Planeswalk\nVoti attuali: Planeswalk 2 (Giocatore, IA)",
+                TestiItaliani.pronto("IA vota Planeswalk\r\nVoti attuali:{Planeswalk=[Giocatore, IA]}"));
+        assertEquals("Voti attuali: Planeswalk 1 (IA 1); Chaos 2 (IA 2, IA 3)",
+                TestiItaliani.pronto("Voti attuali:{Planeswalk=[IA 1], Chaos=[IA 2, IA 3]}"));
+    }
 }

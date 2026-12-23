@@ -175,7 +175,9 @@ final class PilotaProva {
             for (final JsonElement e : selezione.getAsJsonArray("bersagli")) {
                 final JsonObject b = e.getAsJsonObject();
                 if (provate.add(turno + ":" + fase + ":bersaglio:" + b)) {
-                    return comando("giocatore".equals(b.get("rif").getAsString()) ? "giocatore" : "carta", b.get("id").getAsInt());
+                    // «giocatore» e «pila» hanno il loro comando, tutto il resto è una carta
+                    final String rif = b.get("rif").getAsString();
+                    return comando(rif.equals("giocatore") || rif.equals("pila") ? rif : "carta", b.get("id").getAsInt());
                 }
             }
         }
