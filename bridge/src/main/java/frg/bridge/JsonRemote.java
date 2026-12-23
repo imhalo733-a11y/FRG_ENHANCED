@@ -198,7 +198,7 @@ public final class JsonRemote implements IRemote {
             dati.addProperty("finita", gv.isGameOver());
             dati.addProperty("turno", gv.getTurn());
             dati.addProperty("squadraVincitrice", gv.getWinningTeam());
-            dati.addProperty("vincitore", gv.isGameOver() ? gv.getWinningPlayerName() : null);
+            dati.addProperty("vincitore", Ponte.vincitore(gv));
         }
         return dati;
     }

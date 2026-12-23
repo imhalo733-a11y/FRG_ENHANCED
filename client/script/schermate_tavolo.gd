@@ -221,7 +221,7 @@ func _chiudi_pausa() -> void:
 
 ## «Menu principale»: a partita in corso è una resa. Il ponte fa arrendere il
 ## giocatore, Forge chiude la partita e il registro, e all'arrivo della «fine» il client ricarica la scena (menu).
-## Se la fine non arriva (ponte scollegato, oppure sei già fuori in una partita a 4 e le IA giocano ancora),
+## Se la fine non arriva (ponte scollegato o bloccato),
 ## dopo 5 secondi si torna al menu lo stesso: la connessione si chiude e il ponte fa arrendere il giocatore.
 func _pausa_menu_principale() -> void:
 	_chiudi_pausa()

@@ -997,7 +997,8 @@ final class Telemetria {
         b.append("Durata: ").append(s / 60).append(" min ").append(s % 60).append(" s");
         if (esito != null) {
             b.append(" · turni ").append(esito.turno()).append(" · ")
-                    .append(esito.finita() ? "vince " + esito.vincitore() : "partita non finita");
+                    .append(!esito.finita() ? "partita non finita"
+                            : esito.vincitore() == null ? "nessun vincitore" : "vince " + esito.vincitore());
         }
         if (nota != null && !nota.isBlank()) {
             b.append(" · ").append(nota);
