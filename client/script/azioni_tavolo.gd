@@ -34,6 +34,8 @@ const FASI_3D := {
 }
 ## (la richiesta di Forge: larga come il riquadro del combattimento del mockup, finisce sopra la fase e cresce in su)
 const RICHIESTA_3D := Rect2(1064, 600, 349, 130)
+## Quanto può crescere: più su comincia il riquadro dell'avversario di destra, con le sue carte (Issue #152)
+const RICHIESTA_3D_MASSIMA := 140.0
 ## Colonna in basso a destra (mockup: x 1300, larga 270, sul nostro schermo più stretto): fase, «Passa», secondo.
 const FASE_3D := Rect2(1166, 742, 254, 30)
 const PASSA_3D := Rect2(1166, 780, 254, 62)
@@ -126,6 +128,7 @@ func _pannello_azioni() -> void:
 	var etichette := _etichette()
 	var titolo := ""
 	var testo := ""
+	var effetto := ""  # la riga che dice che cosa fa la carta: si accorcia se il testo è troppo lungo
 	# Con la fila «Attaccanti» nella colonna di destra (prova a 4 del 13/12/2026) l'attaccante si clicca anche lì
 	var anche_sopra := " (anche qui sopra)" if tavolo.combattimento._mostra_fila_attaccanti() else ""
 	if not tavolo.combattimento._bloccanti_preparati.is_empty() and tavolo.combattimento._attacco_contro_di_me_aperto():
@@ -167,6 +170,8 @@ func _pannello_azioni() -> void:
 				etichette["ok"])
 		titolo = d["titolo"]
 		testo = d["corpo"]
+		if testo.contains("\n"):
+			effetto = testo.get_slice("\n", 0)
 		if titolo == "":
 			var carta := TestiTavolo._numero(tavolo.stato.prompt.get("carta"), -1)
 			titolo = TestiTavolo._parola(tavolo.stato.stato_carta(carta).get("Name")) if carta >= 0 else ""
@@ -188,6 +193,7 @@ func _pannello_azioni() -> void:
 		if condizione != "":
 			titolo = "Adesso non farà nulla"
 			testo = TestiTavolo.avviso_condizione(condizione, etichette["annulla"])
+			effetto = "«%s»" % condizione
 			lampeggia = true
 	elif not tavolo.stato.e_finita():
 		titolo = "Attendi"
@@ -195,7 +201,7 @@ func _pannello_azioni() -> void:
 	if titolo == "" and testo == "":
 		return
 	var combattimento := titolo in ["Attacco", "Blocco", "Pronte a bloccare"] or tavolo.combattimento._attacco_contro_di_me_aperto()
-	_richiesta_3d(titolo, testo, lampeggia, combattimento)
+	_richiesta_3d(titolo, testo, lampeggia, combattimento, effetto)
 	if not tavolo.stato.tocca_a_me():
 		return
 	var ok: Dictionary = tavolo.stato.pulsanti.get("ok", {})
@@ -209,7 +215,8 @@ func _pannello_azioni() -> void:
 ## Tavolo 3D, come il riquadro del combattimento del mockup: un pannello scuro sopra il pannello della fase, alto
 ## quanto il suo testo, con il titolo in Alegreya e il testo centrati. Bordo d'ottone; arancione con la luce
 ## durante il combattimento; rosa chiaro quando lampeggia (un avviso).
-func _richiesta_3d(titolo: String, testo: String, lampeggia: bool, combattimento: bool) -> void:
+## Mai più alto di RICHIESTA_3D_MASSIMA: se il testo non ci sta si accorcia «effetto», quello che fa la carta.
+func _richiesta_3d(titolo: String, testo: String, lampeggia: bool, combattimento: bool, effetto := "") -> void:
 	var largo := RICHIESTA_3D.size.x
 	# Nel combattimento, come il riquadro del mockup: chi attacca chi, con quante creature, e quanti danni
 	if combattimento:
@@ -218,16 +225,18 @@ func _richiesta_3d(titolo: String, testo: String, lampeggia: bool, combattimento
 			if Stile.TITOLO.get_string_size(riassunto[0], HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.TAVOLO_NOME).x <= largo - 32.0:
 				titolo = riassunto[0]
 			testo = riassunto[1] + ("\n" + testo if testo != "" else "")
-	tavolo._pezzo("richiesta", [titolo, testo, lampeggia, combattimento],
-			_rifai_richiesta_3d.bind(titolo, testo, lampeggia, combattimento, largo))
+	tavolo._pezzo("richiesta", [titolo, testo, lampeggia, combattimento, effetto],
+			_rifai_richiesta_3d.bind(titolo, testo, lampeggia, combattimento, largo, effetto))
 
 
-func _rifai_richiesta_3d(titolo: String, testo: String, lampeggia: bool, combattimento: bool, largo: float) -> void:
+func _rifai_richiesta_3d(titolo: String, testo: String, lampeggia: bool, combattimento: bool, largo: float,
+		effetto: String) -> void:
 	var alto_testo := 0.0
-	if testo != "":
-		alto_testo = Stile.CARATTERE.get_multiline_string_size(testo, HORIZONTAL_ALIGNMENT_CENTER, largo - 32.0,
-				Stile.TESTO_S).y
 	var alto_titolo := Stile.TITOLO.get_height(Stile.TAVOLO_NOME)
+	var intero := testo
+	testo = TestiTavolo.accorcia(testo, effetto, largo - 32.0, RICHIESTA_3D_MASSIMA - 23.0 - alto_titolo)
+	if testo != "":
+		alto_testo = TestiTavolo.alto_richiesta(testo, largo - 32.0)
 	var alto := 10.0 + alto_titolo + (3.0 + alto_testo if testo != "" else 0.0) + 10.0
 	var r := Rect2(RICHIESTA_3D.position.x, RICHIESTA_3D.end.y - alto, largo, alto)
 	var bordo := Stile.OTTONE_SCURO
@@ -240,6 +249,10 @@ func _rifai_richiesta_3d(titolo: String, testo: String, lampeggia: bool, combatt
 		colore_titolo = Stile.COMBATTIMENTO_TITOLO
 	var fondo := Piano3D.pannello_scuro(r, bordo)
 	fondo.name = "richiesta_3d"
+	if testo != intero:
+		# Il testo intero resta a portata di mouse
+		fondo.tooltip_text = intero
+		fondo.mouse_filter = Control.MOUSE_FILTER_STOP
 	if combattimento and not lampeggia:
 		var st := fondo.get_theme_stylebox("panel") as StyleBoxFlat
 		st.shadow_color = Color(Stile.COMBATTIMENTO, 0.35)
@@ -257,6 +270,8 @@ func _rifai_richiesta_3d(titolo: String, testo: String, lampeggia: bool, combatt
 	fondo.add_child(t)
 	if testo != "":
 		var righe := tavolo._testo(testo, Stile.TESTO_S, Stile.TAVOLO_TESTO_RIGA)
+		# Le righe come le conta alto_richiesta: con lo spazio in più di Godot l'ultima usciva dal riquadro
+		righe.add_theme_constant_override("line_spacing", 0)
 		righe.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		righe.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		righe.position = Vector2(16, 10.0 + alto_titolo + 3.0)

@@ -365,12 +365,18 @@ static func descrizione_forge(t: String, in_pila: int, pulsante_ok: String) -> D
 	if zona_comando > 0:
 		return {"titolo": senza_numeri.sub(t.substr(0, zona_comando), "", true),
 			"corpo": "Il tuo comandante è finito nel cimitero o in esilio. Vuoi rimetterlo nella zona di comando? Da lì potrai lanciarlo di nuovo, pagando 2 in più per ogni volta che l'hai già lanciato."}
+	var note := RegEx.create_from_string("\\s*\\[[^\\]]*\\]\\s*$")
 	var righe: PackedStringArray = []
 	for riga in senza_numeri.sub(testo_forge(t), "", true).split("\n"):
 		var r := riga.strip_edges()
 		if r.begins_with("- "):
 			r = r.substr(2).strip_edges()
-		if r != "" and r != "-":
+		# Note interne di Forge, non parole per chi gioca: «[Cambio di zona: …]» in fondo, «Parent
+		# Targeted:[…]», «Nome -»
+		if r.begins_with("Parent Targeted:"):
+			continue
+		r = note.sub(r, "").trim_suffix(" -").strip_edges()
+		if r != "" and r != "-" and not r in righe:
 			righe.append(r)
 	var titolo := ""
 	# «Nome della carta» da solo sulla prima riga, o «Nome - richiesta»: il nome diventa il titolo
@@ -383,6 +389,41 @@ static func descrizione_forge(t: String, in_pila: int, pulsante_ok: String) -> D
 			titolo = pezzi[0]
 			righe[0] = pezzi[1]
 	return {"titolo": titolo, "corpo": "\n".join(righe)}
+
+
+## Quanto è alto un testo nel riquadro della richiesta, largo «largo».
+static func alto_richiesta(testo: String, largo: float) -> float:
+	return Stile.CARATTERE.get_multiline_string_size(testo, HORIZONTAL_ALIGNMENT_CENTER, largo, Stile.TESTO_S).y
+
+
+## Il testo della richiesta che ci sta in «alto» punti. Si accorcia con i puntini, parola per parola, la riga
+## «effetto» (che cosa fa la carta: si legge intero nell'ingrandimento); se non c'è o non basta, la riga più lunga.
+## La domanda di Forge e gli avvisi su che cosa premere restano interi finché possono.
+static func accorcia(testo: String, effetto: String, largo: float, alto: float) -> String:
+	if alto_richiesta(testo, largo) <= alto:
+		return testo
+	var righe := testo.split("\n")
+	var quale := righe.find(effetto) if effetto != "" else -1
+	while true:
+		if quale < 0:
+			quale = 0
+			for i in righe.size():
+				if righe[i].length() > righe[quale].length():
+					quale = i
+		var parole := righe[quale].trim_suffix("…").split(" ")
+		while parole.size() > 3:
+			parole.remove_at(parole.size() - 1)
+			righe[quale] = " ".join(parole).rstrip(" .,;:") + "…"
+			if alto_richiesta("\n".join(righe), largo) <= alto:
+				return "\n".join(righe)
+		if righe.size() == 1:
+			return righe[0]
+		# Ridotta all'osso e ancora non basta: via la riga, si passa alla più lunga delle altre
+		righe.remove_at(quale)
+		if alto_richiesta("\n".join(righe), largo) <= alto:
+			return "\n".join(righe)
+		quale = -1
+	return testo
 
 
 ## Piccole correzioni ai testi italiani di Forge, che non accorda il numero: «Poni 1 carte» → «Poni 1 carta»
