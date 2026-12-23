@@ -264,7 +264,7 @@ func _cambio_zona(c: int, da: String, a: String, chi: int) -> void:
 		_conta("pila")
 		if tavolo._dove.has(c):
 			var arrivo: Dictionary = tavolo._dove[c]
-			_vola(c, partenza, arrivo["pos"], 0.0, arrivo["misura"], not mio, false)
+			_vola(c, partenza, arrivo["pos"], 0.0, arrivo["misura"], not mio, false, true)
 	elif a == "Command":
 		# Il comandante torna nella zona di comando: vola nel riquadro dorato e resta visibile
 		if tavolo._dove.has(c):
@@ -333,9 +333,11 @@ func _posto_mucchio(chi: int, zona: String) -> Vector2:
 
 
 ## Una copia della carta vola sul livello degli effetti; la carta vera resta invisibile finché non atterra.
-## «rivela»: la carta esce coperta, si gira al centro in grande e resta 0,6 s (un clic salta).
+## «rivela»: la carta esce coperta, si gira in grande e resta 0,6 s (un clic salta): al suo posto nella pila se
+## «nella_pila», altrimenti al centro del tavolo.
 ## «sparisce»: all'arrivo la copia si scurisce e svanisce (cimitero, esilio).
-func _vola(c: int, da: Vector2, arrivo: Vector2, rotazione: float, misura: Vector2, rivela: bool, sparisce: bool) -> void:
+func _vola(c: int, da: Vector2, arrivo: Vector2, rotazione: float, misura: Vector2, rivela: bool, sparisce: bool,
+		nella_pila := false) -> void:
 	if Movimenti.spente():
 		return
 	var s := tavolo.stato.stato_carta(c)
@@ -371,7 +373,9 @@ func _vola(c: int, da: Vector2, arrivo: Vector2, rotazione: float, misura: Vecto
 		var dorso := CartaVista.dorso(misura)
 		volo.add_child(dorso)
 		volo.scale = Vector2(0.6, 0.6)
-		var centro := Vector2(Tavolo.LARGHEZZA / 2, 430) - misura / 2
+		# Verso la pila si gira già al suo posto: la carta va dritta lì, senza passare dal centro (chiesto dal
+		# responsabile il 13/12/2026). Le altre si girano al centro del tavolo.
+		var centro := arrivo if nella_pila else Vector2(Tavolo.LARGHEZZA / 2, 430) - misura / 2
 		t.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		t.tween_property(volo, "position", centro, Movimenti.durata(0.2))
 		t.parallel().tween_property(volo, "scale", Vector2(0.04, 1.6), Movimenti.durata(0.2))

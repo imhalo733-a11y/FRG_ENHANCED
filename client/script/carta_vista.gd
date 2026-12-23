@@ -18,6 +18,11 @@ const INCOLORE := Mana.CORNICE_INCOLORE
 const BORDO := Stile.CARTA_BORDO
 const INCHIOSTRO := Stile.INCHIOSTRO
 
+## La taglia più piccola del nome su una carta del piano
+const NOME_MINIMO := 7
+## Nomi già misurati da nome_3d
+static var _nomi_3d := {}
+
 ## Fonte delle illustrazioni (la crea il tavolo); senza, le carte restano senza immagine.
 static var illustrazioni: Illustrazioni = null
 ## Quante carte sono state disegnate con l'illustrazione vera (per le prove).
@@ -151,6 +156,43 @@ static func taglia_nome_3d(misura: Vector2) -> int:
 	return clampi(roundi(Stile.TAVOLO_CARTA * misura.x / 64.0), 8, 15)
 
 
+## Come scrivere il nome su una carta del piano perché si legga tutto: [testo, taglia, righe]. Al massimo due righe e
+## mai una parola spezzata. Prima il nome intero, anche di poco più piccolo; poi, se ha una virgola («Lathril, Blade
+## of the Elves»), solo la parte prima, come già fa «Lathril in campo» nella zona di comando; poi si rimpicciolisce
+## fino a NOME_MINIMO. Se non basta nemmeno così restano i puntini: il nome intero è nell'ingrandimento.
+static func nome_3d(nome: String, largo: float, taglia: int) -> Array:
+	var chiave := "%s|%.1f|%d" % [nome, largo, taglia]
+	if _nomi_3d.has(chiave):
+		return _nomi_3d[chiave]
+	var corto := nome.get_slice(",", 0)
+	var prove: Array = []
+	for t in range(taglia, maxi(NOME_MINIMO, taglia - 2) - 1, -1):
+		prove.append([nome, t])
+	for t in range(taglia, NOME_MINIMO - 1, -1):
+		prove.append([corto, t])
+	var r := [corto, mini(taglia, NOME_MINIMO), 2]
+	for p in prove:
+		var righe := righe_nome(p[0], largo, p[1])
+		if righe > 0:
+			r = [p[0], p[1], righe]
+			break
+	_nomi_3d[chiave] = r
+	return r
+
+
+## Quante righe servono al nome (1 o 2); 0 se non ci sta: più di due righe, o una parola più larga dello spazio.
+static func righe_nome(nome: String, largo: float, taglia: int) -> int:
+	var paragrafo := TextParagraph.new()
+	paragrafo.add_string(nome, Stile.CARATTERE, taglia)
+	paragrafo.width = largo
+	paragrafo.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND
+	var righe := paragrafo.get_line_count()
+	for i in righe:
+		if paragrafo.get_line_size(i).x > largo:
+			return 0
+	return righe if righe <= 2 else 0
+
+
 ## La carta appoggiata sul piano del tavolo 3D, come nel mockup approvato (docs/mockup/tavolo-3d.dc.html): il bordo
 ## del colore della carta, l'illustrazione che la riempie (finché non arriva, il colore pieno), il nome su una
 ## fascia scura in alto, forza/costituzione su un'etichetta chiara in basso a destra e, per un mucchio di carte
@@ -199,10 +241,12 @@ static func sul_tavolo(stato: Dictionary, tappata: bool, misura: Vector2, quante
 		disegnate_con_illustrazione += 1
 
 	# Il nome: una o due righe sulla fascia scura (mockup: rgba(18,12,8,.86), testo #f1e6cf)
-	var taglia := taglia_nome_3d(misura)
-	var nome := _testo_di(stato.get("Name"), "?")
-	var largo := dentro.size.x - 8.0
-	var righe := 1 if Stile.CARATTERE.get_string_size(nome, HORIZONTAL_ALIGNMENT_LEFT, -1, taglia).x <= largo else 2
+	var margine := 4.0 if misura.x > 70.0 else 2.0
+	var largo := dentro.size.x - margine * 2.0
+	var scelto := nome_3d(_testo_di(stato.get("Name"), "?"), largo, taglia_nome_3d(misura))
+	var nome: String = scelto[0]
+	var taglia: int = scelto[1]
+	var righe: int = scelto[2]
 	# Le righe un poco strette (mockup: line-height 1.12); l'etichetta è alta quanto il suo testo, la fascia 3 punti
 	# in più sopra e sotto
 	var alto_testo := righe * Stile.CARATTERE.get_height(taglia) - (righe - 1) * 2.0
@@ -221,7 +265,7 @@ static func sul_tavolo(stato: Dictionary, tappata: bool, misura: Vector2, quante
 	l.max_lines_visible = 2
 	l.clip_text = true
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	l.position = Vector2(4, 3)
+	l.position = Vector2(margine, 3)
 	l.size = Vector2(largo, alto_testo + 1.0)
 	fascia.add_child(l)
 	radice.set_meta("fascia", dentro.position.y + fascia_alta)

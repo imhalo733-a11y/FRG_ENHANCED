@@ -608,6 +608,17 @@ func _verifica_testi_e_forza() -> Array:
 			or not TestiTavolo.avviso_senza_mana("Paga in automatico", "Non pagare").contains("premi «Non pagare»") \
 			or not TestiTavolo.avviso_condizione("{R}, {T}: x", "Lascia stare").contains("non succederà nulla"):
 		errori.append("frasi dei pulsanti scritte male")
+	# I nomi lunghi sulle carte del piano: due righe intere, senza puntini né parole spezzate (alla misura delle
+	# terre, delle creature a più giocatori e del comandante nella sua cornice)
+	for nome: String in ["Lathril, Blade of the Elves", "Thrummingbird", "Dragonspeaker Shaman", "Temple of Enlightenment",
+			"Commodore Guff", "Leori, Sparktouched Hunter"]:
+		for largo: float in [36.0, 48.0, 56.0]:
+			var n := CartaVista.nome_3d(nome, largo, 11)
+			var entra: bool = largo > 36.0 or nome not in ["Thrummingbird", "Dragonspeaker Shaman", "Temple of Enlightenment"]
+			if entra and CartaVista.righe_nome(n[0], largo, n[1]) == 0:
+				errori.append("il nome «%s» non sta su una carta larga %d: «%s» a %d" % [nome, largo, n[0], n[1]])
+			if not nome.begins_with(n[0]) or (n[0] != nome and not nome.contains(",")):
+				errori.append("il nome «%s» sulla carta è diventato «%s»" % [nome, n[0]])
 	var priorita := TestiTavolo.descrizione_forge("Priorità: Giocatore\nTurno: 11 (IA 2)\nFase: Mantenimento\nPila: Vuoto", 0, "OK")
 	if String(priorita["corpo"]).contains("Turno") or String(priorita["corpo"]).contains("Pila:"):
 		errori.append("il riepilogo tecnico della priorità resta nella descrizione")
