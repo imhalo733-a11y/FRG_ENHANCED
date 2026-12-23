@@ -361,6 +361,11 @@ func _verifica_menu_pausa() -> Array:
 	await tavolo.prova._tasto_vero(KEY_SPACE)
 	if tavolo.schermate._pausa == null:
 		errori.append("menu di pausa: la barra spaziatrice lo chiude o arriva al tavolo")
+	var pieno := Schermo.pieno
+	await tavolo.prova._tasto_vero(KEY_F11)
+	if Schermo.pieno == pieno or tavolo.schermate._pausa == null:
+		errori.append("schermo intero: F11 in partita non lo cambia o chiude il menu di pausa")
+	await tavolo.prova._tasto_vero(KEY_F11)
 	await tavolo.prova._tasto_vero(KEY_ESCAPE)
 	if tavolo.schermate._pausa != null:
 		errori.append("menu di pausa: Esc non lo chiude")

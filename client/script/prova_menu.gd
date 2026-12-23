@@ -347,6 +347,24 @@ func _prova_versioni(ed: EditorMazzo, comandante: String) -> void:
 	print("[client] prova editor: versione delle Pianure cambiata in %s #%s e salvata" % [nuova["set"], nuova["numero"]])
 
 
+## Lo schermo intero: acceso la prima volta, si cambia dalle Opzioni con un clic e con F11, e la scelta resta salvata.
+func _prova_schermo_intero(menu: Menu) -> void:
+	var errori := tavolo.prova._errori_menu
+	if not Schermo.pieno:
+		errori.append("schermo intero: la prima volta è spento")
+	menu.apri_impostazioni(true)
+	await tavolo.get_tree().process_frame
+	await tavolo.prova._clic_vero(menu.find_child("impostazione_schermo", true, false).get_node("scelta_no") as Control)
+	Schermo.carica()
+	if Schermo.pieno:
+		errori.append("schermo intero: «No» nelle Opzioni non resta salvato")
+	await tavolo.prova._tasto_vero(KEY_F11)
+	Schermo.carica()
+	if not Schermo.pieno or menu.valori_impostazioni.get("schermo") != "si":
+		errori.append("schermo intero: F11 non lo riaccende o le Opzioni non lo dicono")
+	menu.apri_impostazioni(false)
+
+
 ## Pilota della prova nella schermata: ricerca, filtro dei colori, poi la scelta di --prova-mazzi.
 func _prova_nuova_partita() -> void:
 	var np := tavolo.schermate._nuova_partita
