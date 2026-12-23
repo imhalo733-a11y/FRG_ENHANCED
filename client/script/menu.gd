@@ -88,13 +88,7 @@ func avvisa(testo: String) -> void:
 ## La partita sta per cominciare: solo un riquadro al centro, niente da premere.
 func attendi(testo: String) -> void:
 	_avviso.text = ""
-	_apri_finestra("attesa", Pezzi.finestra("", Vector2(420, 120)))
-	var p := Pezzi.pannello(_finestra)
-	var t := Pezzi.testo(testo, Stile.MENU_MAZZO, Stile.TAVOLO_TESTO_FORTE, Stile.TITOLO)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	t.size = p.size
-	p.add_child(t)
+	_apri_finestra("attesa", Pezzi.attesa(testo))
 
 
 func ha_ultima() -> bool:

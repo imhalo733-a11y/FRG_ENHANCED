@@ -8056,7 +8056,7 @@ func _apri_nuova_partita(dati: Dictionary) -> void:
 	_nuova_partita.ricorda = not _prova
 	_nuova_partita.scelta.connect(func(d: Dictionary) -> void:
 		if not _connessione.invia("nuovaPartita", d):
-			_nuova_partita.avvisa("Ponte non collegato: riavvia con GIOCA.bat")
+			_nuova_partita.avvisa("Il gioco non risponde: chiudilo e riaprilo.")
 		else:
 			_ricorda_scelta(d))
 	_nuova_partita.indietro.connect(_apri_menu)
@@ -8431,6 +8431,7 @@ func _prova_nuova_partita() -> void:
 		for k in range(1, mini(nomi.size(), np.avversari() + 1)):
 			if np.mazzo_scelto("ia", k - 1) != nomi[k]:
 				_errori_menu.append("scelta dei mazzi: IA %d «%s» invece di «%s»" % [k, np.mazzo_scelto("ia", k - 1), nomi[k]])
+		_errori_menu.append_array(await _prova_clic_nuova_partita(np))
 	if not np.puo_iniziare():
 		_errori_menu.append("«Inizia la partita» spento dopo la scelta")
 	if _cartella_foto != "":
@@ -8442,6 +8443,31 @@ func _prova_nuova_partita() -> void:
 		np._costruisci()
 		await _scatta("nuova-partita.png")
 	np.inizia()
+
+
+## In «Nuova partita» con il mouse vero: «Scegli» di IA 1 accende la sua riga e toglie i tuoi mazzi dall'elenco, il
+## clic su una riga dell'elenco le dà quel mazzo. Alla fine tutto torna com'era.
+func _prova_clic_nuova_partita(np: NuovaPartita) -> Array:
+	var errori: Array = []
+	var prima := np.mazzo_scelto("ia", 0)
+	await _clic_vero(np.pulsante("posto_1/scelte/scelta_scegli"))
+	var elenco := np.nomi_visibili()
+	if np.scelgo_per() != "IA 1" or elenco.any(func(n: String) -> bool: return n.begins_with(NuovaPartita.UTENTE)):
+		errori.append("«Nuova partita»: dopo «Scegli» di IA 1 si sceglie per «%s»" % np.scelgo_per())
+	np.cerca("arm for")
+	await get_tree().process_frame
+	await _clic_vero(np.riga(0))
+	if np.mazzo_scelto("ia", 0) != String(np.nomi_visibili()[0]):
+		errori.append("«Nuova partita»: il clic su una riga dà a IA 1 «%s»" % np.mazzo_scelto("ia", 0))
+	np.cerca("")
+	if prima != "":
+		np.scegli_mazzo(prima)
+		np.scegli_per("tu")
+	else:
+		np.avversario_a_caso(true, 0)
+	if np.mazzo_scelto("ia", 0) != prima:
+		errori.append("«Nuova partita»: IA 1 non torna a «%s»" % prima)
+	return errori
 
 
 ## Prova del 08/12/2026: testo intero nella carta ingrandita e carte attaccate dietro il loro ospite.
