@@ -22,7 +22,7 @@ COME SI GIOCA
    un minuto: al centro dello schermo vedi «Preparo il tavolo...». Poi è più veloce.
 
 4. «Gioca»: scegli il tuo mazzo e quanti avversari vuoi (da 1 a 3), e si parte.
-   In «I miei mazzi» puoi copiare un mazzo precostruito, cambiarlo o farne uno nuovo.
+   In «Mazzi» puoi copiare un mazzo precostruito, cambiarlo o farne uno nuovo.
 
 Non devi installare niente: Java, il motore delle regole e i dati delle carte sono già
 nella cartella «gioco». Serve internet solo per le illustrazioni delle carte: si
@@ -40,7 +40,7 @@ Nell'editor del mazzo ci sono due pulsanti:
 - «Copia lista» mette il mazzo negli appunti, una carta per riga con la sua
   versione (per esempio «1 Sol Ring (C21) 263»), con il comandante sempre per primo.
 - «Incolla lista» crea il mazzo da una lista copiata (da Moxfield, Archidekt, Forge
-  o da un amico). Per un mazzo nuovo: «I miei mazzi» > «Nuovo mazzo» > «Incolla lista»,
+  o da un amico). Per un mazzo nuovo: «Mazzi» > «Nuovo mazzo» > «Incolla lista»,
   poi «Salva».
 
 REGOLA: LA PRIMA CARTA DELLA LISTA È IL COMANDANTE.

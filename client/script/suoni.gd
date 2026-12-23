@@ -38,6 +38,13 @@ static func salva() -> void:
 	cfg.save(FILE)
 
 
+## Mette la scelta data (dalle Opzioni del menu) e la salva; una che non esiste non cambia niente.
+static func scegli(quale: String) -> void:
+	if quale in SCELTE:
+		scelta = quale
+		salva()
+
+
 static func prossima() -> void:
 	scelta = SCELTE[(SCELTE.find(scelta) + 1) % SCELTE.size()]
 	salva()

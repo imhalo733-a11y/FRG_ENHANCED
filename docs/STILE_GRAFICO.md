@@ -4,7 +4,7 @@ Regole per disegnare l'interfaccia in modo coerente, dal menu al tavolo. Vale pe
 
 > **Stato:** direzione scelta dal responsabile il 10/12/2026: **«Tavolo di casa»** (sezione 3), con i caratteri «Penna a feltro» (Kalam + Source Sans 3). Si applica nella Fase 8 (Issue #68). Le tavole approvate sono sul canvas «FRG_ENHANCED — Stile: tre mondi», tavole CasaTavolo, CasaPezzi e CasaCaratteri.
 >
-> **Cambio di direzione (18-19/12/2026):** il responsabile vuole una grafica più bella partendo dal suo concept fantasy; «Tavolo di casa» non è più un vincolo e resta solo dove lo stile nuovo non è ancora arrivato. Il tavolo della partita passa per primo, in 3D (sezione 3bis, Issue #114); menu e mazzi dopo, con un loro mockup. Le regole delle sezioni 1, 2, 6 e 9 (token in `stile.gd`, controllo in CI, stati con una forma oltre al colore) valgono anche per lo stile nuovo.
+> **Cambio di direzione (18-19/12/2026):** il responsabile vuole una grafica più bella partendo dal suo concept fantasy; «Tavolo di casa» non è più un vincolo e resta solo dove lo stile nuovo non è ancora arrivato. Il tavolo della partita passa per primo, in 3D (sezione 3bis, Issue #114); menu e mazzi dopo, con un loro mockup (Issue #124, dal 23/12/2026). Le regole delle sezioni 1, 2, 6 e 9 (token in `stile.gd`, controllo in CI, stati con una forma oltre al colore) valgono anche per lo stile nuovo.
 >
 > **Decisione del 19/12/2026 (responsabile):** la grafica nuova è **identica al mockup** `docs/mockup/tavolo-3d.dc.html` («più moderna, più pulita, dà meno fastidio e fa risaltare la parte 3D»). Lo stile «Tavolo di casa» (carta a righe, tappetini di jeans, nastro di carta, evidenziatore giallo, segnapunti a quaderno, caratteri Kalam e Source Sans 3) **si abbandona**: dalla 0.7.0-alpha.40 il tavolo classico non esiste più; legno e tappetini restano solo in menu, «Nuova partita» e mazzi, finché non hanno il loro mockup. Quello che il mockup non mostra (finestre, cronistoria, menu) si disegna con le stesse forme: pannelli scuri, filo d'ottone, titoli in Alegreya.
 
@@ -193,6 +193,14 @@ Scelta dal responsabile il 10/12/2026 fra tre mondi (I Tavolo di casa, II Astrol
 - **Niente marchi Magic**: dorsi di grimorio e cimitero neutri, nessun simbolo di Wizards.
 - **I pulsanti dicono l'azione** (23/12/2026, al posto di «Passa»): «Attacca», «Risolvi», «Vai ai danni», «Non scartare»… Mai «OK»/«Annulla» quando si sa che cosa fanno.
 - **Less is more** (22/12/2026): sullo schermo solo l'essenziale, niente termini tecnici.
+
+**Fuori dalla partita** (menu, «Nuova partita», mazzi, editor; dalla 0.7.0-alpha.42, Issue #124, mockup `docs/mockup/menu.dc.html`). I pezzi sono in `client/script/pezzi.gd`:
+- **Si scrivono solo le cose essenziali** («LESS IS MORE», responsabile, 22/12/2026), senza parole tecniche che un utente medio non capisce. Vale per ogni schermata nuova.
+- **Nessun tavolo nello sfondo**: solo la luce calda, da `#3a2818` a `#1d140d` a `#120d09`.
+- **Un solo pulsante arancione per schermata**, quello per andare avanti, in basso a destra come «Passa»; gli altri sono scuri, tondi ai lati, con il filo d'ottone. Una scelta fra poche voci è un gruppo di pulsanti attaccati, quella accesa è d'ottone pieno.
+- **Una sola forma di finestra**: pannello scuro al centro, titolo d'ottone, pulsante arancione per chiudere.
+- **Carte del menu**: pergamena `#f1e7cf` con il nome in Alegreya, bordo `#6e5532`; sotto il mouse 15 gradi e bordo `#e2c27e`, al clic 90 gradi, 0,18 secondi.
+- **Taglie** `Stile.MENU_*`: più grandi di quelle del tavolo, perché qui lo spazio c'è.
 
 **Limite noto:** le carte in fondo al tavolo sono piccole; il nome e il testo si leggono con l'ingrandimento, che compare dal lato opposto alla carta toccata.
 

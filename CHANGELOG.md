@@ -2,7 +2,7 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
-## 0.7.0-alpha.41 — 23/12/2026
+## 0.7.0-alpha.43 — 23/12/2026
 
 **Correzioni dalla prova del responsabile sul portatile** (partita a 2, schermo 1366×768, Issue #114).
 
@@ -13,7 +13,19 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - **Le carte che puoi giocare** hanno un contorno giallo acceso, spesso il doppio e staccato dalla carta: d'ottone si perdeva su quelle rosse e dorate.
 - **La mano degli avversari** si vede: carte coperte accanto al ritratto. Le carte che pescano e giocano volano da lì.
 - **Blocco rifiutato spiegato in italiano**: «Una creatura sola non può bloccare Kozilek…: aggiungine un'altra o togli il blocco», in un riquadro più grande.
-- **Testi**: «IA comincia» (era «sta andando per primo»), «Scegli 1 carta da scartare» (era «Seleziona altre1 card»), «Sacrifica 2 permanenti», spiegazioni più corte. Via «Collegato al ponte» e «Giro 0 · turno di ?».
+- **Testi**: «1 danno» (era «1 danni»), «IA comincia» (era «sta andando per primo»), «Scegli 1 carta da scartare» (era «Seleziona altre1 card»), «Sacrifica 2 permanenti», spiegazioni più corte. Via «Collegato al ponte» e «Giro 0 · turno di ?».
+## 0.7.0-alpha.42 — 23/12/2026
+
+**Il menu nello stile del tavolo 3D**, blocco 1 della Issue #124 (mockup approvato dal responsabile, `docs/mockup/menu.dc.html`).
+
+- **Quattro carte**: Gioca, Mazzi, Opzioni, Esci. Sotto il mouse la carta «semi-tappa» (si inclina di 15 gradi e il bordo diventa d'oro), al clic si tappa del tutto e si apre la schermata. Con le animazioni spente si apre subito.
+- **Niente tavolo e niente legno** nello sfondo: solo la luce calda della stanza.
+- **Meno scritte** (regola del responsabile, «LESS IS MORE»): via le descrizioni e i tasti sulle carte, il risultato dell'ultima partita e «Cambia qualcosa». In basso a sinistra restano il mazzo e «Ultima partita», a destra «Gioca di nuovo». I tasti funzionano ancora: Invio, M, I, R, Esc.
+- **Opzioni** (prima «Impostazioni»): le scelte si vedono tutte insieme e si preme quella che si vuole, invece di girarle una alla volta. «Priorità» si chiama «Passa da solo», con «Sì» e «No».
+- **Riconoscimenti** in alto a destra, nella stessa finestra delle Opzioni; i crediti dovuti sono gli stessi di prima.
+- Avvisi senza parole tecniche: «Il gioco non risponde: chiudilo e riaprilo.» Mentre la partita si prepara c'è solo un riquadro al centro.
+- La CI preme «Gioca» con il mouse vero e controlla che la carta si inclini senza spostare la zona che sente il clic.
+- «Nuova partita», mazzi ed editor hanno ancora il legno: cambiano nei prossimi blocchi.
 
 ## 0.7.0-alpha.40 — 22/12/2026
 
