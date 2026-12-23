@@ -23,13 +23,9 @@ var _voci: Dictionary = {}
 ## «online»: "" contro le IA, «ospite» se il tavolo è tuo, «amico» se è di un altro.
 func costruisci(in_partita: bool, con_menu: bool, regolazioni: Array, online := "") -> void:
 	var riquadro := RIQUADRO
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	Pezzi.al_centro(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP  # i clic non arrivano al tavolo sotto
-	var velo := ColorRect.new()
-	velo.color = Color(Stile.OMBRA, 0.62)
-	velo.set_anchors_preset(Control.PRESET_FULL_RECT)
-	velo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(velo)
+	add_child(Pezzi.velo(0.62))
 	add_child(Piano3D.pannello_scuro(riquadro, Stile.OTTONE_SCURO, 0.94))
 	var titolo := Label.new()
 	titolo.text = "Pausa"

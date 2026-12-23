@@ -24,7 +24,9 @@ var _bersaglio_di: Dictionary = {}  # creatura tolta dall'attacco → chi attacc
 ## Fase 5, bersagli: freccia tratteggiata dalla magia alla scelta valida sotto il mouse
 var _mira: Frecce
 var _mira_chiave := ""
-const FILA_ATTACCANTI_3D := Rect2(530, 270, 380, 224)
+static var FILA_ATTACCANTI_3D: Rect2:
+	get:
+		return Rect2(Schermo.lato() + 530.0, 270, 380, 224)
 
 
 func _init(t: Tavolo) -> void:

@@ -20,14 +20,25 @@ var _fila_aperta := {}
 ## Prova Fase 5: zone di comando disegnate, tassa più alta vista sul tuo comandante, pila più lunga vista
 var _comando_visto := {}
 var _tassa_vista := 0
-## Riquadri dei giocatori sul piano del tavolo 3D (punti del piano, Piano3D.MISURA 1350×1000), come nel mockup
+## Riquadri dei giocatori sul piano del tavolo 3D (punti del piano, Piano3D.MISURA: 1350×1000, più larghi se lo schermo è più largo), come nel mockup
 ## approvato il 19/12/2026: avversari a sinistra, in alto e a destra nell'ordine dei turni dopo di te, tu in basso.
-const RIQUADRO_3D_SX := Rect2(36, 40, 306, 750)
-const RIQUADRO_3D_SU := Rect2(369, 40, 612, 270)
-const RIQUADRO_3D_DX := Rect2(1008, 40, 306, 750)
-const RIQUADRO_3D_MIO := Rect2(360, 690, 630, 280)
+# Su uno schermo più largo i punti in più vanno metà al centro e un quarto a ogni lato: i due lati restano uguali
+static var RIQUADRO_3D_SX: Rect2:
+	get:
+		return Rect2(36, 40, 306.0 + _quarto(), 750)
+static var RIQUADRO_3D_SU: Rect2:
+	get:
+		return Rect2(369.0 + _quarto(), 40, 612.0 + Schermo.extra() - 2.0 * _quarto(), 270)
+static var RIQUADRO_3D_DX: Rect2:
+	get:
+		return Rect2(1008.0 + Schermo.extra() - _quarto(), 40, 306.0 + _quarto(), 750)
+static var RIQUADRO_3D_MIO: Rect2:
+	get:
+		return Rect2(360.0 + _quarto(), 690, 630.0 + Schermo.extra() - 2.0 * _quarto(), 280)
 ## A due giocatori l'avversario ha un riquadro largo di fronte a te, che finisce dove comincia la pila al centro.
-const RIQUADRO_3D_UNO := Rect2(150, 40, 1050, 330)
+static var RIQUADRO_3D_UNO: Rect2:
+	get:
+		return Rect2(150, 40, 1050.0 + Schermo.extra(), 330)
 ## Comando, grimorio, cimitero ed esilio in fila, uguali in ogni riquadro (regola del responsabile: aree dello
 ## stesso tipo identiche per tutti): la cornice dorata del comandante e la casella tratteggiata delle tre pile.
 const TESTATA_3D := Vector2(Piano3D.CORNICE_COMANDO.x + Piano3D.STACCO_TESTATA + Piano3D.CASELLA_PILE.x,
@@ -45,6 +56,10 @@ var _danni_disegnati := 0  # prova: pillole del danno disegnate
 
 func _init(t: Tavolo) -> void:
 	tavolo = t
+
+
+static func _quarto() -> float:
+	return floorf(Schermo.extra() / 4.0)
 
 
 static func _rettangolo_riquadro_3d(lato: String) -> Rect2:
@@ -89,25 +104,25 @@ func _zona_comando_3d(id: int, r: Rect2) -> void:
 	if comandanti.is_empty():
 		return
 	var carte: Array = tavolo.stato.zona(id, "Command").filter(func(c): return int(c) in comandanti)
-	var alto_eti := Stile.CARATTERE_FORTE.get_height(Stile.TESTO_XS)
-	var alto_tassa := Stile.CARATTERE.get_height(Stile.TESTO_XS)
+	var alto_eti := Stile.CARATTERE_FORTE.get_height(Stile.TESTO_S)
+	var alto_tassa := Stile.CARATTERE_FORTE.get_height(Stile.TESTO_M)
 	var testo_campo := ""
 	var alto_mezzo := COMANDO_3D.y
 	if carte.is_empty():
 		var in_campo := comandanti.filter(func(c): return int(c) in tavolo.stato.zona(id, "Battlefield"))
 		var chi := TestiTavolo._parola(tavolo.stato.stato_carta(int(comandanti[0])).get("Name"), "Comandante").get_slice(",", 0)
 		testo_campo = "%s\nin campo" % chi if not in_campo.is_empty() else "Vuota"
-		alto_mezzo = Stile.CARATTERE.get_height(Stile.TESTO_S) * (2.0 if not in_campo.is_empty() else 1.0)
+		alto_mezzo = Stile.CARATTERE.get_height(Stile.TESTO_M) * (2.0 if not in_campo.is_empty() else 1.0)
 	var y := r.position.y + (r.size.y - (alto_eti + 3.0 + alto_mezzo + 3.0 + alto_tassa)) / 2.0
 	tavolo._pezzo("comando_%d" % id, [r, y, testo_campo, alto_mezzo], func() -> void:
 		tavolo._livello.add_child(Piano3D.cornice_comando(r))
-		var eti := _testo_piano("COMANDANTE", Stile.TESTO_XS, Stile.OTTONE_CHIARO, true)
+		var eti := _testo_piano("COMANDANTE", Stile.TESTO_S, Stile.OTTONE_CHIARO, true)
 		eti.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		eti.position = Vector2(r.position.x, y)
 		eti.size = Vector2(r.size.x, alto_eti)
 		tavolo._livello.add_child(eti)
 		if testo_campo != "":
-			var t := _testo_piano(testo_campo, Stile.TESTO_S, Stile.TAVOLO_TESTO)
+			var t := _testo_piano(testo_campo, Stile.TESTO_M, Stile.TAVOLO_TESTO)
 			t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			t.clip_text = true
 			t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -129,7 +144,7 @@ func _zona_comando_3d(id: int, r: Rect2) -> void:
 			_tassa_vista = maxi(_tassa_vista, tassa)
 	var testo_tassa := "Tassa " + " · ".join(tasse)
 	tavolo._pezzo("tassa_%d" % id, [r, y, testo_tassa], func() -> void:
-		var t2 := _testo_piano(testo_tassa, Stile.TESTO_XS, Stile.TAVOLO_TESTO_TENUE)
+		var t2 := _testo_piano(testo_tassa, Stile.TESTO_M, Stile.TAVOLO_TESTO_FORTE, true)
 		t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		t2.position = Vector2(r.position.x, y)
 		t2.size = Vector2(r.size.x, alto_tassa)
@@ -236,7 +251,7 @@ func _riquadro_3d(id: int, r: Rect2, lato: String, posti: Array) -> void:
 		x += Piano3D.MUCCHIO.x + spazio
 	# (la mano degli avversari è il loro ritratto: _avversario_3d mette il centro vero dell'anello)
 	var anello_su := Vector2(RitrattiTavolo.ANELLO_3D, RitrattiTavolo.ANELLO_3D) * RitrattiTavolo.SCALA_SU_3D / 2.0
-	mucchi["Hand"] = {"giu": Vector2(600, 760), "sx": RitrattiTavolo.RITRATTO_SX_3D + Vector2(RitrattiTavolo.ANELLO_3D, RitrattiTavolo.ANELLO_3D) / 2.0,
+	mucchi["Hand"] = {"giu": Vector2(Schermo.lato() + 600.0, 760), "sx": RitrattiTavolo.RITRATTO_SX_3D + Vector2(RitrattiTavolo.ANELLO_3D, RitrattiTavolo.ANELLO_3D) / 2.0,
 			"su": RitrattiTavolo.RITRATTO_SU_3D + anello_su, "dx": Vector2(RitrattiTavolo.RITRATTO_DX_INIZIO_MIN_3D + 36.0, RitrattiTavolo.RITRATTO_SX_3D.y + 36.0)}[lato]
 	tavolo._posti_mucchi[id] = mucchi
 	var gruppi := _gruppi_campo(id)

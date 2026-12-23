@@ -33,13 +33,21 @@ const FASI_3D := {
 	"END_OF_TURN": "Fine del turno",
 }
 ## (la richiesta di Forge: larga come il riquadro del combattimento del mockup, finisce sopra la fase e cresce in su)
-const RICHIESTA_3D := Rect2(1064, 600, 349, 130)
+static var RICHIESTA_3D: Rect2:
+	get:
+		return Rect2(1064.0 + Schermo.extra(), 600, 349, 130)
 ## Quanto può crescere: più su comincia il riquadro dell'avversario di destra, con le sue carte (Issue #152)
 const RICHIESTA_3D_MASSIMA := 140.0
 ## Colonna in basso a destra (mockup: x 1300, larga 270, sul nostro schermo più stretto): fase, «Passa», secondo.
-const FASE_3D := Rect2(1166, 742, 254, 30)
-const PASSA_3D := Rect2(1166, 780, 254, 62)
-const PASSA_3D_SECONDO := Rect2(1166, 850, 254, 34)
+static var FASE_3D: Rect2:
+	get:
+		return Rect2(1166.0 + Schermo.extra(), 742, 254, 30)
+static var PASSA_3D: Rect2:
+	get:
+		return Rect2(1166.0 + Schermo.extra(), 780, 254, 62)
+static var PASSA_3D_SECONDO: Rect2:
+	get:
+		return Rect2(1166.0 + Schermo.extra(), 850, 254, 34)
 
 
 func _init(t: Tavolo) -> void:
@@ -99,7 +107,7 @@ func _annuncia_fine() -> void:
 	var fondo_f := tavolo.finestre._fondo_finestra(Rect2())
 	fondo_f.set_anchors_preset(Control.PRESET_FULL_RECT)
 	riquadro.add_child(fondo_f)
-	riquadro.position = Vector2(420, 380)
+	riquadro.position = Vector2(Schermo.lato() + 420.0, 380)
 	riquadro.size = Vector2(600, 100)
 	riquadro.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tavolo._livello.add_child(riquadro)
@@ -113,7 +121,7 @@ func _annuncia_fine() -> void:
 		torna.text = "Torna al menu"
 		torna.focus_mode = Control.FOCUS_NONE
 		torna.add_theme_font_size_override("font_size", 18)
-		torna.position = Vector2(620, 496)
+		torna.position = Vector2(Schermo.lato() + 620.0, 496)
 		torna.size = Vector2(200, 48)
 		tavolo.finestre._stile_finestra_3d(torna, true)
 		torna.pressed.connect(func() -> void: tavolo.get_tree().reload_current_scene())

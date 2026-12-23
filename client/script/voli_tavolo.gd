@@ -320,13 +320,13 @@ func _posto_mucchio(chi: int, zona: String) -> Vector2:
 	match zona:
 		# Pile di 56×78 (Fase 7): le tue in fila prima della zona di comando, quelle dell'avversario in alto a destra
 		"Library":
-			return Vector2(48, 630) if basso else Vector2(1100, 50)
+			return Vector2(48, 630) if basso else Vector2(1100.0 + Schermo.extra(), 50)
 		"Graveyard":
-			return Vector2(122, 630) if basso else Vector2(1180, 50)
+			return Vector2(122, 630) if basso else Vector2(1180.0 + Schermo.extra(), 50)
 		"Exile":
-			return Vector2(196, 630) if basso else Vector2(1260, 50)
+			return Vector2(196, 630) if basso else Vector2(1260.0 + Schermo.extra(), 50)
 		"Command":
-			return Vector2(274, 606) if basso else Vector2(944, 30)
+			return Vector2(274, 606) if basso else Vector2(Schermo.lato() + 944.0, 30)
 		"Hand":
 			return Vector2(Tavolo.LARGHEZZA / 2 - 42, 762) if basso else Vector2(Tavolo.LARGHEZZA / 2 - 28, -40)
 	return Vector2(Tavolo.LARGHEZZA / 2 - 42, 380)

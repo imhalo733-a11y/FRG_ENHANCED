@@ -27,6 +27,7 @@ var _pagamenti := {true: 0, false: 0}
 var _pagamento_sparito := ""  ## la prima carta sparita durante un pagamento, per il messaggio della prova
 var _foto_animazioni := {}
 var _pila_vista_ms := {}
+var _finestra_dopo := Vector2i.ZERO  # --prova-finestra-dopo=
 var _giocatori_attesi := 2
 var _difensori_miei: Dictionary = {}  # prova a più giocatori: giocatori attaccati dalle tue creature
 var _fila_provata := false
@@ -142,6 +143,28 @@ func _prova_prospettiva() -> void:
 		tavolo.storia._scritte_sbagliate["nitidezza"] = "tavolo 3D sfocato: " + sfocato
 		return
 	print("[client] tavolo 3D: lettere del piano disegnate alla taglia vera, dalla finestra piccola all'8K")
+
+
+## «--prova-finestra=1366x705»: la misura scritta nell'argomento.
+static func misura_finestra(argomento: String) -> Vector2i:
+	var m := argomento.get_slice("=", 1)
+	return Vector2i(int(m.get_slice("x", 0)), int(m.get_slice("x", 1)))
+
+
+## Prova («--prova-finestra-dopo=»): la finestra cambia forma a partita iniziata, come quando la si ingrandisce. Il tavolo
+## deve allargarsi e i clic cadere ancora sulle carte giuste; tutto il resto della partita si gioca a questa misura.
+func _prova_cambia_finestra() -> void:
+	var prima := Schermo.largo
+	tavolo.get_window().size = _finestra_dopo
+	for i in 3:
+		await tavolo.get_tree().process_frame
+	var visibile := tavolo.get_viewport_rect().size
+	if is_equal_approx(prima, Schermo.largo) or not is_equal_approx(visibile.x, Schermo.largo) or tavolo._piano.size.x != Schermo.largo:
+		tavolo.storia._scritte_sbagliate["finestra"] = "finestra %s: largo %s, prima %s, visibile %s, piano %s" % [
+				str(_finestra_dopo), str(Schermo.largo), str(prima), str(visibile), str(tavolo._piano.size)]
+		return
+	print("[client] finestra cambiata a partita iniziata: tavolo largo %d punti" % int(Schermo.largo))
+	_prova_prospettiva()
 
 
 func _prova_mouse_3d() -> void:
