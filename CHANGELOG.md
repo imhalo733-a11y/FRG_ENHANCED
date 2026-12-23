@@ -9,6 +9,7 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - Regole e IA lavorano un gradino sotto il gioco. Su Windows il compilatore interno di Java si prendeva da solo la priorità più alta: ora no.
 - Nello zip Java usa al massimo 1,2 GB invece di 3: su un PC da 4 GB lascia posto al gioco e a Windows.
 - **Il registro della partita dice quanto è fluido il gioco**: quanto costa aggiornare il tavolo, quanti scatti si vedono, quanto processore usa Java e su che PC. Così si capisce se un PC lento lo è per l'IA o per il disegno. Il `LEGGIMI.txt` lo dice a chi prova il gioco.
+- Il registro controlla di nuovo il tavolo: nelle 0.7.0-alpha.51 e alpha.52, giocando da soli, saltava sempre il confronto fra ciò che mostra il tavolo e ciò che sa Forge.
 
 ## 0.7.0-alpha.52 — 23/12/2026
 
