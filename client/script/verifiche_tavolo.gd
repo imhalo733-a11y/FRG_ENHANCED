@@ -507,6 +507,9 @@ func _verifica_testi_e_forza() -> Array:
 	var descrizioni := {
 		"Poggio Spina Rocciosa (85)\n - \nScegli la carta o le carte da mettere in esilio": ["Poggio Spina Rocciosa", "Scegli la carta o le carte da mettere in esilio"],
 		"Lightning Bolt (12) - Seleziona i bersagli": ["Lightning Bolt", "Seleziona i bersagli"],
+		"Miara, Thorn of the Glade (12) -\nPaga il costo in mana: {1}": ["Miara, Thorn of the Glade", "Paga il costo in mana: {1}"],
+		"Volcanic Offering (7) - Volcanic Offering deals 7 damage. [Cambio di zona: Volcanic Offering]\nSelect target creature\nParent Targeted:[Mobilized District (9)]":
+			["Volcanic Offering", "Volcanic Offering deals 7 damage.\nSelect target creature"],
 		"Scegli 1 carte da scartare.": ["", "Scegli 1 carta da scartare."],
 		"Lathliss, Dragon Queen: If a commander is in a graveyard or in exile and that card was put into that zone since the last time state-based actions were checked, its owner may put it into the command zone.":
 			["Lathliss, Dragon Queen", "Il tuo comandante è finito nel cimitero o in esilio. Vuoi rimetterlo nella zona di comando? Da lì potrai lanciarlo di nuovo, pagando 2 in più per ogni volta che l'hai già lanciato."]}
@@ -619,6 +622,20 @@ func _verifica_testi_e_forza() -> Array:
 				errori.append("il nome «%s» non sta su una carta larga %d: «%s» a %d" % [nome, largo, n[0], n[1]])
 			if not nome.begins_with(n[0]) or (n[0] != nome and not nome.contains(",")):
 				errori.append("il nome «%s» sulla carta è diventato «%s»" % [nome, n[0]])
+	# Issue #152: la richiesta non sale mai fino alle carte dell'avversario di destra; si accorcia l'effetto della carta
+	var fine_dx := Piano3D.sullo_schermo(CampoTavolo.RIQUADRO_3D_DX.end).y
+	if AzioniTavolo.RICHIESTA_3D.end.y - AzioniTavolo.RICHIESTA_3D_MASSIMA < fine_dx:
+		errori.append("il riquadro della richiesta può arrivare sulle carte dell'avversario di destra")
+	var effetto := "Return target creature card from your graveyard to the battlefield. ".repeat(6).strip_edges()
+	var domanda := "Paga il costo in mana: {4}{B}\n" + TestiTavolo.avviso_senza_mana("Paga in automatico", "Annulla il lancio")
+	var accorciato := TestiTavolo.accorcia(effetto + "\n" + domanda, effetto, 317.0, 90.0)
+	if TestiTavolo.alto_richiesta(accorciato, 317.0) > 90.0 or not accorciato.ends_with("…\n" + domanda):
+		errori.append("richiesta lunga accorciata male: «%s»" % accorciato)
+	for lungo: String in [effetto.repeat(3), "\n".join([effetto, effetto, effetto, effetto])]:
+		if TestiTavolo.alto_richiesta(TestiTavolo.accorcia(lungo, "", 317.0, 90.0), 317.0) > 90.0:
+			errori.append("richiesta lunga ancora troppo alta: «%s»" % lungo.left(60))
+	if TestiTavolo.accorcia(domanda, "", 317.0, 90.0) != domanda:
+		errori.append("richiesta corta accorciata senza motivo")
 	var priorita := TestiTavolo.descrizione_forge("Priorità: Giocatore\nTurno: 11 (IA 2)\nFase: Mantenimento\nPila: Vuoto", 0, "OK")
 	if String(priorita["corpo"]).contains("Turno") or String(priorita["corpo"]).contains("Pila:"):
 		errori.append("il riepilogo tecnico della priorità resta nella descrizione")
