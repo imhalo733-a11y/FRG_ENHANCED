@@ -21,10 +21,18 @@ var ospite := true
 
 var _tavolo := {}
 var _copiato := false
+var _premuto := false
+var _in_attesa := {}
 
 
 ## Quello che dice il ponte di chi ospita: {io, posti: [{chi, nome, pronto, mazzo}], invito, raggiungibile, completo}.
+## Con il mouse premuto aspetta il rilascio: rifare le righe a metà clic toglierebbe il pulsante da sotto il puntatore.
 func aggiorna(dati: Dictionary) -> void:
+	if _premuto and not bool(dati.get("iniziata", false)):
+		_in_attesa = dati
+		return
+	_in_attesa = {}
+	var da_rifare := _tavolo.is_empty() or bool(dati.get("iniziata", false))
 	var prima := _pronto_io()
 	_tavolo = dati
 	_avviso = ""
@@ -32,11 +40,21 @@ func aggiorna(dati: Dictionary) -> void:
 	if _scelgo_per == "ia" and (_posto + 1 >= _posti_tavolo().size() or _di(_posto + 1).get("chi") != "ia"):
 		_scelgo_per = "tu"
 	_avviata = bool(dati.get("iniziata", false))
-	if _posti == null or _avviata or prima != _pronto_io():
+	if da_rifare or prima != _pronto_io():
 		_costruisci()
 	else:
 		_aggiorna_scelta_avversari()
 		_costruisci_posti()
+
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventMouse:
+		_premuto = e.button_mask != 0
+
+
+func _process(_delta: float) -> void:
+	if not _premuto and not _in_attesa.is_empty():
+		aggiorna(_in_attesa)
 
 
 func invito() -> String:
@@ -301,6 +319,10 @@ func _mazzo_mostrato(k: int, p_dati: Dictionary) -> Dictionary:
 		return _voce(_tu)
 	var m: Variant = p_dati.get("mazzo")
 	return m if m is Dictionary else {}
+
+
+func _titolo_elenco() -> String:
+	return "Il tuo mazzo" if _scelgo_per == "tu" else "Mazzo dell'IA"
 
 
 func _colore_scelta(m: Dictionary) -> Color:

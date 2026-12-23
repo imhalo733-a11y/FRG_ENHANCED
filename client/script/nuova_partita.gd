@@ -284,14 +284,17 @@ func _lato_acceso() -> String:
 	return "tu" if _scelgo_per == "tu" else String(LATI[_avversari][_posto])
 
 
+func _titolo_elenco() -> String:
+	if _scelgo_per == "tu":
+		return "Il tuo mazzo"
+	return "Mazzo dell'avversario" if _avversari == 1 else "Mazzo di IA %d" % (_posto + 1)
+
+
 func _costruisci_elenco() -> void:
 	var colore: Color = COLORI_POSTI[_lato_acceso()][0]
 	add_child(Pezzi.riquadro(PANNELLO, Color(colore, 0.85), 2))
 	var x := ELENCO.position.x
-	var titolo := "Il tuo mazzo"
-	if _scelgo_per == "ia":
-		titolo = "Mazzo dell'avversario" if _avversari == 1 else "Mazzo di IA %d" % (_posto + 1)
-	add_child(Pezzi.riga(titolo, Stile.MENU_NOME, Stile.TAVOLO_TESTO_FORTE, Rect2(x, 113, 404, 36), Stile.TITOLO))
+	add_child(Pezzi.riga(_titolo_elenco(), Stile.MENU_NOME, Stile.TAVOLO_TESTO_FORTE, Rect2(x, 113, 404, 36), Stile.TITOLO))
 	_cerca = Pezzi.campo("Cerca", Rect2(x, 160, 404, 44))
 	_cerca.text = _filtro
 	_cerca.text_changed.connect(func(t: String) -> void:

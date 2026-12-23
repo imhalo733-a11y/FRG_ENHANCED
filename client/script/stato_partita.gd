@@ -39,6 +39,11 @@ var prima_fuga := ""
 
 
 func applica(m: Dictionary) -> void:
+	if not m.has("n"):
+		# «tavolo» (Fase 9): non parla della partita, che per ogni persona ricomincia a numerare da 1
+		_ultimo_n = 0
+		messaggi_ricevuti += 1
+		return
 	var n := int(m.get("n", 0))
 	if _ultimo_n != 0 and n != _ultimo_n + 1:
 		buchi_nella_numerazione += 1

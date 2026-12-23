@@ -351,6 +351,11 @@ public final class Ponte {
             esito = partitaFraPersone(posti, registro, durataMax, seduti, commander);
             return esito;
         } finally {
+            if (posti instanceof TavoloOnline tavolo) {
+                // Prima del registro: chiuso quello, il client di casa può spegnere il ponte, e la porta del router
+                // resterebbe aperta
+                tavolo.close();
+            }
             registro.chiudi(esito, esito == null ? "interrotta da un errore del ponte"
                     : esito.finita() ? null : "durata massima superata, partita non finita");
         }
