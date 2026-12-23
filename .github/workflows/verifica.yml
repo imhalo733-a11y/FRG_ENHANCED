@@ -186,6 +186,10 @@ jobs:
           "$GODOT" --headless --path client --import 2>&1 | tee godot-import.log
           ! grep -E "SCRIPT ERROR|Parse Error|ERROR:" godot-import.log
 
+      - name: Client - scadenza del pacchetto (senza rete, orologio sbagliato, zip scaduto)
+        if: steps.cosa.outputs.modo == 'completa'
+        run: strumenti/pacchetto/prova-scadenza.sh
+
       - name: Client - partita IA contro IA seguita da spettatore, animazioni spente (Fase 3)
         if: steps.cosa.outputs.modo == 'completa'
         run: |

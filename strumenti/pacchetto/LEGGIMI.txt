@@ -29,6 +29,9 @@ nella cartella «gioco». Serve internet solo per le illustrazioni delle carte: 
 scaricano da Scryfall la prima volta e poi restano sul PC. Senza internet si gioca lo
 stesso, con le carte senza disegno.
 
+Questa versione funziona fino al @SCADENZA@ compreso. Poi chiedi a Dani quella nuova:
+la estrai in una cartella nuova e ritrovi i tuoi mazzi e le tue impostazioni.
+
 Per uscire chiudi la finestra (o «Esci» nel menu): il gioco chiude tutto da solo.
 Durante la partita il tasto Esc apre il menu di pausa: Torna a giocare, Menu
 principale (ti arrendi) o Esci dal gioco.

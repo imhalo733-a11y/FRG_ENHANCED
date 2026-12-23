@@ -2,6 +2,17 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.48 — 23/12/2026
+
+**Gli zip per chi prova il gioco scadono**, chiesto dal responsabile per non lasciare in giro troppe versioni.
+
+- Ogni zip funziona per **7 giorni** da quando è preparato, compreso l'ultimo giorno. Poi all'apertura c'è scritto «Questa versione è scaduta. Chiedi a Dani quella nuova. I tuoi mazzi restano». La data è scritta nel `LEGGIMI.txt`.
+- **Un orologio sbagliato non chiude fuori nessuno**: il gioco chiede la data a internet, allo stesso sito delle illustrazioni. Senza internet usa quella del PC, e se risulta scaduto dice come rimediare.
+- Si controlla solo all'apertura: una partita in corso non si interrompe mai.
+- Lanciando a mano la CI «Pacchetto» si può scegliere un'altra durata, da 1 a 60 giorni.
+- Dal progetto (`GIOCA.bat`) non scade niente. Gli zip fino alla 0.7.0-alpha.47 non scadono: chi li ha deve cancellarli.
+- Corretto: attraverso il cartello d'avvio si leggeva «In attesa della partita».
+
 ## 0.7.0-alpha.47 — 23/12/2026
 
 **Editor dei mazzi nello stile del tavolo 3D e via il legno rimasto**, blocco 4 e ultimo della Issue #124 (mockup approvato dal responsabile, `docs/mockup/menu.dc.html`).

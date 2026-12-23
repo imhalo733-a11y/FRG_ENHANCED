@@ -14,6 +14,7 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 | `scene/tavolo.tscn` | La scena principale: un solo nodo con lo script del tavolo |
 | `script/connessione.gd` | Il collegamento WebSocket al ponte. Se il ponte non c'è ancora, riprova ogni secondo |
 | `script/avvio_ponte.gd` | Solo nel pacchetto per Windows (dalla 0.7.0-alpha.23, `docs/PACCHETTO.md`): `GIOCA.exe` avvia da sé il ponte con il Java del pacchetto, mostra «Preparo il gioco…», dice che cosa fare se manca qualcosa e chiude il ponte all'uscita. Dal progetto aperto con Godot non fa nulla |
+| `script/scadenza.gd` | Solo nel pacchetto (dalla 0.7.0-alpha.48): all'apertura confronta la data fino a cui funziona lo zip con quella di internet, o del PC senza rete. `avvio_ponte.gd` avvia il ponte solo se non è scaduto |
 | `script/stato_partita.gd` | La copia locale della partita: applica stato completo, aggiornamenti ed eventi come dice `protocol/README.md`. Non conosce le regole di Magic |
 | `script/carta_vista.gd` | Il disegno di una carta (cornice approvata il 07/12/2026): nome e costo in alto, illustrazione, tipo, forza/costituzione (per ogni creatura: Forge non manda i valori a 0, che quindi valgono 0), illustratore; cornice del colore della carta; dorso per le carte coperte; ruotata se tappata. Anche la carta in grande al passaggio del mouse |
 | `script/stile.gd` | I colori dell'interfaccia, in un solo posto (vedi «Colori») |

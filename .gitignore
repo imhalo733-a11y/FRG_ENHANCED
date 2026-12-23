@@ -12,6 +12,8 @@ target/
 .godot/
 *.import
 export_presets.cfg
+# La scrive strumenti/pacchetto/prepara.sh solo per esportare il pacchetto
+client/scadenza.cfg
 
 # Sistema
 .DS_Store

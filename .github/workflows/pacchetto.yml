@@ -14,6 +14,10 @@ name: Pacchetto
 # dalla cache di GitHub (che non usa quello spazio) e la voce si cancella alla fine.
 on:
   workflow_dispatch:
+    inputs:
+      giorni:
+        description: "Per quanti giorni funziona lo zip (da 1 a 60)"
+        default: "7"
   push:
     branches: [main]
     paths-ignore:
@@ -30,6 +34,7 @@ on:
       - ".github/workflows/pacchetto.yml"
       - "client/script/avvio_ponte.gd"
       - "client/script/connessione.gd"
+      - "client/script/scadenza.gd"
       - "bridge/src/main/java/frg/bridge/ConsoleSuFile.java"
 
 concurrency:
@@ -133,6 +138,7 @@ jobs:
       - name: Pacchetto (client esportato, ponte, dati di Forge, Java ridotto, zip)
         env:
           MVN: mvn
+          FRG_GIORNI: ${{ inputs.giorni || '7' }}
         run: strumenti/pacchetto/prepara.sh "$RUNNER_TEMP/pacchetto"
 
       - name: Zip pronto per la prova su Windows

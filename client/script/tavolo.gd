@@ -17,6 +17,8 @@
 ##                                     CARTELLA/gioco e lo chiude all'uscita (docs/PACCHETTO.md); nel GIOCA.exe del
 ##                                     pacchetto succede da solo
 ##   --ponte-argomenti="--seme 7 …"    nel pacchetto: argomenti in più per il ponte avviato dal client
+##   --prova-scadenza=SECONDI          nel pacchetto: lo fa scadere a quest'ora Unix, mai dopo la sua (scadenza.gd)
+##   --prova-data=INDIRIZZO            con --pacchetto=: il sito a cui chiedere la data di oggi
 extends Control
 
 const FASI := {

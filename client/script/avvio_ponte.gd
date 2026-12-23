@@ -8,6 +8,8 @@
 ## Si attiva solo nel gioco esportato con il modello «Windows» di strumenti/pacchetto/modello-windows.cfg (funzione «pacchetto»).
 ## Dal progetto aperto con Godot (GIOCA.bat sul PC di sviluppo, le prove della CI) non fa nulla, salvo con
 ## l'argomento di prova --pacchetto=CARTELLA, che finge un pacchetto in quella cartella.
+##
+## Prima di tutto controlla che lo zip non sia scaduto (scadenza.gd): se lo è, lo dice e non avvia niente.
 class_name AvvioPonte
 extends Control
 
@@ -48,7 +50,10 @@ static func cartella_pacchetto(argomenti: PackedStringArray) -> String:
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(Pezzi.riquadro(RIQUADRO, Stile.OTTONE))
+	var fondo := Pezzi.riquadro(RIQUADRO, Stile.OTTONE)
+	# Pieno: attraverso si leggeva «In attesa della partita» del tavolo, sotto le parole del cartello
+	fondo.add_theme_stylebox_override("panel", Pezzi.stile(Stile.TAVOLO_PANNELLO, Stile.OTTONE, Stile.RAGGIO_FINESTRA_3D))
+	add_child(fondo)
 	_titolo = Pezzi.testo("", Stile.MENU_NOME, Stile.OTTONE_CHIARO, Stile.TITOLO)
 	_titolo.position = RIQUADRO.position + Vector2(36, 28)
 	_titolo.size = Vector2(RIQUADRO.size.x - 72, 38)
@@ -62,6 +67,8 @@ func _init() -> void:
 func avvia(dove: String, connessione: Connessione, extra: PackedStringArray) -> void:
 	cartella = dove
 	_connessione = connessione
+	if not await _non_scaduta():
+		return
 	_avvio_ms = Time.get_ticks_msec()
 	_avvio_unix = Time.get_unix_time_from_system()
 	var gioco := cartella.path_join(CARTELLA_GIOCO)
@@ -95,6 +102,31 @@ func avvia(dove: String, connessione: Connessione, extra: PackedStringArray) -> 
 		return
 	_mostra("Preparo il gioco…",
 		"La prima volta può volerci un minuto.", false)
+
+
+## Vero se questa copia si può ancora usare. Finché non si sa, il client non si collega a nessun ponte (potrebbe essercene
+## uno rimasto aperto da un'altra copia); se è scaduta non si collega più.
+func _non_scaduta() -> bool:
+	var argomenti := OS.get_cmdline_user_args()
+	var fine := Scadenza.quando(argomenti)
+	if fine == 0:
+		return true
+	_mostra("Preparo il gioco…", "", false)
+	_connessione.set_process(false)
+	var scadenza := Scadenza.new()
+	add_child(scadenza)
+	var esito := await scadenza.controlla(fine, argomenti)
+	scadenza.queue_free()
+	if _uscita:  # finestra chiusa mentre si aspettava la risposta
+		return false
+	if esito == Scadenza.Esito.VALIDA:
+		_connessione.set_process(true)
+		return true
+	_connessione.stato_cambiato.emit("")  # via «Avvio del gioco…» in basso
+	_mostra("Questa versione è scaduta", "Chiedi a Dani quella nuova. I tuoi mazzi restano."
+		+ ("\nSe la data del PC è sbagliata, collegati a internet e riapri il gioco."
+			if esito == Scadenza.Esito.SCADUTA_SENZA_RETE else ""), true)
+	return false
 
 
 func _process(_delta: float) -> void:
