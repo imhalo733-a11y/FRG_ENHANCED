@@ -3,6 +3,8 @@ package frg.bridge;
 import forge.deck.Deck;
 import forge.deck.DeckSection;
 import forge.deck.io.DeckSerializer;
+import forge.game.Game;
+import forge.game.GameEndReason;
 import forge.game.GameRules;
 import forge.game.GameType;
 import forge.game.GameView;
@@ -10,6 +12,7 @@ import forge.game.player.RegisteredPlayer;
 import forge.gamemodes.match.HostedMatch;
 import forge.gui.GuiBase;
 import forge.gui.control.PlaybackSpeed;
+import forge.gui.interfaces.IGuiGame;
 import forge.interfaces.IGameController;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
@@ -21,19 +24,23 @@ import forge.util.MyRandom;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 /**
  * Avvio del ponte.
  *
  * Uso: Ponte [--spettatore] [--porta 8765] [--seme N, predefinito a caso] [--veloce] [--attesa-client 600] [--durata-max 14400]
- *            [--mazzo-umano NOME] [--mazzo-ia NOME[;NOME...]] [--avversari 1-3]
+ *            [--mazzo-umano NOME[;NOME...]] [--mazzo-ia NOME[;NOME...]] [--avversari 1-3] [--umani 2-4]
  *
  * Senza opzioni (Fase 4): partita Umano contro IA; l'umano gioca dal client.
  * Con --spettatore (Fasi 2 e 3): partita IA contro IA trasmessa in sola lettura; --veloce la accelera.
  * Con --avversari 3 (Fase 6): Commander a 4, tu contro tre IA (da spettatore: quattro IA) con mazzi precostruiti;
  * i mazzi delle IA non indicati con --mazzo-ia sono scelti a caso, diversi fra loro.
+ * Con --umani 2 (Fase 9): due persone nella stessa partita, ognuna dal suo client; --avversari aggiunge le IA
+ * (da 0, fino a quattro giocatori in tutto). Senza mazzi e senza IA, due persone giocano con i mazzi semplici.
  *
  * Passi: prepara Forge senza finestre, apre il WebSocket su localhost, aspetta un client,
  * avvia la partita e la trasmette fino alla fine; poi manda il messaggio «fine» ed esce.
@@ -56,7 +63,8 @@ public final class Ponte {
         long durataMax = -1;
         String mazzoUmano = null;
         String mazzoIa = null;
-        int avversari = 1;
+        int avversari = -1;
+        int umani = 1;
         for (int i = 0; i < args.length; i++) {
             if (args[i].isBlank()) {
                 continue; // AVVIA_PONTE.bat senza opzioni passa un argomento vuoto
@@ -71,6 +79,7 @@ public final class Ponte {
                 case "--mazzo-umano" -> mazzoUmano = args[++i];
                 case "--mazzo-ia" -> mazzoIa = args[++i];
                 case "--avversari" -> avversari = Integer.parseInt(args[++i]);
+                case "--umani" -> umani = Integer.parseInt(args[++i]);
                 default -> {
                     System.err.println("Argomento sconosciuto: " + args[i]);
                     System.exit(2);
@@ -84,12 +93,22 @@ public final class Ponte {
         if (durataMax < 0) {
             durataMax = spettatore ? 3600 : 4 * 3600; // una partita giocata da una persona può durare a lungo
         }
-        if (avversari < 1 || avversari > 3) {
-            System.err.println("--avversari va da 1 a 3: " + avversari);
+        if (avversari < 0) {
+            avversari = umani > 1 ? 0 : 1;
+        }
+        if (umani < 1 || umani > 4 || umani > 1 && spettatore) {
+            System.err.println("--umani va da 1 a 4, senza --spettatore: " + umani);
+            System.exit(2);
+        }
+        if (umani == 1 ? avversari < 1 || avversari > 3 : umani + avversari > 4) {
+            System.err.println("--avversari va da 1 a 3, e con le persone fa al massimo 4 giocatori: " + avversari);
             System.exit(2);
         }
         final List<String> mazziIa = mazzoIa == null ? List.of() : List.of(mazzoIa.split(";"));
-        final Esito esito = spettatore
+        final Esito esito = umani > 1
+                ? giocaFraPersone(porta, seme, attesaClient, durataMax, umani, avversari,
+                        mazzoUmano == null ? List.of() : List.of(mazzoUmano.split(";")), mazziIa)
+                : spettatore
                 ? (avversari > 1
                         ? trasmettiPartitaCommander(porta, seme, veloce, attesaClient, durataMax, avversari + 1)
                         : trasmettiPartita(porta, seme, veloce, attesaClient, durataMax))
@@ -230,6 +249,128 @@ public final class Ponte {
         return partita(porta, seme, false, attesaClient, durataMax, false, null, List.of(), true, 1);
     }
 
+    /**
+     * Fase 9, primo pezzo: più persone nella stessa partita, tutto sullo stesso PC. Il ponte aspetta un client per
+     * persona, poi apre la partita; ogni client riceve solo quello che il suo giocatore può vedere.
+     * I mazzi mancanti sono precostruiti a caso, diversi fra loro; due persone senza IA e senza mazzi giocano con i
+     * mazzi semplici della Fase 4.
+     */
+    static Esito giocaFraPersone(final int porta, final long seme, final long attesaClient, final long durataMax,
+                                 final int umani, final int ia, final List<String> mazziUmani, final List<String> mazziIa)
+            throws Exception {
+        if (mazziUmani.size() > umani || mazziIa.size() > ia) {
+            throw new IllegalArgumentException("Più mazzi che giocatori");
+        }
+        preparaForge();
+        Telemetria.copiaConsole();
+        final List<Deck> deiGiocatori = new ArrayList<>();
+        if (umani == 2 && ia == 0 && mazziUmani.isEmpty()) {
+            deiGiocatori.add(mazzoUmano());
+            deiGiocatori.add(mazzoIa());
+        } else {
+            final List<String> scelti = new ArrayList<>(mazziUmani);
+            scelti.addAll(mazziIa);
+            final List<String> aCaso = MazziPrecostruiti.aCasoDiversi(MazziPrecostruiti.elenco(forgeDir()), scelti,
+                    umani + ia - scelti.size(), new Random(seme));
+            final List<String> nomi = new ArrayList<>(mazziUmani);
+            nomi.addAll(aCaso.subList(0, umani - mazziUmani.size()));
+            nomi.addAll(mazziIa);
+            nomi.addAll(aCaso.subList(umani - mazziUmani.size(), aCaso.size()));
+            for (final String nome : nomi) {
+                deiGiocatori.add(caricaMazzo(nome));
+            }
+        }
+        final boolean commander = deiGiocatori.stream().allMatch(d -> d.has(DeckSection.Commander));
+        if (deiGiocatori.size() > 2 && !commander) {
+            throw new IllegalArgumentException("In più di due si gioca solo a Commander: servono mazzi con il comandante");
+        }
+        final ServerProtocollo server = new ServerProtocollo(porta, umani);
+        server.start();
+        try {
+            if (!server.attendiAvvio(30)) {
+                throw new IllegalStateException("Il server WebSocket non è partito sulla porta " + porta);
+            }
+            System.out.println("[ponte] In ascolto su ws://127.0.0.1:" + porta + ", in attesa di " + umani + " giocatori...");
+            if (!server.attendiTutti(attesaClient)) {
+                System.err.println("[ponte] Non sono arrivati tutti i giocatori entro " + attesaClient + " secondi");
+                return new Esito(false, null, 0, 0, 0);
+            }
+            MyRandom.setRandom(new Random(seme));
+            final String mazzi = String.join(" contro ", deiGiocatori.stream().map(Deck::getName).toList())
+                    + (commander ? " (Commander)" : "");
+            System.out.println("[ponte] Mazzi: " + mazzi + ", " + umani + " persone e " + ia + " IA");
+            final Telemetria registro = Telemetria.apri(seme, umani + " persone: " + mazzi);
+            Esito esito = null;
+            try {
+                esito = partitaFraPersone(server, registro, durataMax, umani, deiGiocatori, commander);
+                return esito;
+            } finally {
+                registro.chiudi(esito, esito == null ? "interrotta da un errore del ponte"
+                        : esito.finita() ? null : "durata massima superata, partita non finita");
+            }
+        } finally {
+            server.stop(1000);
+        }
+    }
+
+    private static Esito partitaFraPersone(final ServerProtocollo server, final Telemetria registro, final long durataMax,
+                                           final int umani, final List<Deck> mazzi, final boolean commander)
+            throws Exception {
+        final HostedMatch match = new HostedMatch();
+        final List<Persona> persone = new ArrayList<>();
+        final List<RegisteredPlayer> giocatori = new ArrayList<>();
+        final Map<RegisteredPlayer, IGuiGame> interfacce = new LinkedHashMap<>();
+        for (int i = 0; i < mazzi.size(); i++) {
+            final RegisteredPlayer g = commander ? RegisteredPlayer.forCommander(mazzi.get(i)) : new RegisteredPlayer(mazzi.get(i));
+            if (i < umani) {
+                final Persona p = new Persona(i, mazzi.get(i), server, match, registro);
+                persone.add(p);
+                interfacce.put(g.setPlayer(new LobbyPlayerHuman(p.nome())), p.gui());
+                // Solo le sue carte: l'elenco di quelle degli altri («precaricaAvversari») fra persone non si manda
+                p.remote().invia("precarica", ImmaginiScryfall.delMazzo(p.mazzo()));
+            } else {
+                g.setPlayer(GamePlayerUtil.createAiPlayer(mazzi.size() - umani == 1 ? "IA" : "IA " + (i - umani + 1)));
+            }
+            giocatori.add(g);
+        }
+        final GameRules regole = commander ? regoleCommander() : HostedMatch.getDefaultRules(GameType.Constructed);
+        regole.setGamesPerMatch(1);
+        regole.setWarnAboutAICards(false);
+        match.startMatch(regole, null, giocatori, interfacce, null);
+        registro.collega(match.getGame());
+        persone.forEach(Persona::seguiCollegamento);
+
+        final Game partita = match.getGame();
+        final long fine = System.currentTimeMillis() + durataMax * 1000;
+        while (!partita.isGameOver() && System.currentTimeMillis() < fine) {
+            if (Persona.tutteUscite(persone)) {
+                System.out.println("[ponte] Non è rimasta nessuna persona: la partita si chiude");
+                partita.setGameOver(GameEndReason.Draw);
+            }
+            persone.forEach(Persona::liberaMotore);
+            Thread.sleep(200);
+        }
+        final boolean finita = partita.isGameOver();
+        persone.forEach(Persona::liberaMotore);
+        Thread.sleep(500); // lascia che il thread di gioco chiuda la partita
+        int senzaRisposta = 0;
+        int gestite = 0;
+        for (final Persona p : persone) {
+            if (p.gui().getForwarder() != null) {
+                p.gui().getForwarder().flush();
+            }
+            p.remote().inviaFine();
+            senzaRisposta += p.remote().getRichiesteSenzaRisposta();
+            gestite += p.remote().getRichiesteGestite();
+        }
+        Thread.sleep(500); // consegna degli ultimi messaggi
+        if (!finita) {
+            System.err.println("[ponte] Durata massima superata: la partita non è finita");
+        }
+        final GameView gv = partita.getView();
+        return new Esito(finita, finita ? gv.getWinningPlayerName() : null, gv.getTurn(), senzaRisposta, gestite);
+    }
+
     private static Esito partita(final int porta, final long seme, final boolean veloce, final long attesaClient,
                                  final long durataMax, final boolean spettatore) throws Exception {
         return partita(porta, seme, veloce, attesaClient, durataMax, spettatore, null, List.of(), false, 1);
@@ -331,7 +472,7 @@ public final class Ponte {
                 + (mazzoTu != null ? mazzoTu : spettatore ? "IA" : "Rosso semplice") + " contro "
                 + (mazziAvversari.isEmpty() ? (spettatore ? "IA" : "Bianco semplice") : String.join(", ", mazziAvversari));
         final Telemetria registro = Telemetria.apri(seme, descrizioneMazzi);
-        remote.collegaTelemetria(registro);
+        remote.collegaTelemetria(registro.canale(""));
         Esito esito = null;
         try {
             esito = unaPartitaRegistrata(server, remote, registro, seme, veloce, durataMax, spettatore, mazzoTu, mazziAvversari);

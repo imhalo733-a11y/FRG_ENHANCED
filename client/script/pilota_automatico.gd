@@ -49,6 +49,9 @@ var _ok_in_blocco_turno := -1
 var blocchi_rifiutati := 0
 
 ## Quante volte ha fatto ciascuna cosa, per i controlli di fine partita.
+## Quante volte di fila «Auto» per lo stesso pagamento
+var _pagamento := ""
+var _ok_in_pagamento := 0
 var conteggi := {"terre": 0, "magie": 0, "attacchi": 0, "blocchi": 0, "richieste": 0, "danni": 0, "divisioni": 0, "scritte": 0, "selezioni": 0, "ok": 0, "annulla": 0, "comandante": 0}
 
 
@@ -204,6 +207,16 @@ func decidi(stato: StatoPartita) -> Dictionary:
 				_ok_in_blocco_turno = turno
 				_ok_in_blocco = 0
 			_ok_in_blocco += 1
+		# «Auto» che non riesce a pagare (mana del colore sbagliato già preso a mano): dopo cinque volte si annulla,
+		# come farebbe una persona. Prova a tre del 23/12/2026: Nihil Spellbomb chiede {B} dopo un {W} di Vivid Meadow.
+		if stato.prompt.has("pagamento"):
+			var quale := "%d|%s|%s" % [turno, fase, str(stato.prompt.get("testo"))]
+			_ok_in_pagamento = _ok_in_pagamento + 1 if quale == _pagamento else 1
+			_pagamento = quale
+			if _ok_in_pagamento > 5 and bool(stato.pulsanti.get("annulla", {}).get("attivo", false)):
+				_ok_in_pagamento = 0
+				conteggi["annulla"] += 1
+				return {"azione": "annulla"}
 		conteggi["ok"] += 1
 		return {"azione": "ok"}
 	conteggi["annulla"] += 1

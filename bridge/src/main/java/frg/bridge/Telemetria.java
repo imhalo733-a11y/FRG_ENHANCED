@@ -84,21 +84,14 @@ final class Telemetria {
     private volatile Game partita;
     private volatile int giaScritteDelLog;
 
-    // Per capire se il confronto con il tavolo è valido (vedi controllo)
-    private int ultimoN;
-    private int ultimoStato;
-    private int ultimoTocca;
-    private int comandiDopoTocca;
-
     private int confronti;
     private int confrontiSaltati;
     private int controlliRegole;
     private int righeErrore;
     private int erroriClient;
-    private int buchiVisti;
-    private int fugheViste;
     private final Map<String, Avviso> avvisi = new LinkedHashMap<>();
-    private final Map<Integer, String> nomi = new HashMap<>();
+    /** Il canale della partita con un client solo (Telemetria.inviato e ricevuto). */
+    private final Canale unico = new Canale("");
     private boolean chiuso;
     private boolean saltaTraccia;
     private int righeRumore;
@@ -444,61 +437,166 @@ final class Telemetria {
 
     // --------------------------------------------------------------------------- messaggi ponte ↔ client
 
-    /** Un messaggio partito verso il client (da JsonRemote.invia). */
     void inviato(final int n, final String tipo, final JsonElement dati) {
-        if (out == null) {
-            return;
-        }
-        synchronized (this) {
-            ultimoN = n;
-            if (tipo.equals("delta") || tipo.equals("statoCompleto")) {
-                ultimoStato = n;
-            } else if (tipo.equals("tocca")) {
-                ultimoTocca = n;
-                comandiDopoTocca = 0;
-            }
-            if (dati != null && dati.isJsonObject()) {
-                ricordaNomi(dati.getAsJsonObject());
-            }
-        }
-        final String breve = Riassunto.uscita(tipo, dati, nomi);
-        if (breve != null) {
-            riga("→CLIENT", "#" + n + " " + breve, tipo.equals("fine"));
-        }
+        unico.inviato(n, tipo, dati);
+    }
+
+    boolean ricevuto(final String testo) {
+        return unico.ricevuto(testo);
     }
 
     /**
-     * Un messaggio arrivato dal client. Restituisce true se era per il registro («controllo», «erroreClient»)
-     * e non va passato ai comandi.
+     * I messaggi di un solo client. In una partita fra più persone (Fase 9) ognuno ha la sua numerazione, i suoi
+     * «tocca» e i suoi comandi: mescolarli renderebbe falso il confronto fra il tavolo e Forge.
+     *
+     * @param posto "" con un client solo, altrimenti il numero del posto («→CLIENT 2»)
      */
-    boolean ricevuto(final String testo) {
-        if (out == null) {
-            return testo.contains("\"controllo\"") || testo.contains("\"erroreClient\"");
+    Canale canale(final String posto) {
+        return new Canale(posto);
+    }
+
+    /** Vedi {@link #canale}. Lo stato è protetto dallo stesso lucchetto del registro. */
+    final class Canale {
+
+        private final String posto;
+        // Per capire se il confronto con il tavolo è valido (vedi controllo)
+        private int ultimoN;
+        private int ultimoStato;
+        private int ultimoTocca;
+        private int comandiDopoTocca;
+        private int buchiVisti;
+        private int fugheViste;
+        private final Map<Integer, String> nomi = new HashMap<>();
+
+        private Canale(final String posto) {
+            this.posto = posto;
         }
-        final JsonObject m;
-        try {
-            m = com.google.gson.JsonParser.parseString(testo).getAsJsonObject();
-        } catch (final RuntimeException e) {
-            riga("←CLIENT", Riassunto.taglia(testo, 300), false);
-            return false;
-        }
-        final String tipo = m.has("tipo") ? m.get("tipo").getAsString() : "";
-        final JsonObject dati = m.has("dati") && m.get("dati").isJsonObject() ? m.getAsJsonObject("dati") : new JsonObject();
-        switch (tipo) {
-            case "controllo" -> {
-                controllo(dati);
-                return true;
+
+        /** Un messaggio partito verso il client (da JsonRemote.invia). */
+        void inviato(final int n, final String tipo, final JsonElement dati) {
+            if (out == null) {
+                return;
             }
-            case "erroreClient" -> {
-                erroreClient(dati);
-                return true;
-            }
-            default -> {
-                synchronized (this) {
-                    comandiDopoTocca++;
+            synchronized (Telemetria.this) {
+                ultimoN = n;
+                if (tipo.equals("delta") || tipo.equals("statoCompleto")) {
+                    ultimoStato = n;
+                } else if (tipo.equals("tocca")) {
+                    ultimoTocca = n;
+                    comandiDopoTocca = 0;
                 }
-                riga("←CLIENT", Riassunto.taglia(tipo + " " + dati, 300), false);
+                if (dati != null && dati.isJsonObject()) {
+                    ricordaNomi(dati.getAsJsonObject());
+                }
+            }
+            final String breve = Riassunto.uscita(tipo, dati, nomi);
+            if (breve != null) {
+                riga("→CLIENT" + posto, "#" + n + " " + breve, tipo.equals("fine"));
+            }
+        }
+
+        /**
+         * Un messaggio arrivato dal client. Restituisce true se era per il registro («controllo», «erroreClient»)
+         * e non va passato ai comandi.
+         */
+        boolean ricevuto(final String testo) {
+            if (out == null) {
+                return testo.contains("\"controllo\"") || testo.contains("\"erroreClient\"");
+            }
+            final JsonObject m;
+            try {
+                m = com.google.gson.JsonParser.parseString(testo).getAsJsonObject();
+            } catch (final RuntimeException e) {
+                riga("←CLIENT" + posto, Riassunto.taglia(testo, 300), false);
                 return false;
+            }
+            final String tipo = m.has("tipo") ? m.get("tipo").getAsString() : "";
+            final JsonObject dati = m.has("dati") && m.get("dati").isJsonObject() ? m.getAsJsonObject("dati") : new JsonObject();
+            switch (tipo) {
+                case "controllo" -> {
+                    controllo(dati);
+                    return true;
+                }
+                case "erroreClient" -> {
+                    erroreClient(dati);
+                    return true;
+                }
+                default -> {
+                    synchronized (Telemetria.this) {
+                        comandiDopoTocca++;
+                    }
+                    riga("←CLIENT" + posto, Riassunto.taglia(tipo + " " + dati, 300), false);
+                    return false;
+                }
+            }
+        }
+
+        private void ricordaNomi(final JsonObject dati) {
+            for (final String chiave : List.of("oggetti", "nuovi", "modificati")) {
+                if (!dati.has(chiave) || !dati.get(chiave).isJsonArray()) {
+                    continue;
+                }
+                for (final JsonElement e : dati.getAsJsonArray(chiave)) {
+                    final JsonObject o = e.getAsJsonObject();
+                    if (!"statoCarta".equals(Riassunto.testo(o.get("tipo"))) || !o.has("proprieta")) {
+                        continue;
+                    }
+                    final JsonObject p = o.getAsJsonObject("proprieta");
+                    if (p.has("Name") && p.get("Name").isJsonPrimitive()) {
+                        nomi.put(o.get("id").getAsInt() / 16, p.get("Name").getAsString());
+                    }
+                }
+            }
+        }
+
+        /**
+         * Quello che il tavolo mostra, mandato dal client dopo un «tocca» (protocol/README.md, «controllo»).
+         * Vale solo se il client ha applicato tutti i messaggi, l'ultimo cambio di stato è arrivato prima del «tocca»
+         * (Forge è fermo ad aspettare il giocatore) e nessun comando è partito nel frattempo; lo si ricontrolla
+         * dopo il confronto. Altrimenti si salta.
+         */
+        private void controllo(final JsonObject d) {
+            final Game g = partita;
+            final int n = d.has("n") ? d.get("n").getAsInt() : -1;
+            final int statoPrima;
+            synchronized (Telemetria.this) {
+                final boolean valido = g != null && !g.isGameOver() && n == ultimoN && ultimoTocca > ultimoStato
+                        && n >= ultimoTocca && comandiDopoTocca == 0;
+                if (!valido) {
+                    confrontiSaltati++;
+                    return;
+                }
+                statoPrima = ultimoStato;
+            }
+            final List<String[]> trovate;
+            try {
+                trovate = confronta(g, d);
+            } catch (final RuntimeException e) {
+                riga("ERRORE", "Confronto con il tavolo non riuscito: " + e, true);
+                return;
+            }
+            synchronized (Telemetria.this) {
+                if (ultimoStato != statoPrima || comandiDopoTocca != 0) {
+                    confrontiSaltati++;
+                    return;
+                }
+                confronti++;
+            }
+            for (final String[] t : trovate) {
+                avviso(t[0], t[1], t[2]);
+            }
+            final int buchi = d.has("buchi") ? d.get("buchi").getAsInt() : 0;
+            final int fughe = d.has("fughe") ? d.get("fughe").getAsInt() : 0;
+            synchronized (Telemetria.this) {
+                if (buchi > buchiVisti) {
+                    buchiVisti = buchi;
+                    avviso("messaggi-persi", buchi, "Il client ha visto " + buchi + " buchi nella numerazione dei messaggi:"
+                            + " qualcosa del ponte non è arrivato.");
+                }
+                if (fughe > fugheViste) {
+                    fugheViste = fughe;
+                    avviso("informazione-nascosta", fughe, "Il client ha ricevuto " + fughe + " informazioni che dovevano restare coperte.");
+                }
             }
         }
     }
@@ -512,76 +610,7 @@ final class Telemetria {
         avviso("errore-client", dove + " " + testo, "Errore nel client: " + testo + (dove.isEmpty() ? "" : " (" + dove + ")"));
     }
 
-    private void ricordaNomi(final JsonObject dati) {
-        for (final String chiave : List.of("oggetti", "nuovi", "modificati")) {
-            if (!dati.has(chiave) || !dati.get(chiave).isJsonArray()) {
-                continue;
-            }
-            for (final JsonElement e : dati.getAsJsonArray(chiave)) {
-                final JsonObject o = e.getAsJsonObject();
-                if (!"statoCarta".equals(Riassunto.testo(o.get("tipo"))) || !o.has("proprieta")) {
-                    continue;
-                }
-                final JsonObject p = o.getAsJsonObject("proprieta");
-                if (p.has("Name") && p.get("Name").isJsonPrimitive()) {
-                    nomi.put(o.get("id").getAsInt() / 16, p.get("Name").getAsString());
-                }
-            }
-        }
-    }
-
     // ------------------------------------------------------------------------------ confronto con il tavolo
-
-    /**
-     * Quello che il tavolo mostra, mandato dal client dopo un «tocca» (protocol/README.md, «controllo»).
-     * Vale solo se il client ha applicato tutti i messaggi, l'ultimo cambio di stato è arrivato prima del «tocca»
-     * (Forge è fermo ad aspettare il giocatore) e nessun comando è partito nel frattempo; lo si ricontrolla
-     * dopo il confronto. Altrimenti si salta.
-     */
-    private void controllo(final JsonObject d) {
-        final Game g = partita;
-        final int n = d.has("n") ? d.get("n").getAsInt() : -1;
-        final int statoPrima;
-        synchronized (this) {
-            final boolean valido = g != null && !g.isGameOver() && n == ultimoN && ultimoTocca > ultimoStato
-                    && n >= ultimoTocca && comandiDopoTocca == 0;
-            if (!valido) {
-                confrontiSaltati++;
-                return;
-            }
-            statoPrima = ultimoStato;
-        }
-        final List<String[]> trovate;
-        try {
-            trovate = confronta(g, d);
-        } catch (final RuntimeException e) {
-            riga("ERRORE", "Confronto con il tavolo non riuscito: " + e, true);
-            return;
-        }
-        synchronized (this) {
-            if (ultimoStato != statoPrima || comandiDopoTocca != 0) {
-                confrontiSaltati++;
-                return;
-            }
-            confronti++;
-        }
-        for (final String[] t : trovate) {
-            avviso(t[0], t[1], t[2]);
-        }
-        final int buchi = d.has("buchi") ? d.get("buchi").getAsInt() : 0;
-        final int fughe = d.has("fughe") ? d.get("fughe").getAsInt() : 0;
-        synchronized (this) {
-            if (buchi > buchiVisti) {
-                buchiVisti = buchi;
-                avviso("messaggi-persi", buchi, "Il client ha visto " + buchi + " buchi nella numerazione dei messaggi:"
-                        + " qualcosa del ponte non è arrivato.");
-            }
-            if (fughe > fugheViste) {
-                fugheViste = fughe;
-                avviso("informazione-nascosta", fughe, "Il client ha ricevuto " + fughe + " informazioni che dovevano restare coperte.");
-            }
-        }
-    }
 
     /** Le differenze fra tavolo e Forge: {codice, chiave per non ripetersi, testo}. */
     static List<String[]> confronta(final Game g, final JsonObject d) {

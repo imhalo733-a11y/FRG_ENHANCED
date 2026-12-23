@@ -6,6 +6,7 @@ Fotografia aggiornata al 23/12/2026. Descrive lo stato corrente; le attività fu
 
 - Versione: **0.7.0-alpha.52** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
 - **Lavoro corrente: Fase 8 — Veste grafica** (`docs/PIANO.md` sezione 6): dal 19/12/2026 il tavolo della partita diventa 3D come nel concept del responsabile (Issue #114, mockup approvato, sei blocchi tutti fatti: dalla 0.7.0-alpha.40 è l'unico tavolo); dal 23/12/2026 anche le schermate fuori dalla partita passano allo stesso stile (Issue #124, mockup approvato, quattro blocchi tutti fatti dalla 0.7.0-alpha.47); prima stile «Tavolo di casa» su tutto il gioco (Issue #54), pila leggibile, animazioni ed effetti che spiegano cosa succede (Issue #68). La Fase 7 è chiusa (Issue #21 e #22): versioni da 0.6.0-alpha.1 a 0.6.0-alpha.7.
+- **In parallelo dal 23/12/2026: Fase 9 — Online**, primo pezzo in locale (Issue #132), per scelta del responsabile. Fatto: più persone nella stessa partita, un filtro e numeri delle carte propri per ognuna, chi esce non blocca gli altri. La rete vera non è cominciata: serve prima l'approvazione del responsabile.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
 - Responsabile e titolare: Daniele Diciolla. Licenze (`LICENZE.md`): client Godot tutti i diritti riservati dalla 0.7.0-alpha.25, ponte e resto GPL-3.0.
@@ -13,6 +14,7 @@ Fotografia aggiornata al 23/12/2026. Descrive lo stato corrente; le attività fu
 ## Fatto
 
 - 23/12/2026 — Versione 0.7.0-alpha.52: tavolo più leggero per i PC deboli, con la stessa grafica (dalla prova del responsabile sul portatile). Il ridisegno rifà solo i pezzi cambiati (`client/script/riuso.gd`, chiavi in `tavolo.gd`) e il piano 3D si ridipinge solo se ci è cambiato qualcosa sopra (`Piano3D.sveglia_se_cambiato`, `segui`). Schermate identiche pixel per pixel alla versione di prima. Nuovo controllo nelle partite della CI: il tavolo riusato è uguale a quello rifatto da capo (`_prova_riuso`). Misurato nel cloud, non ancora sul portatile.
+- 23/12/2026 — Versione 0.7.0-alpha.51: più persone nella stessa partita, in locale (Issue #132, Fase 9). `Ponte --umani 2-4`, un posto per client in `ServerProtocollo`, `Persona.java` (interfaccia, filtro e comandi di ognuno; uscita dalla partita), registro con un canale per client. `FiltroVisibilita` ha tre viste (nascosta, dorso, intera): la faccia vera di una creatura coperta e `Remembered`, `HasAvailableActions`, `Flashback` degli altri non escono più. `NumeriCarte` dà a ogni client numeri suoi per le carte. Corretto `_avviso` in `tavolo.gd`: il rifiuto di un blocco non compariva. Prove `FugheFraPersoneTest`, `NumeriCarteTest` e `PartitaFraPersoneTest`, più due client Godot nella `Verifica`.
 - 23/12/2026 — Versione 0.7.0-alpha.50: lo zip per Windows ha 1.289 file invece di 7.214 e si estrae in circa un terzo del tempo (`docs/PACCHETTO.md`).
 - 23/12/2026 — Versione 0.7.0-alpha.48: lo zip per Windows scade dopo 7 giorni, chiesto dal responsabile (`docs/PACCHETTO.md`). `prepara.sh` mette la data dentro `GIOCA.pck`, `client/script/scadenza.gd` la confronta all'apertura con la data di internet, o con quella del PC senza rete. Otto casi provati nella `Verifica` (`strumenti/pacchetto/prova-scadenza.sh`), uno zip scaduto anche su Windows.
 - 23/12/2026 — Versione 0.7.0-alpha.47: editor dei mazzi nello stile del tavolo 3D e pulizia (blocco 4 e ultimo della Issue #124). Catalogo con carte più grandi, curva di mana come filtro per costo, disco «di 100», avvisi solo quando servono, finestre tutte uguali. Tolti `ui.gd`, `casa.gd`, `client/trame/`, `strumenti/trame/` e 40 colori non usati di `stile.gd`: i pezzi comuni sono solo in `pezzi.gd`.
@@ -121,6 +123,8 @@ Fotografia aggiornata al 23/12/2026. Descrive lo stato corrente; le attività fu
   - Repository impostato: submodule di Forge, documentazione, modelli di Issue e PR, CI `Verifica`.
 
 ## Decisioni operative
+
+- 23/12/2026 — Il responsabile ha avviato la Fase 9 in parallelo alla Fase 8: solo il primo pezzo, due persone nella stessa partita in locale, senza rete.
 
 - 10/12/2026 — Il responsabile ha deciso l'ordine delle ultime fasi: Fase 8 veste grafica «Tavolo di casa» (Issue #68, piano approvato), Fase 9 online con il pacchetto installabile. La Fase 8 parte dopo la prova e la chiusura della Fase 7.
 
