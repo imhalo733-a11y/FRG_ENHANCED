@@ -56,7 +56,8 @@ SE TROVI UN PROBLEMA
 --------------------
 Ogni partita lascia da sola un registro nella cartella «registri», qui accanto: un
 file .txt per partita, con data e ora nel nome (si tengono gli ultimi 30). Dentro ci
-sono solo le mosse della partita, nessun tuo dato.
+sono le mosse della partita e quanto va veloce il gioco sul tuo PC (con il modello di
+processore e scheda video). Nessun tuo dato personale, e niente parte da solo.
 
 Quando qualcosa va storto:
 1. scrivi in IDEE.txt che cosa è successo (più o meno a che turno, con che carta);

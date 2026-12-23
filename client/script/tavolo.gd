@@ -276,6 +276,8 @@ var _avvisi_combattimento_disegnati := 0
 var _piano: Piano3D
 ## I pezzi del tavolo che restano da un ridisegno all'altro (riuso.gd)
 var _riuso := Riuso.new()
+## I tempi veri di questa partita, per il registro (tempi.gd)
+var _tempi := Tempi.new()
 var _livello_schermo: Control
 var _sul_piano := false
 var _prospettiva_provata := false
@@ -479,11 +481,16 @@ func _process(delta: float) -> void:
 	if _da_ridisegnare and _attesa_ridisegno >= 0.1:
 		_attesa_ridisegno = 0.0
 		_da_ridisegnare = false
+		var inizio := Time.get_ticks_usec()
 		_ridisegna()
+		_tempi.ridisegno(inizio)
 		if _prova:
 			_prova_riuso()
 		_manda_controllo()
 	_manda_errori()
+	_tempi.fotogramma(stato.giocatori().size() >= 2 and not stato.e_finita(), _piano.sveglio())
+	if _tempi.da_mandare():
+		_manda_tempi()
 
 
 ## Prova del client: ogni tanto il tavolo con i pezzi riusati (riuso.gd) si confronta con lo stesso tavolo rifatto da capo.
@@ -522,6 +529,12 @@ func _manda_controllo() -> void:
 	_connessione.invia("controllo", Telemetria.istantanea(stato, _zone_mostrate, _pila_mostrata))
 
 
+## Registro della partita: quanto è fluido il gioco su questo PC. Lo spettatore non ha un registro da riempire.
+func _manda_tempi() -> void:
+	if _connessione != null and _connessione.collegato() and not stato.miei.is_empty():
+		_connessione.invia("tempi", _tempi.messaggio(get_window().size))
+
+
 ## Registro della partita: gli errori degli script del client finiscono nel file della partita.
 func _manda_errori() -> void:
 	if _connessione == null or not _connessione.collegato():
@@ -534,6 +547,7 @@ func _su_messaggio(m: Dictionary) -> void:
 	stato.applica(m)
 	_cronistoria.osserva(m, stato, _giro())
 	if String(m.get("tipo", "")) == "statoCompleto":
+		_tempi = Tempi.new()
 		_chiudi_cronistoria()
 	# Prova del 08/12/2026: l'elenco iniziale delle carte che l'IA gioca male non deve più arrivare
 	if _prova and String(m.get("tipo", "")) == "richiesta":

@@ -25,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -90,6 +91,10 @@ final class Telemetria {
     private int righeErrore;
     private int erroriClient;
     private final Map<String, Avviso> avvisi = new LinkedHashMap<>();
+    /** L'ultimo messaggio «tempi» di ogni client: quanto è fluido il gioco sul suo PC. */
+    private final Map<String, JsonObject> tempi = new TreeMap<>();
+    /** Tempo di processore già usato da questo Java quando la partita comincia. */
+    private final Duration processoreAllInizio = processoreUsato();
     /** Il canale della partita con un client solo (Telemetria.inviato e ricevuto). */
     private final Canale unico = new Canale("");
     private boolean chiuso;
@@ -496,12 +501,12 @@ final class Telemetria {
         }
 
         /**
-         * Un messaggio arrivato dal client. Restituisce true se era per il registro («controllo», «erroreClient»)
+         * Un messaggio arrivato dal client. Restituisce true se era per il registro («controllo», «erroreClient», «tempi»)
          * e non va passato ai comandi.
          */
         boolean ricevuto(final String testo) {
             if (out == null) {
-                return testo.contains("\"controllo\"") || testo.contains("\"erroreClient\"");
+                return testo.contains("\"controllo\"") || testo.contains("\"erroreClient\"") || testo.contains("\"tempi\"");
             }
             final JsonObject m;
             try {
@@ -519,6 +524,12 @@ final class Telemetria {
                 }
                 case "erroreClient" -> {
                     erroreClient(dati);
+                    return true;
+                }
+                case "tempi" -> {
+                    synchronized (Telemetria.this) {
+                        tempi.put(posto, dati);
+                    }
                     return true;
                 }
                 default -> {
@@ -948,6 +959,7 @@ final class Telemetria {
         b.append("Errori del client: ").append(erroriClient).append(" · righe di errore del ponte: ").append(righeErrore)
                 .append(righeErrore > MAX_RIGHE_ERRORE ? " (scritte solo le prime " + MAX_RIGHE_ERRORE + ")" : "")
                 .append(" · note di Forge (rumore noto dell'IA): ").append(righeRumore).append('\n');
+        b.append(velocita(s));
         b.append('\n');
         if (avvisi.isEmpty()) {
             b.append("AVVISI: nessuno. I controlli non hanno trovato niente di strano.\n");
@@ -967,6 +979,46 @@ final class Telemetria {
         b.append('\n');
         b.append(LEGENDA);
         return b.toString();
+    }
+
+    private static Duration processoreUsato() {
+        return ProcessHandle.current().info().totalCpuDuration().orElse(Duration.ZERO);
+    }
+
+    /**
+     * Le righe sulla velocità: quanto lavora Java (regole e IA) e quanto è fluido il tavolo di ogni client. Servono a capire
+     * se un PC lento lo è per il disegno o per l'IA (prova del responsabile del 23/12/2026 su un portatile a 2 core).
+     */
+    private String velocita(final long secondi) {
+        final StringBuilder b = new StringBuilder();
+        final long lavoro = processoreUsato().minus(processoreAllInizio).toSeconds();
+        b.append("Motore delle regole e IA: ").append(lavoro).append(" s di processore in ").append(secondi)
+                .append(" s di partita · memoria ").append(Runtime.getRuntime().totalMemory() >> 20).append(" MB\n");
+        tempi.forEach((posto, d) -> {
+            b.append("Tavolo").append(posto).append(": ");
+            try {
+                b.append(tavolo(d));
+            } catch (final RuntimeException e) {
+                b.append("tempi non leggibili (").append(e).append(')');
+            }
+            b.append('\n');
+        });
+        return b.toString();
+    }
+
+    private static String tavolo(final JsonObject d) {
+        final JsonArray finestra = d.getAsJsonArray("finestra");
+        return "aggiornarlo costa " + serie(d.getAsJsonObject("ridisegni")) + " · un fotogramma mentre si muove "
+                + serie(d.getAsJsonObject("movimento")) + " · scatti oltre 50 ms: " + d.get("scatti").getAsInt()
+                + ", il peggiore " + d.get("peggiore").getAsString() + " ms\n"
+                + "PC: " + Riassunto.taglia(d.get("processore").getAsString(), 80) + ", " + d.get("core").getAsInt() + " core, "
+                + d.get("memoria").getAsInt() + " MB · " + Riassunto.taglia(d.get("scheda").getAsString(), 80) + " · finestra "
+                + finestra.get(0).getAsInt() + "×" + finestra.get(1).getAsInt();
+    }
+
+    private static String serie(final JsonObject m) {
+        return m.get("medio").getAsString() + " ms in media, 95 volte su 100 sotto " + m.get("p95").getAsInt()
+                + ", al massimo " + m.get("max").getAsString() + " (" + m.get("n").getAsInt() + " misure)";
     }
 
     private static final String LEGENDA = """
