@@ -19,8 +19,6 @@ const FILE_IMPOSTAZIONI := "user://impostazioni.cfg"
 const UTENTE := "utente:"
 const PANNELLO := Rect2(32, 96, 440, 772)
 const ELENCO := Rect2(50, 266, 412, 584)
-const ALTEZZA_RIGA := 60.0
-const LARGA_RIGA := 396.0
 ## Le righe dei giocatori
 const POSTI := Rect2(508, 96, 904, 138)
 const PASSO_POSTI := 150.0
@@ -53,12 +51,10 @@ var _visibili: Array = []      # indici di _mazzi dopo ricerca e colori
 var _avviata := false
 var _avviso := ""
 
-var _scorri: ScrollContainer
-var _righe: Control
+var _elenco: ElencoMazzi
 var _cerca: LineEdit
 var _posti: Control
 var _pulsanti_filtro := {}
-var _attese := {}              # percorso illustrazione → miniature dell'elenco che la aspettano
 var _attese_posti := {}        # percorso illustrazione → true, se la aspetta la riga di un giocatore
 
 
@@ -229,7 +225,7 @@ func pulsante(percorso: String) -> Button:
 
 
 func riga(quale: int) -> Button:
-	return _righe.get_child(quale) as Button
+	return _elenco.riga(quale)
 
 
 func mazzo_scelto(chi: String, posto := 0) -> String:
@@ -243,9 +239,8 @@ func _costruisci() -> void:
 		remove_child(f)
 		f.queue_free()
 	_pulsanti_filtro.clear()
-	_attese.clear()
 	_cerca = null
-	_righe = null
+	_elenco = null
 	add_child(Pezzi.sfondo())
 	Pezzi.testata(self, "‹ Menu", "Nuova partita", func() -> void: indietro.emit())
 	_costruisci_scelte()
@@ -318,16 +313,19 @@ func _costruisci_elenco() -> void:
 		add_child(b)
 		fx += 81.5
 	_aggiorna_pallini_filtro()
-	_scorri = Pezzi.scorrevole(ELENCO)
-	_scorri.get_v_scroll_bar().value_changed.connect(func(_v: float) -> void: _chiedi_illustrazioni())
-	add_child(_scorri)
-	_righe = Control.new()
-	_scorri.add_child(_righe)
+	_elenco = ElencoMazzi.new()
+	_elenco.illustrazioni = illustrazioni
+	_elenco.colore_di = _colore_scelta
+	# Solo i tuoi mazzi possono non essere pronti
+	_elenco.riga_piccola = func(m: Dictionary) -> Array:
+		var manca := ElencoMazzi.manca(m) if m.get("tuo", false) else ""
+		return [] if manca == "" else [manca, Stile.MENU_AVVISO]
+	_elenco.costruisci(ELENCO)
+	_elenco.scelto.connect(scegli_mazzo)
+	add_child(_elenco)
 	_aggiorna_elenco()
 	# La voce scelta si vede anche se è in fondo all'elenco
-	var i := _visibili.find(_indice(_tu if _scelgo_per == "tu" else String(_ie[_posto])))
-	if i >= 0:
-		_scorri.set_deferred("scroll_vertical", int(maxf(0.0, (i + 0.5) * ALTEZZA_RIGA - ELENCO.size.y / 2.0)))
+	_elenco.porta_a(_visibili.find(_indice(_tu if _scelgo_per == "tu" else String(_ie[_posto]))))
 
 
 func _aggiorna_elenco() -> void:
@@ -343,134 +341,24 @@ func _aggiorna_elenco() -> void:
 			ok = dove.to_lower().contains(cercato)
 		if ok:
 			_visibili.append(i)
-	if _righe == null or not is_instance_valid(_righe):
-		return
-	for f in _righe.get_children():
-		_righe.remove_child(f)
-		f.queue_free()
-	_attese.clear()
-	var y := 0.0
-	for i in _visibili:
-		var r := _riga(i)
-		r.position = Vector2(0, y)
-		_righe.add_child(r)
-		y += ALTEZZA_RIGA
-	if _visibili.is_empty():
-		var vuoto := Pezzi.testo("Nessun mazzo trovato.", Stile.MENU_TESTO, Stile.TAVOLO_TESTO_TENUE)
-		vuoto.position = Vector2(10, 12)
-		_righe.add_child(vuoto)
-		y = 48.0
-	_righe.custom_minimum_size = Vector2(LARGA_RIGA, y)
-	_chiedi_illustrazioni.call_deferred()
+	if _elenco != null and is_instance_valid(_elenco):
+		_elenco.mostra(_visibili.map(func(i: int) -> Dictionary: return _mazzi[i]))
 
 
-## Una riga dell'elenco: illustrazione del comandante, nome e colori. Chi l'ha già scelta le dà il colore del posto.
-func _riga(i: int) -> Button:
-	var m: Dictionary = _mazzi[i]
+## Il colore del posto di chi ha già scelto questo mazzo.
+func _colore_scelta(m: Dictionary) -> Color:
 	var nome := String(m.get("nome", ""))
-	var lato := "tu" if nome == _tu else ""
+	if nome == _tu:
+		return COLORI_POSTI["tu"][0]
 	for k in _avversari:
-		if lato == "" and not _ie_a_caso[k] and nome == _ie[k]:
-			lato = String(LATI[_avversari][k])
-	var r := Button.new()
-	r.size = Vector2(LARGA_RIGA, ALTEZZA_RIGA - 2.0)
-	r.custom_minimum_size = r.size
-	var normale := Pezzi.stile(Color.TRANSPARENT, Color.TRANSPARENT, Stile.RAGGIO, 0)
-	if lato != "":
-		var colore: Color = COLORI_POSTI[lato][0]
-		normale = Pezzi.stile(Color(colore, 0.12), colore, Stile.RAGGIO, 2)
-	var sopra := normale.duplicate() as StyleBoxFlat
-	sopra.bg_color = Stile.PULSANTE_LUCE
-	for n in ["normal", "hover", "pressed", "focus"]:
-		r.add_theme_stylebox_override(n, normale if n == "normal" else sopra)
-	r.pressed.connect(func() -> void: scegli_mazzo(nome))
-	var mini := _miniatura(m, Rect2(10, 8, 58, 42))
-	r.add_child(mini)
-	var colori := Mana.icone(_simboli(m), 19.0)
-	colori.position = Vector2(LARGA_RIGA - 12.0 - colori.size.x, 19.5)
-	r.add_child(colori)
-	var sotto := _manca(m)
-	var largo := colori.position.x - 80.0 - 10.0
-	r.add_child(Pezzi.riga(String(m.get("titolo", nome)), Stile.MENU_RIGA, Stile.TAVOLO_TESTO,
-			Rect2(80, 7 if sotto != "" else 17, largo, 24), Stile.CARATTERE_FORTE))
-	if sotto != "":
-		r.add_child(Pezzi.riga(sotto, Stile.TESTO_M, Stile.MENU_AVVISO, Rect2(80, 30, largo, 20)))
-	return r
-
-
-## Il fondo di una miniatura; l'illustrazione arriva quando la riga si vede.
-func _miniatura(m: Dictionary, r: Rect2) -> Panel:
-	var p := Panel.new()
-	p.add_theme_stylebox_override("panel", Pezzi.stile(Stile.GRIMORIO_3D, Color.TRANSPARENT, Stile.RAGGIO_CARTA, 0))
-	p.position = r.position
-	p.size = r.size
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.set_meta("percorso", _arte_di(m))
-	return p
-
-
-static func _arte_di(m: Dictionary) -> String:
-	return String(m.get("comandante", {}).get("Scryfall", ""))
-
-
-## Solo per i tuoi mazzi non pronti: che cosa manca, in poche parole.
-static func _manca(m: Dictionary) -> String:
-	if not m.get("tuo", false):
-		return ""
-	var carte := int(m.get("carte", 100))
-	if carte < 100:
-		return "manca 1 carta" if carte == 99 else "mancano %d carte" % (100 - carte)
-	if carte > 100:
-		return "1 carta di troppo" if carte == 101 else "%d carte di troppo" % (carte - 100)
-	return "da sistemare" if String(m.get("problema", "")) != "" else ""
-
-
-## I colori di un mazzo come costo di mana, per disegnarne i simboli; senza colori il rombo.
-static func _simboli(m: Dictionary) -> String:
-	var colori := String(m.get("colori", ""))
-	return " ".join(PackedStringArray(Array(colori.split("")))) if colori != "" else "C"
-
-
-## Chiede a Scryfall (una alla volta, con la cache sul PC) solo le illustrazioni delle righe visibili.
-func _chiedi_illustrazioni() -> void:
-	if _righe == null or not is_instance_valid(_righe) or illustrazioni == null:
-		return
-	var alto := _scorri.scroll_vertical
-	for r in _righe.get_children():
-		if not r is Button or r.position.y + ALTEZZA_RIGA < alto or r.position.y > alto + ELENCO.size.y:
-			continue
-		var mini: Panel = r.get_child(0)
-		if mini.get_child_count() > 0:
-			continue
-		var percorso := String(mini.get_meta("percorso", ""))
-		var t := illustrazioni.trama(percorso)
-		if t != null:
-			_metti_arte(mini, t)
-		elif percorso != "":
-			if not _attese.has(percorso):
-				_attese[percorso] = []
-			_attese[percorso].append(mini)
+		if not _ie_a_caso[k] and nome == _ie[k]:
+			return COLORI_POSTI[LATI[_avversari][k]][0]
+	return Color.TRANSPARENT
 
 
 func _illustrazione_pronta(percorso: String) -> void:
-	for mini in _attese.get(percorso, []):
-		if is_instance_valid(mini) and mini.get_child_count() == 0:
-			_metti_arte(mini, illustrazioni.trama(percorso))
-	_attese.erase(percorso)
 	if _attese_posti.has(percorso):
 		_costruisci_posti()
-
-
-func _metti_arte(mini: Control, t: Texture2D) -> void:
-	if t == null:
-		return
-	var arte := TextureRect.new()
-	arte.texture = t
-	arte.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	arte.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	arte.size = mini.size
-	arte.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mini.add_child(arte)
 
 
 ## Le righe dei giocatori e, sotto, «Inizia la partita».
@@ -553,7 +441,7 @@ func _riga_giocatore(posto: int, quanti: int) -> void:
 	if comandante != "":
 		p.add_child(Pezzi.riga(comandante, Stile.TESTO_L, Stile.TAVOLO_TESTO_TENUE, Rect2(X, y, destra - X, 24)))
 		y += 27.0
-	var colori := Mana.icone(_simboli(m), 22.0)
+	var colori := Mana.icone(ElencoMazzi.simboli(m), 22.0)
 	colori.position = Vector2(X, y + 2.0)
 	p.add_child(colori)
 
@@ -563,7 +451,7 @@ func _riga_giocatore(posto: int, quanti: int) -> void:
 func _quadro(p: Panel, m: Dictionary, da_scegliere: bool) -> void:
 	var r := Rect2(122, 19, 142, 100)
 	if not m.is_empty():
-		var percorso := _arte_di(m)
+		var percorso := ElencoMazzi.arte_di(m)
 		var t: Texture2D = illustrazioni.trama(percorso) if illustrazioni != null and percorso != "" else null
 		if t != null:
 			p.add_child(Pezzi.arte(t, r, Stile.OTTONE_CHIARO, 2))
@@ -582,7 +470,7 @@ func _quadro(p: Panel, m: Dictionary, da_scegliere: bool) -> void:
 		q.add_theme_stylebox_override("panel", Pezzi.stile(Stile.GRIMORIO_3D, Stile.OTTONE_CHIARO if not m.is_empty() else Stile.TAVOLO_FILO, Stile.RAGGIO, 2))
 	if not m.is_empty():
 		# Finché l'illustrazione non c'è (o per i mazzi semplici) si vedono i colori del mazzo
-		var colori := Mana.icone(_simboli(m), 44.0, r.size.x - 24.0)
+		var colori := Mana.icone(ElencoMazzi.simboli(m), 44.0, r.size.x - 24.0)
 		colori.position = (r.size - colori.size) / 2.0
 		q.add_child(colori)
 	else:
