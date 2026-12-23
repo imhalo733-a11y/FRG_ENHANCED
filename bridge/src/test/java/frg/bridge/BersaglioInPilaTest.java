@@ -32,7 +32,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Issue #139: una contromagia si può usare. In una partita vera il giocatore lancia Ornithopter e risponde con
  * Counterspell: Forge offre l'oggetto della pila in «selezione.bersagli», il client lo sceglie con il comando «pila»
- * e Ornithopter finisce nel cimitero senza entrare in campo.
+ * e Ornithopter finisce nel cimitero senza entrare in campo. Lo stesso per un'abilità (vocale del beta tester,
+ * 23/12/2026): Ornithopter entra, Soul Warden si innesca e Stifle la neutralizza, quindi niente punto vita.
  */
 class BersaglioInPilaTest {
 
@@ -51,6 +52,7 @@ class BersaglioInPilaTest {
     private JsonObject pagamento;
     private long ultimo;
     private boolean preparato;
+    private String risposta = "Counterspell";
     private volatile int scelteInPila;
     private volatile boolean finito;
 
@@ -66,6 +68,21 @@ class BersaglioInPilaTest {
     @Test
     @Timeout(180)
     void unaContromagiaSceglieLaMagiaSullaPila() throws Exception {
+        gioca("Counterspell");
+        assertEquals(ZoneType.Graveyard, dove("Ornithopter"), "la contromagia non ha neutralizzato Ornithopter");
+    }
+
+    @Test
+    @Timeout(180)
+    void ancheUnAbilitaSiNeutralizza() throws Exception {
+        gioca("Stifle");
+        assertEquals(ZoneType.Battlefield, dove("Ornithopter"));
+        assertEquals(20, io(match.getGame()).getLife(), "l'abilità di Soul Warden non è stata neutralizzata");
+    }
+
+    /** Lancia Ornithopter e risponde con la carta indicata, finché questa non si è risolta. */
+    private void gioca(final String conCosa) throws Exception {
+        risposta = conCosa;
         Ponte.preparaForge();
         final JsonRemote remote = new JsonRemote(testo -> filo.execute(() -> ricevi(testo)));
         match = new HostedMatch();
@@ -79,13 +96,12 @@ class BersaglioInPilaTest {
         match.startMatch(r, null, List.of(umano, ia), umano, gui);
         filo.scheduleWithFixedDelay(this::agisci, 50, 50, TimeUnit.MILLISECONDS);
         final long fine = System.currentTimeMillis() + 120_000;
-        while (System.currentTimeMillis() < fine && dove("Ornithopter") != ZoneType.Graveyard) {
+        while (System.currentTimeMillis() < fine && dove(risposta) != ZoneType.Graveyard) {
             Thread.sleep(100);
         }
         finito = true;
-        assertTrue(scelteInPila > 0, "Forge non ha mai offerto la magia sulla pila (ultimo prompt: " + prompt + ")");
-        assertEquals(ZoneType.Graveyard, dove("Ornithopter"), "la contromagia non ha neutralizzato Ornithopter");
-        assertEquals(ZoneType.Graveyard, dove("Counterspell"));
+        assertTrue(scelteInPila > 0, "Forge non ha mai offerto l'oggetto sulla pila (ultimo prompt: " + prompt + ")");
+        assertEquals(ZoneType.Graveyard, dove(risposta));
     }
 
     private void ricevi(final String testo) {
@@ -139,8 +155,9 @@ class BersaglioInPilaTest {
                     g.getAction().invoke(() -> prepara(g));
                     return;
                 }
-                final String daLanciare = g.getStack().isEmpty() ? "Ornithopter" : "Counterspell";
-                final Card c = trova(daLanciare);
+                // Stifle neutralizza solo abilità: con Ornithopter ancora in pila si passa
+                final boolean aspetta = risposta.equals("Stifle") && !g.getStack().isEmpty() && g.getStack().peekAbility().isSpell();
+                final Card c = aspetta ? null : trova(g.getStack().isEmpty() ? "Ornithopter" : risposta);
                 if (c != null && c.isInZone(ZoneType.Hand)) {
                     manda("carta", c.getId());
                     return;
@@ -156,13 +173,18 @@ class BersaglioInPilaTest {
         comandi.ricevi(PilotaProva.messaggio("comando", PilotaProva.comando(azione, id)));
     }
 
-    private static void prepara(final Game g) {
-        final Player io = g.getPlayers().stream().filter(p -> !p.getController().isAI()).findFirst().orElseThrow();
-        for (final String nome : List.of("Island", "Island", "Ornithopter", "Counterspell")) {
+    private static Player io(final Game g) {
+        return g.getPlayers().stream().filter(p -> !p.getController().isAI()).findFirst().orElseThrow();
+    }
+
+    private void prepara(final Game g) {
+        final Player io = io(g);
+        final List<String> inCampo = risposta.equals("Stifle") ? List.of("Island", "Soul Warden") : List.of("Island", "Island");
+        for (final String nome : List.of(inCampo.get(0), inCampo.get(1), "Ornithopter", risposta)) {
             StaticData.instance().attemptToLoadCard(nome);
             final Card c = Card.fromPaperCard(FModel.getMagicDb().getCommonCards().getCard(nome), io);
             c.setGameTimestamp(g.getNextTimestamp());
-            if (nome.equals("Island")) {
+            if (inCampo.contains(nome)) {
                 g.getAction().moveToPlay(c, null, null);
             } else {
                 g.getAction().moveToHand(c, null);

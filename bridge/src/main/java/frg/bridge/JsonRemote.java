@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import forge.game.Game;
 import forge.game.GameView;
 import forge.game.player.PlayerView;
 import forge.gamemodes.net.DeltaPacket;
@@ -39,7 +40,8 @@ public final class JsonRemote implements IRemote {
     private final FiltroVisibilita filtro;
     private final AtomicInteger numero = new AtomicInteger();
     private final RichiesteBloccanti richieste;
-    private volatile Supplier<GameView> partita = () -> null;
+    private volatile Supplier<GameView> vista = () -> null;
+    private volatile Supplier<Game> partita = () -> null;
     private volatile Telemetria.Canale telemetria;
     private volatile java.util.function.BiFunction<String, Integer, JsonObject> pagamento = (t, c) -> null;
     private volatile java.util.function.IntFunction<String> annullare = c -> null;
@@ -62,7 +64,8 @@ public final class JsonRemote implements IRemote {
         return numeri == null ? messaggio : numeri.inArrivo(messaggio);
     }
 
-    void collegaPartita(final Supplier<GameView> partita) {
+    void collegaPartita(final Supplier<GameView> vista, final Supplier<Game> partita) {
+        this.vista = vista;
         this.partita = partita;
     }
 
@@ -116,7 +119,7 @@ public final class JsonRemote implements IRemote {
                 dati.add("giocatori", ids);
                 invia("vista", dati);
             }
-            case applyDelta -> invia("delta", filtro.delta((DeltaPacket) a[0], partita.get()));
+            case applyDelta -> invia("delta", filtro.delta((DeltaPacket) a[0], vista.get()));
             case finishGame -> inviaFine();
             case showPromptMessage -> {
                 final JsonObject dati = new JsonObject();
@@ -193,12 +196,14 @@ public final class JsonRemote implements IRemote {
     /** Messaggio finale: chi ha vinto, secondo lo stato di Forge. */
     JsonObject fine() {
         final JsonObject dati = new JsonObject();
-        final GameView gv = partita.get();
+        final GameView gv = vista.get();
         if (gv != null) {
-            dati.addProperty("finita", gv.isGameOver());
+            final Game g = partita.get();
+            final boolean finita = Ponte.finita(g);
+            dati.addProperty("finita", finita);
             dati.addProperty("turno", gv.getTurn());
-            dati.addProperty("squadraVincitrice", gv.getWinningTeam());
-            dati.addProperty("vincitore", Ponte.vincitore(gv));
+            dati.addProperty("squadraVincitrice", finita ? g.getOutcome().getWinningTeam() : -1);
+            dati.addProperty("vincitore", Ponte.vincitore(g));
         }
         return dati;
     }

@@ -495,5 +495,17 @@ func _verifica_scelta_in_pila(righe: Array) -> Array:
 	if tavolo._cartella_foto != "":
 		tavolo._da_ridisegnare = false
 		await tavolo.prova._scatta("pila-scelta.png")
+	# Più oggetti di quanti ce ne stanno: quello che puoi scegliere, in fondo, si vede lo stesso
+	var tante: Array = []
+	for i in PilaTavolo.RIGHE_PILA_SCELTA + 4:
+		tante.append((righe[i % righe.size()] as Dictionary).merged({"oggetto": 990200 + i}, true))
+	var ultimo := tante.size() - 1
+	tavolo.stato.selezione = {"bersagli": [{"rif": "pila", "id": 990200 + ultimo}]}
+	var attesi := range(PilaTavolo.RIGHE_PILA_SCELTA - 1) + [ultimo]
+	var posti := tavolo.pila._posti_mostrati(tante, PilaTavolo.RIGHE_PILA_SCELTA)
+	if posti != attesi:
+		errori.append("pila con %d oggetti: mostrati i posti %s invece di %s" % [tante.size(), str(posti), str(attesi)])
+	if not tavolo.pila._scelte_nella_pila() or tavolo.pila._scelte_fuori_dalla_pila():
+		errori.append("bersagli nella pila: non riconosciuti come scelte solo nella pila")
 	tavolo.stato.selezione = selezione_vera
 	return errori
