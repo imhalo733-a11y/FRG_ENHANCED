@@ -236,7 +236,7 @@ func _costruisci() -> void:
 	add_child(legno)
 
 	var titolo := _testo("Nuova partita", 40, TESTO, true)
-	titolo.position = Vector2(56, 30)
+	titolo.position = Vector2(56, 34)
 	add_child(titolo)
 	var sotto := _testo("Scegli il formato e il mazzo, poi si apre il tavolo. I tuoi mazzi sono in cima all'elenco.", 14, TESTO_CHIARO)
 	sotto.position = Vector2(56, 88)
@@ -244,11 +244,11 @@ func _costruisci() -> void:
 	if not _avviata:
 		# Fase 7: ritorno al menu iniziale, sopra il titolo
 		var torna := _pillola("‹ Menu", false, 12)
-		torna.size = Vector2(80, 24)
 		torna.position = Vector2(56, 6)
 		torna.name = "torna_al_menu"
 		torna.pressed.connect(func() -> void: indietro.emit())
 		add_child(torna)
+		torna.size = Vector2(80, 26)  # dopo add_child: prima il pulsante si misura con un altro carattere e resta alto
 	if _avviata:
 		var attesa := _testo("Preparo la partita…", 26, TESTO, true)
 		attesa.position = Vector2(56, 400)
@@ -527,7 +527,7 @@ func _costruisci_destra() -> void:
 		var lab := _testo("Il tuo mazzo", 13, TESTO_CHIARO, true)
 		lab.position = Vector2(x, 140)
 		_destra.add_child(lab)
-	var y_avversario := 560.0
+	var y_avversario := 170.0 + CartaVista.DETTAGLIO.y + 15.0  # sotto la carta del comandante
 	if _formato == "semplici":
 		var t := _testo(String(_semplici.get("tu", "Rosso semplice")), 24, TESTO, true)
 		t.position = Vector2(x, 166)

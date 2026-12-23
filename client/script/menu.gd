@@ -37,7 +37,7 @@ const RICONOSCIMENTI := [
 	["Illustrazioni delle carte", "Scaricate da Scryfall (scryfall.com) mentre giochi. Magic: The Gathering, nomi, testi e illustrazioni delle carte appartengono a Wizards of the Coast."],
 	["Suoni", "Kenney Vleugels (kenney.nl), licenza CC0."],
 	["Trame del tavolo", "ambientCG e Poly Haven, licenza CC0."],
-	["Caratteri", "Source Sans 3 (Adobe) e Kalam (Indian Type Foundry), SIL Open Font License 1.1."],
+	["Caratteri", "Alegreya e Alegreya Sans (Huerta Tipográfica), SIL Open Font License 1.1."],
 	["Motore grafico", "Godot Engine (godotengine.org), licenza MIT."],
 ]
 
@@ -427,7 +427,6 @@ func _costruisci_impostazioni() -> void:
 		["animazioni", "Animazioni", "Velocità dei movimenti sul tavolo"],
 		["suoni", "Suoni", "Volume dei suoni dei gesti"],
 		["priorita", "Priorità", "Automatica: si passa da solo\nse non hai niente da giocare"],
-		["tavolo3d", "Tavolo 3D (in prova)", "Il tavolo nuovo in prospettiva,\nancora in costruzione (Issue #114)"],
 	]
 	var y := 82.0
 	for r in righe:

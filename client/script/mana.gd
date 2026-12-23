@@ -93,14 +93,6 @@ static func icone(costo: Variant, lato: float, largo_max := 0.0) -> Control:
 	return f
 
 
-## Testo leggibile del costo, per i suggerimenti: «2 e rosso rosso».
-static func a_parole(costo: Variant) -> String:
-	var parti: Array = []
-	for s in simboli(costo):
-		parti.append(NOMI.get(s, s.to_lower()))
-	return " ".join(PackedStringArray(parti))
-
-
 ## Una fila di simboli. Ogni simbolo è un tondo colorato con il suo segno.
 class Fila:
 	extends Control

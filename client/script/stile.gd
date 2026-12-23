@@ -13,22 +13,16 @@ extends RefCounted
 
 # --- Fondi ---
 const SFONDO := Color("#16251c")  ## menu, «Nuova partita», «I miei mazzi», editor
-const SFONDO_TAVOLO := Color("#16261d")
-const SFONDO_CENTRO := Color("#24402f")  ## fascia centrale del tavolo
 const PANNELLO := Color("#0f1a14")  ## riquadri e finestre
 const PANNELLO_CHIARO := Color("#1d2a22")
 const PANNELLO_ICONA := Color("#36404a")  ## tondo delle icone del menu
 const FONDO_SENZA_COLORI := Color("#36404a")  ## «ultima partita» del menu con un mazzo senza colori
-const FINESTRA_FONDO := Color(0.05, 0.08, 0.07, 0.96)
-const AVVISO_FONDO := Color(0.04, 0.07, 0.06, 0.88)
 const RIQUADRO_FONDO := Color(0.06, 0.1, 0.08)  ## con trasparenza: riquadri dei giocatori, velo sulle carte
-const RIQUADRO_ELIMINATO := Color(0.02, 0.03, 0.03, 0.75)  ## giocatore fuori dalla partita
 
 # --- Bordi ---
 const BORDO := Color("#2c3d35")
 const BORDO_SPENTO := Color("#5f6b8a")
 const BORDO_RIQUADRO := Color("#3a4a44")
-const BORDO_ELIMINATO := Color("#33384a")
 
 # --- Oro (accento: turno, scelta principale, pulsante primario) ---
 const ORO := Color("#f2b84b")
@@ -49,7 +43,6 @@ const INCHIOSTRO_TENUE := Color("#3d3d46")  ## nome dell'illustratore sulla cart
 const VERDE_TESTO := Color("#9fe0b0")
 const VERDE_FONDO := Color("#1d3a2a")
 const VERDE_BORDO := Color("#3f7a55")
-const VERDE_SCELTA := Color("#7ee08a")
 const AMBRA_TESTO := Color("#ffd08a")
 const AMBRA_TESTO_CHIARO := Color("#ffe6b8")
 const AMBRA_FONDO := Color("#3d2e12")
@@ -59,7 +52,6 @@ const ROSSO_TESTO := Color("#ffb3a3")
 const ROSSO_AVVISO := Color("#ff9d8a")
 const ROSSO_BORDO := Color("#7a4a40")
 const AZZURRO := Color("#7fd3ff")  ## frecce, bersagli, anello di chi attacchi
-const AZZURRO_TENUE := Color("#7fb0d9")  ## «Scegli il mazzo» in «Nuova partita»
 
 # --- Ritratti dei giocatori ---
 const RITRATTO_TUO := Color("#7a3b3b")
@@ -76,18 +68,11 @@ const RIGA_SCELTA := Color("#36404a")
 const RIGA_SCELTA_SOPRA := Color("#323b44")
 
 # --- Finestre di scelta sul tavolo ---
-const SCELTA_FONDO := Color("#1d3127")
-const SCELTA_FONDO_ACCESA := Color("#2d4a39")
-const SCELTA_BORDO := Color("#3c5a49")
 
 # --- Pila ---
-const PILA_MAGIA := Color("#20352a")
-const PILA_ABILITA := Color("#2b3331")
 
 # --- Carte (le cornici colorate dipendono dal mana: sono in mana.gd) ---
 const CARTA_BORDO := Color("#2a2a33")
-const CARTA_DORSO := Color("#2f3a5c")
-const CARTA_BORDO_DORSO := Color("#9aa6c7")
 const CARTA_DIETRO := Color(0.8, 0.8, 0.8)  ## carta sotto un'altra, un po' più scura
 const CARTA_IN_VOLO_SPENTA := Color(0.35, 0.35, 0.35, 0.0)  ## fine dell'animazione di una carta che sparisce
 
@@ -107,24 +92,17 @@ const LEGNO_FUGA := Color("#24170e")  ## fessura fra due tavole
 const TAPPETINO := Color("#2b333a")  ## neoprene di ogni giocatore, finestre, pannelli
 const TAPPETINO_SOPRA := Color("#36404a")  ## pulsante sul tappetino con il mouse sopra
 const CUCITURA := Color("#b9a57c")  ## bordo cucito dei tappetini
-const FOGLIO := Color("#f1ead8")  ## segnapunti, cartoncino della richiesta, nastro
-const FOGLIO_RIGA := Color("#b8c7d9")  ## righe azzurre del blocchetto
-const FOGLIO_MARGINE := Color("#d9534f")  ## margine rosso del blocchetto
-const FOGLIO_BUCO := Color("#3a2a1d")  ## fori della spirale in cima al segnapunti
-const CARTONCINO := Color("#dfe4e8")  ## righe della pila per le abilità (le magie sono su FOGLIO)
 const MATITA := Color("#2f2e2c")  ## scritte sul foglio e sopra l'evidenziatore
-const MATITA_TENUE := Color("#6b665c")  ## scritte secondarie sul foglio (4,8:1)
 const CHIARO := Color("#efe8d8")  ## testo sul tappetino e sul legno
 const SPENTO := Color("#bdb5a3")  ## dettagli e disabilitato sul tappetino
 const EVIDENZIATORE := Color("#ffe14d")  ## AZIONE: ciò che puoi fare adesso, turno attivo
 const ROSA := Color("#ff5fa2")  ## BERSAGLIO: cerchio a pennarello, scelta in corso
-const PENNA_ROSSA := Color("#c62f2a")  ## PERICOLO sul foglio: danni, attacchi
 const PENNA_ROSSA_CHIARA := Color("#ff8f80")  ## PERICOLO sul tappetino: Abbandona, errori
 const OMBRA := Color("#120a05")  ## ombre dure degli oggetti sul tavolo (con trasparenza)
 
 # --- Tavolo 3D (docs/STILE_GRAFICO.md, sezione 3bis; Issue #114): colori del mockup approvato il 19/12/2026 ---
 # Il responsabile, 19/12/2026: la grafica nuova del gioco è identica a quel mockup e lo stile «Tavolo di casa» si
-# abbandona. Finché il tavolo 3D è in prova (interruttore nelle Impostazioni) il vecchio resta nel tavolo classico.
+# abbandona: resta solo in menu, «Nuova partita» e mazzi, finché non hanno il loro mockup.
 const TAVOLO_SFONDO := Color("#120d09")  ## la stanza intorno al tavolo, ai bordi
 const TAVOLO_SFONDO_CENTRO := Color("#3a2818")  ## la stanza intorno al tavolo, dietro il lato lontano (luce calda)
 const TAVOLO_LEGNO := Color("#4a2f1c")  ## il bordo di legno del tavolo
@@ -169,7 +147,6 @@ const SCUDO_DENTRO := Color("#b0482c")  ## il cuore dello scudo del blocco (il b
 const GRIMORIO_3D := Color("#3b2a1a")  ## il grimorio sul tavolo 3D (bordo OTTONE_SCURO)
 const CIMITERO_3D := Color("#2a2119")  ## il cimitero sul tavolo 3D
 const MUCCHIO_OMBRA := Color("#1a120c")  ## le carte sotto, che sporgono dal grimorio e dal cimitero
-const MANO_SPENTA := Color("#2b3a24")  ## bordo delle carte in mano che ora non puoi giocare
 # Il colore di ogni posto al tavolo 3D: il bordo del riquadro e la luce di chi è di turno (mockup del 19/12/2026)
 const GIOCATORE_TU := Color8(111, 194, 79)  ## tu, in basso: verde
 const GIOCATORE_SINISTRA := Color8(91, 155, 224)  ## l'avversario a sinistra: blu
@@ -177,38 +154,15 @@ const GIOCATORE_ALTO := Color8(240, 223, 168)  ## l'avversario di fronte: crema
 const GIOCATORE_DESTRA := Color8(232, 96, 58)  ## l'avversario a destra: rosso
 
 # --- Caratteri (client/caratteri, licenza OFL: vedi FONTI.md) ---
-# Source Sans 3 per tutta l'interfaccia; Kalam solo dove al tavolo si scriverebbe a mano
-# (segnapunti e nastro dei turni). CARATTERE diventa il carattere di tutta la finestra con applica().
+# Quelli del mockup del tavolo 3D (Issue #114, decisione del responsabile del 19/12/2026): Alegreya per nomi,
+# titoli, numeri e «Passa», Alegreya Sans per tutto il resto. CARATTERE diventa il carattere di tutta la finestra con applica().
 # Si caricano all'avvio del gioco e non nelle impostazioni del progetto: alla prima importazione (CI, primo
 # avvio di GIOCA.bat) i file non sono ancora importati e Godot darebbe errore.
-static var _SOURCE: Font = _carattere("res://caratteri/SourceSans3-Regular.ttf")
-static var _SOURCE_FORTE: Font = _carattere("res://caratteri/SourceSans3-Semibold.ttf")
-static var CARATTERE: Font = _SOURCE
-static var CARATTERE_FORTE: Font = _SOURCE_FORTE  ## pulsanti, nomi, «grassetto»
-static var CARATTERE_PENNA: Font = _carattere("res://caratteri/Kalam-Bold.ttf")  ## numeri del segnapunti
-static var CARATTERE_PENNA_LEGGERO: Font = _carattere("res://caratteri/Kalam-Regular.ttf")  ## nastro dei turni
-
-# Caratteri del mockup del tavolo 3D (Issue #114; il responsabile, 19/12/2026: la grafica nuova è identica al
-# mockup): Alegreya per nomi, titoli, numeri e «Passa», Alegreya Sans per tutto il resto. Con il tavolo 3D acceso
-# Alegreya Sans prende il posto di Source Sans 3 in tutta la finestra (usa_caratteri_3d).
+static var CARATTERE: Font = _carattere("res://caratteri/AlegreyaSans-Regular.ttf")
+static var CARATTERE_FORTE: Font = _carattere("res://caratteri/AlegreyaSans-Bold.ttf")  ## pulsanti, nomi, «grassetto»
+static var SANS_MEDIO: Font = _carattere("res://caratteri/AlegreyaSans-Medium.ttf")  ## sottotitolo di «Passa»
 static var TITOLO: Font = _variabile("res://caratteri/Alegreya-Variabile.ttf", 700)  ## nomi, titoli dei pannelli
 static var TITOLO_NERO: Font = _variabile("res://caratteri/Alegreya-Variabile.ttf", 800)  ## vita, numeri, «Passa»
-static var _SANS: Font = _carattere("res://caratteri/AlegreyaSans-Regular.ttf")
-static var SANS_MEDIO: Font = _carattere("res://caratteri/AlegreyaSans-Medium.ttf")  ## sottotitolo di «Passa»
-static var _SANS_FORTE: Font = _carattere("res://caratteri/AlegreyaSans-Bold.ttf")
-
-
-## Il tavolo 3D usa i caratteri del mockup in tutta la finestra; il tavolo classico resta con Source Sans 3.
-## Dopo, applica() li rende i caratteri del tema.
-static func usa_caratteri_3d(si: bool) -> void:
-	CARATTERE = _SANS if si else _SOURCE
-	CARATTERE_FORTE = _SANS_FORTE if si else _SOURCE_FORTE
-	scuro = si
-
-
-## Con il tavolo 3D anche il tema è quello del mockup: pulsanti senza stile proprio, campi da scrivere e
-## suggerimenti scuri con il filo d'ottone (blocco 5a della Issue #114).
-static var scuro := false
 
 
 ## Un carattere variabile (Alegreya ha un solo file per tutti i pesi) al peso voluto, da 400 a 900.
@@ -236,7 +190,6 @@ const TESTO_S := 13  ## testo normale
 const TESTO_M := 15  ## pulsanti, testo importante
 const TESTO_L := 18  ## titoletti dei pannelli
 const TESTO_XL := 24  ## titoli delle schermate
-const NUMERO := 40  ## vita e numeri da leggere da lontano
 # Taglie del tavolo 3D, dal mockup (docs/mockup/tavolo-3d.dc.html); il testo comune usa le sei qui sopra
 const TAVOLO_NOME := 18  ## nome dell'avversario nel cartellino, titoli dei pannelli
 const TAVOLO_NOME_MIO := 20  ## il tuo nome nel cartellino
@@ -263,8 +216,6 @@ const RAGGIO_FINESTRA_3D := 10  ## finestre, riquadri e pannelli sopra il tavolo
 
 # --- Movimento: tre durate a velocità normale, in secondi (sezione 8); Movimenti.durata() le adatta ---
 const RAPIDO := 0.12  ## risposta a un clic
-const NORMALE := 0.22  ## spostamenti
-const LENTO := 0.40  ## eventi importanti (la vita che cambia sul segnapunti)
 
 
 ## Da chiamare una volta all'avvio (tavolo.gd, _ready): il tema unico vale per ogni controllo della finestra
@@ -275,56 +226,37 @@ static func applica(finestra: Window) -> void:
 
 
 ## Tema unico dell'interfaccia: ogni controllo nuovo nasce con i caratteri giusti senza impostarli a mano.
-## Le schermate che non sono ancora passate allo stile «Tavolo di casa» impostano ancora colori e taglie
-## pezzo per pezzo.
 static func tema() -> Theme:
 	var t := Theme.new()
 	t.default_font = CARATTERE
 	for tipo in ["Button", "OptionButton", "CheckBox", "CheckButton"]:
 		t.set_font("font", tipo, CARATTERE_FORTE)
-	# Pulsanti senza stile proprio (impostazioni del tavolo): un pezzo di tappetino con il bordo cucito
+	# Pulsanti senza stile proprio e suggerimenti: scuri con il filo d'ottone, come i pannelli del tavolo
 	var normale := StyleBoxFlat.new()
-	normale.bg_color = TAPPETINO
-	normale.border_color = Color(CUCITURA, 0.7)
+	normale.bg_color = Color(TAVOLO_INCHIOSTRO, 0.85)
+	normale.border_color = OTTONE_SPENTO
 	normale.set_border_width_all(1)
 	normale.set_corner_radius_all(RAGGIO)
 	normale.content_margin_left = 10
 	normale.content_margin_right = 10
 	var sopra := normale.duplicate()
-	sopra.bg_color = TAPPETINO_SOPRA
-	sopra.border_color = CUCITURA
+	sopra.bg_color = normale.bg_color.lightened(0.12)
+	sopra.border_color = OTTONE
 	t.set_stylebox("normal", "Button", normale)
 	t.set_stylebox("hover", "Button", sopra)
 	t.set_stylebox("pressed", "Button", sopra)
 	t.set_stylebox("hover_pressed", "Button", sopra)
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	for n in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
-		t.set_color(n, "Button", CHIARO)
-	t.set_color("font_disabled_color", "Button", SPENTO)
-	t.set_color("font_color", "TooltipLabel", MATITA)
-	var suggerimento := StyleBoxFlat.new()
-	suggerimento.bg_color = FOGLIO
-	suggerimento.set_corner_radius_all(2)
-	suggerimento.set_content_margin_all(8)
-	t.set_stylebox("panel", "TooltipPanel", suggerimento)
-	if scuro:
-		_tema_scuro(t, normale, sopra, suggerimento)
-	return t
-
-
-## Il tema del tavolo 3D sopra quello di base: cambia solo i colori.
-static func _tema_scuro(t: Theme, normale: StyleBoxFlat, sopra: StyleBoxFlat, suggerimento: StyleBoxFlat) -> void:
-	normale.bg_color = Color(TAVOLO_INCHIOSTRO, 0.85)
-	normale.border_color = OTTONE_SPENTO
-	sopra.bg_color = normale.bg_color.lightened(0.12)
-	sopra.border_color = OTTONE
-	for n in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 		t.set_color(n, "Button", OTTONE_CHIARO)
 	t.set_color("font_disabled_color", "Button", TAVOLO_TESTO_TENUE)
+	var suggerimento := StyleBoxFlat.new()
 	suggerimento.bg_color = TAVOLO_PANNELLO
 	suggerimento.border_color = TAVOLO_FILO
 	suggerimento.set_border_width_all(1)
 	suggerimento.set_corner_radius_all(RAGGIO)
+	suggerimento.set_content_margin_all(8)
+	t.set_stylebox("panel", "TooltipPanel", suggerimento)
 	t.set_color("font_color", "TooltipLabel", TAVOLO_TESTO)
 	var campo := StyleBoxFlat.new()
 	campo.bg_color = TAVOLO_FOGLIETTO
@@ -339,3 +271,4 @@ static func _tema_scuro(t: Theme, normale: StyleBoxFlat, sopra: StyleBoxFlat, su
 	t.set_color("font_color", "LineEdit", TAVOLO_TESTO)
 	t.set_color("font_placeholder_color", "LineEdit", Color(TAVOLO_TESTO_TENUE, 0.7))
 	t.set_color("caret_color", "LineEdit", OTTONE_CHIARO)
+	return t

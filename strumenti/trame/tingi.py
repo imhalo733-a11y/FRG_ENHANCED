@@ -2,8 +2,8 @@
 # FRG_ENHANCED — prepara le trame di client/trame/ (strumento di sviluppo, GPL-3.0).
 #
 # Scarica le foto originali (licenza CC0) da ambientCG e Poly Haven, ne tiene solo la grana
-# e la tinge con il colore del materiale in client/script/stile.gd: così il legno resta il nostro noce,
-# il tappetino il nostro neoprene e la carta il nostro foglio. Fonti e licenze: client/trame/FONTI.md.
+# e la tinge con il colore del materiale in client/script/stile.gd: così il legno resta il nostro noce
+# e il tappetino il nostro neoprene. Fonti e licenze: client/trame/FONTI.md.
 #
 # Non fa parte del gioco né della CI: serve solo a rifare o cambiare una trama.
 # Richiede Python 3 con Pillow e NumPy. Uso, dalla radice del repository:
@@ -25,7 +25,6 @@ USCITA = RADICE / "client" / "trame"
 TRAME = {
     "legno.jpg": ("ambientcg", "Wood051", "LEGNO", 0.9),
     "tappetino.jpg": ("polyhaven", "denim_fabric_05", "TAPPETINO", 1.6),
-    "carta.jpg": ("ambientcg", "Paper001", "FOGLIO", 2.0),
 }
 
 
