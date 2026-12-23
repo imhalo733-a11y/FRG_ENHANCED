@@ -20,11 +20,11 @@ func _verifica_attacco_ripetuto() -> Array:
 	await tavolo.get_tree().create_timer(0.3).timeout
 	for giro in 2:
 		var prima := int(tavolo._suoni.conteggio["attacco"])
-		tavolo._aggiungi_freccia(f, "a-prova", Vector2.ZERO, Vector2(100, 0), "attacco", 0.0)
+		tavolo.combattimento._aggiungi_freccia(f, "a-prova", Vector2.ZERO, Vector2(100, 0), "attacco", 0.0)
 		volte += int(tavolo._suoni.conteggio["attacco"]) - prima
 		# L'attaccante viene tolto: la sua freccia non è più disegnata e va dimenticata
-		tavolo._frecce_disegnate.erase("a-prova")
-		tavolo._dimentica_frecce_tolte()
+		tavolo.combattimento._frecce_disegnate.erase("a-prova")
+		tavolo.combattimento._dimentica_frecce_tolte()
 		await tavolo.get_tree().create_timer(0.3).timeout
 	f.free()
 	return [] if volte == 2 else ["attaccante tolto e rimesso: suono dell'attacco %d volte invece di 2" % volte]
@@ -44,7 +44,7 @@ func _verifica_comandi_blocco() -> Array:
 		[9, 7, [7, 9]],        # blocca già il 7 e riclicchi il 7: il blocco si toglie
 	]
 	for caso in casi:
-		var ottenuto := Tavolo._comandi_blocco(caso[0], caso[1], gruppi)
+		var ottenuto := CombattimentoTavolo._comandi_blocco(caso[0], caso[1], gruppi)
 		if ottenuto != caso[2]:
 			errori.append("blocco %d→%d: clic %s, attesi %s" % [caso[0], caso[1], str(ottenuto), str(caso[2])])
 	return errori
@@ -375,7 +375,7 @@ func _verifica_cronistoria() -> Array:
 	var fonte := -1
 	var bersaglio := -1
 	for g in tavolo.stato.giocatori():
-		for zona in Tavolo.ZONE:
+		for zona in VoliTavolo.ZONE:
 			for c in tavolo.stato.zona(g, zona):
 				if tavolo.stato.stato_carta(c).is_empty():
 					continue
@@ -387,7 +387,7 @@ func _verifica_cronistoria() -> Array:
 	# Per provare il disegno del riquadro basta un'altra carta scoperta come bersaglio.
 	if bersaglio < 0 and fonte >= 0:
 		for g in tavolo.stato.giocatori():
-			for zona in Tavolo.ZONE:
+			for zona in VoliTavolo.ZONE:
 				for c in tavolo.stato.zona(g, zona):
 					if bersaglio < 0 and c != fonte and not tavolo.stato.stato_carta(c).is_empty():
 						bersaglio = c
@@ -672,14 +672,14 @@ func _verifica_prova_a_4() -> Array:
 	tavolo.stato.oggetti["carta:%d" % finta] = {"Zone": "Stack", "Controller": chi, "Owner": chi}
 	tavolo.stato.oggetti["giocatore:%d" % chi] = {"HasLost": false}
 	tavolo.stato.oggetti["giocatore:%d" % fuori] = {"HasLost": true}
-	tavolo._zona_prima[finta] = {"zona": "Command", "chi": chi}
-	var vista_prima := finta in tavolo._in_transito(giocatori)
+	tavolo.voli._zona_prima[finta] = {"zona": "Command", "chi": chi}
+	var vista_prima := finta in tavolo.voli._in_transito(giocatori)
 	p["Phase"] = "PROVA_FASE_DOPO"
-	var vista_dopo := finta in tavolo._in_transito(giocatori)
+	var vista_dopo := finta in tavolo.voli._in_transito(giocatori)
 	p["Phase"] = fase_vera
-	tavolo._transito_dal.erase(finta)
+	tavolo.voli._transito_dal.erase(finta)
 	tavolo.stato.oggetti["carta:%d" % finta] = {"Zone": "Stack", "Controller": fuori, "Owner": fuori}
-	var vista_fuori := finta in tavolo._in_transito(giocatori)
+	var vista_fuori := finta in tavolo.voli._in_transito(giocatori)
 	# Issue #99 e #102: la richiesta resta quella di prima anche quando il suo giocatore ha perso (Forge non ne manda
 	# altre a chi è fuori). La carta di cui parlava è uscita dal gioco con lui (regola 800.4a) e il tavolo, giustamente,
 	# non la mostra: per la prova del pagamento non è una carta «sparita». Con il giocatore in gioco invece sì che conta.
@@ -689,13 +689,13 @@ func _verifica_prova_a_4() -> Array:
 	tavolo._prova = true
 	tavolo.prova._pagamenti = {true: 0, false: 0}
 	tavolo.stato.prompt = {"carta": finta}
-	tavolo._zona_prima[finta] = {"zona": "Hand", "chi": fuori}
-	tavolo.prova._controlla_pagamento(giocatori, tavolo._in_transito(giocatori))
+	tavolo.voli._zona_prima[finta] = {"zona": "Hand", "chi": fuori}
+	tavolo.prova._controlla_pagamento(giocatori, tavolo.voli._in_transito(giocatori))
 	var contati_fuori := tavolo.prova._pagamenti.duplicate()
 	tavolo.prova._pagamenti = {true: 0, false: 0}
 	tavolo.stato.oggetti["carta:%d" % finta] = {"Zone": "Stack", "Controller": chi, "Owner": chi}
-	tavolo._zona_prima[finta] = {"zona": "Hand", "chi": chi}
-	tavolo.prova._controlla_pagamento(giocatori, tavolo._in_transito(giocatori))
+	tavolo.voli._zona_prima[finta] = {"zona": "Hand", "chi": chi}
+	tavolo.prova._controlla_pagamento(giocatori, tavolo.voli._in_transito(giocatori))
 	var contati_in_gioco := tavolo.prova._pagamenti.duplicate()
 	tavolo.prova._pagamenti = pagamenti_veri
 	tavolo.stato.prompt = prompt_vero
@@ -706,16 +706,16 @@ func _verifica_prova_a_4() -> Array:
 	tavolo.stato.oggetti.erase("carta:%d" % finta)
 	tavolo.stato.oggetti.erase("giocatore:%d" % fuori)
 	tavolo.stato.oggetti.erase("giocatore:%d" % chi)
-	tavolo._zona_prima.erase(finta)
-	tavolo._transito_dal.erase(finta)
+	tavolo.voli._zona_prima.erase(finta)
+	tavolo.voli._transito_dal.erase(finta)
 	if not vista_prima or vista_dopo or vista_fuori:
 		errori.append("carta in lancio: nella pila %s, dopo un cambio di fase %s, con il giocatore eliminato %s" % [vista_prima, vista_dopo, vista_fuori])
 	# Fila degli attaccanti: tutti dentro il pannello; fino a 24 senza sovrapporsi, oltre ne resta una parte larga
-	var area := Tavolo.FILA_ATTACCANTI_3D.grow_individual(-12, -16, -12, -10)
-	if Rect2(Tavolo.posti_fila_attaccanti(12, area)[0]).size != CartaVista.PICCOLA:
+	var area := CombattimentoTavolo.FILA_ATTACCANTI_3D.grow_individual(-12, -16, -12, -10)
+	if Rect2(CombattimentoTavolo.posti_fila_attaccanti(12, area)[0]).size != CartaVista.PICCOLA:
 		errori.append("fila degli attaccanti: con 12 attaccanti le carte non sono di misura piccola")
 	for quanti in [2, 6, 10, 12, 21, 24, 30]:
-		var posti := Tavolo.posti_fila_attaccanti(quanti, area)
+		var posti := CombattimentoTavolo.posti_fila_attaccanti(quanti, area)
 		if posti.size() != quanti:
 			errori.append("fila degli attaccanti: %d posti per %d attaccanti" % [posti.size(), quanti])
 			continue
@@ -736,7 +736,7 @@ func _verifica_prova_a_4() -> Array:
 	# L'avviso di Forge, anche il più lungo, non copre la pila né le creature, tue o dell'avversario di fronte
 	for con_pila in [false, true]:
 		var avviso := StoriaTavolo.rettangolo_avviso(StoriaTavolo.AVVISO_ALTO_MAX, con_pila)
-		if (con_pila and avviso.intersects(Tavolo.PILA_3D)) or avviso.end.y > Tavolo.PILA_3D.end.y or avviso.position.y < 278.0:
+		if (con_pila and avviso.intersects(PilaTavolo.PILA_3D)) or avviso.end.y > PilaTavolo.PILA_3D.end.y or avviso.position.y < 278.0:
 			errori.append("avviso di Forge fuori posto: %s (pila: %s)" % [str(avviso), con_pila])
 	# Indistruttibile (anche data da un'altra carta): la creatura con danni pari alla costituzione resta in campo
 	var sliver := {"Toughness": 3, "Keywords": [{"tipo": "DefaultKeywordView", "original": "Indestructible",

@@ -268,7 +268,7 @@ func _avviso_combattimento() -> void:
 	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_avvisi_combattimento_disegnati += 1
 	tavolo._scritte.resize(scritte_prima)
-	tavolo._ridisegna_tra(DURATA_AVVISO_COMBATTIMENTO_MS + 100)
+	tavolo.voli._ridisegna_tra(DURATA_AVVISO_COMBATTIMENTO_MS + 100)
 
 
 ## Riquadro al centro: una magia o un'abilità di un avversario ha preso di mira te o una tua carta. Non ferma
@@ -282,7 +282,7 @@ func _riquadro_bersaglio() -> void:
 	_riquadro_area = Rect2()
 	if tavolo.stato.miei.is_empty():
 		return
-	if tavolo.stato.scelta_sul_tavolo() or tavolo._in_dichiarazione_attacchi() or tavolo._in_dichiarazione_blocchi():
+	if tavolo.stato.scelta_sul_tavolo() or tavolo.combattimento._in_dichiarazione_attacchi() or tavolo.combattimento._in_dichiarazione_blocchi():
 		tavolo._cronistoria.chiudi_tutti()
 		return
 	if not tavolo.stato.richiesta.is_empty():
@@ -391,7 +391,7 @@ func _riquadro_bersaglio() -> void:
 	var nota := tavolo._riquadro("Il gioco va avanti mentre leggi.\nSe Forge ti chiede di scegliere sul tavolo, questo riquadro si toglie.",
 			Vector2(area.position.x + 26, area.end.y - 66), Vector2(360, 44), Stile.TESTO_S, tavolo.finestre._c_tenue())
 	nota.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tavolo._pulsante("OK", Vector2(area.end.x - 176, area.end.y - 66), Vector2(150, 44), Stile.TESTO_L, true, true, _chiudi_riquadro)
+	tavolo.azioni._pulsante("OK", Vector2(area.end.x - 176, area.end.y - 66), Vector2(150, 44), Stile.TESTO_L, true, true, _chiudi_riquadro)
 	tavolo._scritte.resize(scritte_prima)
 	_riquadri_disegnati += 1
 
@@ -418,7 +418,7 @@ func _avviso_condizione_al_centro(prova := false) -> void:
 	var condizione := _condizione_pagamento(prova)
 	if condizione == "" or not tavolo.stato.richiesta.is_empty() or _riquadro_area.has_area():
 		return
-	var etichette := tavolo._etichette()
+	var etichette := tavolo.azioni._etichette()
 	var area := _rettangolo_avviso_condizione()
 	var scritte_prima := tavolo._scritte.size()
 	tavolo._livello.add_child(tavolo.finestre._fondo_finestra(area))
@@ -448,10 +448,10 @@ func _avviso_condizione_al_centro(prova := false) -> void:
 	var ok: Dictionary = tavolo.stato.pulsanti.get("ok", {})
 	var y := area.end.y - 58
 	if TestiTavolo._parola(annulla.get("testo")) != "":
-		tavolo._pulsante(etichette["annulla"], Vector2(area.end.x - 196, y), Vector2(170, 44), Stile.TESTO_L,
+		tavolo.azioni._pulsante(etichette["annulla"], Vector2(area.end.x - 196, y), Vector2(170, 44), Stile.TESTO_L,
 				bool(annulla.get("attivo", false)), true, tavolo._premi.bind("annulla"))
 	if TestiTavolo._parola(ok.get("testo")) != "":
-		tavolo._pulsante("Paga lo stesso", Vector2(area.end.x - 376, y + 6), Vector2(164, 34), 13,
+		tavolo.azioni._pulsante("Paga lo stesso", Vector2(area.end.x - 376, y + 6), Vector2(164, 34), 13,
 				bool(ok.get("attivo", false)), false, tavolo._premi.bind("ok"))
 	tavolo._scritte.resize(scritte_prima)
 	_avvisi_condizione_disegnati += 1
@@ -465,7 +465,7 @@ func _chiudi_riquadro() -> void:
 ## Dove sta l'avviso di Forge: nel centro vuoto del tavolo, al posto della pila oppure subito sopra se la pila c'è.
 ## Cresce verso l'alto, così non copre mai le creature (prova a 4 del 23/12/2026).
 static func rettangolo_avviso(alto: float, con_pila: bool) -> Rect2:
-	var fondo := Tavolo.PILA_3D.position.y - 8.0 if con_pila else Tavolo.PILA_3D.end.y
+	var fondo := PilaTavolo.PILA_3D.position.y - 8.0 if con_pila else PilaTavolo.PILA_3D.end.y
 	return Rect2(460, fondo - alto - 16.0, 520, alto + 16.0)
 
 

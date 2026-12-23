@@ -24,6 +24,10 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 | `script/finestre_tavolo.gd`, `script/numeri_tavolo.gd` | Le finestre con cui Forge ti chiede qualcosa: mano iniziale, scelta di carte o testi, ordine; nel secondo file numeri, testi da scrivere, danno e mana da dividere |
 | `script/storia_tavolo.gd` | La cronistoria disegnata sul tavolo: ultime azioni, elenco grande, riquadri «ti ha preso di mira», avvisi al centro |
 | `script/testi_tavolo.gd` | Le frasi che non dipendono dal disegno: pulsanti, messaggi di Forge, segnalini, costo in mana. Solo funzioni statiche |
+| `script/combattimento_tavolo.gd` | Frecce, fila degli attaccanti, riassunto del combattimento, e i clic con cui scegli chi attacca e chi blocca |
+| `script/voli_tavolo.gd` | I movimenti: carte che volano, aloni, vita che cambia, suoni delle carte tappate |
+| `script/pila_tavolo.gd` | La pila al centro del tavolo |
+| `script/azioni_tavolo.gd` | La colonna in basso a destra: fase, richiesta di Forge, pulsanti, mana in riserva; l'annuncio di fine partita |
 | `script/prova_tavolo.gd`, `script/verifiche_tavolo.gd`, `script/verifiche_finestre.gd`, `script/prova_menu.gd` | La prova automatica (solo con `--prova`), fuori da `tavolo.gd` dal 23/12/2026: guida il pilota e tiene il conto di ciò che si è visto; i controlli di fine partita (`_verifica_…`); quelli sulle finestre delle richieste; i clic veri nel menu e nell'editor |
 | `script/piano_3d.gd` | Il piano del tavolo in prospettiva (vedi «Il tavolo 3D»): la scena 3D, il passaggio dei clic dallo schermo al piano, i riquadri dei giocatori |
 | `script/online.gd` | Schermata «Online»: il tuo nome, le carte «Ospita» ed «Entra», la finestra in cui si incolla l'invito (Issue #138) |
@@ -50,6 +54,7 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 - Una variabile sta nel pezzo che la usa; resta in `tavolo.gd` solo ciò che serve a più pezzi (lo stato della partita, il livello su cui si disegna, dove sta ogni carta).
 - Un pezzo non è un nodo della scena: per aggiungere figli o aspettare un fotogramma passa dal tavolo (`tavolo.add_child`, `tavolo.get_tree()`).
 - Codice nuovo: nel pezzo della sua parte del gioco, non in `tavolo.gd`.
+- Godot non si accorge da solo di un nome sbagliato dopo il punto (`tavolo._alone` invece di `tavolo.voli._alone`): lo trova `strumenti/controlla-nomi.sh`, anche in CI.
 
 ## Cosa mostra
 

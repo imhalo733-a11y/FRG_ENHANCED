@@ -165,6 +165,11 @@ jobs:
           "$GODOT" --headless --path client --import 2>&1 | tee godot-import.log
           ! grep -E "SCRIPT ERROR|Parse Error|ERROR:" godot-import.log
 
+      # Un nome sbagliato dopo il punto (tavolo.voli.x) l'importazione non lo vede: si romperebbe giocando
+      - name: Client - nomi chiamati da un file all'altro
+        if: steps.cosa.outputs.modo == 'completa'
+        run: strumenti/controlla-nomi.sh
+
       - name: Client - scadenza del pacchetto (senza rete, orologio sbagliato, zip scaduto)
         if: steps.cosa.outputs.modo == 'completa'
         run: strumenti/pacchetto/prova-scadenza.sh

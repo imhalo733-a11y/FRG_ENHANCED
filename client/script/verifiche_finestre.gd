@@ -97,25 +97,25 @@ func _verifica_mira() -> Array:
 	# Solo carte disegnate adesso: _dove ricorda anche posti vecchi (dalla 0.5.0-alpha.7 la freccia li ignora)
 	var carta := -1
 	for c in tavolo._dove:
-		if TestiTavolo._parola(tavolo.stato.carta(c).get("Zone")) == "Battlefield" and tavolo._disegnata(c):
+		if TestiTavolo._parola(tavolo.stato.carta(c).get("Zone")) == "Battlefield" and tavolo.voli._disegnata(c):
 			carta = c
 			break
 	if carta < 0:
 		return errori + ["nessuna carta in campo per la prova della freccia del bersaglio"]
 	var selezione_vera := tavolo.stato.selezione
 	tavolo.stato.selezione = {"carte": [carta], "bersagli": []}
-	var m := tavolo._mira_su(tavolo._centro_carta(carta))
-	if m.is_empty() or m["a"] != tavolo._centro_carta(carta):
+	var m := tavolo.combattimento._mira_su(tavolo.voli._centro_carta(carta))
+	if m.is_empty() or m["a"] != tavolo.voli._centro_carta(carta):
 		errori.append("freccia del bersaglio: la carta %d sotto il mouse non è stata trovata" % carta)
-	if not tavolo._mira_su(Vector2(5, 895)).is_empty():
+	if not tavolo.combattimento._mira_su(Vector2(5, 895)).is_empty():
 		errori.append("freccia del bersaglio su un punto vuoto del tavolo")
 	if tavolo._cartella_foto != "" and not m.is_empty():
 		var dir: Vector2 = (m["a"] - m["da"]).normalized()
-		tavolo._mira.frecce = [{"da": m["da"], "a": m["a"] - dir * 30.0, "tipo": "bersaglio", "inizio": 0, "durata": 1}]
-		tavolo._mira.queue_redraw()
+		tavolo.combattimento._mira.frecce = [{"da": m["da"], "a": m["a"] - dir * 30.0, "tipo": "bersaglio", "inizio": 0, "durata": 1}]
+		tavolo.combattimento._mira.queue_redraw()
 		await tavolo.prova._scatta("freccia-bersaglio.png")
-	tavolo._mira.frecce.clear()
-	tavolo._mira.queue_redraw()
+	tavolo.combattimento._mira.frecce.clear()
+	tavolo.combattimento._mira.queue_redraw()
 	tavolo.stato.selezione = selezione_vera
 	return errori
 
@@ -147,11 +147,11 @@ func _verifica_finestre() -> Array:
 		tavolo._togli_dettaglio()
 		# Foto della fila «Attaccanti» mentre blocchi (prova a 4 del 13/12/2026), con le carte del tavolo
 		if tavolo._a_piu:
-			tavolo._attaccanti_finti = carte.slice(0, mini(carte.size(), 12))
+			tavolo.combattimento._attaccanti_finti = carte.slice(0, mini(carte.size(), 12))
 			tavolo._ridisegna()
 			tavolo._da_ridisegnare = false
 			await tavolo.prova._scatta("fila-attaccanti.png")
-			tavolo._attaccanti_finti = []
+			tavolo.combattimento._attaccanti_finti = []
 
 	tavolo.stato.richiesta = {"tipo": "assegnaDanno", "richiesta": -10, "attaccante": carte[0],
 		"bloccanti": [{"carta": carte[1], "letale": 2}, {"carta": carte[2], "letale": 1}],
@@ -453,23 +453,23 @@ func _verifica_pila() -> Array:
 		righe.append({"carta": carte[i % carte.size()], "chi": tavolo.stato.giocatori()[i % 2], "testo": lungo,
 			"tipo": ["lancio", "magia", "innescata", "attivata", "magia", "magia"][i], "magia": i in [0, 1, 4, 5]})
 	tavolo._ridisegna()
-	var prima := tavolo._righe_pila_disegnate
+	var prima := tavolo.pila._righe_pila_disegnate
 	var scritte_prima := tavolo._scritte.size()
-	tavolo._livello.add_child(Piano3D.pannello_scuro(tavolo._rettangolo_pila(), Stile.OTTONE_SCURO))
-	var quante := tavolo._disegna_pila(righe, false)
-	if quante != Tavolo.RIGHE_PILA or tavolo._righe_pila_disegnate - prima != Tavolo.RIGHE_PILA:
-		errori.append("pila con 6 oggetti: righe disegnate %d invece di %d" % [quante, Tavolo.RIGHE_PILA])
+	tavolo._livello.add_child(Piano3D.pannello_scuro(tavolo.pila._rettangolo_pila(), Stile.OTTONE_SCURO))
+	var quante := tavolo.pila._disegna_pila(righe, false)
+	if quante != PilaTavolo.RIGHE_PILA or tavolo.pila._righe_pila_disegnate - prima != PilaTavolo.RIGHE_PILA:
+		errori.append("pila con 6 oggetti: righe disegnate %d invece di %d" % [quante, PilaTavolo.RIGHE_PILA])
 	var altri := false
 	for k in range(scritte_prima, tavolo._scritte.size()):
 		var c: Control = tavolo._scritte[k]
-		if c is Label and (c as Label).text == "…e altri %d sotto" % (6 - Tavolo.RIGHE_PILA):
+		if c is Label and (c as Label).text == "…e altri %d sotto" % (6 - PilaTavolo.RIGHE_PILA):
 			altri = true
-		var fondo_pila: Rect2 = tavolo._rettangolo_pila()
+		var fondo_pila: Rect2 = tavolo.pila._rettangolo_pila()
 		if c.position.y + c.size.y > fondo_pila.end.y or c.position.x + c.size.x > Tavolo.LARGHEZZA:
 			errori.append("pila: «%s» esce dal suo spazio: %s" % [(c as Label).text if c is Label else "?", str(Rect2(c.position, c.size))])
 			break
 	if not altri:
-		errori.append("pila con 6 oggetti: manca «…e altri %d sotto»" % (6 - Tavolo.RIGHE_PILA))
+		errori.append("pila con 6 oggetti: manca «…e altri %d sotto»" % (6 - PilaTavolo.RIGHE_PILA))
 	if tavolo._cartella_foto != "":
 		tavolo._da_ridisegnare = false
 		await tavolo.prova._scatta("pila-piena.png")
@@ -486,8 +486,8 @@ func _verifica_scelta_in_pila(righe: Array) -> Array:
 		righe[i]["oggetto"] = 990100 + i
 	tavolo.stato.selezione = {"bersagli": [{"rif": "pila", "id": 990101}, {"rif": "pila", "id": 990105}]}
 	tavolo._ridisegna()
-	tavolo._livello.add_child(Piano3D.pannello_scuro(tavolo._rettangolo_pila(), Stile.OTTONE_SCURO))
-	tavolo._disegna_pila(righe, false)
+	tavolo._livello.add_child(Piano3D.pannello_scuro(tavolo.pila._rettangolo_pila(), Stile.OTTONE_SCURO))
+	tavolo.pila._disegna_pila(righe, false)
 	var toccabili := tavolo._livello.get_children().filter(func(n: Node) -> bool: return n.has_meta("pila")) \
 			.map(func(n: Node) -> int: return n.get_meta("pila"))
 	if toccabili != [990101, 990105]:

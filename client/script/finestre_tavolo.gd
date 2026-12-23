@@ -100,10 +100,10 @@ func _mano_iniziale(io: int) -> void:
 	var annulla: Dictionary = tavolo.stato.pulsanti.get("annulla", {})
 	var y := riquadro.position.y + riquadro.size.y - 76
 	if TestiTavolo._parola(annulla.get("testo")) != "":
-		tavolo._pulsante(TestiTavolo._parola(annulla.get("testo")), Vector2(Tavolo.LARGHEZZA / 2 - 250, y), Vector2(230, 50), 17,
+		tavolo.azioni._pulsante(TestiTavolo._parola(annulla.get("testo")), Vector2(Tavolo.LARGHEZZA / 2 - 250, y), Vector2(230, 50), 17,
 				bool(annulla.get("attivo", false)), false, tavolo._premi.bind("annulla"))
 	if TestiTavolo._parola(ok.get("testo")) != "":
-		tavolo._pulsante(TestiTavolo._parola(ok.get("testo")), Vector2(Tavolo.LARGHEZZA / 2 + 20, y), Vector2(230, 50), 17,
+		tavolo.azioni._pulsante(TestiTavolo._parola(ok.get("testo")), Vector2(Tavolo.LARGHEZZA / 2 + 20, y), Vector2(230, 50), 17,
 				bool(ok.get("attivo", false)), true, tavolo._premi.bind("ok"))
 	if tavolo._prova:
 		_mano_iniziale_disegnata += 1
@@ -117,7 +117,7 @@ func _pulsanti_chi_inizia(giocatori: Array, io: int, y: float) -> void:
 	for g in giocatori:
 		var nome := "Tu" if g == io and not tavolo.stato.miei.is_empty() else TestiTavolo._parola(tavolo.stato.giocatore(g).get("Name"), "?")
 		var scelto := tavolo.stato.giocatore_in_selezione("scelte", g)
-		var b := tavolo._pulsante(nome, Vector2(x, y), Vector2(largo, 64), 20, true, scelto, tavolo._clic_giocatore.bind(g))
+		var b := tavolo.azioni._pulsante(nome, Vector2(x, y), Vector2(largo, 64), 20, true, scelto, tavolo._clic_giocatore.bind(g))
 		if scelto:
 			var st := b.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
 			if st != null:
@@ -143,7 +143,7 @@ func _carte_fuori() -> Array:
 					id = int(x.get("id", -1))
 			else:
 				id = int(x)
-			if id >= 0 and not r.has(id) and not tavolo._disegnata(id) and id != TestiTavolo._numero(tavolo.stato.prompt.get("carta"), -1):
+			if id >= 0 and not r.has(id) and not tavolo.voli._disegnata(id) and id != TestiTavolo._numero(tavolo.stato.prompt.get("carta"), -1):
 				r.append(id)
 	return r
 

@@ -62,6 +62,7 @@ GitHub Actions è gratuito per i repository pubblici, ma un controllo rosso cost
 | --- | --- | --- |
 | `strumenti/controlla-colori.sh` e `strumenti/controlla-misure.sh` | cambia il client | secondi |
 | `"$GODOT" --headless --path client --import`, senza righe `SCRIPT ERROR`, `Parse Error` o `ERROR:` | cambia il client | 6 secondi |
+| `strumenti/controlla-nomi.sh`, dopo l'importazione: trova un nome che non esiste chiamato da un file all'altro (`tavolo.voli.x`), che l'importazione non vede | cambia il client | 3 secondi |
 | `cd bridge && mvn -B verify` | cambia il ponte o il protocollo | 2 minuti |
 | `strumenti/prova-partite.sh spettatore umano due commander` | cambia il gioco | 2 minuti e mezzo |
 | `strumenti/prova-partite.sh tavolo4` | cambia il tavolo a 3 o 4 giocatori | 7 minuti |
