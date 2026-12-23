@@ -430,7 +430,7 @@ public final class Ponte {
             System.err.println("[ponte] Durata massima superata: la partita non è finita");
         }
         final GameView gv = partita.getView();
-        return new Esito(finita, finita ? gv.getWinningPlayerName() : null, gv.getTurn(), senzaRisposta, gestite);
+        return new Esito(finita, vincitore(gv), gv.getTurn(), senzaRisposta, gestite);
     }
 
     private static Esito partita(final int porta, final long seme, final boolean veloce, final long attesaClient,
@@ -555,6 +555,7 @@ public final class Ponte {
                                               final List<String> mazziAvversari) throws Exception {
         final HostedMatch match = new HostedMatch();
         final GuiPonte gui = new GuiPonte(remote, match::getGame);
+        final Uscita uscita = new Uscita(gui, remote.getRichieste(), match);
         SEGNAPOSTO.set(gui);
 
         final GameRules regole = HostedMatch.getDefaultRules(GameType.Constructed);
@@ -574,7 +575,7 @@ public final class Ponte {
             // Nessun giocatore umano: Forge apre la partita da spettatore con la nostra interfaccia
             match.startMatch(regole, null, giocatori, (RegisteredPlayer) null, (forge.gui.interfaces.IGuiGame) null);
         } else {
-            final ComandiClient comandi = new ComandiClient(gui, remote.getRichieste());
+            final ComandiClient comandi = new ComandiClient(gui, remote.getRichieste(), uscita::esci);
             // I messaggi per il registro («controllo», «erroreClient», «tempi») non sono comandi
             server.suMessaggio(m -> {
                 if (!registro.ricevuto(m)) {
@@ -582,7 +583,13 @@ public final class Ponte {
                 }
             });
             // Se il client si chiude a metà partita, il giocatore abbandona: nessuno risponderebbe più a Forge
-            server.suChiusura(() -> abbandona(gui, remote));
+            server.suChiusura(() -> {
+                final GameView gv = gui.getGameView();
+                if (gv == null || !gv.isGameOver()) {
+                    System.out.println("[ponte] Il client si è scollegato: il giocatore abbandona la partita");
+                    uscita.esci();
+                }
+            });
             final Deck du = mazzoTu == null ? mazzoUmano() : caricaMazzo(mazzoTu);
             final List<Deck> di = new ArrayList<>();
             for (final String nome : mazziAvversari) {
@@ -637,6 +644,7 @@ public final class Ponte {
             if (!velocita) {
                 velocita = accelera(gui);
             }
+            uscita.insisti();
             Thread.sleep(200);
         }
         final GameView gv = gui.getGameView();
@@ -650,8 +658,14 @@ public final class Ponte {
         if (!finita) {
             System.err.println("[ponte] Durata massima superata: la partita non è finita");
         }
-        return new Esito(finita, finita ? gv.getWinningPlayerName() : null, gv == null ? 0 : gv.getTurn(),
+        return new Esito(finita, vincitore(gv), gv == null ? 0 : gv.getTurn(),
                 remote.getRichiesteSenzaRisposta(), remote.getRichiesteGestite());
+    }
+
+    /** Chi ha vinto; null se la partita è ancora in corso o non ha vinto nessuno (per Forge è un nome vuoto). */
+    static String vincitore(final GameView gv) {
+        final String nome = gv == null || !gv.isGameOver() ? null : gv.getWinningPlayerName();
+        return nome == null || nome.isBlank() ? null : nome;
     }
 
     /**
@@ -665,20 +679,6 @@ public final class Ponte {
         r.addAppliedVariant(GameType.Commander);
         r.setGamesPerMatch(1);
         return r;
-    }
-
-    /** Il client si è scollegato durante una partita con l'umano: si abbandona, e la partita finisce. */
-    private static void abbandona(final GuiPonte gui, final JsonRemote remote) {
-        final GameView gv = gui.getGameView();
-        if (gv == null || gv.isGameOver() || gui.getIo() == null) {
-            return;
-        }
-        System.out.println("[ponte] Il client si è scollegato: il giocatore abbandona la partita");
-        remote.getRichieste().chiudi();
-        final IGameController controllo = gui.getGameController(gui.getIo());
-        if (controllo != null) {
-            GuiBase.getInterface().invokeInEdtLater(controllo::concede);
-        }
     }
 
     /** Porta la riproduzione a velocità rapida, con il pulsante «Annulla» dello spettatore come fa Forge. */

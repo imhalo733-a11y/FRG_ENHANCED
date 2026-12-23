@@ -33,7 +33,7 @@ final class ComandiClient {
         this(gui, richieste, r -> GuiBase.getInterface().invokeInEdtLater(r), null);
     }
 
-    /** @param allAbbandono cosa fare quando il giocatore abbandona (partita fra più persone, {@link Persona}) */
+    /** @param allAbbandono cosa fare quando il giocatore abbandona ({@link Uscita}, oppure {@link Persona} fra più persone) */
     ComandiClient(final GuiPonte gui, final RichiesteBloccanti richieste, final Runnable allAbbandono) {
         this(gui, richieste, r -> GuiBase.getInterface().invokeInEdtLater(r), allAbbandono);
     }
