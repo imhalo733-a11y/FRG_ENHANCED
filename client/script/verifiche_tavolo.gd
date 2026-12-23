@@ -257,12 +257,12 @@ func _verifica_commander() -> Array:
 		return []
 	var errori: Array = []
 	for g in tavolo.stato.giocatori():
-		if not tavolo._comando_visto.has(g):
+		if not tavolo.campo._comando_visto.has(g):
 			errori.append("zona di comando mai disegnata per il giocatore %d" % g)
 	if int(tavolo._pilota.conteggi["comandante"]) == 0:
 		errori.append("il pilota non ha mai lanciato il comandante dalla zona di comando")
-	elif tavolo._tassa_vista < 2:
-		errori.append("comandante lanciato ma la tassa mostrata non è mai salita (massimo %d)" % tavolo._tassa_vista)
+	elif tavolo.campo._tassa_vista < 2:
+		errori.append("comandante lanciato ma la tassa mostrata non è mai salita (massimo %d)" % tavolo.campo._tassa_vista)
 	return errori
 
 
@@ -271,7 +271,7 @@ func _verifica_commander() -> Array:
 func _verifica_attacchi_a_piu() -> Array:
 	var errori: Array = []
 	var chiesti: Dictionary = tavolo._pilota.difensori_chiesti
-	if tavolo._pilota.conteggi["attacchi"] > 0 and tavolo._anelli_di_attacco == 0:
+	if tavolo._pilota.conteggi["attacchi"] > 0 and tavolo.ritratti._anelli_di_attacco == 0:
 		errori.append("dichiarando gli attacchi non si è mai visto l'anello sugli avversari attaccabili")
 	if not tavolo._pilota.due_clic.is_empty() and tavolo.prova._due_clic_riusciti.is_empty():
 		errori.append("attacco in due clic (creatura, poi avversario) mai riuscito: provate %s" % str(tavolo._pilota.due_clic))
@@ -298,27 +298,27 @@ func _verifica_menu_pausa() -> Array:
 	var errori: Array = []
 	tavolo.storia._apri_cronistoria()
 	await tavolo.prova._tasto_vero(KEY_ESCAPE)
-	if tavolo.storia._cronistoria_grande != null or tavolo._pausa != null:
+	if tavolo.storia._cronistoria_grande != null or tavolo.schermate._pausa != null:
 		errori.append("menu di pausa: con la cronistoria grande aperta Esc non la chiude o apre il menu")
 	await tavolo.prova._tasto_vero(KEY_ESCAPE)
-	if tavolo._pausa == null:
+	if tavolo.schermate._pausa == null:
 		return errori + ["menu di pausa: Esc non lo apre"]
 	for v in ["Torna a giocare", "Menu principale", "Esci dal gioco"]:
-		if tavolo._pausa.voce(v) == null:
+		if tavolo.schermate._pausa.voce(v) == null:
 			errori.append("menu di pausa: manca «%s»" % v)
 	if tavolo._cartella_foto != "":
 		await tavolo.prova._scatta("menu-pausa.png")
 	await tavolo.prova._tasto_vero(KEY_SPACE)
-	if tavolo._pausa == null:
+	if tavolo.schermate._pausa == null:
 		errori.append("menu di pausa: la barra spaziatrice lo chiude o arriva al tavolo")
 	await tavolo.prova._tasto_vero(KEY_ESCAPE)
-	if tavolo._pausa != null:
+	if tavolo.schermate._pausa != null:
 		errori.append("menu di pausa: Esc non lo chiude")
 	await tavolo.prova._tasto_vero(KEY_ESCAPE)
-	if tavolo._pausa == null:
+	if tavolo.schermate._pausa == null:
 		return errori + ["menu di pausa: Esc non lo riapre"]
-	await tavolo.prova._clic_vero(tavolo._pausa.voce("Torna a giocare"))
-	if tavolo._pausa != null:
+	await tavolo.prova._clic_vero(tavolo.schermate._pausa.voce("Torna a giocare"))
+	if tavolo.schermate._pausa != null:
 		errori.append("menu di pausa: «Torna a giocare» non lo chiude")
 	errori.append_array(await _verifica_pulsante_menu())
 	return errori
@@ -331,17 +331,17 @@ func _verifica_pulsante_menu() -> Array:
 	if not tavolo._pulsante_menu.is_visible_in_tree():
 		return ["tavolo 3D: il pulsante «Menu» non si vede"]
 	await tavolo.prova._clic_vero(tavolo._pulsante_menu)
-	if tavolo._pausa == null:
+	if tavolo.schermate._pausa == null:
 		return ["tavolo 3D: il pulsante «Menu» non apre il menu di pausa"]
 	var errori: Array = []
 	for v in ["Animazioni", "Suoni", "Priorità"]:
-		if tavolo._pausa.voce(v) == null:
+		if tavolo.schermate._pausa.voce(v) == null:
 			errori.append("tavolo 3D: nel menu di pausa manca la regolazione «%s»" % v)
-	var suoni := tavolo._pausa.voce("Suoni")
+	var suoni := tavolo.schermate._pausa.voce("Suoni")
 	if suoni != null:
 		var prima := suoni.text
 		await tavolo.prova._clic_vero(suoni)
-		if suoni.text == prima or suoni.text != Tavolo._scritta_suoni():
+		if suoni.text == prima or suoni.text != SchermateTavolo._scritta_suoni():
 			errori.append("tavolo 3D: «%s» nel menu di pausa non cambia i suoni" % prima)
 		await tavolo.prova._clic_vero(suoni)
 		await tavolo.prova._clic_vero(suoni)
@@ -349,8 +349,8 @@ func _verifica_pulsante_menu() -> Array:
 			errori.append("tavolo 3D: tre clic su «Suoni» non tornano a «%s»" % prima)
 	if tavolo._cartella_foto != "":
 		await tavolo.prova._scatta("menu-pausa-3d.png")
-	await tavolo.prova._clic_vero(tavolo._pausa.voce("Torna a giocare"))
-	if tavolo._pausa != null:
+	await tavolo.prova._clic_vero(tavolo.schermate._pausa.voce("Torna a giocare"))
+	if tavolo.schermate._pausa != null:
 		errori.append("tavolo 3D: «Torna a giocare» non chiude il menu aperto da «Menu»")
 	return errori
 
@@ -464,16 +464,16 @@ func _verifica_attaccate_e_testo() -> Array:
 			"Flying, vigilance, trample. " + "Whenever this creature attacks, draw a card for each Aura and Equipment you control. ".repeat(6)]:
 		errori.append_array(await _verifica_testo_ingrandito(lungo))
 	# Carte attaccate: dietro l'ospite (prima nell'elenco) e spostate a destra
-	var vecchie := tavolo._attaccate.duplicate(true)
-	tavolo._attaccate = {900001: [900002, 900003]}
-	var posti := tavolo._metti_attaccate([[900001, Vector2(500, 474), CartaVista.GRANDE]])
-	tavolo._attaccate = vecchie
+	var vecchie := tavolo.campo._attaccate.duplicate(true)
+	tavolo.campo._attaccate = {900001: [900002, 900003]}
+	var posti := tavolo.campo._metti_attaccate([[900001, Vector2(500, 474), CartaVista.GRANDE]])
+	tavolo.campo._attaccate = vecchie
 	if posti.size() != 3 or int(posti[2][0]) != 900001:
 		errori.append("carte attaccate: ordine di disegno sbagliato %s" % str(posti))
 	elif not (posti[0][1].x > posti[1][1].x and posti[1][1].x > 500.0):
 		errori.append("carte attaccate: non spuntano a destra dell'ospite %s" % str(posti))
-	if not Tavolo._in_seconda_fila({"Type": "Legendary Artifact"}) or Tavolo._in_seconda_fila({"Type": "Artifact Creature - Golem"}) \
-			or not Tavolo._in_seconda_fila({"Type": "Enchantment - Aura"}) or Tavolo._in_seconda_fila({"Type": "Legendary Planeswalker - Chandra"}):
+	if not CampoTavolo._in_seconda_fila({"Type": "Legendary Artifact"}) or CampoTavolo._in_seconda_fila({"Type": "Artifact Creature - Golem"}) \
+			or not CampoTavolo._in_seconda_fila({"Type": "Enchantment - Aura"}) or CampoTavolo._in_seconda_fila({"Type": "Legendary Planeswalker - Chandra"}):
 		errori.append("fila dietro: tipi di carta divisi male")
 	return errori
 
@@ -627,34 +627,34 @@ func _verifica_prova_a_4() -> Array:
 	var errori: Array = []
 	# Zoom: una carta tappata (girata di 90 gradi attorno al centro) è sotto il mouse anche dove sporge
 	var c := Control.new()
-	c.size = Tavolo.MEDIA
+	c.size = CampoTavolo.MEDIA
 	c.position = Vector2(300, 300)
-	c.pivot_offset = Tavolo.MEDIA / 2.0
+	c.pivot_offset = CampoTavolo.MEDIA / 2.0
 	c.rotation_degrees = 90
 	tavolo.add_child(c)
-	var sporge := Vector2(300, 300) + Tavolo.MEDIA / 2.0 + Vector2(-Tavolo.MEDIA.y / 2.0 + 4.0, 0)
-	if not Tavolo.contiene_punto(c, sporge) or Tavolo.contiene_punto(c, Vector2(300 + 2, 300 + 2)):
+	var sporge := Vector2(300, 300) + CampoTavolo.MEDIA / 2.0 + Vector2(-CampoTavolo.MEDIA.y / 2.0 + 4.0, 0)
+	if not ZoomTavolo.contiene_punto(c, sporge) or ZoomTavolo.contiene_punto(c, Vector2(300 + 2, 300 + 2)):
 		errori.append("zoom: la carta tappata non è riconosciuta dove sporge (o lo è dove non c'è)")
 	c.free()
 	# Zoom durante una scelta (Gadrak, 13/12/2026 sera): mai sopra un bersaglio valido, se c'è un posto libero
 	var dz := CartaVista.DETTAGLIO
-	var posti_zoom: Array = [Tavolo.POSTO_DETTAGLIO, Vector2(40, Tavolo.ALTEZZA - dz.y - 8), Vector2(Tavolo.LARGHEZZA - dz.x - 14, 110)]
-	var bersaglio := Rect2(Vector2(200, 130), Tavolo.MEDIA)
-	var scelto := Tavolo.posto_libero(posti_zoom, [bersaglio], dz)
-	if Rect2(scelto, dz).intersects(bersaglio) or scelto == Tavolo.POSTO_DETTAGLIO:
+	var posti_zoom: Array = [ZoomTavolo.POSTO_DETTAGLIO, Vector2(40, Tavolo.ALTEZZA - dz.y - 8), Vector2(Tavolo.LARGHEZZA - dz.x - 14, 110)]
+	var bersaglio := Rect2(Vector2(200, 130), CampoTavolo.MEDIA)
+	var scelto := ZoomTavolo.posto_libero(posti_zoom, [bersaglio], dz)
+	if Rect2(scelto, dz).intersects(bersaglio) or scelto == ZoomTavolo.POSTO_DETTAGLIO:
 		errori.append("zoom: copre il bersaglio valido in alto a sinistra (posto %s)" % str(scelto))
-	if Tavolo.posto_libero(posti_zoom, [], dz) != Tavolo.POSTO_DETTAGLIO:
+	if ZoomTavolo.posto_libero(posti_zoom, [], dz) != ZoomTavolo.POSTO_DETTAGLIO:
 		errori.append("zoom: senza scelte non resta al suo posto in alto a sinistra")
 	# Tutti i posti coperti: quello che copre meno
 	var piccolo := Rect2(posti_zoom[1] + Vector2(10, 10), Vector2(20, 20))
 	var ovunque: Array = [Rect2(posti_zoom[0], dz), piccolo, Rect2(posti_zoom[2], dz)]
-	if Tavolo.posto_libero(posti_zoom, ovunque, dz) != posti_zoom[1]:
+	if ZoomTavolo.posto_libero(posti_zoom, ovunque, dz) != posti_zoom[1]:
 		errori.append("zoom: con tutti i posti coperti non sceglie quello che copre meno")
 	# Zoom fuori dalle scelte (prova sulla 0.7.0-alpha.18): mai sopra le carte di IA 1 in alto a sinistra, se c'è posto
-	var carte_ia1: Array = [Rect2(Vector2(150, 120), Tavolo.MEDIA), Rect2(Vector2(220, 120), Tavolo.MEDIA), Rect2(Vector2(150, 220), Tavolo.MEDIA)]
+	var carte_ia1: Array = [Rect2(Vector2(150, 120), CampoTavolo.MEDIA), Rect2(Vector2(220, 120), CampoTavolo.MEDIA), Rect2(Vector2(150, 220), CampoTavolo.MEDIA)]
 	var pesi_ia1: Array = [1.0, 1.0, 1.0]
 	var guardata := Vector2(200, 160)
-	var posto_zoom := Tavolo.posto_migliore([Tavolo.POSTO_DETTAGLIO] + Tavolo.griglia_posti(dz), carte_ia1, pesi_ia1, dz, guardata)
+	var posto_zoom := ZoomTavolo.posto_migliore([ZoomTavolo.POSTO_DETTAGLIO] + ZoomTavolo.griglia_posti(dz), carte_ia1, pesi_ia1, dz, guardata)
 	for r in carte_ia1:
 		if Rect2(posto_zoom, dz).intersects(r):
 			errori.append("zoom: copre le carte di IA 1 anche se c'è un posto libero (posto %s)" % str(posto_zoom))

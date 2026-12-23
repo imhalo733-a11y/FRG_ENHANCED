@@ -90,11 +90,11 @@ func _fila_attaccanti() -> void:
 			vista.mouse_filter = Control.MOUSE_FILTER_STOP
 			vista.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 			vista.gui_input.connect(tavolo._su_clic.bind(tavolo._clic_carta.bind(a)))
-			tavolo._zoom_su(vista, a)
-			tavolo._segnalini(vista, a, posto.size)
-			tavolo._danno_su_carta(vista, a, posto.size)
+			tavolo.zoom._zoom_su(vista, a)
+			tavolo.campo._segnalini(vista, a, posto.size)
+			tavolo.campo._danno_su_carta(vista, a, posto.size)
 		# Come sul tavolo: rosso chi è già bloccata, arancio chi attacca
-		tavolo._segno_3d(vista, "scontro" if bloccati.has(a) else "attacca", posto.size)
+		tavolo.campo._segno_3d(vista, "scontro" if bloccati.has(a) else "attacca", posto.size)
 		tavolo._livello.add_child(vista)
 	_fila_attaccanti_disegnate += 1
 
@@ -221,8 +221,8 @@ func _frecce() -> void:
 		var bersaglio := Vector2.INF
 		if d is Dictionary:
 			var did := int(d.get("id", -1))
-			if String(d.get("rif", "")) == "giocatore" and tavolo._centri_giocatore.has(did):
-				bersaglio = tavolo._centri_giocatore[did]
+			if String(d.get("rif", "")) == "giocatore" and tavolo.ritratti._centri_giocatore.has(did):
+				bersaglio = tavolo.ritratti._centri_giocatore[did]
 			elif String(d.get("rif", "")) == "carta" and tavolo._dove.has(did):
 				bersaglio = tavolo.voli._centro_carta(did)
 		for a in Tavolo._ids(gruppo.get("attaccanti")):
@@ -469,7 +469,7 @@ func _etichette_combattimento_3d(posti: Array) -> void:
 	var viste := {}
 	for p in posti:
 		var m: Vector2 = p[2]
-		var visto := Vector2(m.y, m.x) if tavolo._tappata(int(p[0])) else m
+		var visto := Vector2(m.y, m.x) if tavolo.campo._tappata(int(p[0])) else m
 		viste[int(p[0])] = Rect2(Vector2(p[1]) + (m - visto) / 2.0, visto)
 	for p in posti:
 		var c := int(p[0])
@@ -520,8 +520,8 @@ func _mira_su(punto: Vector2) -> Dictionary:
 		if c != sorgente and tavolo.voli._disegnata(c) and tavolo.voli._rettangolo(c).has_point(punto):
 			a = tavolo.voli._centro_carta(c)
 	for x in tavolo.stato.selezione.get("bersagli", []):
-		if x is Dictionary and String(x.get("rif", "")) == "giocatore" and tavolo._centri_giocatore.has(int(x.get("id", -1))):
-			var centro: Vector2 = tavolo._centri_giocatore[int(x.get("id", -1))]
+		if x is Dictionary and String(x.get("rif", "")) == "giocatore" and tavolo.ritratti._centri_giocatore.has(int(x.get("id", -1))):
+			var centro: Vector2 = tavolo.ritratti._centri_giocatore[int(x.get("id", -1))]
 			if Rect2(centro - Vector2(40, 63), Vector2(80, 104)).has_point(punto):
 				a = centro
 	if a == Vector2.INF:
@@ -647,7 +647,7 @@ func _attaccante_bloccato_da(creatura: int) -> int:
 func _puoi_preparare_blocco(id: int) -> bool:
 	if not _attacco_contro_di_me_aperto() or tavolo.stato.in_selezione("agibili", id):
 		return false
-	if not id in tavolo.stato.zona(tavolo.stato.io(), "Battlefield") or tavolo._tappata(id):
+	if not id in tavolo.stato.zona(tavolo.stato.io(), "Battlefield") or tavolo.campo._tappata(id):
 		return false
 	return CartaVista.ha_forza(tavolo.stato.stato_carta(id)) and not CartaVista.e_terra(tavolo.stato.stato_carta(id))
 
@@ -671,7 +671,7 @@ func _aggiorna_scelte_di_blocco() -> void:
 		_bloccanti_preparati.clear()
 	if not _bloccanti_preparati.is_empty() and _in_dichiarazione_blocchi() and tavolo.stato.richiesta.is_empty():
 		var pronti: Array = _bloccanti_preparati.filter(func(c): return c in tavolo.stato.zona(tavolo.stato.io(), "Battlefield") \
-				and not tavolo._tappata(int(c)) and _attaccante_bloccato_da(int(c)) < 0)
+				and not tavolo.campo._tappata(int(c)) and _attaccante_bloccato_da(int(c)) < 0)
 		_bloccanti_preparati.clear()
 		var attaccanti := _attaccanti()
 		if attaccanti.size() == 1:

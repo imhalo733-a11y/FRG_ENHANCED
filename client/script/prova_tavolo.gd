@@ -128,7 +128,7 @@ func _alone_che_sfuma() -> bool:
 ## calcolo a mano, e un punto dello schermo torna al punto del piano da cui viene. Se non fosse così, i clic
 ## finirebbero su carte diverse da quelle che si vedono.
 func _prova_prospettiva() -> void:
-	for p in [Vector2.ZERO, Piano3D.MISURA, Vector2(Piano3D.MISURA.x, 0), Tavolo.RIQUADRO_3D_SU.get_center(), Tavolo.RIQUADRO_3D_MIO.position]:
+	for p in [Vector2.ZERO, Piano3D.MISURA, Vector2(Piano3D.MISURA.x, 0), CampoTavolo.RIQUADRO_3D_SU.get_center(), CampoTavolo.RIQUADRO_3D_MIO.position]:
 		var mano := Piano3D.sullo_schermo(p)
 		var godot := tavolo._piano.sullo_schermo_secondo_godot(p)
 		var ritorno := Piano3D.sul_piano(mano)
@@ -146,7 +146,7 @@ func _prova_prospettiva() -> void:
 
 func _prova_mouse_3d() -> void:
 	var provate: Array = []
-	for v in tavolo._viste_zoom.duplicate():
+	for v in tavolo.zoom._viste_zoom.duplicate():
 		if provate.size() >= 6:
 			break
 		var c: Variant = v[0]
@@ -156,7 +156,7 @@ func _prova_mouse_3d() -> void:
 		var punto := tavolo._piano.centro_sullo_schermo(c as Control)
 		provate.append("%d a %s" % [id, str(punto.round())])
 		await _muovi_mouse_vero(punto)
-		if tavolo._dettaglio_id == id and tavolo._carta_sotto_il_mouse(id):
+		if tavolo.zoom._dettaglio_id == id and tavolo.zoom._carta_sotto_il_mouse(id):
 			_mouse_3d_riuscito = true
 			print("[client] tavolo 3D: il mouse sopra la carta %d del piano ne apre l'ingrandimento" % id)
 			break
@@ -187,7 +187,7 @@ func _muovi_mouse_vero(punto: Vector2) -> void:
 ## Le carte si contano adesso, non all'inizio: nel frattempo il comandante può essere tornato nella zona di comando
 ## (partite automatiche del 23/12/2026: «1 carte disegnate su 1», e il tavolo aveva ragione).
 func _prova_fila(io: int) -> void:
-	tavolo._apri_fila(io, "Graveyard")
+	tavolo.campo._apri_fila(io, "Graveyard")
 	await tavolo.get_tree().create_timer(0.25).timeout
 	tavolo._ridisegna()
 	var viste := 0
@@ -195,12 +195,12 @@ func _prova_fila(io: int) -> void:
 		if f is Panel and f.get_child_count() > 1 and f.get_child(0) is Label \
 				and String((f.get_child(0) as Label).text).begins_with("Cimitero tuo"):
 			viste = f.get_children().filter(func(n: Node) -> bool: return not n is Label).size()
-	var attese := mini(tavolo.stato.zona(io, "Graveyard").size(), Tavolo.MASSIME_IN_FILA)
+	var attese := mini(tavolo.stato.zona(io, "Graveyard").size(), CampoTavolo.MASSIME_IN_FILA)
 	if viste != attese:
 		_errori_menu.append("fila del cimitero: %d carte disegnate su %d" % [viste, attese])
 	if tavolo._cartella_foto != "":
 		await _scatta("cimitero-fila.png")
-	tavolo._fila_aperta = {}
+	tavolo.campo._fila_aperta = {}
 	tavolo._da_ridisegnare = true
 	print("[client] fila del cimitero: %d carte" % viste)
 
@@ -243,7 +243,7 @@ func _controlla_segni_scelta() -> void:
 			continue
 		var velata := vista.has_node("Velo")
 		var valida := tavolo.stato.in_selezione("carte", id) or tavolo.stato.in_selezione("bersagli", id)
-		var deve_velo := tavolo._spenta(id, tavolo.stato.stato_carta(id))
+		var deve_velo := tavolo.campo._spenta(id, tavolo.stato.stato_carta(id))
 		if velata != deve_velo and not _segni_sbagliati.has("velo"):
 			_segni_sbagliati["velo"] = "carta %d: velo %s, atteso %s (scelta sul tavolo %s)" % [id, velata, deve_velo, scelta]
 		if scelta and valida and not vista.has_node("Valida") and not tavolo.stato.in_selezione("scelte", id) \
@@ -562,7 +562,7 @@ func _concludi_prova() -> void:
 		errori.append_array(await tavolo.verifiche_finestre._verifica_mira())
 		errori.append_array(await tavolo.verifiche_finestre._verifica_mano_iniziale())
 		if tavolo._prova_mazzi != "":
-			if not tavolo._menu_visto:
+			if not tavolo.schermate._menu_visto:
 				errori.append("la schermata «Nuova partita» non è mai comparsa")
 			elif tavolo.stato.e_commander() != (tavolo._prova_mazzi != "semplici"):
 				errori.append("partita Commander %s, ma nella schermata il pilota ha scelto «%s»" % [tavolo.stato.e_commander(), tavolo._prova_mazzi])
@@ -603,18 +603,18 @@ func _concludi_prova() -> void:
 			str(tavolo._pilota.conteggi), str(_visto), tavolo.stato.azioni_non_valide]
 		riepilogo += ", pagamenti con la carta nella pila %d" % _pagamenti[true]
 		riepilogo += ", priorità %s %s" % ["automatica" if Tavolo.priorita_automatica else "completa", str(_fermate)]
-		riepilogo += ", pila più lunga vista %d, ridisegni con scelta sul tavolo %d (con la carta grande %d)" % [tavolo.pila._pila_piena_vista, _scelte_tavolo_disegnate, tavolo._carte_scelta_mostrate]
-		riepilogo += ", pillole dei segnalini %d" % tavolo._segnalini_disegnati
+		riepilogo += ", pila più lunga vista %d, ridisegni con scelta sul tavolo %d (con la carta grande %d)" % [tavolo.pila._pila_piena_vista, _scelte_tavolo_disegnate, tavolo.zoom._carte_scelta_mostrate]
+		riepilogo += ", pillole dei segnalini %d" % tavolo.campo._segnalini_disegnati
 		riepilogo += ", finestre carte fuori dal tavolo %d, attacchi in due clic %d su %d" % [tavolo.finestre._finestre_carte_fuori,
 				_due_clic_riusciti.size(), tavolo._pilota.due_clic.size()]
 		riepilogo += ", attacchi spostati con un clic %d su %d" % [_spostamenti_riusciti.size(), tavolo._pilota.spostamenti.size()]
-		riepilogo += ", carte attaccate disegnate %d, pedine con illustrazione %d su %d, illustrazioni da preparare %d (usate %d su %d)" % [tavolo._attaccate_disegnate, _pedine_viste.values().count(true), _pedine_viste.size(), tavolo._precarica_ricevute, _mie_con_percorso.values().count(true), _mie_con_percorso.size()]
+		riepilogo += ", carte attaccate disegnate %d, pedine con illustrazione %d su %d, illustrazioni da preparare %d (usate %d su %d)" % [tavolo.campo._attaccate_disegnate, _pedine_viste.values().count(true), _pedine_viste.size(), tavolo._precarica_ricevute, _mie_con_percorso.values().count(true), _mie_con_percorso.size()]
 		riepilogo += ", mano iniziale disegnata %d, fila degli attaccanti mentre blocchi %d" % [tavolo.finestre._mano_iniziale_disegnata, tavolo.combattimento._fila_attaccanti_disegnate]
 		riepilogo += ", cronistoria: voci %d, riquadri veri %d (chiusi dal pilota %d), combattimenti saltati spiegati %d" % [
 			tavolo._cronistoria.voci.size(), tavolo._cronistoria.riquadri_creati, _riquadri_chiusi_dal_pilota, tavolo._cronistoria.avvisi_creati]
 		if tavolo.stato.e_commander():
 			riepilogo += ", tassa più alta vista %d, danni da comandante ricevuti %d" % [
-				tavolo._tassa_vista, tavolo.stato.danni_da_comandante(tavolo.stato.io())]
+				tavolo.campo._tassa_vista, tavolo.stato.danni_da_comandante(tavolo.stato.io())]
 	riepilogo += ", animazioni (%s) %s" % [Movimenti.scelta, str(tavolo.voli._conteggio_animazioni)]
 	riepilogo += ", suoni %s, carte con illustrazione %d" % [str(tavolo._suoni.conteggio), CartaVista.disegnate_con_illustrazione]
 	if errori.is_empty():

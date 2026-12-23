@@ -15,7 +15,7 @@ func _init(t: Tavolo) -> void:
 ## Il pilota preme la carta «Gioca» con il mouse vero: sotto il puntatore la carta si inclina di 15 gradi e la zona
 ## che sente il mouse resta ferma; al clic si tappa e si apre «Nuova partita».
 func _prova_carta_gioca() -> void:
-	var carta := tavolo._menu.get_node("voce_gioca") as Menu.Carta
+	var carta := tavolo.schermate._menu.get_node("voce_gioca") as Menu.Carta
 	var zona := carta.get_global_rect()
 	await tavolo.prova._premi_vero(carta, true)
 	await tavolo.get_tree().create_timer(0.3).timeout
@@ -24,13 +24,13 @@ func _prova_carta_gioca() -> void:
 			carta.gradi(), carta.get_global_rect(), zona])
 	await tavolo.prova._premi_vero(carta, false)
 	for _i in 20:
-		if tavolo._nuova_partita != null:
-			if tavolo._menu != null:
+		if tavolo.schermate._nuova_partita != null:
+			if tavolo.schermate._menu != null:
 				tavolo.prova._errori_menu.append("menu iniziale: resta aperto sotto «Nuova partita»")
 			return
 		await tavolo.get_tree().create_timer(0.05).timeout
 	tavolo.prova._errori_menu.append("menu iniziale: il clic su «Gioca» non apre «Nuova partita»")
-	tavolo._menu.gioca.emit()
+	tavolo.schermate._menu.gioca.emit()
 
 
 ## Nella prova con due giochi, senza tavolo non c'è partita: gli errori si dicono subito, senza aspettare il tempo massimo.
@@ -52,8 +52,8 @@ func _foto_online(nome: String) -> void:
 func _prova_editor_mazzi() -> void:
 	var nome := "Prova FRG"
 	var precostruito := tavolo._prova_mazzi.split(";")[0]
-	tavolo._apri_mazzi_utente()
-	var mu := tavolo._mazzi_utente
+	tavolo.schermate._apri_mazzi_utente()
+	var mu := tavolo.schermate._mazzi_utente
 	if not await tavolo.prova._aspetta(func() -> bool: return is_instance_valid(mu) and mu.caricati(), 20):
 		tavolo.prova._errori_menu.append("Mazzi: l'elenco non è arrivato")
 		return
@@ -73,7 +73,7 @@ func _prova_editor_mazzi() -> void:
 	(mu.get_node("finestra").find_child("cerca", true, false) as LineEdit).text_changed.emit(precostruito)
 	await tavolo.get_tree().process_frame
 	await tavolo.prova._clic_vero(elenco.riga(0))
-	var ed := tavolo._editor
+	var ed := tavolo.schermate._editor
 	if ed == null or not await tavolo.prova._aspetta(func() -> bool: return is_instance_valid(ed) and ed.aperto(), 20):
 		tavolo.prova._errori_menu.append("editor: «%s» non si apre" % precostruito)
 		return
@@ -105,7 +105,7 @@ func _prova_editor_mazzi() -> void:
 		tavolo.prova._errori_menu.append("editor: «%s» non si salva" % nome)
 		return
 	ed.esci()
-	mu = tavolo._mazzi_utente
+	mu = tavolo.schermate._mazzi_utente
 	if mu == null or not await tavolo.prova._aspetta(func() -> bool: return is_instance_valid(mu) and nome in mu.nomi() \
 			and mu.scelto() == nome and not mu.dettaglio().is_empty(), 20):
 		tavolo.prova._errori_menu.append("Mazzi: dopo il salvataggio manca «%s»" % nome)
@@ -127,7 +127,7 @@ func _prova_editor_mazzi() -> void:
 func _prova_nuovo_mazzo() -> void:
 	var nome := "Prova nuova FRG"
 	var comandante := "Wyleth, Soul of Steel"
-	var mu := tavolo._mazzi_utente
+	var mu := tavolo.schermate._mazzi_utente
 	if mu == null or not await tavolo.prova._aspetta(func() -> bool: return is_instance_valid(mu) and mu.caricati(), 20):
 		tavolo.prova._errori_menu.append("nuovo mazzo: l'elenco dei mazzi non c'è")
 		return
@@ -136,7 +136,7 @@ func _prova_nuovo_mazzo() -> void:
 		mu.elimina(true)
 		await tavolo.prova._aspetta(func() -> bool: return not nome in mu.nomi(), 20)
 	await tavolo.prova._clic_vero(mu.find_child("nuovo_mazzo", true, false) as Control)
-	var ed := tavolo._editor
+	var ed := tavolo.schermate._editor
 	if ed == null or not await tavolo.prova._aspetta(func() -> bool: return is_instance_valid(ed) and ed.aperto() \
 			and ed.sceglie_comandante() and ed.risultati().size() > 0 and ed.cella_catalogo(String(ed.risultati()[0])) != null, 20):
 		tavolo.prova._errori_menu.append("nuovo mazzo: il clic su «Nuovo mazzo» non apre la scelta del comandante")
@@ -208,7 +208,7 @@ func _prova_nuovo_mazzo() -> void:
 	await _prova_copia_incolla(ed, comandante)
 	await _prova_versioni(ed, comandante)
 	ed.esci()
-	mu = tavolo._mazzi_utente
+	mu = tavolo.schermate._mazzi_utente
 	if mu == null or not await tavolo.prova._aspetta(func() -> bool: return is_instance_valid(mu) and nome in mu.nomi() \
 			and mu.scelto() == nome and not mu.dettaglio().is_empty(), 20):
 		tavolo.prova._errori_menu.append("nuovo mazzo: dopo il salvataggio manca «%s» nell'elenco" % nome)
@@ -318,7 +318,7 @@ func _prova_versioni(ed: EditorMazzo, comandante: String) -> void:
 	esc.pressed = true
 	tavolo.get_viewport().push_input(esc)
 	await tavolo.get_tree().process_frame
-	if ed.versioni_aperte() != null or tavolo._editor != ed or not ed.aperto():
+	if ed.versioni_aperte() != null or tavolo.schermate._editor != ed or not ed.aperto():
 		tavolo.prova._errori_menu.append("versioni: Esc non chiude la finestra o chiude l'editor")
 		return
 	await tavolo.prova._clic_vero(ed.find_child("copia_lista", true, false) as Control)
@@ -337,7 +337,7 @@ func _prova_versioni(ed: EditorMazzo, comandante: String) -> void:
 
 ## Pilota della prova nella schermata: ricerca, filtro dei colori, poi la scelta di --prova-mazzi.
 func _prova_nuova_partita() -> void:
-	var np := tavolo._nuova_partita
+	var np := tavolo.schermate._nuova_partita
 	await tavolo.get_tree().create_timer(0.3).timeout
 	var arm := "Arm for Battle [CMR] [2020]"
 	var tutti := np.nomi_visibili().size()
