@@ -67,6 +67,9 @@ final class ComandiClient {
         }
         final IGameController c = gui.getGameController(io);
         final String azione = d.get("azione").getAsString();
+        if (!azione.equals("ok")) {
+            threadInterfaccia.accept(gui::altroComando);
+        }
         switch (azione) {
             case "carta" -> {
                 final CardView carta = carta(d.get("id").getAsInt());
@@ -80,7 +83,13 @@ final class ComandiClient {
                 final StackItemView oggetto = oggettoInPila(d.get("id").getAsInt());
                 threadInterfaccia.accept(() -> c.selectStackItem(oggetto));
             }
-            case "ok" -> threadInterfaccia.accept(c::selectButtonOk);
+            case "ok" -> threadInterfaccia.accept(() -> {
+                if (gui.appenaRisoltaDaSola()) {
+                    gui.flashIncorrectAction();
+                } else {
+                    c.selectButtonOk();
+                }
+            });
             case "annulla" -> threadInterfaccia.accept(c::selectButtonCancel);
             case "attaccaConTutti" -> threadInterfaccia.accept(c::alphaStrike);
             case "mana" -> {
@@ -102,8 +111,11 @@ final class ComandiClient {
                 // questo giocatore. Forge decide da solo se hai qualcosa da giocare; accesa a priorità
                 // già in corso, passa subito se non hai niente.
                 final String attivo = String.valueOf(d.get("attivo").getAsBoolean());
-                threadInterfaccia.accept(() -> c.applyYieldUpdate(
-                        new YieldUpdate.SetYieldPref(FPref.YIELD_AUTO_PASS_NO_ACTIONS, attivo)));
+                // La stessa scelta fa risolvere da sole le proprie magie e abilità (RisoluzioneDaSola).
+                threadInterfaccia.accept(() -> {
+                    c.applyYieldUpdate(new YieldUpdate.SetYieldPref(FPref.YIELD_AUTO_PASS_NO_ACTIONS, attivo));
+                    gui.risolviDaSola();
+                });
             }
             default -> throw new IllegalArgumentException("azione sconosciuta " + azione);
         }
