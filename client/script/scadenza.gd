@@ -11,7 +11,10 @@ extends Node
 
 const FILE := "res://scadenza.cfg"
 ## Lo stesso sito delle illustrazioni: il gioco non contatta nessuno di nuovo. Della risposta si legge solo l'ora.
-const INDIRIZZO := "https://api.scryfall.com/"
+## «http» e non «https», apposta: per https Godot confronta il certificato del sito con l'orologio del PC, e con
+## l'orologio sbagliato rifiuterebbe la risposta proprio quando serve. Senza quel controllo Godot non dice al sito come
+## si chiama, e Scryfall rifiuta il collegamento (visto su Windows nella CI). Non si manda niente di privato.
+const INDIRIZZO := "http://api.scryfall.com/"
 const ATTESA_S := 4.0
 ## Una data più vecchia di così rispetto alla scadenza è sbagliata: il pacchetto non esisteva ancora (prepara.sh non
 ## accetta più di 60 giorni). Succede con i router che rispondono al posto di internet con l'orologio azzerato.
@@ -57,18 +60,17 @@ func controlla(fine: int, argomenti: PackedStringArray) -> Esito:
 func _data_da_internet(indirizzo: String) -> int:
 	var http := HTTPRequest.new()
 	http.timeout = ATTESA_S
-	http.max_redirects = 0
-	# Senza controllo del certificato, apposta: Godot lo confronta con l'orologio del PC, e con l'orologio sbagliato
-	# rifiuterebbe la risposta proprio quando serve. Non si manda niente di privato e si legge solo una data.
-	http.set_tls_options(TLSOptions.client_unsafe())
+	http.max_redirects = 0  # basta la prima risposta, anche se manda all'indirizzo https
 	add_child(http)
 	var data := 0
 	if http.request(indirizzo, Illustrazioni._intestazioni("*/*"), HTTPClient.METHOD_HEAD) == OK:
 		var risposta: Array = await http.request_completed
-		# Anche una risposta di errore (404, 429, 503) porta la data giusta
+		# Anche un rimando (301) o un errore (404, 429, 503) porta la data giusta
 		for riga: String in risposta[2]:
 			if riga.to_lower().begins_with("date:"):
 				data = leggi_data(riga.substr(5))
+		if data == 0:
+			print("[pacchetto] la data da internet non è arrivata (esito %d, risposta %d)" % [risposta[0], risposta[1]])
 	http.queue_free()
 	return data
 
