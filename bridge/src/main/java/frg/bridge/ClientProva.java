@@ -75,20 +75,30 @@ public final class ClientProva extends WebSocketClient {
         final ClientProva c = new ClientProva(uri, true);
         c.connectBlocking(30, TimeUnit.SECONDS);
         c.attendiFine(3600);
-        final Riepilogo r = c.getRiepilogo();
         System.out.println();
-        System.out.println("Messaggi ricevuti: " + r.messaggi + " " + r.perTipo + ", " + r.byteTotali / 1024 + " KB in tutto, il più grande "
-                + r.byteMassimo / 1024 + " KB, giocatori " + r.giocatori);
-        System.out.println("Partita finita: " + r.finita + ", vincitore: " + r.vincitore + ", turno " + r.ultimoTurno);
-        System.out.println("Carte coperte ricevute senza dati: " + r.carteNascosteRicevute + ", carte scoperte ricevute con il nome: " + r.carteInCampoConNome);
-        System.out.println("Illustrazioni: " + r.illustrazioni + " indirizzi, " + r.illustrazioniNonValide + " malformati"
-                + (r.primaIllustrazioneNonValida == null ? "" : " (primo: " + r.primaIllustrazioneNonValida + ")"));
-        System.out.println("Informazioni nascoste ricevute: " + r.fughe + (r.primaFuga == null ? "" : " (prima: " + r.primaFuga + ")"));
-        if (r.erroreFormato != null) {
-            System.out.println("Errore nei messaggi: " + r.erroreFormato);
-        }
+        System.out.print(c.resoconto());
+        final Riepilogo r = c.getRiepilogo();
         c.close();
         System.exit(r.finita && r.fughe == 0 && r.erroreFormato == null ? 0 : 1);
+    }
+
+    /**
+     * Le righe finali della prova. Con lo stesso lucchetto di {@link #gestisci}: dopo «fine» il ponte manda ancora
+     * messaggi e un tipo mai visto, aggiunto mentre si stampa {@code perTipo}, dava una ConcurrentModificationException.
+     */
+    synchronized String resoconto() {
+        final StringBuilder s = new StringBuilder();
+        s.append("Messaggi ricevuti: " + r.messaggi + " " + r.perTipo + ", " + r.byteTotali / 1024 + " KB in tutto, il più grande "
+                + r.byteMassimo / 1024 + " KB, giocatori " + r.giocatori + "\n");
+        s.append("Partita finita: " + r.finita + ", vincitore: " + r.vincitore + ", turno " + r.ultimoTurno + "\n");
+        s.append("Carte coperte ricevute senza dati: " + r.carteNascosteRicevute + ", carte scoperte ricevute con il nome: " + r.carteInCampoConNome + "\n");
+        s.append("Illustrazioni: " + r.illustrazioni + " indirizzi, " + r.illustrazioniNonValide + " malformati"
+                + (r.primaIllustrazioneNonValida == null ? "" : " (primo: " + r.primaIllustrazioneNonValida + ")") + "\n");
+        s.append("Informazioni nascoste ricevute: " + r.fughe + (r.primaFuga == null ? "" : " (prima: " + r.primaFuga + ")") + "\n");
+        if (r.erroreFormato != null) {
+            s.append("Errore nei messaggi: " + r.erroreFormato + "\n");
+        }
+        return s.toString();
     }
 
     public boolean attendiFine(final long secondi) throws InterruptedException {
