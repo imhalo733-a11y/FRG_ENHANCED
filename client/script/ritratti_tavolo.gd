@@ -166,14 +166,17 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 			var nome_c := TestiTavolo._parola(tavolo.stato.stato_carta(c0).get("Name"), "Comandante").get_slice(",", 0)
 			righe.append(["%s · Tassa %d" % [nome_c, tavolo.stato.tassa_comandante(id, c0)], Stile.TAVOLO_TESTO_TENUE])
 		# L'esilio sta qui e non nella casella delle pile (mockup): se c'è qualcosa la scritta è d'ottone e con un
-		# clic si apre la fila delle carte esiliate. Per te solo quando c'è qualcosa: la tua mano la vedi già.
+		# clic si sfogliano le carte esiliate, gialla se ne puoi giocare una. Per te solo quando c'è qualcosa: la tua mano la vedi già.
 		var esilio := tavolo.stato.zona(id, "Exile").size()
 		var testo_esilio := "Esilio %d" % esilio
+		var colore_esilio := Stile.TAVOLO_TESTO_TENUE
+		if esilio > 0:
+			colore_esilio = Stile.OTTONE_CHIARO if tavolo.zone.giocabili(id, "Exile").is_empty() else Stile.GIOCABILE
 		if not grande:
 			righe.append(["Mano %d · " % tavolo.stato.zona(id, "Hand").size(), Stile.TAVOLO_TESTO_TENUE, testo_esilio,
-					Stile.OTTONE_CHIARO if esilio > 0 else Stile.TAVOLO_TESTO_TENUE])
+					colore_esilio])
 		elif esilio > 0:
-			righe.append(["", Stile.TAVOLO_TESTO_TENUE, testo_esilio, Stile.OTTONE_CHIARO])
+			righe.append(["", Stile.TAVOLO_TESTO_TENUE, testo_esilio, colore_esilio])
 		var danni := _danni_ricevuti_3d(id)
 		if danni != "":
 			righe.append([danni, Stile.TAVOLO_DANNO])
@@ -320,7 +323,7 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 		area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tavolo._livello.add_child(area)
 	tavolo._fisso(area)
-	# L'esilio: le carte volano qui, e con un clic sulla scritta (sopra l'area del giocatore) si apre la sua fila.
+	# L'esilio: le carte volano qui, e con un clic sulla scritta (sopra l'area del giocatore) si sfoglia.
 	# Non quando il giocatore è una scelta valida: allora il clic sul cartellino sceglie lui.
 	if tavolo._posti_mucchi.has(id):
 		tavolo._posti_mucchi[id]["Exile"] = esilio_dove.position if esilio_dove.has_area() else centro
@@ -331,8 +334,18 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 		apri.size = esilio_dove.size
 		apri.mouse_filter = Control.MOUSE_FILTER_STOP
 		apri.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		apri.tooltip_text = "Esilio: %d. Clic per vederle tutte" % tavolo.stato.zona(id, "Exile").size()
-		apri.gui_input.connect(tavolo._su_clic.bind(tavolo.campo._apri_fila.bind(id, "Exile")))
+		apri.tooltip_text = "Esilio: %d. Clic per sfogliare" % tavolo.stato.zona(id, "Exile").size()
+		apri.gui_input.connect(tavolo._su_clic.bind(tavolo.zone.apri.bind(id, "Exile")))
+		if not tavolo.zone.giocabili(id, "Exile").is_empty():
+			# Puoi giocare una carta esiliata: lo stesso giallo delle carte in mano, attorno alla scritta
+			var scritta := Stile.CARATTERE.get_string_size("Esilio %d" % tavolo.stato.zona(id, "Exile").size(),
+					HORIZONTAL_ALIGNMENT_LEFT, -1, taglia_riga)
+			var segno_giallo := Rect2(Vector2.ZERO, scritta).grow_individual(5, 1, 5, 1)
+			apri.add_child(Piano3D.luce_attorno(segno_giallo, Color(Stile.GIOCABILE, 0.7), 8.0))
+			var bordo_giallo := Piano3D.pannello_scuro(segno_giallo, Stile.GIOCABILE, 0.0, Stile.RAGGIO_CARTA, false)
+			(bordo_giallo.get_theme_stylebox("panel") as StyleBoxFlat).set_border_width_all(2)
+			bordo_giallo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			apri.add_child(bordo_giallo)
 		tavolo._livello.add_child(apri)
 	# In basso a sinistra sull'anello, accanto al disco della vita («40» e «→ −2» si leggono insieme): sopra
 	# l'anello copriva il nome del ritratto di fronte (sul bordo alto) e il pulsante «Menu».

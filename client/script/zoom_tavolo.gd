@@ -213,6 +213,8 @@ func _ostacoli_dettaglio(id: int) -> Array:
 	# Lo zoom aperto dalla cronistoria grande o dal riquadro «ti ha preso di mira» va accanto, non sopra
 	if tavolo.storia._cronistoria_grande != null:
 		ostacoli.append(tavolo.storia._rettangolo_cronistoria())
+	if tavolo.zone.aperta():
+		ostacoli.append(ZoneTavolo.AREA)
 	if tavolo.storia._riquadro_area.has_area():
 		ostacoli.append(tavolo.storia._riquadro_area)
 	return ostacoli

@@ -15,8 +15,6 @@ const PASSO_ATTACCATA := 22.0
 const STACCO_FILA := 24.0
 const MEDIA := Vector2(64, 90)  # carte degli avversari quando sono più di uno
 var _segnalini_disegnati := 0  # prova: pillole dei segnalini disegnate sulle carte
-## Fila aperta con un clic su cimitero o esilio (Fase 7): {"id": giocatore, "zona": "Graveyard"|"Exile"}.
-var _fila_aperta := {}
 ## Prova Fase 5: zone di comando disegnate, tassa più alta vista sul tuo comandante, pila più lunga vista
 var _comando_visto := {}
 var _tassa_vista := 0
@@ -33,9 +31,7 @@ const RIQUADRO_3D_UNO := Rect2(150, 40, 1050, 330)
 const TESTATA_3D := Vector2(Piano3D.CORNICE_COMANDO.x + Piano3D.STACCO_TESTATA + Piano3D.CASELLA_PILE.x,
 		Piano3D.CORNICE_COMANDO.y)
 const PASSO_COLONNE_3D := 8.0
-const MISURA_MUCCHIO := Vector2(56, 78)
-const NOMI_MUCCHI := {"Library": "Grimorio", "Graveyard": "Cimitero", "Exile": "Esilio"}
-const MASSIME_IN_FILA := 16
+const NOMI_MUCCHI := {"Library": "Grimorio", "Graveyard": "Cimitero"}
 ## Prova del 10/12/2026 («come Arena»): il danno che una creatura ha già preso in questo turno, in tempo reale,
 ## anche nei combattimenti fra le IA. Pillola rossa «N danni» in basso a sinistra, sopra l'illustrazione; quando il
 ## danno sale la pillola pulsa una volta. Forge toglie il danno a fine turno, e la pillola sparisce con lui.
@@ -147,15 +143,18 @@ func _testo_piano(t: String, taglia: int, colore: Color, forte := false) -> Labe
 
 
 ## Il grimorio o il cimitero sul tavolo 3D, come nel mockup: una pila di carte marroni con il bordo d'ottone, il
-## numero grande e il nome sotto. Il cimitero si guarda come prima: passando sopra si vede in grande l'ultima carta
-## arrivata, con un clic si apre la fila di tutte.
+## numero grande e il nome sotto. Il cimitero mostra scoperta l'ultima carta arrivata, con il numero su una
+## fascia in basso: passando sopra la si vede in grande, con un clic si sfogliano tutte (zone_tavolo.gd). Giallo se
+## dal cimitero puoi giocare qualcosa.
 func _mucchio_3d(id: int, zona: String, r: Rect2) -> void:
 	var carte := tavolo.stato.zona(id, zona)
-	tavolo._pezzo("mucchio_%s_%d" % [zona, id], [r, carte.size(), carte[-1] if zona != "Library" and not carte.is_empty() else -1],
-			_rifai_mucchio_3d.bind(id, zona, r, carte))
+	var cima := tavolo.stato.stato_carta(int(carte[-1])) if zona == "Graveyard" and not carte.is_empty() else {}
+	var giocabile := zona == "Graveyard" and not tavolo.zone.giocabili(id, zona).is_empty()
+	tavolo._pezzo("mucchio_%s_%d" % [zona, id], [r, carte.size(), carte[-1] if zona == "Graveyard" and not carte.is_empty() else -1,
+			cima.hash(), CartaVista.immagini_di(cima, false), giocabile], _rifai_mucchio_3d.bind(id, zona, r, carte, cima, giocabile))
 
 
-func _rifai_mucchio_3d(id: int, zona: String, r: Rect2, carte: Array) -> void:
+func _rifai_mucchio_3d(id: int, zona: String, r: Rect2, carte: Array, cima: Dictionary, giocabile: bool) -> void:
 	var n := carte.size()
 	for k in [2, 1]:
 		var sotto := ColorRect.new()
@@ -179,26 +178,46 @@ func _rifai_mucchio_3d(id: int, zona: String, r: Rect2, carte: Array) -> void:
 	var alto_n := Stile.TITOLO_NERO.get_height(Stile.TAVOLO_MUCCHIO)
 	var alto_nome := Stile.CARATTERE.get_height(Stile.TESTO_S)
 	var y := (r.size.y - alto_n - 2.0 - alto_nome) / 2.0
+	if not cima.is_empty():
+		var carta := CartaVista.sul_tavolo(cima, false, r.size)
+		carta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.add_child(carta)
+		# La fascia copre forza e costituzione: qui conta quante carte sono, e la carta scoperta dice già che è il cimitero
+		var alta := alto_n - 4.0
+		var fascia := Panel.new()
+		var sf := StyleBoxFlat.new()
+		sf.bg_color = Color(Stile.TAVOLO_PANNELLO, 0.9)
+		sf.corner_radius_bottom_left = Stile.RAGGIO_CARTA
+		sf.corner_radius_bottom_right = Stile.RAGGIO_CARTA
+		fascia.add_theme_stylebox_override("panel", sf)
+		fascia.position = Vector2(0, r.size.y - alta)
+		fascia.size = Vector2(r.size.x, alta)
+		fascia.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.add_child(fascia)
+		y = r.size.y - alta - 2.0
 	var numero := tavolo._testo(str(n), Stile.TAVOLO_MUCCHIO, Stile.TAVOLO_TESTO_FORTE)
 	numero.add_theme_font_override("font", Stile.TITOLO_NERO)
 	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	numero.position = Vector2(0, y)
 	numero.size = Vector2(r.size.x, alto_n)
 	p.add_child(numero)
-	var nome := _testo_piano(NOMI_MUCCHI[zona], Stile.TESTO_S, Stile.TAVOLO_TESTO_RIGA)
-	nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	nome.position = Vector2(0, y + alto_n + 2.0)
-	nome.size = Vector2(r.size.x, alto_nome)
-	p.add_child(nome)
-	if zona == "Library" or n == 0:
+	if cima.is_empty():
+		var nome := _testo_piano(NOMI_MUCCHI[zona], Stile.TESTO_S, Stile.TAVOLO_TESTO_RIGA)
+		nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nome.position = Vector2(0, y + alto_n + 2.0)
+		nome.size = Vector2(r.size.x, alto_nome)
+		p.add_child(nome)
+	if giocabile:
+		_segno_3d(p, "giocabile", r.size)
+	if zona == "Library":
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		p.tooltip_text = "%s: %d" % [NOMI_MUCCHI[zona], n]
 		return
 	p.mouse_filter = Control.MOUSE_FILTER_STOP
 	p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	p.tooltip_text = "%s: %d. Clic per vederle tutte" % [NOMI_MUCCHI[zona], n]
-	tavolo.zoom._zoom_su(p, int(carte[n - 1]))
-	p.gui_input.connect(tavolo._su_clic.bind(_apri_fila.bind(id, zona)))
+	if n > 0:
+		tavolo.zoom._zoom_su(p, int(carte[n - 1]))
+	p.gui_input.connect(tavolo._su_clic.bind(tavolo.zone.apri.bind(id, zona)))
 
 
 ## Il riquadro di un giocatore sul piano: il fondo, la fila comando-pile e le carte in campo. Le creature
@@ -342,71 +361,6 @@ func _colonne_3d(gruppi: Array, area: Rect2, da_sinistra: bool, avanti: float, p
 				dove.x += avanti
 			posti.append([c, dove, m])
 		x += verso * colonne[i] * (m.y + PASSO_COLONNE_3D) * scala
-
-
-func _vista_mucchio(c: int, misura: Vector2) -> Control:
-	var s := tavolo.stato.stato_carta(c)
-	var v: Control = CartaVista.dorso(misura) if s.is_empty() \
-			else (CartaVista.sul_tavolo(s, false, misura))
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return v
-
-
-func _apri_fila(id: int, zona: String) -> void:
-	if _fila_aperta.get("id", -1) == id and String(_fila_aperta.get("zona", "")) == zona:
-		_fila_aperta = {}
-	else:
-		_fila_aperta = {"id": id, "zona": zona}
-	tavolo._da_ridisegnare = true
-
-
-## La fila aperta: le carte dalla più recente, in un riquadro vicino alla pila. Clic fuori (o Esc) la chiude.
-func _disegna_fila() -> void:
-	if _fila_aperta.is_empty():
-		return
-	var id := int(_fila_aperta["id"])
-	var zona := String(_fila_aperta["zona"])
-	var carte := tavolo.stato.zona(id, zona)
-	if carte.is_empty() or not tavolo.stato.giocatori().has(id):
-		_fila_aperta = {}
-		return
-	carte.reverse()
-	var misura := CartaVista.PICCOLA
-	var quante := mini(carte.size(), MASSIME_IN_FILA)
-	var di := "tuo" if id == tavolo._basso and not tavolo.stato.miei.is_empty() else "di " + TestiTavolo._parola(tavolo.stato.giocatore(id).get("Name"), "?")
-	var intestazione := "%s %s · %d carte, dalla più recente" % [NOMI_MUCCHI[zona], di, carte.size()]
-	var larga := maxf(24.0 + quante * (misura.x + 6.0) + (90.0 if carte.size() > MASSIME_IN_FILA else 0.0),
-		Pezzi.larghezza(intestazione, 12) + 28.0)
-	var alta := misura.y + 48.0
-	var pila := tavolo.voli._posto_mucchio(id, zona)
-	var x := clampf(pila.x - 12.0, 8.0, Tavolo.LARGHEZZA - larga - 8.0)
-	var y := pila.y - alta - 12.0 if pila.y > 450.0 else pila.y + MISURA_MUCCHIO.y + 22.0
-	var chiudi := Control.new()
-	chiudi.size = Vector2(Tavolo.LARGHEZZA, 900)
-	chiudi.mouse_filter = Control.MOUSE_FILTER_STOP
-	chiudi.gui_input.connect(tavolo._su_clic.bind(func() -> void:
-		_fila_aperta = {}
-		tavolo._da_ridisegnare = true))
-	tavolo._livello.add_child(chiudi)
-	var fondo: Panel
-	# Tavolo 3D: lo stesso pannello scuro della pila
-	fondo = Piano3D.pannello_scuro(Rect2(x, y, larga, alta), Stile.OTTONE_SCURO, 0.94)
-	fondo.mouse_filter = Control.MOUSE_FILTER_STOP
-	tavolo._livello.add_child(fondo)
-	var titolo := tavolo._testo(intestazione, 12, Stile.OTTONE_CHIARO)
-	titolo.position = Vector2(12, 8)
-	fondo.add_child(titolo)
-	for k in quante:
-		var c: int = carte[k]
-		var v := _vista_mucchio(c, misura)
-		v.position = Vector2(12 + k * (misura.x + 6.0), 34)
-		v.mouse_filter = Control.MOUSE_FILTER_STOP
-		tavolo.zoom._zoom_su(v, c)
-		fondo.add_child(v)
-	if carte.size() > MASSIME_IN_FILA:
-		var altre := tavolo._testo("… altre %d" % (carte.size() - MASSIME_IN_FILA), 12, Stile.TAVOLO_TESTO_TENUE)
-		altre.position = Vector2(20 + quante * (misura.x + 6.0), 34 + misura.y / 2.0 - 8)
-		fondo.add_child(altre)
 
 
 ## Artefatti e incantesimi che non sono creature vanno nella fila delle terre.
