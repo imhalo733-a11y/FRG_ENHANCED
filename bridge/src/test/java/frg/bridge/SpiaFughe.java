@@ -1,5 +1,6 @@
 package frg.bridge;
 
+import com.google.common.eventbus.Subscribe;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -10,6 +11,7 @@ import forge.deck.Deck;
 import forge.deck.DeckSection;
 import forge.game.Game;
 import forge.game.card.Card;
+import forge.game.event.GameEventCardChangeZone;
 import forge.game.player.Player;
 import forge.game.zone.ZoneType;
 import forge.item.PaperCard;
@@ -20,6 +22,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 /**
@@ -39,6 +42,10 @@ final class SpiaFughe {
     private final Supplier<Integer> io;
     /** Nomi delle carte degli altri, scritti come nel JSON, che questa persona non conosce ancora. */
     private final Map<String, String> segreti = new HashMap<>();
+    /** Le carte che all'ultimo sguardo stavano a faccia in giù sul campo o sulla pila, per numero di Forge. */
+    private final Set<Integer> coperte = new HashSet<>();
+    /** La partita di cui la spia segue i cambi di zona. */
+    private Game seguita;
     final List<String> fughe = new ArrayList<>();
     int messaggi;
     int carteViste;
@@ -165,21 +172,54 @@ final class SpiaFughe {
         if (g == null || io.get() < 0) {
             return;
         }
+        if (g != seguita) {
+            seguita = g;
+            g.subscribeToEvents(this);
+        }
+        perOgniCarta(g, this::guarda);
+    }
+
+    private static void perOgniCarta(final Game g, final BiConsumer<Card, ZoneType> cosa) {
         for (final Player p : g.getRegisteredPlayers()) {
             for (final ZoneType z : ZoneType.values()) {
                 if (p.getZone(z) != null) {
                     for (final Card c : p.getZone(z).getCards(false)) {
-                        guarda(c, z);
+                        cosa.accept(c, z);
                     }
                 }
             }
         }
         for (final Card c : g.getStackZone().getCards(false)) {
-            guarda(c, ZoneType.Stack);
+            cosa.accept(c, ZoneType.Stack);
+        }
+    }
+
+    /**
+     * Una carta coperta può entrare in campo e uscirne prima del messaggio dopo: per questa regola la spia guarda a ogni
+     * cambio di zona, che Forge annuncia sul suo thread prima di mostrare la carta. Qui non impara altro: una carta
+     * esiliata coperta in questo istante è ancora scoperta, Forge la gira subito dopo, e nessuno l'ha vista.
+     */
+    @Subscribe
+    public synchronized void cambioZona(final GameEventCardChangeZone e) {
+        perOgniCarta(seguita, this::seguiCoperta);
+    }
+
+    /**
+     * Una carta a faccia in giù che lascia il campo, o la pila senza entrare in campo, si rivela a tutti anche se finisce
+     * in una zona nascosta (regola 708.9, GameAction.changeZone). Vale solo se la spia l'ha vista coperta lì: una carta
+     * coperta in esilio, o mai stata in campo, resta un segreto.
+     * Vista il 23/12/2026: Chromeshell Crab, coperta sul campo, tornata in mano.
+     */
+    private void seguiCoperta(final Card c, final ZoneType z) {
+        if (c.isFaceDown() && (z == ZoneType.Battlefield || z == ZoneType.Stack)) {
+            coperte.add(c.getId());
+        } else if (coperte.remove(c.getId()) && z != ZoneType.Battlefield) {
+            impara(c);
         }
     }
 
     private void guarda(final Card c, final ZoneType z) {
+        seguiCoperta(c, z);
         final Game g = partita.get();
         final Player chi = g.getRegisteredPlayers().stream().filter(p -> p.getId() == io.get()).findFirst().orElse(null);
         // Quando qualcuno perde, le carte a faccia in giù sul campo si rivelano a tutti (regola 708.9). Forge rivela anche
@@ -190,18 +230,23 @@ final class SpiaFughe {
                 || z == ZoneType.Exile && (g.getRegisteredPlayers().size() == 2 ? qualcunoHaPerso : c.getOwner().getOutcome() != null);
         final boolean scoperta = !z.isHidden() && (!c.isFaceDown() || rivelata);
         if (scoperta || chi != null && c.mayPlayerLook(chi)) {
-            boolean nuova = false;
-            for (final PaperCard pc : c.getPaperCard() instanceof PaperCard x ? List.of(x) : List.<PaperCard>of()) {
-                for (final String n : nomi(pc)) {
-                    nuova |= segreti.values().remove(n);
-                }
-                // Una carta scoperta può nominarne un'altra («Compagno: …»)
-                final String testo = pc.getRules().getOracleText();
-                segreti.values().removeIf(testo::contains);
+            impara(c);
+        }
+    }
+
+    /** Da adesso questa persona conosce la carta: nominarla non è più una fuga. */
+    private void impara(final Card c) {
+        boolean nuova = false;
+        for (final PaperCard pc : c.getPaperCard() instanceof PaperCard x ? List.of(x) : List.<PaperCard>of()) {
+            for (final String n : nomi(pc)) {
+                nuova |= segreti.values().remove(n);
             }
-            if (nuova) {
-                carteViste++;
-            }
+            // Una carta scoperta può nominarne un'altra («Compagno: …»)
+            final String testo = pc.getRules().getOracleText();
+            segreti.values().removeIf(testo::contains);
+        }
+        if (nuova) {
+            carteViste++;
         }
     }
 }
