@@ -23,8 +23,9 @@ Forge (gioco\ponte\forge-*.jar e gioco\forge\forge-gui\res)
   GPL-3.0 (Forge-LICENSE.txt). Codice sorgente del commit usato:
   https://github.com/Card-Forge/forge/tree/@FORGE_COMMIT@
   I dati delle carte sono quelli di Forge; nel pacchetto mancano solo le parti che
-  FRG_ENHANCED non usa (modalità Avventura, Conquista e Quest, musica, grafica di Forge,
-  lingue diverse da italiano e inglese) e le carte stanno in cardsfolder.zip.
+  FRG_ENHANCED non usa (modalità Avventura, Conquista, Quest, Rogue, Puzzle e Draft,
+  formati fuori uso, musica, suoni e grafica di Forge, lingue diverse da italiano e
+  inglese); le carte e le pedine stanno in due zip (cardsfolder.zip).
 
 Godot Engine (GIOCA.exe)
   GIOCA.exe è Godot @GODOT@ per Windows così come lo pubblicano gli autori di Godot
@@ -35,7 +36,7 @@ Godot Engine (GIOCA.exe)
 Java (gioco\runtime)
   Eclipse Temurin (OpenJDK), ridotto con jlink, con i programmi java.exe e javaw.exe
   firmati di Temurin: GPL-2.0 con Classpath Exception.
-  Testi in gioco\runtime\legal.
+  Testi in java-licenze.zip.
 
 Librerie Java (gioco\ponte)
   Elenco e licenze in LIBRERIE_JAVA.txt e nella cartella librerie.

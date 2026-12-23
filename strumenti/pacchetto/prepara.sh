@@ -37,6 +37,7 @@ FORGE_COMMIT="$(git rev-parse HEAD:forge)"
 GODOT_VERSIONE="$("$GODOT" --version | sed -E 's/^([0-9]+\.[0-9]+(\.[0-9]+)?)\.stable.*/\1-stable/')"
 DATA="$(date +%d/%m/%Y)"
 GIORNI="${FRG_GIORNI:-7}"
+FILE_MASSIMI=1600
 [[ "$GIORNI" =~ ^[1-9][0-9]?$ ]] && [ "$GIORNI" -le 60 ] \
   || { echo "FRG_GIORNI deve essere un numero da 1 a 60, non «$GIORNI»"; exit 1; }
 # Scade alla fine del giorno, ora italiana
@@ -100,6 +101,10 @@ echo "== 5. Java ridotto per Windows"
 "$QUI/runtime.sh" "$P" "${JDK_CACHE:-$HOME/.cache/frg-temurin}"
 
 echo "== 6. Zip"
+# «Estrai tutto…» di Windows rallenta con il numero dei file: se tornano a crescere (per esempio aggiornando Forge)
+# meglio accorgersene qui che dal PC di chi prova. Vedi strumenti/pacchetto/dati_forge.py
+FILE="$(find "$P" -type f | wc -l)"
+[ "$FILE" -le "$FILE_MASSIMI" ] || { echo "Troppi file nel pacchetto: $FILE, massimo $FILE_MASSIMI"; exit 1; }
 du -sh "$P/GIOCA.exe" "$P/GIOCA.pck" "$P/gioco/runtime" "$P/gioco/ponte" "$P/gioco/forge" "$P"
 python3 "$QUI/comprimi.py" "$P" "$(dirname "$P")/$NOME-windows.zip"
 echo "== Fatto: $(dirname "$P")/$NOME-windows.zip"
