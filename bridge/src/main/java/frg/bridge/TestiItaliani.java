@@ -179,7 +179,68 @@ final class TestiItaliani {
 
     /** Il testo come arriva al client: «di tu» corretto, parole inglesi dei blocchi e delle carte in italiano. */
     static String pronto(final String testo) {
-        return testo == null ? null : sacrifici(carteDaScartare(blocchi(diTu(testo))));
+        return testo == null ? null : preposizioni(inglese(voti(sacrifici(carteDaScartare(blocchi(diTu(unaRiga(testo))))))));
+    }
+
+    /** Forge va a capo con «\r\n»: Godot conta due righe, ne lascia una vuota in mezzo e l'ultima non ci sta più. */
+    private static String unaRiga(final String testo) {
+        return testo.replace("\r\n", "\n").replace('\r', '\n');
+    }
+
+    private static final Pattern VOTI = Pattern.compile("Voti attuali:\\{(.*)}");
+    private static final Pattern VOTO = Pattern.compile("([^=\\[\\]]+)=\\[([^\\]]*)](?:, )?");
+
+    /** «Voti attuali:{Planeswalk=[Giocatore, IA]}» → «Voti attuali: Planeswalk 2 (Giocatore, IA)» (VoteEffect di Forge). */
+    static String voti(final String testo) {
+        return VOTI.matcher(testo).replaceAll(tutti -> {
+            final java.util.List<String> righe = new java.util.ArrayList<>();
+            final java.util.regex.Matcher m = VOTO.matcher(tutti.group(1));
+            while (m.find()) {
+                righe.add(m.group(1) + " " + m.group(2).split(", ").length + " (" + m.group(2) + ")");
+            }
+            return java.util.regex.Matcher.quoteReplacement("Voti attuali: " + String.join("; ", righe));
+        });
+    }
+
+    private static final Pattern LEGGENDARI = Pattern.compile(
+            "You have multiple legendary permanents (?:named \"(.+?)\"|with non legendary creature names) in play\\.\\s+"
+            + "Choose the one to stay on battlefield \\(the rest will be moved to graveyard\\)");
+    private static final Pattern PAGA_PER = Pattern.compile("^Pay for (.+?)\\? (\\{.+)$");
+    private static final Pattern QUANTE_VOLTE = Pattern.compile("^Choose Amount for (.+?): (\\{.+)$");
+    private static final Pattern PAGA = Pattern.compile("^Pay ((?:\\{[^}]+})+)\\?");
+    private static final Pattern PER_ATTACCARE = Pattern.compile("^Pay additional cost to declare (.+?) an attacker");
+    private static final Pattern PESCA = Pattern.compile("^Vuoi pescare (?:a|one)  ?card\\?");
+
+    /** Domande scritte in inglese nel codice di Forge, quindi fuori dai file della lingua. */
+    static String inglese(final String testo) {
+        String t = LEGGENDARI.matcher(testo).replaceAll(m -> java.util.regex.Matcher.quoteReplacement(
+                "Hai più permanenti leggendari " + (m.group(1) == null ? "con lo stesso nome" : "di nome «" + m.group(1) + "»")
+                + ": scegli quello che resta in campo, gli altri vanno nel cimitero."));
+        t = PAGA_PER.matcher(t).replaceAll("Vuoi pagare $2 per $1?");
+        t = QUANTE_VOLTE.matcher(t).replaceAll("Quante volte vuoi pagare $2 per $1?");
+        t = PAGA.matcher(t).replaceAll("Vuoi pagare $1?");
+        t = PER_ATTACCARE.matcher(t).replaceAll("Costo da pagare per attaccare con $1");
+        return PESCA.matcher(t).replaceAll("Vuoi pescare una carta?");
+    }
+
+    private static final Pattern CARTA_E = Pattern.compile("\\b(\\d+) carta/e\\b");
+    private static final Pattern CON_TUO = Pattern.compile("\\b(da|in) (il tuo|la tua) ");
+    private static final Pattern DI_UN_ALTRO =
+            Pattern.compile("\\b(da|in) (grimorio|cimitero|campo di battaglia|esilio|mano) di ");
+
+    /** «da il tuo grimorio» → «dal tuo grimorio», «in mano di IA» → «nella mano di IA», «2 carta/e» → «2 carte». */
+    static String preposizioni(final String testo) {
+        String t = CARTA_E.matcher(testo).replaceAll(m -> m.group(1) + ("1".equals(m.group(1)) ? " carta" : " carte"));
+        t = CON_TUO.matcher(t).replaceAll(m -> articolata(m.group(1), m.group(2).startsWith("la") ? "a" : "o")
+                + m.group(2).substring(3) + " ");
+        t = DI_UN_ALTRO.matcher(t).replaceAll(m -> articolata(m.group(1),
+                m.group(2).equals("mano") ? "a" : m.group(2).equals("esilio") ? "'" : "o") + m.group(2) + " di ");
+        return t.replace("da mettere in campo di battaglia", "da mettere sul campo di battaglia");
+    }
+
+    private static String articolata(final String preposizione, final String genere) {
+        final String base = preposizione.equals("da") ? "dal" : "nel";
+        return genere.equals("o") ? base + " " : genere.equals("a") ? base + "la " : base + "l'";
     }
 
     private static final Pattern CARD = Pattern.compile("\\b(\\d+) cards?\\b(?= da scartare)");
@@ -189,15 +250,19 @@ final class TestiItaliani {
         return CARD.matcher(testo).replaceAll(m -> m.group(1) + ("1".equals(m.group(1)) ? " carta" : " carte"));
     }
 
-    private static final Pattern SACRIFICA = Pattern.compile("Seleziona (\\d+) (permanent|creature|land|artifact)/i per sacrifica\\.");
+    private static final Pattern SACRIFICA = Pattern.compile("Seleziona (\\d+) (.+?)/i per sacrifica\\.");
     private static final java.util.Map<String, String[]> TIPI = java.util.Map.of("permanent", new String[] {"permanente", "permanenti"},
             "creature", new String[] {"creatura", "creature"}, "land", new String[] {"terra", "terre"},
-            "artifact", new String[] {"artefatto", "artefatti"});
+            "artifact", new String[] {"artefatto", "artefatti"}, "enchantment", new String[] {"incantesimo", "incantesimi"});
 
-    /** «Seleziona 2 permanent/i per sacrifica.» (Annichilatore, prova del 23/12/2026) → «Sacrifica 2 permanenti.» */
+    /**
+     * «Seleziona 2 permanent/i per sacrifica.» (Annichilatore, prova del 23/12/2026) → «Sacrifica 2 permanenti.»
+     * Le descrizioni più lunghe («nontoken artifact») restano in inglese, come i testi delle carte.
+     */
     static String sacrifici(final String testo) {
         return SACRIFICA.matcher(testo).replaceAll(m ->
-                "Sacrifica " + m.group(1) + " " + TIPI.get(m.group(2))["1".equals(m.group(1)) ? 0 : 1] + ".");
+                java.util.regex.Matcher.quoteReplacement("Sacrifica " + m.group(1) + " " + (TIPI.containsKey(m.group(2))
+                        ? TIPI.get(m.group(2))["1".equals(m.group(1)) ? 0 : 1] : m.group(2)) + "."));
     }
 
     private static final String CARTA = "(.+?)(?: \\(\\d+\\))?";

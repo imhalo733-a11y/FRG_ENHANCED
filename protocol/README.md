@@ -164,6 +164,7 @@ Stessa busta, senza `n`: `{ "v": 1, "tipo": …, "dati": { … } }`.
 | --- | --- | --- |
 | `comando` | `{"azione": "carta", "id": 33}` | `selectCard`: clic su una carta (giocarla, attaccare, bloccare, pagare con una terra) |
 | `comando` | `{"azione": "giocatore", "id": 1}` | `selectPlayer`: clic su un ritratto |
+| `comando` | `{"azione": "pila", "id": 308}` | `selectStackItem`: clic su una magia o un'abilità della pila da scegliere come bersaglio. `id` è quello dell'oggetto `pila`, lo stesso che arriva in `selezione.bersagli` come `{"rif": "pila", "id": 308}`: due abilità della stessa carta sono oggetti diversi |
 | `comando` | `{"azione": "ok"}` / `{"azione": "annulla"}` | `selectButtonOk` / `selectButtonCancel` |
 | `comando` | `{"azione": "attaccaConTutti"}` | `alphaStrike` |
 | `comando` | `{"azione": "mana", "colore": "R"}` | `useMana`: mana dalla riserva (W, U, B, R, G, C) |

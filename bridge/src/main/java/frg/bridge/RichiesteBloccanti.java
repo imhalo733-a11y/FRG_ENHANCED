@@ -352,8 +352,8 @@ final class RichiesteBloccanti {
         final int minimo = Math.min(min, massimo);
         final JsonObject dati = new JsonObject();
         dati.addProperty("metodo", metodo);
-        dati.addProperty("testo", testo == null ? "" : TestiItaliani.diTu(testo));
-        dati.addProperty("titolo", titolo == null ? "" : TestiItaliani.diTu(titolo));
+        dati.addProperty("testo", testo == null ? "" : TestiItaliani.pronto(testo));
+        dati.addProperty("titolo", titolo == null ? "" : TestiItaliani.pronto(titolo));
         if (carta != null) {
             dati.addProperty("carta", carta.getId());
         } else {

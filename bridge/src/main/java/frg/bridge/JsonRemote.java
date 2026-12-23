@@ -141,7 +141,7 @@ public final class JsonRemote implements IRemote {
             case message, showErrorDialog -> {
                 final JsonObject dati = new JsonObject();
                 dati.addProperty("testo", a[0] == null ? "" : TestiItaliani.pronto(String.valueOf(a[0])));
-                dati.addProperty("titolo", a[1] == null ? "" : TestiItaliani.diTu(String.valueOf(a[1])));
+                dati.addProperty("titolo", a[1] == null ? "" : TestiItaliani.pronto(String.valueOf(a[1])));
                 dati.addProperty("errore", ev.getMethod() == forge.gamemodes.net.ProtocolMethod.showErrorDialog);
                 invia("messaggio", dati);
             }

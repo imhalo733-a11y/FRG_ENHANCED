@@ -6,6 +6,7 @@ import forge.card.MagicColor;
 import forge.game.GameView;
 import forge.game.card.CardView;
 import forge.game.player.PlayerView;
+import forge.game.spellability.StackItemView;
 import forge.gamemodes.match.YieldUpdate;
 import forge.gui.GuiBase;
 import forge.interfaces.IGameController;
@@ -75,6 +76,10 @@ final class ComandiClient {
                 final PlayerView g = giocatore(d.get("id").getAsInt());
                 threadInterfaccia.accept(() -> c.selectPlayer(g, null));
             }
+            case "pila" -> {
+                final StackItemView oggetto = oggettoInPila(d.get("id").getAsInt());
+                threadInterfaccia.accept(() -> c.selectStackItem(oggetto));
+            }
             case "ok" -> threadInterfaccia.accept(c::selectButtonOk);
             case "annulla" -> threadInterfaccia.accept(c::selectButtonCancel);
             case "attaccaConTutti" -> threadInterfaccia.accept(c::alphaStrike);
@@ -111,6 +116,19 @@ final class ComandiClient {
             throw new IllegalArgumentException("carta sconosciuta " + id);
         }
         return c;
+    }
+
+    /** Un oggetto della pila (magia o abilità) da scegliere come bersaglio: conta l'oggetto, non la sua carta. */
+    private StackItemView oggettoInPila(final int id) {
+        final GameView gv = gui.getGameView();
+        if (gv != null && gv.getStack() != null) {
+            for (final StackItemView o : gv.getStack()) {
+                if (o.getId() == id) {
+                    return o;
+                }
+            }
+        }
+        throw new IllegalArgumentException("oggetto della pila sconosciuto " + id);
     }
 
     private PlayerView giocatore(final int id) {
