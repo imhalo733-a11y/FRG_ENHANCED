@@ -150,7 +150,7 @@ static func perche_niente_attacco(stato: StatoPartita, io: int) -> String:
 		var carta := stato.carta(c)
 		if carta.get("Tapped") == true:
 			tappate += 1
-		elif carta.get("Sickness") == true and not _ha_rapidita(stato.stato_carta(c)):
+		elif carta.get("Sickness") == true and not ha_rapidita(stato.stato_carta(c)):
 			appena.append(c)
 	if appena.size() + tappate == creature.size() and not appena.is_empty():
 		if appena.size() == 1 and tappate == 0:
@@ -161,7 +161,7 @@ static func perche_niente_attacco(stato: StatoPartita, io: int) -> String:
 	return "nessuna tua creatura può attaccare adesso."
 
 
-static func _ha_rapidita(s: Dictionary) -> bool:
+static func ha_rapidita(s: Dictionary) -> bool:
 	for k in (s.get("Keywords", []) if s.get("Keywords") is Array else []):
 		if str(k).begins_with("Haste"):
 			return true

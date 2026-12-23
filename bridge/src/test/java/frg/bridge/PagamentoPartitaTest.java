@@ -94,6 +94,8 @@ class PagamentoPartitaTest {
         final AtomicReference<JsonObject> conDanni = new AtomicReference<>();
         final AtomicReference<JsonObject> magia = new AtomicReference<>();
         final AtomicReference<JsonObject> nonPagamento = new AtomicReference<>();
+        final AtomicReference<String> annullaMagia = new AtomicReference<>();
+        final AtomicReference<String> annullaFuori = new AtomicReference<>("mai calcolato");
         final String paga = forge.util.Localizer.getInstance().getMessage("lblPayManaCost");
         game.getAction().invoke(() -> {
             final Card knoll = metti(io, "Spinerock Knoll");
@@ -115,6 +117,8 @@ class PagamentoPartitaTest {
             bolt.setGameTimestamp(game.getNextTimestamp());
             game.getAction().moveToHand(bolt, null);
             final Card inLancio = game.getAction().moveToStack(bolt, null);
+            annullaMagia.set(Pagamento.annullare(game, inLancio.getId()));
+            annullaFuori.set(Pagamento.annullare(game, knoll.getId()));
             magia.set(Pagamento.calcola(game, "Lightning Bolt\n\n" + paga + " {R}", inLancio.getId()));
             nonPagamento.set(Pagamento.calcola(game, "Priorità: Giocatore", knoll.getId()));
             game.getAction().exile(inLancio, null, null);
@@ -133,6 +137,9 @@ class PagamentoPartitaTest {
         assertNotNull(magia.get());
         assertEquals("magia", magia.get().get("tipo").getAsString(), magia.get().toString());
         assertNull(nonPagamento.get(), "un prompt di priorità non è un pagamento");
+        // Prova del 23/12/2026: «Annulla» in una scelta di carte dice che cosa fa solo quando lo si sa
+        assertEquals("magia", annullaMagia.get());
+        assertNull(annullaFuori.get(), "fuori da un lancio e da una risoluzione resta la scritta di Forge");
         rispondi(comandi.get(), "comando", "abbandona", 0);
     }
 

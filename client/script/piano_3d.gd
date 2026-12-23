@@ -34,6 +34,9 @@ const LEGNO := 27.0
 const FUORI := Vector2(-100000, -100000)
 ## Pixel dello schermo per punto oltre i quali non si sale (4,8 = uno schermo 8K).
 const SCALA_MASSIMA := 4.8
+## Su uno schermo più piccolo del disegno (1366×768) la scena 3D ha meno pixel del disegno: è più leggera e arriva
+## comunque sullo schermo senza essere rimpicciolita.
+const SCALA_MINIMA := 0.5
 ## Pixel della trama del piano per punto, almeno (è la misura di uno schermo QHD).
 const TRAMA_MINIMA := 2.0
 
@@ -46,6 +49,8 @@ var _immagine: TextureRect
 var _telecamera: Camera3D
 var _tavola: MeshInstance3D
 var _scala_piano := 1.0  # pixel della trama del piano per punto del piano
+var _sveglio_fino_ms := 0  # fino a quando il piano si ridisegna
+var _sveglio_da_disegno := 0  # quanti fotogrammi erano già disegnati all'ultima sveglia
 var _mouse_piano := FUORI  # ultimo punto del piano passato al disegno
 
 
@@ -199,15 +204,16 @@ func _adatta_risoluzione() -> void:
 		return
 	var visibile := get_viewport().get_visible_rect().size
 	var reale := Vector2(get_window().size)
-	var scala := clampf(minf(reale.x / visibile.x, reale.y / visibile.y), 1.0, SCALA_MASSIMA)
+	var scala := clampf(minf(reale.x / visibile.x, reale.y / visibile.y), SCALA_MINIMA, SCALA_MASSIMA)
 	_imposta_scala(scala, scala_trama(scala))
 
 
 ## Quanti pixel ha la trama del piano per ogni punto, quando lo schermo ne ha «scala»: un quarto in più, perché
 ## l'inclinazione la ricampiona, e mai meno di TRAMA_MINIMA, perché in una finestra piccola le lettere delle carte
-## sono alte pochi pixel e si impasterebbero.
+## sono alte pochi pixel e si impasterebbero. Mai più del doppio dello schermo: rimpicciolita di più la trama perde
+## righe a caso e le scritte lontane escono sgranate (1366×768, prova del responsabile del 23/12/2026).
 static func scala_trama(scala: float) -> float:
-	return maxf(scala * 1.25, TRAMA_MINIMA)
+	return maxf(scala * 1.25, minf(TRAMA_MINIMA, scala * 2.0))
 
 
 ## «oversampling_override»: in un SubViewport Godot disegna le lettere alla taglia base e poi le ingrandisce con la
@@ -219,17 +225,20 @@ func _imposta_scala(scala: float, trama: float) -> void:
 	_vista_piano.oversampling_override = trama
 	_fondo.scale = Vector2.ONE * trama
 	radice.scale = Vector2.ONE * trama
+	sveglia()
 
 
 ## Per la prova: a ogni risoluzione le lettere del piano sono disegnate alla taglia a cui si vedono, e la trama non
 ## ha mai meno pixel dello schermo. Rimette tutto com'era. Torna il primo difetto trovato, o "".
 func controlla_nitidezza() -> String:
 	var difetto := ""
-	for scala: float in [1.0, 1.2, 1.6, 2.4, 4.8]:
+	for scala: float in [0.75, 1.0, 1.2, 1.6, 2.4, 4.8]:
 		var trama := scala_trama(scala)
 		_imposta_scala(scala, trama)
 		if trama < scala:
 			difetto = "a scala %.1f la trama del piano ha meno pixel dello schermo (%.2f)" % [scala, trama]
+		elif trama > scala * 2.0:
+			difetto = "a scala %.1f la trama del piano è troppo grande per lo schermo (%.2f)" % [scala, trama]
 		elif not is_equal_approx(_vista_piano.get_oversampling(), radice.scale.x):
 			difetto = "a scala %.1f le lettere del piano sono disegnate a %.2f e ingrandite a %.2f" % [scala,
 					_vista_piano.get_oversampling(), radice.scale.x]
@@ -589,7 +598,12 @@ func _gui_input(evento: InputEvent) -> void:
 		var s := scala_in(_mouse_piano)
 		m.relative = m.relative / s * _scala_piano
 		m.velocity = m.velocity / s * _scala_piano
+	var prima := _vista_piano.gui_get_hovered_control()
 	_vista_piano.push_input(e, true)
+	# Un movimento sopra la stessa carta non cambia il disegno; un suggerimento invece compare dopo mezzo secondo
+	var sotto := _vista_piano.gui_get_hovered_control()
+	if not e is InputEventMouseMotion or sotto != prima or (sotto != null and sotto.get_tooltip() != ""):
+		sveglia(800)
 	accept_event()
 
 
@@ -597,14 +611,49 @@ func _notification(cosa: int) -> void:
 	if cosa == NOTIFICATION_MOUSE_EXIT:
 		esci_col_mouse()
 	elif cosa == NOTIFICATION_VISIBILITY_CHANGED:
-		_disegna_se_visibile()
+		sveglia()
+
+
+## Il piano è la parte più pesante del disegno (una trama grande più la scena 3D): si ridisegna solo quando può
+## essere cambiato, non a ogni fotogramma (prova del responsabile del 23/12/2026 su un portatile lento).
+## Lo chiama chi cambia qualcosa sul piano; resta sveglio «ms» millisecondi e almeno FOTOGRAMMI_SVEGLIO fotogrammi.
+## Da solo si sveglia con il mouse sul piano, mentre c'è un'animazione in corso, e comunque ogni CONTROLLO_MS:
+## una modifica dimenticata si vede in ritardo, mai persa.
+func sveglia(ms := 200) -> void:
+	_sveglio_fino_ms = maxi(_sveglio_fino_ms, Time.get_ticks_msec() + ms)
+	_sveglio_da_disegno = Engine.get_frames_drawn()
+	_disegna_se_visibile()
+
+
+## Due fotogrammi per portare il disegno del piano nella scena 3D, uno di riserva.
+const FOTOGRAMMI_SVEGLIO := 3
+const CONTROLLO_MS := 1000
+
+
+func _process(_delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	var ora := Time.get_ticks_msec()
+	if not get_tree().get_processed_tweens().is_empty() or ora > _sveglio_fino_ms + CONTROLLO_MS:
+		sveglia(0)
+	elif sveglio() and ora > _sveglio_fino_ms and Engine.get_frames_drawn() >= _sveglio_da_disegno + FOTOGRAMMI_SVEGLIO:
+		_disegna(false)
+
+
+func sveglio() -> bool:
+	return _vista_piano.render_target_update_mode == SubViewport.UPDATE_ALWAYS
 
 
 ## Nascosto (menu, «Nuova partita», mazzi) il piano non si disegna: niente lavoro in più per la scheda video.
 func _disegna_se_visibile() -> void:
-	var modo := SubViewport.UPDATE_ALWAYS if is_inside_tree() and is_visible_in_tree() else SubViewport.UPDATE_DISABLED
-	_vista_piano.render_target_update_mode = modo
-	_vista_3d.render_target_update_mode = modo
+	_disegna(is_inside_tree() and is_visible_in_tree())
+
+
+func _disegna(acceso: bool) -> void:
+	var modo := SubViewport.UPDATE_ALWAYS if acceso else SubViewport.UPDATE_DISABLED
+	if _vista_piano.render_target_update_mode != modo:
+		_vista_piano.render_target_update_mode = modo
+		_vista_3d.render_target_update_mode = modo
 
 
 ## Il mouse è andato su un pannello sopra il tavolo: per il disegno del piano è uscito da ogni carta.
@@ -614,3 +663,4 @@ func esci_col_mouse() -> void:
 	e.position = FUORI
 	e.global_position = FUORI
 	_vista_piano.push_input(e, true)
+	sveglia()
