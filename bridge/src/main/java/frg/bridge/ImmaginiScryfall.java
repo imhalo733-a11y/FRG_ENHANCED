@@ -25,8 +25,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * Indirizzo dell'illustrazione di una carta su Scryfall (Issue #13, piano grafico).
  *
  * Il ponte non scarica nulla: aggiunge allo stato di una carta visibile la proprietà
- * {@code Scryfall}, il percorso che il client unisce a {@code https://api.scryfall.com/cards/}
- * per scaricare il ritaglio dell'illustrazione, e {@code Artista}, il nome dell'illustratore,
+ * {@code Scryfall}, il percorso con cui il client riconosce il ritaglio dell'illustrazione e
+ * chiede a Scryfall l'indirizzo dell'immagine (set e numero della carta), e {@code Artista}, il nome dell'illustratore,
  * che Scryfall chiede di mostrare accanto al ritaglio. Il percorso lo calcola Forge stesso
  * ({@link ImageUtil#getScryfallDownloadUrl}), con tutti i suoi casi particolari.
  *

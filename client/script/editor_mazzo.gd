@@ -959,7 +959,7 @@ func _illustrazione_pronta(arrivata: String) -> void:
 	if _griglia == null:
 		return
 	# Le carte del catalogo cambiano da sole la cornice con l'immagine (CartaVista.intera); qui il resto
-	var percorso := arrivata.replace("version=normal", "version=art_crop")
+	var percorso := Illustrazioni.ritaglio(arrivata)
 	if _zoom != null and is_instance_valid(_zoom) and not _zoom.has_meta("intera") \
 			and String(_zoom_carta.get("Scryfall", "")) == percorso:
 		_mostra_zoom(_zoom_carta)
