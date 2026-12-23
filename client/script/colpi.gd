@@ -1,0 +1,480 @@
+## I colpi: che cosa si vede quando qualcuno prende danno o perde vita (chiesto dal responsabile il 23/12/2026: «una
+## cosa grave, non c'è una animazione quando si perdono punti vita»). In combattimento la creatura si scaglia verso chi
+## colpisce e lascia un fendente; una magia o un'abilità lancia una fiammata del colore della sua carta. (Il primo giro
+## aveva raggi di luce: «sembrano dei raggi laser, poco adatti al tema magic».) Il bersaglio si accende di rosso e il
+## numero scoppia lì sopra e resta fermo il tempo di leggerlo.
+##
+## Tutti i colpi arrivati insieme partono insieme: dieci danni durano quanto uno e il gioco non aspetta mai.
+## Si disegna tutto qui, sopra il tavolo e in punti dello schermo: il piano 3D, la parte pesante, si ridipinge solo
+## mentre le creature si scagliano.
+## Il tempo è contato in fotogrammi disegnati e non sull'orologio (PASSO_MASSIMO): se il PC si blocca mezzo secondo,
+## il colpo si vede dopo, intero, invece di finire mentre lo schermo era fermo.
+class_name Colpi
+extends Control
+
+## Secondi a velocità normale (Movimenti.durata() li adatta). Durate scelte dal responsabile sul video, il 23/12/2026:
+## le prime più lunghe del 20%
+const SCATTO := 0.24  # la creatura arriva addosso al bersaglio
+const IMPATTO := 0.085  # resta un attimo a contatto
+const RITORNO := 0.265  # e torna al suo posto
+const FIAMMA := 0.385  # la fiammata da chi colpisce a chi è colpito
+const FENDENTE := 0.41
+const LINGUE := 18  # le macchie di fuoco di una fiammata
+const SCOPPIO := 0.145  # il numero arriva grande e si ferma alla sua misura
+const LAMPO := 0.48  # il rosso sulla carta o attorno al ritratto
+const FERMO := 0.96  # fino a qui il numero si legge pieno
+const FINE := 1.32  # poi sfuma
+## Quanto resta al suo posto una creatura che muore, prima di andare al cimitero
+const ADDIO := 0.66
+## Un fotogramma non fa mai avanzare un colpo più di così
+const PASSO_MASSIMO := 0.066
+## Oltre questo numero le fiammate si confondono: i numeri si vedono tutti, le fiammate in più no
+const FIAMME_MASSIME := 16
+## Di quanto si sovrappongono due carte che si scontrano, in punti del piano: si devono toccare (chiesto dal
+## responsabile il 23/12/2026)
+const CONTATTO := 22.0
+
+var tavolo: Tavolo
+var _danni: Array = []  # eventi di Forge arrivati dopo l'ultimo disegno: {da, a, giocatore, quanto, scontro}
+var _vite: Dictionary = {}  # giocatore -> quanto è cambiata la sua vita dall'ultimo disegno
+var _fiamme: Array = []  # {da, a, colore, t}
+var _scatti: Array = []  # i movimenti delle creature che si scagliano
+var _cadute: Dictionary = {}  # creatura appena morta -> la sua carta ferma sul piano (voli_tavolo.gd, _muore)
+static var _bagliore: GradientTexture2D  # una macchia di luce che sfuma verso il bordo
+## chiave -> {id, giocatore, quanto, t, centro, forma, fendenti}: «t» è il tempo dal colpo, negativo finché deve arrivare
+var _colpi: Dictionary = {}
+var _appena_partiti := false
+
+
+func _init(t: Tavolo) -> void:
+	tavolo = t
+	name = "Colpi"
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_process(false)
+
+
+## I danni di un messaggio del ponte: chi, a chi, quanto.
+func ricevi(dati: Dictionary) -> void:
+	var fase_danni := TestiTavolo._parola(tavolo.stato.partita().get("Phase")).contains("DAMAGE")
+	for e in dati.get("eventi", []):
+		var tipo := String(e.get("tipo", ""))
+		if tipo not in ["GameEventCardDamaged", "GameEventPlayerDamaged"]:
+			continue
+		var giocatore := tipo == "GameEventPlayerDamaged"
+		var a: Variant = e.get("target" if giocatore else "card")
+		var da: Variant = e.get("source")
+		if a is Dictionary and TestiTavolo._numero(e.get("amount")) > 0:
+			_danni.append({"da": int(da.get("id", -1)) if da is Dictionary else -1, "a": int(a.get("id", -1)),
+					"giocatore": giocatore, "quanto": TestiTavolo._numero(e.get("amount")),
+					"scontro": bool(e.get("combat", fase_danni))})
+
+
+## La vita di un giocatore è cambiata, per un danno o per altro (pagarla, guadagnarla).
+func vita(id: int, differenza: int) -> void:
+	_vite[id] = int(_vite.get(id, 0)) + differenza
+
+
+func svuota() -> void:
+	for t: Tween in _scatti:
+		if t.is_valid():
+			t.custom_step(10.0)  # le carte tornano al loro posto
+	_scatti.clear()
+	_danni.clear()
+	_vite.clear()
+	_fiamme.clear()
+	_cadute.clear()
+	_colpi.clear()
+	set_process(false)
+	queue_redraw()
+
+
+## A disegno del tavolo finito: partono tutti insieme i colpi arrivati dall'ultima volta.
+func parti() -> void:
+	if _danni.is_empty() and _vite.is_empty():
+		return
+	if Movimenti.spente():
+		svuota()
+		return
+	var attese := {}  # chiave del bersaglio -> quanto ci mette il colpo ad arrivare
+	var fendenti := {}  # chiave del bersaglio -> da che parte arrivano le creature che lo colpiscono
+	var viste := {}
+	var per_carta := {}
+	for d in _danni:
+		var a := int(d["a"])
+		var da := int(d["da"])
+		var giocatore: bool = d["giocatore"]
+		if not giocatore:
+			per_carta[a] = int(per_carta.get(a, 0)) + int(d["quanto"])
+		var arrivo := _centro(a, giocatore)
+		var partenza := _centro(da, false)
+		if arrivo == Vector2.INF or partenza == Vector2.INF or partenza.distance_to(arrivo) < 40.0:
+			continue
+		var chiave := "%s%d" % ["g" if giocatore else "c", a]
+		# Le creature di un mucchio stanno nello stesso posto: una fiammata o un fendente basta
+		var quale := "%s>%s" % [partenza.round(), arrivo.round()]
+		var nuova := not viste.has(quale)
+		viste[quale] = true
+		if d["scontro"] and tavolo._attuale.get(da, {}).get("piano", false):
+			attese[chiave] = maxf(float(attese.get(chiave, 0.0)), SCATTO)
+			if not fendenti.has(chiave):
+				fendenti[chiave] = []
+			if nuova and (fendenti[chiave] as Array).size() < 3:
+				fendenti[chiave].append((arrivo - partenza).angle())
+			_scaglia(da, a, giocatore, arrivo)
+		else:
+			attese[chiave] = FIAMMA
+			if nuova and _fiamme.size() < FIAMME_MASSIME:
+				_fiamme.append({"da": partenza, "a": arrivo, "t": 0.0, "colore": _colore_fiamma(da)})
+	var per_posto := {}
+	for id in per_carta:
+		var centro := _centro(id, false)
+		if centro == Vector2.INF:
+			continue
+		var posto := str(centro.round())
+		if not per_posto.has(posto) or int(per_carta[id]) > int(per_carta[per_posto[posto]]):
+			per_posto[posto] = id
+	for posto in per_posto:
+		var id: int = per_posto[posto]
+		_aggiungi("c%d" % id, id, false, -int(per_carta[id]), attese.get("c%d" % id, 0.0), fendenti.get("c%d" % id, []))
+		tavolo.voli._conta("colpo")
+	for id in _vite:
+		if int(_vite[id]) != 0:
+			_aggiungi("g%d" % id, id, true, int(_vite[id]), attese.get("g%d" % id, 0.0), fendenti.get("g%d" % id, []))
+	_danni.clear()
+	_vite.clear()
+	_cadute.clear()
+	# Sopra le carte che stanno volando
+	get_parent().move_child(self, -1)
+	_appena_partiti = true
+	set_process(true)
+	queue_redraw()
+
+
+## Un colpo sullo stesso bersaglio mentre il numero di prima si legge ancora si somma a quello.
+func _aggiungi(chiave: String, id: int, giocatore: bool, quanto: int, attesa: float, fendenti: Array) -> void:
+	var centro := _centro(id, giocatore)
+	if centro == Vector2.INF:
+		return
+	var t := -attesa
+	if _colpi.has(chiave) and signi(int(_colpi[chiave]["quanto"])) == signi(quanto):
+		quanto += int(_colpi[chiave]["quanto"])
+		t = 0.0
+	_colpi[chiave] = {"id": id, "giocatore": giocatore, "quanto": quanto, "t": t, "centro": centro,
+			"fendenti": fendenti, "caduta": _cadute.get(id), "adesso": PackedVector2Array(),
+			"forma": PackedVector2Array() if giocatore else _forma_di_prima(id)}
+
+
+## La creatura si scaglia addosso al bersaglio e torna dov'era. Se anche il bersaglio la colpisce si vengono incontro e si
+## toccano a metà strada. Si muove la carta vera sul piano: se il tavolo si ridisegna intanto, voli_tavolo.gd (_muovi)
+## la riporta al suo posto da dov'è arrivata.
+func _scaglia(id: int, bersaglio: int, giocatore: bool, verso: Vector2) -> void:
+	var carta := _carta_vera(id)
+	if carta == null or (carta.has_meta("scaglia") and (carta.get_meta("scaglia") as Tween).is_valid()):
+		return
+	var mia := _ingombro(carta)
+	var altra := null if giocatore else _carta_vera(bersaglio)
+	var strada := Vector2.ZERO
+	if altra != null:
+		strada = _fino_al_contatto(mia, _ingombro(altra))
+		if _danni.any(func(d: Dictionary) -> bool: return d["scontro"] and not d["giocatore"] and d["da"] == bersaglio and d["a"] == id):
+			strada /= 2.0
+	else:
+		# Un ritratto sta fuori dal piano: la carta arriva al bordo del tavolo più vicino a lui, senza uscirne
+		var fine := Piano3D.sul_piano(verso).clamp(mia.size / 2.0, Piano3D.MISURA - mia.size / 2.0)
+		strada = fine - mia.get_center()
+	var riposo := _riposo(carta)
+	var fermo: Vector2 = riposo[0]
+	CampoTavolo._ferma_moto(carta)
+	var scatto := Movimenti.durata(SCATTO)
+	var t := carta.create_tween()
+	# (se si stava già spostando, perché la fila si stringe quando una creatura muore, parte da dov'è)
+	t.tween_property(carta, "rotation", riposo[1], scatto)
+	t.parallel().tween_property(carta, "scale", Vector2.ONE, scatto)
+	t.parallel().tween_property(carta, "position", fermo + strada, scatto).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_interval(Movimenti.durata(IMPATTO))
+	t.tween_property(carta, "position", fermo, Movimenti.durata(RITORNO)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	# Il movimento lo porta avanti _process: così il rosso e il numero restano attaccati alla carta (Godot muove i Tween
+	# dopo aver disegnato questo livello) e vale anche qui PASSO_MASSIMO
+	t.pause()
+	_scatti.append(t)
+	carta.set_meta("scaglia", t)
+	carta.set_meta("moto", t)
+	carta.set_meta("arrivo", riposo)
+	tavolo._piano.segui(t, carta)
+
+
+## La carta di «id» sul piano: quella in campo, o quella appena morta che non è ancora volata via. null se non c'è.
+func _carta_vera(id: int) -> Control:
+	var v: Variant = _cadute.get(id)
+	if v == null:
+		v = tavolo._viste.get(_in_cima(id))
+	if not is_instance_valid(v) or not tavolo._piano.sul_disegno(v as Control):
+		return null
+	return v as Control
+
+
+## Dove sta una carta a movimento finito: [posizione, giro].
+static func _riposo(carta: Control) -> Array:
+	if carta.has_meta("moto") and (carta.get_meta("moto") as Tween).is_valid() and carta.has_meta("arrivo"):
+		return carta.get_meta("arrivo")
+	return [carta.position, carta.rotation]
+
+
+## Il posto che occupa sul piano una carta a riposo (tappata è larga quanto è alta da dritta).
+static func _ingombro(carta: Control) -> Rect2:
+	var r := _riposo(carta)
+	var misura := Vector2(carta.size.y, carta.size.x) if absf(sin(float(r[1]))) > 0.5 else carta.size
+	return Rect2(Vector2(r[0]) + carta.size / 2.0 - misura / 2.0, misura)
+
+
+## Quanta strada fa «a» verso «b», in linea retta fra i centri, perché i bordi si sovrappongano di CONTATTO.
+static func _fino_al_contatto(a: Rect2, b: Rect2) -> Vector2:
+	var fra := b.get_center() - a.get_center()
+	var somma := (a.size + b.size) / 2.0 - Vector2.ONE * CONTATTO
+	var parte := 0.0
+	for asse in 2:
+		if absf(fra[asse]) > 0.01:
+			parte = maxf(parte, (absf(fra[asse]) - somma[asse]) / absf(fra[asse]))
+	return fra * clampf(parte, 0.0, 1.0)
+
+
+## La carta che si vede per «id»: lei, o quella in cima al suo mucchio.
+func _in_cima(id: int) -> int:
+	for primo in tavolo._membri:
+		if id in tavolo._membri[primo]:
+			return primo
+	return id
+
+
+## Il colore della fiammata: quello della carta da cui viene, acceso; brace per le carte senza un colore solo.
+func _colore_fiamma(id: int) -> Color:
+	var colori := TestiTavolo._parola(tavolo.stato.stato_carta(id).get("Colors"))
+	return Mana.FIAMME.get(colori, Stile.COMBATTIMENTO)
+
+
+## Dove si vede adesso, sullo schermo, una carta o il ritratto di un giocatore; se la carta non c'è più, dov'era.
+func _centro(id: int, giocatore: bool) -> Vector2:
+	if giocatore:
+		return tavolo.ritratti._centri_giocatore.get(id, Vector2.INF)
+	if tavolo.voli._disegnata(id):
+		return tavolo.voli._centro_carta(id)
+	if tavolo._dove_prima.has(id):
+		return Vector2(tavolo._dove_prima[id]["pos"]) + Vector2(tavolo._dove_prima[id]["misura"]) / 2.0
+	return Vector2.INF
+
+
+static func _mezzo(forma: PackedVector2Array) -> Vector2:
+	var r := Rect2(forma[0], Vector2.ZERO)
+	for p in forma:
+		r = r.expand(p)
+	return r.get_center()
+
+
+## Il contorno sullo schermo di una carta del piano, con la prospettiva.
+static func _forma(pos: Vector2, misura: Vector2, giro: float) -> PackedVector2Array:
+	var centro := pos + misura / 2.0
+	var r := PackedVector2Array()
+	for p in Piano3D.contorno(Rect2(-misura / 2.0, misura), Stile.RAGGIO_CARTA, 3):
+		r.append(Piano3D.sullo_schermo(centro + p.rotated(giro)))
+	return r
+
+
+func _forma_di_prima(id: int) -> PackedVector2Array:
+	var a: Dictionary = tavolo._attuale.get(id, {})
+	return _forma(a["pos"], a["misura"], a["rot"]) if a.get("piano", false) else PackedVector2Array()
+
+
+## La carta com'è adesso, anche mentre si sposta o dentro un mucchio; se è morta, dov'era.
+func _forma_adesso(colpo: Dictionary) -> PackedVector2Array:
+	var id := _in_cima(int(colpo["id"]))
+	var v: Variant = tavolo._viste.get(id)
+	if is_instance_valid(v) and tavolo._piano.contiene(v as Control):
+		return _forma((v as Control).position, (v as Control).size, (v as Control).rotation)
+	v = colpo["caduta"]
+	if is_instance_valid(v):
+		return _forma((v as Control).position, (v as Control).size, (v as Control).rotation)
+	return colpo["forma"]
+
+
+func _process(delta: float) -> void:
+	# Il primo fotogramma porta ancora il tempo speso prima di partire
+	var passo := 0.0 if _appena_partiti else minf(delta, PASSO_MASSIMO) / maxf(0.01, Movimenti.durata(1.0))
+	_appena_partiti = false
+	for t: Tween in _scatti:
+		if t.is_valid():
+			t.custom_step(passo * Movimenti.durata(1.0))
+	_scatti = _scatti.filter(func(t: Tween) -> bool: return t.is_valid())
+	for f in _fiamme:
+		f["t"] += passo
+	_fiamme = _fiamme.filter(func(f: Dictionary) -> bool: return f["t"] < FIAMMA)
+	for k in _colpi.keys():
+		var c: Dictionary = _colpi[k]
+		c["t"] += passo
+		if not c["giocatore"]:
+			# Il numero e il fendente restano sulla carta mentre si scaglia e torna
+			var forma := _forma_adesso(c)
+			c["adesso"] = forma
+			if not forma.is_empty():
+				c["centro"] = _mezzo(forma)
+		if c["t"] >= FINE:
+			_colpi.erase(k)
+	if _fiamme.is_empty() and _colpi.is_empty() and _scatti.is_empty():
+		set_process(false)
+	queue_redraw()
+
+
+func _draw() -> void:
+	for k in _colpi:
+		var c: Dictionary = _colpi[k]
+		if c["t"] >= 0.0 and c["t"] < LAMPO and int(c["quanto"]) < 0:
+			_lampo(c, 1.0 - c["t"] / LAMPO)
+	for k in _colpi:
+		var c: Dictionary = _colpi[k]
+		if c["t"] >= 0.0 and c["t"] < FENDENTE:
+			_fendenti(c)
+	for f in _fiamme:
+		_fiamma(f)
+	# Due creature uguali tornate nello stesso mucchio: un numero sopra l'altro non si leggerebbe
+	var scritti: Array = []
+	for k in _colpi:
+		var centro: Vector2 = _colpi[k]["centro"]
+		if _colpi[k]["t"] >= 0.0 and not scritti.any(func(p: Vector2) -> bool: return p.distance_to(centro) < 24.0):
+			scritti.append(centro)
+			_numero(_colpi[k])
+
+
+## Una macchia di luce morbida.
+func _macchia(dove: Vector2, raggio: float, colore: Color) -> void:
+	if _bagliore == null:
+		var g := Gradient.new()
+		g.set_color(0, Stile.BIANCO)
+		g.set_color(1, Color(Stile.BIANCO, 0.0))
+		g.add_point(0.45, Color(Stile.BIANCO, 0.75))
+		_bagliore = GradientTexture2D.new()
+		_bagliore.fill = GradientTexture2D.FILL_RADIAL
+		_bagliore.fill_from = Vector2(0.5, 0.5)
+		_bagliore.fill_to = Vector2(1.0, 0.5)
+		_bagliore.gradient = g
+	draw_texture_rect(_bagliore, Rect2(dove - Vector2.ONE * raggio, Vector2.ONE * raggio * 2.0), false, colore)
+
+
+## Una fiammata: la testa accesa e dietro lingue di fuoco che si sfilacciano, si stringono e salgono un poco.
+func _fiamma(f: Dictionary) -> void:
+	var strada := Frecce.punti(f["da"], f["a"], 40)
+	var testa: float = ease(f["t"] / FIAMMA, 1.6) * (strada.size() - 1)
+	var colore: Color = f["colore"]
+	# Le lingue stanno alla stessa distanza su una strada corta e su una lunga: più rade si vedrebbero come palline
+	var passo := 8.0 * strada.size() / maxf(80.0, (f["da"] as Vector2).distance_to(f["a"]))
+	for k in range(LINGUE, -1, -1):
+		var dove := testa - k * passo
+		if dove < 0.0:
+			continue
+		var p := strada[int(dove)].lerp(strada[mini(int(dove) + 1, strada.size() - 1)], fmod(dove, 1.0))
+		var coda := float(k) / LINGUE
+		p += Vector2(sin(k * 2.4 + f["t"] * 45.0) * 9.0 * coda, -14.0 * coda * coda)
+		_macchia(p, lerpf(30.0, 7.0, coda), Color(colore, lerpf(0.85, 0.15, coda)))
+		if k < 6:
+			_macchia(p, lerpf(15.0, 5.0, k / 6.0), Color(Stile.FLUSSO, 0.9 - k * 0.13))
+
+
+## I segni delle creature che hanno colpito: tagli ad arco, larghi in mezzo e a punta ai lati, che si aprono in un lampo
+## e sfumano, con qualche scintilla. Più creature lasciano fino a tre tagli incrociati.
+func _fendenti(c: Dictionary) -> void:
+	var t: float = c["t"]
+	var lungo := 74.0 if c["giocatore"] else 62.0
+	var forma: PackedVector2Array = c["forma"]
+	if not forma.is_empty():
+		lungo = clampf(absf(forma[0].x - forma[forma.size() / 2].x) * 0.85, 34.0, 74.0)
+	var aperto := clampf(t / 0.08, 0.0, 1.0)
+	var alfa := 1.0 - clampf((t - 0.1) / (FENDENTE - 0.1), 0.0, 1.0)
+	var k := 0
+	for giro: float in c["fendenti"]:
+		# Di traverso rispetto alla direzione da cui arriva il colpo
+		var asse := Vector2.from_angle(giro + PI * 0.32 + k * 0.75)
+		_taglio(c["centro"], asse, lungo, 13.0, aperto, Color(Stile.BLOCCO_ETICHETTA, alfa))
+		_taglio(c["centro"], asse, lungo * 0.94, 8.0, aperto, Color(Stile.COMBATTIMENTO, alfa))
+		_taglio(c["centro"], asse, lungo * 0.86, 4.0, aperto, Color(Stile.FLUSSO, alfa))
+		for n in 6:
+			var via := Vector2.from_angle(giro + (n - 2.5) * 0.36)
+			var lontano := lungo * (0.35 + 0.2 * ((n * 7) % 5)) * sqrt(t / FENDENTE)
+			var p: Vector2 = c["centro"] + via * lontano + Vector2(0, 60.0 * t * t / FENDENTE)
+			_macchia(p, 5.0 * alfa + 1.0, Color(Stile.COMBATTIMENTO_CHIARO, alfa))
+		k += 1
+
+
+func _taglio(centro: Vector2, asse: Vector2, lungo: float, largo: float, aperto: float, colore: Color) -> void:
+	var lato := asse.orthogonal()
+	var sopra := PackedVector2Array()
+	var sotto := PackedVector2Array()
+	var passi := 12
+	for i in passi + 1:
+		var u := float(i) / passi * aperto
+		var mezzo := centro + asse * lungo * (u * 2.0 - 1.0) + lato * lungo * 0.22 * (1.0 - pow(u * 2.0 - 1.0, 2.0))
+		# (mai larghezza zero: Godot non sa riempire un poligono che si tocca)
+		var spesso := maxf(0.2, largo * sin(PI * float(i) / passi) * (0.5 + 0.5 * aperto))
+		sopra.append(mezzo + lato * spesso)
+		sotto.append(mezzo - lato * spesso * 0.35)
+	sotto.reverse()
+	sopra.append_array(sotto)
+	draw_colored_polygon(sopra, colore)
+
+
+## «forza»: da 1 (appena colpito) a 0.
+func _lampo(c: Dictionary, forza: float) -> void:
+	if c["giocatore"]:
+		# Un anello rosso che si allarga dal ritratto
+		var raggio: float = tavolo.ritratti._diametri.get(c["id"], RitrattiTavolo.ANELLO_3D) / 2.0
+		draw_circle(c["centro"], raggio, Color(Stile.ROSSO, 0.55 * forza))
+		draw_arc(c["centro"], raggio + 34.0 * (1.0 - forza), 0.0, TAU, 40, Color(Stile.BLOCCO, forza), 3.0 + 7.0 * forza, true)
+		return
+	var forma: PackedVector2Array = c["adesso"]
+	if forma.size() < 4:
+		return
+	draw_colored_polygon(forma.slice(0, forma.size() - 1), Color(Stile.ROSSO, 0.55 * forza))
+	draw_polyline(forma, Color(Stile.ROSSO, forza), 2.0 + 4.0 * forza, true)
+
+
+func _numero(c: Dictionary) -> void:
+	var t: float = c["t"]
+	var perde := int(c["quanto"]) < 0
+	var alfa := 1.0 - clampf((t - FERMO) / (FINE - FERMO), 0.0, 1.0)
+	var scala := lerpf(1.7, 1.0, ease(clampf(t / SCOPPIO, 0.0, 1.0), 0.5))
+	var r := riquadro_numero(c)
+	var testo := _testo(int(c["quanto"]))
+	var taglia := _taglia(c)
+	draw_set_transform(r.get_center(), 0.0, Vector2.ONE * scala)
+	var base := Vector2(-r.size.x / 2.0, -r.size.y / 2.0 + Stile.TITOLO_NERO.get_ascent(taglia))
+	draw_string_outline(Stile.TITOLO_NERO, base, testo, HORIZONTAL_ALIGNMENT_LEFT, -1, taglia, 18, Color(Stile.TAVOLO_INCHIOSTRO, alfa))
+	if perde:
+		draw_string_outline(Stile.TITOLO_NERO, base, testo, HORIZONTAL_ALIGNMENT_LEFT, -1, taglia, 9, Color(Stile.ROSSO, alfa))
+	draw_string(Stile.TITOLO_NERO, base, testo, HORIZONTAL_ALIGNMENT_LEFT, -1, taglia, Color(Stile.BIANCO if perde else Stile.VERDE_TESTO, alfa))
+	draw_set_transform(Vector2.ZERO)
+
+
+static func _testo(quanto: int) -> String:
+	return ("%+d" % quanto).replace("-", "−")
+
+
+## Il numero di una creatura sta dentro la larghezza della sua carta: a quattro giocatori quelle lontane sono piccole e i
+## numeri di due vicine si coprivano.
+static func _taglia(c: Dictionary) -> int:
+	if c["giocatore"]:
+		return Stile.COLPO_GIOCATORE
+	var forma: PackedVector2Array = c["forma"]
+	if forma.is_empty():
+		return Stile.COLPO_CARTA
+	var largo := absf(forma[0].x - forma[forma.size() / 2].x)
+	var intero := Stile.TITOLO_NERO.get_string_size(_testo(int(c["quanto"])), HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.COLPO_CARTA).x
+	return clampi(int(Stile.COLPO_CARTA * largo * 0.85 / intero), Stile.TESTO_L, Stile.COLPO_CARTA)
+
+
+## Dove si legge il numero: al centro della carta o del ritratto, sempre tutto dentro lo schermo. (Prima volava sopra il
+## ritratto: quello dell'avversario di fronte sta sul bordo alto e il numero usciva subito dallo schermo.)
+func riquadro_numero(c: Dictionary) -> Rect2:
+	var taglia := _taglia(c)
+	var misura := Vector2(Stile.TITOLO_NERO.get_string_size(_testo(int(c["quanto"])), HORIZONTAL_ALIGNMENT_LEFT, -1, taglia).x,
+			Stile.TITOLO_NERO.get_height(taglia))
+	var angolo: Vector2 = c["centro"] - misura / 2.0
+	# (le lettere non riempiono l'altezza della riga: in alto può sporgere il suo spazio vuoto)
+	return Rect2(angolo.clamp(Vector2(10, -misura.y * 0.12), Vector2(Schermo.largo, Schermo.BASE.y) - misura - Vector2(10, 4)), misura)

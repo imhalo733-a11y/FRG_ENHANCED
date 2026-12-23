@@ -886,6 +886,41 @@ func _verifica_dall_esilio() -> Array:
 
 
 ## Registro del beta tester del 20/12/2026: Blor non poteva attaccare per Promise of Loyalty e il gioco non lo diceva.
+func _verifica_colpi() -> Array:
+	if Movimenti.spente():
+		return []
+	var errori: Array = []
+	var colpi := tavolo._colpi
+	colpi.svuota()
+	# Il difetto del 23/12/2026: il numero dell'avversario di fronte usciva dal bordo alto dello schermo
+	var schermo := Rect2(Vector2(0, -12), Vector2(Schermo.largo, Schermo.BASE.y + 12.0))
+	for g in tavolo.stato.giocatori():
+		colpi.vita(g, -15)
+	colpi.parti()
+	if colpi._colpi.size() != tavolo.stato.giocatori().size():
+		errori.append("vita persa da %d giocatori, numeri %d" % [tavolo.stato.giocatori().size(), colpi._colpi.size()])
+	for k in colpi._colpi:
+		if not schermo.encloses(colpi.riquadro_numero(colpi._colpi[k])):
+			errori.append("il numero della vita persa esce dallo schermo: %s" % str(colpi.riquadro_numero(colpi._colpi[k])))
+	# Un secondo colpo mentre il numero si legge ancora si somma
+	var primo: int = tavolo.stato.giocatori()[0]
+	colpi.vita(primo, -2)
+	colpi.parti()
+	if int(colpi._colpi["g%d" % primo]["quanto"]) != -17:
+		errori.append("due colpi vicini: −15 e −2 fanno %s" % str(colpi._colpi["g%d" % primo]["quanto"]))
+	# Un PC che si blocca: cinque fotogrammi da mezzo secondo non bastano a consumare l'effetto, che però finisce
+	for i in 5:
+		colpi._process(0.5)
+	if colpi._colpi.is_empty():
+		errori.append("cinque fotogrammi lenti hanno consumato il numero del danno")
+	for i in 60:
+		colpi._process(0.5)
+	if not colpi._colpi.is_empty() or colpi.is_processing():
+		errori.append("i colpi non finiscono mai")
+	colpi.svuota()
+	return errori
+
+
 func _verifica_attacco_saltato() -> Array:
 	var errori: Array = []
 	var s := StatoPartita.new()

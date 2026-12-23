@@ -6,6 +6,7 @@ extends RefCounted
 var tavolo: Tavolo
 
 var _centri_giocatore: Dictionary = {}
+var _diametri: Dictionary = {}  # giocatore -> quanto è largo il suo anello
 var _anelli_di_attacco := 0  # prova: quante volte si è disegnato l'anello sugli avversari attaccabili
 var _segni_effetti_visti := 0  # prova: segnalini di monarca, effetti ed emblemi disegnati
 ## Ritratti del tavolo 3D, con le misure del mockup: anello 72 e disco della vita 44 per gli avversari, 104 e 56 per
@@ -219,6 +220,7 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 	dove.y += maxf(0.0, 2.0 - (dove.y + d / 2.0 - cart_misura.y / 2.0))
 	var centro := dove + Vector2(d, d) / 2.0
 	_centri_giocatore[id] = centro
+	_diametri[id] = d
 	var r_cart := Rect2(Vector2(dove.x + x_cart_dopo_anello, centro.y - cart_misura.y / 2.0), cart_misura)
 	if r_cart.end.x > limite:
 		r_cart.size.x = maxf(limite - r_cart.position.x, pad_sx + 40.0)
@@ -233,7 +235,7 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 		arte = CartaVista.illustrazioni.trama(TestiTavolo._parola(tavolo.stato.stato_carta(int(comandanti_tutti[0])).get("Scryfall")))
 	var vita_ora := TestiTavolo._numero(tavolo.stato.giocatore(id).get("Life"))
 	var danni_ricevuti := "" if fuori else _danni_ricevuti_3d(id)
-	# Tutto quello da cui dipende il ritratto (vedi riuso.gd). Mentre la vita trema (_cambio_vita) si rifà ogni volta.
+	# Tutto quello da cui dipende il ritratto (vedi riuso.gd). Mentre la vita è rossa (_cambio_vita) si rifà ogni volta.
 	var chiave: Array = [dove, grande, colore, scala, r_cart, nome_testo, righe.hash(), segno.get("brilla", false), segno["cerchio"],
 			segno["spunta"], di_turno, fuori, vita_ora, danni_ricevuti, tavolo.combattimento._danno_in_arrivo(id), tavolo.stato.zona(id, "Exile").size(),
 			tavolo.stato.miei.is_empty(), arte.get_instance_id() if arte != null else 0, tavolo._posti_mucchi.has(id)]
@@ -322,7 +324,7 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 	var r_vita := Rect2(dove + Vector2(d + fuori_x - dv, d + fuori_y - dv), Vector2(dv, dv))
 	var disco := Piano3D.tondo(r_vita.get_center(), dv, Stile.TAVOLO_INCHIOSTRO, Stile.OTTONE, 3 if grande else 2)
 	tavolo._livello.add_child(disco)
-	var scossa := tavolo.voli._cambio_vita(id, vita_ora, disco, disco.get_theme_stylebox("panel") as StyleBoxFlat)
+	var scossa := tavolo.voli._cambio_vita(id, vita_ora, disco.get_theme_stylebox("panel") as StyleBoxFlat)
 	var numero := tavolo._testo("—" if fuori else str(vita_ora),
 			Stile.TAVOLO_VITA_MIA if grande else (Stile.TESTO_L if piccolo else Stile.TAVOLO_SIGLA),
 			Stile.TAVOLO_DANNO if scossa else Stile.TAVOLO_TESTO_FORTE)
