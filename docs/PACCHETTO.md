@@ -71,7 +71,7 @@ Il job «windows» del workflow fa quello che farà chi riceve lo zip, su una ma
 
 La macchina della CI ha già Java e Visual C++: che il pacchetto non ne abbia bisogno lo garantiscono il controllo delle DLL in `runtime.sh` e il fatto che il ponte parte dal Java del pacchetto (`ponte-avvio.log` dice «Java 17.0.21»).
 
-Lo zip si scarica dall'esecuzione del workflow, come artifact non compresso, per 30 giorni. Non è una «release» pubblica: darlo ad altre persone è una decisione del responsabile (`EMERGENCY.md`, sezione 5).
+Lo zip si scarica dall'esecuzione del workflow, come artifact non compresso, per 3 giorni (dal 23/12/2026, prima 30: il repository è pubblico e chiunque abbia un account GitHub può scaricarlo; il responsabile non vuole troppe versioni in giro). Non è una «release» pubblica: darlo ad altre persone è una decisione del responsabile (`EMERGENCY.md`, sezione 5).
 
 ## Limiti noti
 

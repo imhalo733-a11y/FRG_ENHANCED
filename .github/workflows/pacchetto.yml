@@ -177,7 +177,7 @@ jobs:
         with:
           path: pacchetto-zip/${{ needs.prepara.outputs.nome }}-windows.zip
           archive: false
-          retention-days: 30
+          retention-days: 3
           overwrite: true
 
       - name: Pulizia della voce di cache usata per il passaggio
