@@ -31,8 +31,7 @@ var _campo: LineEdit
 
 
 func _ready() -> void:
-	position = Vector2.ZERO
-	size = Pezzi.SCHERMO
+	Pezzi.al_centro(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var f := Pezzi.finestra(nome, MISURA)
 	add_child(f)

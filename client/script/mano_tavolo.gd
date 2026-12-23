@@ -10,7 +10,9 @@ var tavolo: Tavolo
 ## (danni da più comandanti) la mano si sposta a destra, e con tante carte si stringe. Il ventaglio non va mai oltre
 ## ±11 gradi (come nel mockup). Passando sopra una carta, si alza e si ingrandisce (_ventaglio_al_mouse).
 const MANO_3D := Vector2(124, 172)
-const MANO_3D_CENTRO_X := 720.0
+static var MANO_3D_CENTRO_X: float:
+	get:
+		return Schermo.lato() + 720.0
 const MANO_3D_Y := 760.0
 ## Dal tuo cartellino e dalla colonna di «Passa»: le carte ai lati, girate, sporgono in alto di quasi 40 punti
 const MANO_3D_STACCO := 56.0

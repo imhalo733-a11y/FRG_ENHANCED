@@ -106,27 +106,29 @@ gioca_online() {
 }
 
 # Fase 5: Commander con due mazzi precostruiti di Forge, scelti nella schermata «Nuova partita» come sul PC.
+# A partita iniziata la finestra prende la forma del portatile (1366x705): il tavolo si allarga e i clic restano giusti.
 # Con --prova-editor (Fase 7) il pilota prima passa da «Mazzi»: copia Arm for Battle, prova ricerca, togli/annulla
 # e comandante, la salva come «Prova FRG» e gioca con quella copia
 gioca_commander() {
   local p="$PROVE/commander/ponte.log" c="$PROVE/commander/client.log"
   ponte commander 8768 --durata-max 900
-  client commander 8768 900 --prova-editor "--prova-mazzi=Arm for Battle [CMR] [2020];Arcane Maelstrom [C20] [2020]"
+  client commander 8768 900 --prova-editor --prova-finestra-dopo=1366x705 "--prova-mazzi=Arm for Battle [CMR] [2020];Arcane Maelstrom [C20] [2020]"
   c_e "$p" "(Commander)" &&
   c_e "$p" "Nuova partita: utente:Prova FRG" &&
   c_e "$c" "prova editor: «Prova FRG» copiato, cambiato, salvato" &&
   c_e "$c" "prova editor: «Prova nuova FRG» fatto con i clic, 100 carte, salvato" &&
   c_e "$c" "prova editor: copia e incolla della lista, comandante per primo" &&
   c_e "$c" "prova editor: versione delle Pianure cambiata in" &&
+  c_e "$c" "finestra cambiata a partita iniziata: tavolo largo 1743 punti" &&
   tavolo_3d commander && finita commander
 }
 
-# Fase 6: Commander a 4, tu contro tre IA. Il seme non ripete una partita a 4 (docs/PONTE.md): i turni cambiano.
+# Fase 6: Commander a 4, tu contro tre IA, su uno schermo 16:9. Il seme non ripete una partita a 4 (docs/PONTE.md): i turni cambiano.
 # Elven Empire: molte creature economiche, così il pilota attacca in ogni partita (con Arm for Battle a volte mai).
 # Dalla schermata «Nuova partita»: 3 avversari, IA 1 a caso, IA 2 e IA 3 scelte
 gioca_tavolo4() {
   ponte tavolo4 8770 --durata-max 1500
-  client tavolo4 8770 1500 --prova-giocatori=4 \
+  client tavolo4 8770 1500 --prova-giocatori=4 --prova-finestra=2560x1440 \
     "--prova-mazzi=Elven Empire [KHC] [2021];;Draconic Domination [C17] [2017];Planeswalker Party [CMM] [2023]"
   c_e "$PROVE/tavolo4/ponte.log" "(a caso: IA 1)" && tavolo_3d tavolo4 && finita tavolo4
 }

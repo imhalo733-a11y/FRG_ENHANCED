@@ -59,9 +59,8 @@ var _attese_posti := {}        # percorso illustrazione → true, se la aspetta 
 
 
 func _ready() -> void:
-	# Misure fisse come il tavolo (1440×900, la finestra si adatta da sola): copre tutto, pulsanti compresi
-	position = Vector2.ZERO
-	size = Pezzi.SCHERMO
+	# Misure fisse di 1440×900 al centro; lo sfondo riempie i lati
+	Pezzi.al_centro(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	if illustrazioni != null:
 		illustrazioni.pronta.connect(_illustrazione_pronta)

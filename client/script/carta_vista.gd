@@ -183,7 +183,7 @@ static func nome_3d(nome: String, largo: float, taglia: int) -> Array:
 ## Quante righe servono al nome (1 o 2); 0 se non ci sta: più di due righe, o una parola più larga dello spazio.
 static func righe_nome(nome: String, largo: float, taglia: int) -> int:
 	var paragrafo := TextParagraph.new()
-	paragrafo.add_string(nome, Stile.CARATTERE, taglia)
+	paragrafo.add_string(nome, Stile.CARATTERE_CARTA, taglia)
 	paragrafo.width = largo
 	paragrafo.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND
 	var righe := paragrafo.get_line_count()
@@ -249,7 +249,7 @@ static func sul_tavolo(stato: Dictionary, tappata: bool, misura: Vector2, quante
 	var righe: int = scelto[2]
 	# Le righe un poco strette (mockup: line-height 1.12); l'etichetta è alta quanto il suo testo, la fascia 3 punti
 	# in più sopra e sotto
-	var alto_testo := righe * Stile.CARATTERE.get_height(taglia) - (righe - 1) * 2.0
+	var alto_testo := righe * Stile.CARATTERE_CARTA.get_height(taglia) - (righe - 1) * 2.0
 	var fascia_alta := alto_testo + 6.0
 	var fascia := ColorRect.new()
 	fascia.color = Color(Stile.TAVOLO_PANNELLO, 0.86).darkened(0.2 if tappata else 0.0)
@@ -258,7 +258,7 @@ static func sul_tavolo(stato: Dictionary, tappata: bool, misura: Vector2, quante
 	fascia.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	radice.add_child(fascia)
 	var l := _etichetta(nome, taglia, false)
-	l.add_theme_font_override("font", Stile.CARATTERE)
+	l.add_theme_font_override("font", Stile.CARATTERE_CARTA)
 	l.add_theme_color_override("font_color", Stile.TAVOLO_TESTO)
 	l.add_theme_constant_override("line_spacing", -2)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

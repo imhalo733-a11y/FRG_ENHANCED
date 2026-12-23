@@ -83,8 +83,7 @@ var _testo_finestra := ""
 
 
 func _ready() -> void:
-	position = Vector2.ZERO
-	size = Pezzi.SCHERMO
+	Pezzi.al_centro(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	if illustrazioni != null:
 		illustrazioni.pronta.connect(_illustrazione_pronta)

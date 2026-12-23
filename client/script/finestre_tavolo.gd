@@ -168,7 +168,7 @@ func _finestra_carte_fuori() -> void:
 	var misura := CartaVista.GRANDE
 	var largo := per_riga * (misura.x + 12.0) - 12.0 + 48.0
 	var alto := righe * (misura.y + 12.0) - 12.0 + 72.0
-	var centro := Vector2(735, 470)
+	var centro := Vector2(Schermo.lato() + 735.0, 470)
 	var dove := centro - Vector2(largo, alto) / 2.0
 	var fondo := Panel.new()
 	var st := StyleBoxFlat.new()
@@ -313,6 +313,7 @@ func _finestra_richiesta() -> void:
 	# Numeri e domande sì/no occupano meno posto: finestra più bassa, sempre centrata
 	var bassa := grande and String(r.get("tipo")) == "richiesta" and _forma_richiesta(r) in ["numero", "domanda", "scrivi"]
 	riquadro.position = Vector2(340, 270) if bassa else (Vector2(340, 160) if grande else Vector2(440, 210))
+	riquadro.position.x += Schermo.lato()
 	riquadro.size = Vector2(760, 360) if bassa else (Vector2(760, 580) if grande else Vector2(560, 440))
 	# Scelta di X con il mana che puoi pagare (ManaPerX del ponte): due righe e «Il massimo» in più
 	if bassa and _forma_richiesta(r) == "numero" and r.get("mana") is Dictionary:

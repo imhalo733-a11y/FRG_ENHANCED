@@ -33,8 +33,7 @@ var _avviso: Label
 
 
 func _ready() -> void:
-	position = Vector2.ZERO
-	size = Pezzi.SCHERMO
+	Pezzi.al_centro(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(Pezzi.sfondo())
 	Pezzi.testata(self, "‹ Menu", "Online", func() -> void: indietro.emit())
