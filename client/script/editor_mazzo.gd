@@ -969,6 +969,12 @@ func _mostra_zoom(c: Dictionary) -> void:
 	_zoom.position = Vector2(DESTRA.get_center().x - CartaVista.DETTAGLIO.x / 2.0, 150)
 	_zoom.z_index = 10
 	add_child(_zoom)
+	# Le parole chiave a sinistra della carta: a destra finisce lo schermo
+	var parole := ParoleChiave.riquadro(c, Tavolo.ALTEZZA - 16.0)
+	if parole != null:
+		parole.position = Vector2(-parole.size.x - ParoleChiave.STACCO,
+				minf(0.0, Tavolo.ALTEZZA - 8.0 - parole.size.y - _zoom.position.y))
+		_zoom.add_child(parole)
 
 
 func _togli_zoom() -> void:

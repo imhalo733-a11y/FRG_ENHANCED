@@ -537,6 +537,7 @@ static func _dettaglio_intero(stato: Dictionary, t: Texture2D, in_gioco: bool) -
 	var ricevute := parole_ricevute(stato)
 	if not ricevute.is_empty():
 		var striscia := Panel.new()
+		striscia.name = "ricevute"
 		striscia.add_theme_stylebox_override("panel", _stile(Stile.CARTA_BORDO, Stile.CARTA_BORDO, 6))
 		striscia.position = Vector2(0, DETTAGLIO.y + 4)
 		striscia.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -672,6 +673,9 @@ static func parole_ricevute(stato: Dictionary) -> PackedStringArray:
 		if voce_interna(nome):
 			continue
 		if proprio.contains(nome.to_lower()):
+			continue
+		# Akroma: «protection from black and from red» dice tutte e due le protezioni
+		if nome.begins_with("Protection from ") and proprio.contains("protection") and proprio.contains(nome.to_lower().trim_prefix("protection ")):
 			continue
 		r.append(nome)
 	return r

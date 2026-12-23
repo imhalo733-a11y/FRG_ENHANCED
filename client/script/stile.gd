@@ -157,6 +157,8 @@ const TAVOLO_SIGLA_MIA := 34  ## «Tu» nell'anello
 const TAVOLO_PASSA := 25  ## «Passa»
 const TAVOLO_MUCCHIO := 26  ## quante carte nel grimorio e nel cimitero
 const TAVOLO_CARTA := 11  ## nome delle carte medie sul piano (64 punti), in proporzione per le altre
+const PAROLA_TITOLO := 19  ## parola chiave nel riquadro accanto alla carta ingrandita
+const PAROLA_TESTO := 17  ## la sua spiegazione: si deve leggere anche a 1366×768
 const TAVOLO_FORZA := 12  ## forza/costituzione e «×N» sulle carte del piano
 
 # --- Raggi degli angoli (sezione 5.3) ---

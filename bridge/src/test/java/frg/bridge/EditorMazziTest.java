@@ -1,10 +1,13 @@
 package frg.bridge;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import forge.StaticData;
 import forge.deck.Deck;
 import forge.deck.io.DeckStorage;
+import forge.item.PaperCard;
 import forge.util.storage.IStorage;
 import forge.util.storage.StorageImmediatelySerialized;
 import org.junit.jupiter.api.BeforeAll;
@@ -108,6 +111,27 @@ class EditorMazziTest {
         // Ogni carta ha ciò che serve al client per disegnarla
         final JsonObject c = r.getAsJsonArray("carte").get(0).getAsJsonObject();
         assertTrue(c.has("Name") && c.has("Type") && c.has("ManaCost") && c.has("set"));
+    }
+
+    @Test
+    void leCartePortanoLaSpiegazioneDelleParoleChiave() {
+        final JsonObject akroma = MazziPrecostruiti.carta(StaticData.instance().getCommonCards().getCard("Akroma, Angel of Wrath"));
+        final JsonArray parole = akroma.getAsJsonArray("Keywords");
+        assertEquals(7, parole.size());
+        assertEquals("Flying", parole.get(0).getAsJsonObject().get("title").getAsString());
+        assertTrue(parole.get(0).getAsJsonObject().get("reminderText").getAsString().contains("flying or reach"));
+        final JsonObject stivali = MazziPrecostruiti.carta(StaticData.instance().getCommonCards().getCard("Swiftfoot Boots"));
+        assertEquals("Equip {1}", stivali.getAsJsonArray("Keywords").get(0).getAsJsonObject().get("title").getAsString());
+        assertFalse(MazziPrecostruiti.carta(StaticData.instance().getCommonCards().getCard("Sol Ring")).has("Keywords"));
+        // Tutto il catalogo si legge: 16.600 parole spiegate il 23/12/2026
+        int spiegate = 0;
+        for (final PaperCard c : StaticData.instance().getCommonCards().getUniqueCards()) {
+            for (final JsonElement e : MazziPrecostruiti.paroleChiave(c.getRules())) {
+                assertFalse(e.getAsJsonObject().get("title").getAsString().isBlank(), c.getName());
+                spiegate++;
+            }
+        }
+        assertTrue(spiegate > 15000, "parole spiegate: " + spiegate);
     }
 
     @Test
