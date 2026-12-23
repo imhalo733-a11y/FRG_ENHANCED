@@ -135,7 +135,11 @@ class TavoloOnlineTest {
         piloti.add(p);
         final AmicoProva a = new AmicoProva(invito, nome, versione, p::ricevi);
         amici.add(a);
-        assertTrue(a.connectBlocking(10, TimeUnit.SECONDS));
+        // Chi è respinto può essere già fuori prima che connectBlocking guardi se il collegamento è aperto (CI del 23/12/2026)
+        if (!a.connectBlocking(10, TimeUnit.SECONDS)) {
+            assertTrue(a.chiuso.await(10, TimeUnit.SECONDS), "né collegato né respinto");
+            assertTrue(a.codice >= 4000, "chiuso senza un rifiuto del tavolo: " + a.codice);
+        }
         return a;
     }
 
