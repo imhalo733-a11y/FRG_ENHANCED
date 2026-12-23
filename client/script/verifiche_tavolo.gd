@@ -145,6 +145,8 @@ func _verifica_illustrazioni() -> Array:
 	prova.fill(Color.ORANGE)
 	if Illustrazioni.immagine_da(prova.save_jpg_to_buffer()) == null:
 		errori.append("illustrazione: un JPEG valido non si legge")
+	if Illustrazioni.immagine_da(prova.save_webp_to_buffer(true)) == null:
+		errori.append("illustrazione: un WebP valido non si legge")
 	if Illustrazioni.immagine_da(PackedByteArray([1, 2, 3, 4, 5, 6, 7, 8, 9])) != null:
 		errori.append("illustrazione: dati non validi letti come immagine")
 	# Disegno: con l'immagine in memoria la carta la mostra, tappata o no, mai scurita (regola di Scryfall),
@@ -234,6 +236,7 @@ func _verifica_illustrazioni() -> Array:
 			or str(Illustrazioni.indirizzi_di(due_facce, true).get("normal")) != "https://cards.scryfall.io/normal/r.jpg" \
 			or not Illustrazioni.indirizzi_di(null, false).is_empty():
 		errori.append("sottofondo: indirizzi delle immagini sbagliati")
+	errori.append_array(_verifica_indirizzi_scryfall())
 	if Menu.migliaia(33138) != "33.138" or Menu.migliaia(512) != "512" or Menu.peso(6.25) != "6,2 GB" and Menu.peso(6.25) != "6,3 GB":
 		errori.append("impostazioni: numeri scritti male (%s, %s)" % [Menu.migliaia(33138), Menu.peso(6.25)])
 	tavolo.illustrazioni._memoria.erase(percorso)
@@ -248,6 +251,53 @@ func _verifica_illustrazioni() -> Array:
 					con_indirizzo += 1
 	if con_indirizzo == 0:
 		errori.append("nessuna carta scoperta con l'indirizzo dell'illustrazione")
+	return errori
+
+
+## Scryfall cambia nomi e formato delle immagini il 1° gennaio 2027: le stesse carte devono avere l'indirizzo giusto con
+## le risposte di prima, di adesso (nomi vecchi e nuovi insieme) e di dopo. Senza rete: le risposte sono finte.
+func _verifica_indirizzi_scryfall() -> Array:
+	var errori: Array = []
+	var s := "https://cards.scryfall.io/"
+	var prima := {"art_crop": s + "art_crop/a.jpg", "normal": s + "normal/a.jpg", "large": s + "large/a.jpg"}
+	var dopo := {"art": s + "art/a.webp", "grid": s + "grid/a.webp", "jpeg": s + "jpeg/a.jpg", "display": s + "display/a.webp"}
+	var adesso := prima.merged(dopo)
+	var attesi := [[prima, "art_crop/a.jpg", "normal/a.jpg"], [adesso, "art/a.webp", "grid/a.webp"], [dopo, "art/a.webp", "grid/a.webp"],
+		[{"jpeg": s + "jpeg/a.jpg"}, "", "jpeg/a.jpg"], [{"art": "https://altro.sito/a.webp", "grid": "http://cards.scryfall.io/a.webp"}, "", ""]]
+	var ritaglio := "m10/31/en?format=image&version=art_crop"
+	var tutta := Illustrazioni.intera(ritaglio)
+	var erano_attive := Illustrazioni.attive
+	Illustrazioni.attive = true
+	for caso in attesi:
+		var ill := Illustrazioni.new()  # fuori dalla scena: nessuna richiesta vera
+		ill._in_coda = {ritaglio: true, tutta: true}
+		ill._senza_indirizzo = {ritaglio: true, tutta: true}
+		ill._da_chiedere = [ritaglio, ritaglio]
+		ill._collezione_in_corso = ill._prossime()
+		if ill._collezione_in_corso != [ritaglio]:
+			errori.append("indirizzi: la stessa carta chiesta più volte (%s)" % str(ill._collezione_in_corso))
+		var risposta := {"data": [{"set": "m10", "collector_number": "31", "image_uris": caso[0]}]}
+		ill._collezione_finita(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), JSON.stringify(risposta).to_utf8_buffer())
+		for coppia in [[ritaglio, caso[1]], [tutta, caso[2]]]:
+			var atteso: String = s + coppia[1] if coppia[1] != "" else ""
+			if str(ill._diretti.get(coppia[0], "")) != atteso or ill._coda.has(coppia[0]) != (atteso != "") \
+					or ill._fallite.has(coppia[0]) != (atteso == ""):
+				errori.append("indirizzi: %s con %s dà «%s»" % [coppia[0], str(caso[0].keys()), str(ill._diretti.get(coppia[0], ""))])
+		if not ill._senza_indirizzo.is_empty():
+			errori.append("indirizzi: carte rimaste in attesa")
+		ill.free()
+	# Una richiesta rifiutata si divide a metà; una carta che non serve più non si chiede
+	var altra := Illustrazioni.new()
+	altra._risolvendo = {"a/1/en?format=image&version=art_crop": true, "a/2/en?format=image&version=art_crop": true}
+	altra._da_risolvere = altra._risolvendo.keys() + [ritaglio]
+	altra._collezione_in_corso = altra._prossime()
+	if altra._collezione_in_corso.size() != 2:
+		errori.append("indirizzi: chieste carte che non servono più")
+	altra._collezione_finita(HTTPRequest.RESULT_SUCCESS, 400, PackedStringArray(), PackedByteArray())
+	if altra._prossime().size() != 1 or not altra._fallite.is_empty():
+		errori.append("indirizzi: una richiesta rifiutata non si divide")
+	altra.free()
+	Illustrazioni.attive = erano_attive
 	return errori
 
 
@@ -782,6 +832,7 @@ func _verifica_prova_a_4() -> Array:
 	if not CartaVista.parole_ricevute(prodigio).is_empty() or CartaVista.voce_interna("Protection: red") \
 			or CartaVista.voce_interna("Ward 2") or not CartaVista.voce_interna("etbCounter:P1P1:X"):
 		errori.append("voci interne di Forge nello zoom: %s" % str(CartaVista.parole_ricevute(prodigio)))
+	errori.append_array(_verifica_parole_chiave())
 	var radiazioni := TestiTavolo.descrizione_effetto({"Name": "Radiation"})
 	if radiazioni.get("tipo") != "radiazioni" or not String(radiazioni.get("spiegazione")).contains("macina"):
 		errori.append("radiazioni senza spiegazione: %s" % str(radiazioni))
@@ -789,4 +840,54 @@ func _verifica_prova_a_4() -> Array:
 		errori.append("carta senza testo stampato: lo zoom non usa il testo delle abilità")
 	if TestiTavolo.conta_segnalini(["RAD", "RAD", "POISON"], "RAD") != 2 or TestiTavolo.conta_segnalini({"RAD": 4}, "RAD") != 4:
 		errori.append("segnalini radiazione contati male")
+	return errori
+
+
+## Il riquadro delle parole chiave (mockup del 23/12/2026): spiega ogni parola una volta, senza le voci interne di
+## Forge, sta nella sua larghezza e non copre mai una scelta valida.
+func _verifica_parole_chiave() -> Array:
+	var errori: Array = []
+	var volare := {"title": "Flying", "reminderText": "This creature can't be blocked except by creatures with flying or reach."}
+	var akroma := {"Name": "Akroma", "OracleText": "Flying, protection from black and from red", "Keywords": [volare, volare,
+			{"title": "etbCounter:P1P1:X", "reminderText": "x"}, {"title": "MayFlashSac", "reminderText": "x"}, {"title": "", "reminderText": ""},
+			{"title": "Assist", "reminderText": "Another player can pay up to %s of this spell's cost."},
+			{"title": "Equip {1}", "reminderText": "{1}: Attach to target creature you control. Equip only as a sorcery."},
+			{"title": "Protection from black", "reminderText": ""}, {"title": "Protection from red", "reminderText": ""}]}
+	var voci := ParoleChiave.voci(akroma)
+	if voci.size() != 2 or voci[0][0] != "Flying" or voci[1][0] != "Equip {1}":
+		errori.append("parole chiave: voci sbagliate %s" % str(voci))
+	if not CartaVista.parole_ricevute(akroma).has("Equip {1}") or CartaVista.parole_ricevute(akroma).has("Protection from red"):
+		errori.append("parole chiave: la protezione scritta sulla carta sembra data da altre carte")
+	if ParoleChiave.riquadro({"OracleText": "Draw a card."}, 800.0) != null:
+		errori.append("parole chiave: riquadro vuoto su una carta che non ne ha")
+	var p := ParoleChiave.riquadro(akroma, 800.0)
+	var corto := ParoleChiave.riquadro(akroma, p.size.y - 1.0)
+	if p.get_child_count() != 4 or corto == null or corto.get_child_count() != 2:
+		errori.append("parole chiave: il riquadro non rispetta l'altezza che ha")
+	for figlio in p.get_children():
+		for q in (figlio as ParoleChiave.Scritta)._pezzi:
+			if q[1].x + q[2] > ParoleChiave.LARGO - 2.0 * ParoleChiave.BORDO.x:
+				errori.append("parole chiave: «%s» esce dal riquadro" % q[0])
+	p.free()
+	corto.free()
+	# Sul tavolo: con una scelta in mezzo carta e riquadro la lasciano scoperta; senza posto resta solo la carta
+	var vera: Dictionary = tavolo.stato.selezione
+	var zoom := tavolo.zoom
+	for k in tavolo._dove:
+		if not tavolo.voli._disegnata(int(k)):
+			continue
+		tavolo.stato.selezione = {"carte": [k]}
+		var riquadro := ParoleChiave.riquadro(akroma, 800.0)
+		var alto := riquadro.size.y
+		if zoom._con_le_parole(-1, riquadro):
+			var area := Rect2(zoom._dettaglio.position, CartaVista.DETTAGLIO).merge(Rect2(zoom._dettaglio.position + riquadro.position, Vector2(ParoleChiave.LARGO, alto)))
+			if area.intersects(tavolo.voli._rettangolo(int(k))):
+				errori.append("parole chiave: il riquadro copre una scelta valida")
+			if not Rect2(0, 0, Tavolo.LARGHEZZA, Tavolo.ALTEZZA).encloses(area):
+				errori.append("parole chiave: il riquadro esce dallo schermo (%s)" % str(area))
+			zoom._togli_dettaglio()
+		else:
+			errori.append("parole chiave: nessun posto con una sola scelta sul tavolo")
+		break
+	tavolo.stato.selezione = vera
 	return errori

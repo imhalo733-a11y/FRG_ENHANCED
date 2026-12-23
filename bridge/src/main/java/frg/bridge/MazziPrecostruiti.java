@@ -9,6 +9,8 @@ import forge.card.ColorSet;
 import forge.deck.Deck;
 import forge.deck.DeckSection;
 import forge.deck.io.DeckSerializer;
+import forge.game.keyword.Keyword;
+import forge.game.keyword.KeywordInterface;
 import forge.item.PaperCard;
 import forge.util.ImageUtil;
 
@@ -119,6 +121,10 @@ final class MazziPrecostruiti {
             o.addProperty("Power", r.getPower());
             o.addProperty("Toughness", r.getToughness());
         }
+        final JsonArray parole = paroleChiave(r);
+        if (!parole.isEmpty()) {
+            o.add("Keywords", parole);
+        }
         try {
             if (c.getCollectorNumber() != null && !c.getCollectorNumber().isEmpty()) {
                 o.addProperty(ImmaginiScryfall.PROPRIETA, ImageUtil.getScryfallDownloadUrl(c, "", null, "en", true));
@@ -130,6 +136,32 @@ final class MazziPrecostruiti {
             // senza illustrazione il client disegna la cornice da sola
         }
         return o;
+    }
+
+    /**
+     * Le parole chiave stampate sulla faccia principale con la spiegazione di Forge, con le stesse chiavi dello stato
+     * carta in partita ({@code title}, {@code reminderText}). Quelle che Forge non spiega restano fuori.
+     */
+    static JsonArray paroleChiave(final CardRules r) {
+        final JsonArray a = new JsonArray();
+        if (r.getMainPart().getKeywords() == null) {
+            return a;
+        }
+        for (final String k : r.getMainPart().getKeywords()) {
+            try {
+                final KeywordInterface parola = Keyword.getInstance(k);
+                final String spiegazione = parola.getKeyword() == Keyword.UNDEFINED ? "" : parola.getReminderText();
+                if (!spiegazione.isBlank()) {
+                    final JsonObject o = new JsonObject();
+                    o.addProperty("title", parola.getTitle());
+                    o.addProperty("reminderText", spiegazione);
+                    a.add(o);
+                }
+            } catch (final RuntimeException e) {
+                // una parola che Forge sa leggere solo in partita: la carta si vede lo stesso, senza quella spiegazione
+            }
+        }
+        return a;
     }
 
     /** Dati del messaggio «mazzi»: i precostruiti e la coppia di mazzi semplici della Fase 4. */

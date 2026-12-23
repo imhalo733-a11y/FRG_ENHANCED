@@ -28,6 +28,8 @@ const ATTESA_FINE_DETTAGLIO_MS := 150
 const POSTO_DETTAGLIO := Vector2(40, 110)
 ## Quanto pesa coprire una scelta valida o la carta guardata rispetto a una carta qualunque.
 const PESO_SCELTA := 50.0
+## Quanto pesa coprire pulsanti, mano e pila con il riquadro delle parole chiave.
+const PESO_COMANDI := 8.0
 const PASSO_GRIGLIA_ZOOM := 24.0
 
 
@@ -112,8 +114,11 @@ func _mostra_dettaglio(id: int, da_mouse := true) -> void:
 		return
 	for f in _dettaglio.get_children():
 		f.queue_free()
-	_dettaglio.position = _posto_dettaglio(id)
+	# La carta è sempre il primo figlio: tavolo.gd guarda lì se è già la carta intera
 	_dettaglio.add_child(CartaVista.dettaglio(s))
+	var parole := ParoleChiave.riquadro(s, Tavolo.ALTEZZA - 16.0)
+	if parole == null or not _con_le_parole(id, parole):
+		_dettaglio.position = _posto_dettaglio(id)
 	_dettaglio_id = id
 	_dettaglio_impronta = s.hash()
 
@@ -140,6 +145,62 @@ func _posto_dettaglio(id: int) -> Vector2:
 	var vicino := tavolo.voli._centro_carta(id) if tavolo._dove.has(id) else POSTO_DETTAGLIO
 	return posto_migliore(_posti_dettaglio(id) + griglia_posti(CartaVista.DETTAGLIO), ostacoli, pesi,
 			CartaVista.DETTAGLIO, vicino)
+
+
+## Mette carta e riquadro delle parole chiave dove coprono meno, affiancati (la carta dal lato di quella guardata) o,
+## se così toccherebbero una scelta valida o la carta guardata, uno sotto l'altro. Se non c'è posto nemmeno così il
+## riquadro si butta e la carta resta da sola (false).
+func _con_le_parole(id: int, parole: Panel) -> bool:
+	var d := CartaVista.DETTAGLIO
+	var vietati := _ostacoli_dettaglio(id)
+	var ostacoli := vietati.duplicate()
+	var pesi: Array = []
+	pesi.resize(vietati.size())
+	pesi.fill(PESO_SCELTA)
+	for r in _comandi() + tavolo._righe_pila_dove.values():
+		ostacoli.append(r)
+		pesi.append(PESO_COMANDI)
+	for k in tavolo._dove:
+		if k != id and tavolo.voli._disegnata(int(k)):
+			ostacoli.append(tavolo.voli._rettangolo(int(k)))
+			pesi.append(1.0)
+	var vicino := tavolo.voli._centro_carta(id) if tavolo._dove.has(id) else POSTO_DETTAGLIO
+	var stacco := ParoleChiave.STACCO
+	# Sotto la carta intera può esserci già la striscia «Da altre carte»: il riquadro va sotto anche a quella
+	var striscia := _dettaglio.get_child(-1).get_node_or_null("ricevute") as Control if _dettaglio.get_child_count() > 0 else null
+	var sotto := d.y + stacco + (striscia.size.y if striscia != null else 0.0)
+	for misura: Vector2 in [Vector2(d.x + stacco + parole.size.x, maxf(d.y, parole.size.y)), Vector2(d.x, sotto + parole.size.y)]:
+		var posti := griglia_posti(misura)
+		if posti.is_empty():
+			continue
+		var posto := posto_migliore(posti, ostacoli, pesi, misura, vicino)
+		if not libero(Rect2(posto, misura), vietati):
+			continue
+		_dettaglio.position = posto
+		if misura.x <= d.x:
+			parole.position = Vector2(0, sotto)
+		elif vicino.x > posto.x + misura.x / 2.0:
+			_dettaglio.position.x += parole.size.x + stacco
+			parole.position = Vector2(-parole.size.x - stacco, 0)
+		else:
+			parole.position = Vector2(d.x + stacco, 0)
+		_dettaglio.add_child(parole)
+		return true
+	parole.free()
+	return false
+
+
+## Ciò che serve per giocare e che il riquadro delle parole chiave copre solo se non c'è altro posto: i pulsanti in basso
+## a destra, la tua mano, il tuo ritratto con le ultime azioni.
+static func _comandi() -> Array:
+	return [Rect2(Tavolo.LARGHEZZA - 370, 660, 370, 240), Rect2(420 + Schermo.lato(), 762, 620, 138), Rect2(0, 620, 370, 280)]
+
+
+static func libero(area: Rect2, ostacoli: Array) -> bool:
+	for o in ostacoli:
+		if area.intersects(o as Rect2):
+			return false
+	return true
 
 
 ## Tutti i posti del tavolo per un riquadro di questa misura, ogni PASSO_GRIGLIA_ZOOM punti, dentro i bordi.
