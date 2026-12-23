@@ -2,6 +2,15 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.50 — 23/12/2026
+
+**Lo zip per Windows si estrae in circa un terzo del tempo.**
+
+- I file nello zip passano da 7.214 a 1.289: Windows perde tempo su ogni file, non sui MB. Misurato su una macchina Windows con 2 core: da 17,5-19,9 secondi a 6,2-8,8.
+- Tolti i dati di Forge delle modalità che il gioco non ha (Quest, Rogue, Puzzle, Draft) e i formati fuori uso. I 184 mazzi Commander precostruiti restano tutti.
+- Le 864 pedine stanno in un solo file, come già le carte.
+- La CI si ferma se i file tornano a crescere.
+
 ## 0.7.0-alpha.48 — 23/12/2026
 
 **Gli zip per chi prova il gioco scadono**, chiesto dal responsabile per non lasciare in giro troppe versioni.

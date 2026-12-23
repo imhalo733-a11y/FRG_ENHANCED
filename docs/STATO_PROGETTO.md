@@ -4,7 +4,7 @@ Fotografia aggiornata al 23/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Riferimenti correnti
 
-- Versione: **0.7.0-alpha.48** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
+- Versione: **0.7.0-alpha.50** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
 - **Lavoro corrente: Fase 8 — Veste grafica** (`docs/PIANO.md` sezione 6): dal 19/12/2026 il tavolo della partita diventa 3D come nel concept del responsabile (Issue #114, mockup approvato, sei blocchi tutti fatti: dalla 0.7.0-alpha.40 è l'unico tavolo); dal 23/12/2026 anche le schermate fuori dalla partita passano allo stesso stile (Issue #124, mockup approvato, quattro blocchi tutti fatti dalla 0.7.0-alpha.47); prima stile «Tavolo di casa» su tutto il gioco (Issue #54), pila leggibile, animazioni ed effetti che spiegano cosa succede (Issue #68). La Fase 7 è chiusa (Issue #21 e #22): versioni da 0.6.0-alpha.1 a 0.6.0-alpha.7.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
@@ -12,6 +12,7 @@ Fotografia aggiornata al 23/12/2026. Descrive lo stato corrente; le attività fu
 
 ## Fatto
 
+- 23/12/2026 — Versione 0.7.0-alpha.50: lo zip per Windows ha 1.289 file invece di 7.214 e si estrae in circa un terzo del tempo (`docs/PACCHETTO.md`).
 - 23/12/2026 — Versione 0.7.0-alpha.48: lo zip per Windows scade dopo 7 giorni, chiesto dal responsabile (`docs/PACCHETTO.md`). `prepara.sh` mette la data dentro `GIOCA.pck`, `client/script/scadenza.gd` la confronta all'apertura con la data di internet, o con quella del PC senza rete. Otto casi provati nella `Verifica` (`strumenti/pacchetto/prova-scadenza.sh`), uno zip scaduto anche su Windows.
 - 23/12/2026 — Versione 0.7.0-alpha.47: editor dei mazzi nello stile del tavolo 3D e pulizia (blocco 4 e ultimo della Issue #124). Catalogo con carte più grandi, curva di mana come filtro per costo, disco «di 100», avvisi solo quando servono, finestre tutte uguali. Tolti `ui.gd`, `casa.gd`, `client/trame/`, `strumenti/trame/` e 40 colori non usati di `stile.gd`: i pezzi comuni sono solo in `pezzi.gd`.
 - 23/12/2026 — Versione 0.7.0-alpha.46: correzioni dalla prova del responsabile a 2 sul portatile (Issue #114). Immagini con mipmap e shader di nitidezza (`Illustrazioni.metti`), ridisegno solo quando cambia qualcosa (`low_processor_mode`, `Piano3D.sveglia`), pulsanti con l'azione vera (`etichette_pulsanti`, `prossimo_passo`), campo `annullare` nel protocollo, contorno giallo delle giocabili, mano coperta degli avversari, blocchi rifiutati e altri testi in italiano. Registro della partita letto: nessuna regola sbagliata.
