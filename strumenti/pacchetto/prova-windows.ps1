@@ -10,7 +10,7 @@
 #   2. Partita col pilota automatico e i mazzi semplici: deve finire, lasciare il registro in «registri» e chiudere
 #      il ponte all'uscita.
 #   3. Partita Commander passando dall'editor dei mazzi: seconda apertura di fila (resta ponte-avvio-precedente.log),
-#      mazzi salvati nella cartella di Forge.
+#      mazzi salvati nella cartella di Forge. Il gioco crede di stare su un portatile da 4 GB: a Java vanno 900 MB.
 #   4. Lo stesso GIOCA.exe con la scadenza anticipata: deve dire che è scaduto e non avviare il ponte.
 # La macchina della CI ha già Java e Visual C++ installati: che il pacchetto non ne abbia bisogno lo controlla
 # runtime.sh (le DLL devono stare nel Java del pacchetto) e qui si controlla che parta il Java del pacchetto.
@@ -95,6 +95,7 @@ $avvio = Join-Path $registri 'ponte-avvio.log'
 if (-not (Test-Path $avvio)) { $errori += 'manca registri\ponte-avvio.log' }
 else {
   $console = Get-Content $avvio -Raw -Encoding utf8
+  if ($r.Testo -notmatch '\[pacchetto\] memoria del PC [1-9]\d* MB') { $errori += 'il gioco non ha letto quanta memoria ha il PC' }
   if ($console -notmatch 'Java 17\.') { $errori += 'il ponte non è partito con il Java 17 del pacchetto' }
   # Due letture da zip: le carte e le pedine
   if ([regex]::Matches($console, '[1-9]\d* archived files').Count -lt 2) { $errori += 'Forge non ha letto carte e pedine dai due cardsfolder.zip' }
@@ -103,11 +104,12 @@ else {
 
 # 3. Partita Commander con l'editor dei mazzi (seconda apertura)
 $mazzi = '"--prova-mazzi=Arm for Battle [CMR] [2020];Arcane Maelstrom [C20] [2020]"'
-$r = Avvia $gioca "--headless -- --prova --prova-editor $mazzi `"--ponte-argomenti=--seme 7 --durata-max 900`"" 1200 'commander'
+$r = Avvia $gioca "--headless -- --prova --prova-editor --prova-memoria=3500 $mazzi `"--ponte-argomenti=--seme 7 --durata-max 900`"" 1200 'commander'
 if (-not $r.Finito -or $r.Codice -ne 0 -or $r.Testo -notmatch 'PROVA CLIENT OK') { $errori += 'la partita Commander non è finita bene' }
 if ($r.Testo -notmatch 'fatto con i clic, 100 carte, salvato') { $errori += 'l''editor dei mazzi non ha salvato il mazzo nuovo' }
 if ($r.Testo -match 'SCRIPT ERROR|Parse Error|Informazione nascosta') { $errori += 'errori di script nella partita Commander' }
 PonteChiuso 'dopo la partita Commander'
+if ((Get-Content $avvio -Raw -Encoding utf8) -notmatch 'memoria massima 900 MB') { $errori += 'su un PC da 4 GB Java non ha ricevuto il limite di 900 MB' }
 if (-not (Test-Path (Join-Path $registri 'ponte-avvio-precedente.log'))) { $errori += 'la seconda apertura ha perso ponte-avvio.log della prima' }
 $salvati = Join-Path $env:APPDATA 'Forge\decks\commander'
 Write-Host "Mazzi salvati in ${salvati}:"

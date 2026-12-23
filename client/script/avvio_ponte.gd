@@ -21,6 +21,11 @@ const ATTESA_CHIUSURA_MS := 3000
 const SALUTI_MS := 1500
 ## Se il ponte si chiude prima del collegamento si aspetta ancora un attimo prima di dirlo
 const TOLLERANZA_MS := 3000
+## La memoria che Java può usare, in MB: un quarto di quella del PC, fra questi due estremi (misure in docs/PACCHETTO.md).
+## Se Windows non dice quanta ne ha il PC si resta al valore provato su tutti
+const MEMORIA_MINIMA := 900
+const MEMORIA_MASSIMA := 2048
+const MEMORIA_SE_IGNOTA := 1200
 const RIQUADRO := Rect2(400, 360, 640, 180)
 
 ## La cartella del pacchetto (quella di GIOCA.exe).
@@ -89,8 +94,11 @@ func avvia(dove: String, connessione: Connessione, extra: PackedStringArray) -> 
 			+ "Se succede ancora, manda a Dani una foto di questa finestra.", true)
 		return
 	var argomenti := PackedStringArray()
+	var memoria_pc := _memoria_pc(OS.get_cmdline_user_args())
+	var memoria := memoria_per_java(memoria_pc)
+	print("[pacchetto] memoria del PC %d MB, a Java al massimo %d MB" % [memoria_pc, memoria])
 	for a in cfg.get_value("ponte", "argomenti", []):
-		var s := String(a)
+		var s := String(a).replace("{memoria}", str(memoria))
 		if s.contains("{gioco}") or s.contains("{pacchetto}"):
 			s = _nativo(s.replace("{gioco}", gioco).replace("{pacchetto}", cartella))
 		argomenti.append(s)
@@ -105,6 +113,21 @@ func avvia(dove: String, connessione: Connessione, extra: PackedStringArray) -> 
 		return
 	_mostra("Preparo il gioco…",
 		"La prima volta può volerci un minuto.", false)
+
+
+## Quanta memoria dare al massimo a Java su un PC che ne ha «memoria_pc» MB (0 se non si sa).
+static func memoria_per_java(memoria_pc: int) -> int:
+	if memoria_pc <= 0:
+		return MEMORIA_SE_IGNOTA
+	return clampi(memoria_pc / 4, MEMORIA_MINIMA, MEMORIA_MASSIMA)
+
+
+## La memoria del PC in MB, o quella finta di --prova-memoria= nelle prove. 0 se il sistema non la dice.
+static func _memoria_pc(argomenti: PackedStringArray) -> int:
+	for a in argomenti:
+		if a.begins_with("--prova-memoria="):
+			return int(a.trim_prefix("--prova-memoria="))
+	return maxi(0, int(OS.get_memory_info().get("physical", 0)) / 1048576)
 
 
 ## Vero se questa copia si può ancora usare. Finché non si sa, il client non si collega a nessun ponte (potrebbe essercene

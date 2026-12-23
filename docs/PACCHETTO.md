@@ -36,6 +36,7 @@ Tutto con la CI, workflow `.github/workflows/pacchetto.yml` (check «Pacchetto»
 | `runtime.sh` | Java ridotto per Windows: il `jlink` del JDK Temurin per Linux legge i moduli del JDK Temurin per Windows della stessa versione (scaricati da GitHub); poi rimette i `java.exe`, `javaw.exe`… firmati del JDK per Windows, perché quelli rifatti da `jlink` sono senza firma, e raccoglie le licenze in uno zip |
 | `licenze.py` | Elenco delle librerie Java con le loro licenze, e i testi che ciascuna porta con sé |
 | `prova-scadenza.sh` | La prova della scadenza, nella `Verifica`: senza rete, orologio del PC avanti o indietro, zip scaduto |
+| `prova-memoria.sh` | La prova della memoria data a Java, nella `Verifica`: PC finti da 4, 6 e 16 GB e memoria sconosciuta |
 | `comprimi.py` | Lo zip, con la cartella del pacchetto come radice e la cartella vuota `registri\` |
 | `prova-windows.ps1` | La prova sulla macchina Windows della CI, firme digitali comprese |
 | `ponte.cfg`, `LEGGIMI.txt`, `IDEE.txt`, `LICENZE.txt` | I file che finiscono nel pacchetto (`@VERSIONE@`, `@COMMIT@`, `@DATA@` si sostituiscono; a capo e codifica per il Blocco note) |
@@ -53,7 +54,19 @@ GODOT=/percorso/Godot_v4.7.1-stable_linux.x86_64 GODOT_WINDOWS=/percorso/Godot_v
 - **Chiusura.** Chiudendo la finestra il client stacca il collegamento: se c'è una partita in corso il ponte abbandona e chiude il registro (il client aspetta al massimo 3 secondi che sparisca il file `_in-corso`), poi il client ferma il ponte. Se il client si chiudesse di colpo, il ponte si chiude da solo dopo 20 secondi senza client (regola già esistente di `SceltaMazzi`).
 - **Messaggi chiari.** `GIOCA.exe` e `GIOCA.pck` senza la cartella `gioco` accanto: «Manca la cartella "gioco"» con le istruzioni. Aperto da dentro lo zip, Windows copia in una cartella temporanea solo `GIOCA.exe`, senza `GIOCA.pck`: si apre la schermata dei progetti di Godot invece del gioco (dal 17/12/2026, vedi «Firma digitale»); il LEGGIMI dice di estrarre lo zip. Java mancante, Java che non parte, ponte che si chiude prima o durante la partita: un cartello che dice che cosa fare e quale file mandare.
 - **Console del ponte in un file.** Con `-Dfrg.console=FILE` (`ConsoleSuFile.java`) la console del ponte va in `registri\ponte-avvio.log`: un errore prima della partita, quando il registro non è ancora aperto, resta lì. Il file dell'apertura precedente diventa `ponte-avvio-precedente.log`.
-- **Java non passa davanti al gioco (0.7.0-alpha.53).** Su un portatile con 2 core e 4 GB regole, IA e disegno si dividono lo stesso processore. Tre scelte: `Ponte.main` abbassa di un gradino la priorità di tutti i thread di Java; `-XX:CompilerThreadPriority=0` toglie al compilatore interno di Java la priorità più alta, che su Windows prende da solo (sorgente di OpenJDK 17, `compileBroker.cpp` e `os_windows.cpp`); `-Xmx1200m` al posto di `-Xmx3g` mette un tetto alla memoria. Nel cloud, dopo un minuto di partita a 4 su 2 processori: da 1107 a 759 MB. Una partita intera a 4 finisce regolarmente con quel tetto.
+- **Java non passa davanti al gioco (0.7.0-alpha.53).** Su un portatile con 2 core e 4 GB regole, IA e disegno si dividono lo stesso processore. Tre scelte: `Ponte.main` abbassa di un gradino la priorità di tutti i thread di Java; `-XX:CompilerThreadPriority=0` toglie al compilatore interno di Java la priorità più alta, che su Windows prende da solo (sorgente di OpenJDK 17, `compileBroker.cpp` e `os_windows.cpp`); `-Xmx1200m` al posto di `-Xmx3g` mette un tetto alla memoria (oggi lo sceglie il gioco, punto seguente). Nel cloud, dopo un minuto di partita a 4 su 2 processori: da 1107 a 759 MB. Una partita intera a 4 finisce regolarmente con quel tetto.
+- **La memoria di Java la decide il gioco (23/12/2026).** Il tetto era `-Xmx1200m` per tutti. Ora in `ponte.cfg` c'è `-Xmx{memoria}m` e `avvio_ponte.gd` calcola il numero a ogni avvio: un quarto della memoria del PC, mai meno di 900 MB né più di 2048; 1200 se il sistema non la dice. Con un numero scritto al posto di `{memoria}` vale quello. Il limite in uso si legge nella prima riga di `registri\ponte-avvio.log` («memoria massima»). Misure nel cloud, Java limitato a 2 processori, partite finite tutte:
+
+  | Partita | Tetto | Memoria occupata da Java | Durata |
+  | --- | --- | --- | --- |
+  | Commander a 2 | 1200 | 963 MB | 124 s |
+  | Commander a 2 | 900 | 771 MB | 121 s |
+  | Commander a 2 | 700 | 642 MB | 121 s |
+  | Commander a 2 | 500 | 651 MB | 117 s |
+  | Commander a 4, 58 turni | 2048 | 1427 MB | 439 s |
+  | Commander a 4, 74 turni | 900 | 1175 MB | 479 s |
+
+  Non si scende sotto 900: a 4, dopo 60 turni, i dati della partita da soli ne occupano circa 500, e una partita più lunga con 700 potrebbe fermarsi per memoria finita. Risparmiare altri 130 MB non vale quel rischio.
 - **Java ridotto.** `java.se` più i moduli `jdk.*` che servono (rete, zip, lingue it ed en), misurati con `jdeps` sulle librerie del ponte. Il runtime porta `vcruntime140.dll`, `msvcp140.dll` e `ucrtbase.dll`: niente «Visual C++ Redistributable» da installare. Godot per Windows non ne ha bisogno.
 - **Dati di Forge alleggeriti, misurando.** Due partite di prova (Commander con l'editor dei mazzi e Commander a 4) seguite con `strace` sui file aperti: Forge non tocca mai modalità Avventura, Conquista, mondi di Quest, musica, grafica di Forge e lingue diverse da italiano e inglese. Si tolgono quelle; la musica Forge la cerca ma regge la cartella mancante. Le carte vanno in `cardsfolder.zip`, come nelle versioni ufficiali di Forge.
 - **Pochi file, perché l'estrazione sia veloce (23/12/2026, 0.7.0-alpha.50).** Sul portatile del responsabile (2 core) «Estrai tutto…» era lentissimo, con il processore al massimo e il disco quasi fermo: Windows perde tempo su ogni file, non sui MB. I file erano 7.214, di cui 6.871 dati di Forge; rifatta la misura con `strace`, Forge ne apre 1.849. Quindi:
@@ -83,7 +96,7 @@ Il job «windows» del workflow fa quello che farà chi riceve lo zip, su una ma
 2. controlla che ogni `.exe` e `.dll` del pacchetto abbia una firma digitale valida;
 3. apre `GIOCA.exe` con `GIOCA.pck` ma senza la cartella `gioco`: deve dire che cosa manca;
 4. apre `GIOCA.exe` con il pilota automatico (mazzi semplici): il client avvia il ponte con il Java del pacchetto, la partita finisce, il registro è in `registri\`, il ponte si chiude con il client;
-5. lo riapre per una partita Commander passando dall'editor dei mazzi: mazzi salvati, `ponte-avvio-precedente.log` conservato;
+5. lo riapre per una partita Commander passando dall'editor dei mazzi: mazzi salvati, `ponte-avvio-precedente.log` conservato. Il gioco crede di stare su un portatile da 4 GB e Java riceve 900 MB;
 6. lo riapre con la scadenza anticipata a ieri: deve dire che è scaduto e non avviare il ponte. In almeno un'apertura la data deve essere arrivata davvero da internet.
 
 La macchina della CI ha già Java e Visual C++: che il pacchetto non ne abbia bisogno lo garantiscono il controllo delle DLL in `runtime.sh` e il fatto che il ponte parte dal Java del pacchetto (`ponte-avvio.log` dice «Java 17.0.21»).
