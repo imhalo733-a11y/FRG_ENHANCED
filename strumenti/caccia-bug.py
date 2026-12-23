@@ -26,7 +26,8 @@ import time
 RADICE = pathlib.Path(__file__).resolve().parent.parent
 # Controlli di copertura della prova: in una partita corta o sfortunata non riescono, e non sono difetti
 SFORTUNA = re.compile("non ha mai attaccato|mai lanciato il comandante|nessuna magia lanciata|nessuna terra giocata|"
-                      "suono mai partito|animazione mai partita")
+                      "suono mai partito|animazione mai partita|nella pila 0 volte, sparita 0 volte|"
+                      "nessuna riga «lancia» del pilota")
 
 
 def argomenti():
@@ -108,7 +109,7 @@ def riassunto(cartella):
             for riga in testo.splitlines():
                 if "!! ATTENZIONE [" in riga:
                     voci["registro: " + senza_numeri(riga[riga.index("!! ATT"):])].add(d.name)
-                elif re.search(r"\sERRORE\s", riga) and "MissingResource" not in riga and not riga.startswith(" "):
+                elif re.search(r"\sERRORE\s+(?!at )\S", riga) and "MissingResource" not in riga and not riga.startswith(" "):
                     voci["registro: " + senza_numeri(riga[riga.index("ERRORE"):])].add(d.name)
     print(f"\n{concluse} partite concluse, {confronti} confronti tavolo/Forge. Da guardare ({len(voci)}):")
     for voce, semi in sorted(voci.items(), key=lambda v: -len(v[1])):
