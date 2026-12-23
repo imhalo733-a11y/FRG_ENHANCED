@@ -8,7 +8,7 @@
 # Uso, dalla radice del repository, con Forge e il ponte già compilati e il client già importato:
 #   GODOT=/percorso/godot strumenti/prova-partite.sh                    tutte le partite del client
 #   GODOT=/percorso/godot strumenti/prova-partite.sh umano commander    solo quelle scritte
-# Partite: spettatore umano commander tavolo4 quattro-ia
+# Partite: spettatore umano due commander tavolo4 quattro-ia
 #   quattro-ia prova soltanto il ponte ed è la più lunga (8-28 minuti): parte solo se la si scrive.
 # I log restano in PROVE (se non è impostata: /tmp/frg-partite).
 set -euo pipefail
@@ -17,7 +17,7 @@ RADICE="$(cd "$(dirname "$0")/.." && pwd)"
 PROVE="${PROVE:-/tmp/frg-partite}"
 M2="${M2:-$HOME/.m2/repository}"
 PARTITE=("$@")
-[ ${#PARTITE[@]} -gt 0 ] || PARTITE=(spettatore umano commander tavolo4)
+[ ${#PARTITE[@]} -gt 0 ] || PARTITE=(spettatore umano due commander tavolo4)
 
 # ponte PARTITA PORTA ARGOMENTI...: avvia il ponte in sottofondo, con cartella personale e registri solo suoi
 ponte() {
@@ -40,10 +40,11 @@ c_e() {
   grep -q -- "$2" "$1" || { echo "MANCA in $(basename "$1"): $2"; return 1; }
 }
 
-# finita PARTITA: il client ha finito bene, senza errori di script e senza informazioni nascoste
+# finita PARTITA [LOG]: il client ha finito bene, senza errori di script e senza informazioni nascoste
 finita() {
-  c_e "$PROVE/$1/client.log" "PROVA CLIENT OK" || return 1
-  if grep -E "SCRIPT ERROR|Parse Error|Informazione nascosta" "$PROVE/$1/client.log"; then return 1; fi
+  local f="$PROVE/$1/${2:-client.log}"
+  c_e "$f" "PROVA CLIENT OK" || return 1
+  if grep -E "SCRIPT ERROR|Parse Error|Informazione nascosta" "$f"; then return 1; fi
 }
 
 # tavolo_3d PARTITA: clic, nitidezza e ingrandimento del tavolo 3D (Issue #114)
@@ -69,6 +70,18 @@ gioca_umano() {
   ponte umano 8766 --durata-max 900
   client umano 8766 900 --prova-mazzi=semplici
   c_e "$PROVE/umano/ponte.log" "Nuova partita: mazzi semplici" && finita umano
+}
+
+# Fase 9: due persone nella stessa partita, un client per ognuna (client.log e client-2.log)
+gioca_due() {
+  local d="$PROVE/due"
+  ponte due 8771 --umani 2 --durata-max 600
+  HOME="$d/casa-2" timeout 600 "$GODOT" --headless --path "$RADICE/client" -- --prova --animazioni=spente \
+    --indirizzo=ws://127.0.0.1:8771 > "$d/client-2.log" 2>&1 &
+  local secondo=$!
+  client due 8771 600 --animazioni=spente
+  wait "$secondo" || true
+  c_e "$d/ponte.log" "2 persone e 0 IA" && finita due && finita due client-2.log
 }
 
 # Fase 5: Commander con due mazzi precostruiti di Forge, scelti nella schermata «Nuova partita» come sul PC.
@@ -119,7 +132,7 @@ trap 'for p in "${PARTITE[@]}"; do pkill -f -- "-Dfrg.registri=$PROVE/$p/registr
 
 for p in "${PARTITE[@]}"; do
   rm -rf "${PROVE:?}/$p"
-  mkdir -p "$PROVE/$p/casa"
+  mkdir -p "$PROVE/$p/casa" "$PROVE/$p/casa-2"
   (
     inizio=$SECONDS
     esito=0
@@ -164,7 +177,9 @@ for p in "${fallite[@]}"; do
   cat "$PROVE/$p/controlli.log"
   echo "=== $p: fine del log del ponte"
   tail -n 60 "$PROVE/$p/ponte.log"
-  echo "=== $p: fine del log del client"
-  tail -n 60 "$PROVE/$p/client.log"
+  for f in "$PROVE/$p"/client*.log; do
+    echo "=== $p: fine di $(basename "$f")"
+    tail -n 60 "$f"
+  done
 done
 [ ${#fallite[@]} -eq 0 ]
