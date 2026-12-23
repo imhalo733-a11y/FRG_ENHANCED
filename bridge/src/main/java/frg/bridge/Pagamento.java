@@ -51,6 +51,25 @@ final class Pagamento {
     }
 
     /**
+     * Che cosa fa «Annulla» quando Forge chiede di scegliere carte, non mana (prova di Dani del 23/12/2026: con
+     * Hazoret's Monument «puoi scartare una carta» si rifiutava premendo «Annulla»):
+     * - «effetto»: si sta risolvendo qualcosa, quindi dire no lascia tutto com'è e la partita va avanti;
+     * - «magia»: la scelta è un costo della magia che stai lanciando, quindi il lancio si annulla.
+     * null negli altri casi: il client lascia la scritta di Forge.
+     */
+    static String annullare(final Game partita, final int idCarta) {
+        if (partita == null) {
+            return null;
+        }
+        if (partita.getStack().isResolving()) {
+            return "effetto";
+        }
+        final Card carta = idCarta < 0 ? null : partita.findById(idCarta);
+        return carta != null && carta.isInZone(ZoneType.Stack) && partita.getStack().getSpellMatchingHost(carta) == null
+                ? "magia" : null;
+    }
+
+    /**
      * L'abilità di «carta» che si sta pagando (Forge scrive «carta - testo dell'abilità» prima della richiesta,
      * InputPayManaOfCostPayment.getMessage) se ha condizioni di risoluzione che adesso non sono soddisfatte.
      */

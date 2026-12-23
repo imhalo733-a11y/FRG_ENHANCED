@@ -105,7 +105,10 @@ static func ritaglio(trama: Texture2D, misura: Vector2, spessore: int, raggio: i
 	maschera.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
 	maschera.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var figura := TextureRect.new()
-	figura.texture = trama
+	if trama is GradientTexture2D:
+		figura.texture = trama
+	else:
+		Illustrazioni.metti(figura, trama)  # nitida anche rimpicciolita
 	figura.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	figura.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if not trama is GradientTexture2D else TextureRect.STRETCH_SCALE
 	figura.size = maschera.size

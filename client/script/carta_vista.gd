@@ -46,8 +46,16 @@ static func dorso(misura: Vector2 = PICCOLA) -> Control:
 	var p := Panel.new()
 	p.custom_minimum_size = misura
 	p.size = misura
-	p.add_theme_stylebox_override("panel", _stile(Stile.GRIMORIO_3D, Stile.OTTONE_SCURO, Stile.RAGGIO_CARTA + 1))
+	p.add_theme_stylebox_override("panel", _stile(Stile.DORSO, Stile.OTTONE_CHIARO, Stile.RAGGIO_CARTA + 1))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Una cornice più piccola dentro: anche minuscola si legge come il dorso di una carta, non come una casella vuota
+	var margine := roundf(misura.x * 0.16)
+	var dentro := Panel.new()
+	dentro.add_theme_stylebox_override("panel", _stile(Stile.DORSO_DENTRO, Stile.OTTONE_SCURO, Stile.RAGGIO_CARTA - 1))
+	dentro.position = Vector2(margine, margine)
+	dentro.size = misura - Vector2(margine, margine) * 2.0
+	dentro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(dentro)
 	return p
 
 
@@ -173,7 +181,7 @@ static func sul_tavolo(stato: Dictionary, tappata: bool, misura: Vector2, quante
 		t = illustrazioni.trama(_testo_di(stato.get("Scryfall")))
 	if t != null:
 		var arte := TextureRect.new()
-		arte.texture = t
+		Illustrazioni.metti(arte, t)
 		arte.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		arte.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		arte.position = dentro.position
@@ -324,7 +332,7 @@ static func _immagine_intera(t: Texture2D, misura: Vector2) -> Control:
 	cornice.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	cornice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var immagine := TextureRect.new()
-	immagine.texture = t
+	Illustrazioni.metti(immagine, t)
 	immagine.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	immagine.stretch_mode = TextureRect.STRETCH_SCALE
 	immagine.size = misura
@@ -500,7 +508,7 @@ static func _arte(p: Control, stato: Dictionary, r: Rect2, scarica: bool = true)
 	if t == null:
 		return
 	var arte := TextureRect.new()
-	arte.texture = t
+	Illustrazioni.metti(arte, t)
 	arte.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	arte.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	arte.size = r.size

@@ -90,4 +90,37 @@ class TestiItalianiTest {
         assertEquals("in grimorio di IA 2", TestiItaliani.diTu("in grimorio di IA 2"));
         assertEquals("Il mazzo di tuo fratello", TestiItaliani.diTu("Il mazzo di tuo fratello"));
     }
+
+    @Test
+    void inizioPartitaEScartoInItaliano() {
+        // Prova del 23/12/2026: «IA sta andando per primo. Giocatore, stai andando 2º.»
+        final Localizer l = Localizer.getInstance();
+        assertEquals("comincia", l.getMessage("lblIsGoingFirst"));
+        assertEquals("giochi per", l.getMessage("lblYouAreGoing"));
+        // «Seleziona altre1 card da scartare.» (Hazoret's Monument)
+        assertEquals("Scegli 1 carta da scartare.",
+                TestiItaliani.pronto(l.getMessage("lblSelectNMoreTargetTypeCardToDiscard", "1", "card")));
+        assertEquals("Scegli 2 carte da scartare.",
+                TestiItaliani.pronto(l.getMessage("lblSelectNMoreTargetTypeCardToDiscard", "2", "card")));
+        final String due = String.format(l.getMessage("lblSelectNumTargetToAction", "permanent", "sacrifica"), 2);
+        assertEquals("Sacrifica 2 permanenti.", TestiItaliani.pronto(due));
+        assertEquals("Sacrifica 1 creatura.", TestiItaliani.pronto("Seleziona 1 creature/i per sacrifica."));
+    }
+
+    @Test
+    void bloccoRifiutatoSpiegatoInItaliano() {
+        // Prova del 23/12/2026: Kozilek ha minacciare e la risposta di Forge era in inglese
+        assertEquals("Una creatura sola non può bloccare Kozilek, the Great Distortion: aggiungine un'altra o togli il blocco.",
+                TestiItaliani.pronto("Kozilek, the Great Distortion (135) cannot be blocked with 1 creatures you've assigned"));
+        assertEquals("3 creature non possono bloccare Orso: cambia quante ne usi.",
+                TestiItaliani.pronto("Orso (5) cannot be blocked with 3 creatures you've assigned"));
+        assertEquals("Orso deve bloccare anche Lupo.", TestiItaliani.pronto("Orso (5) must still block Lupo (7)."));
+        assertEquals("Orso deve bloccare un attaccante.", TestiItaliani.pronto(
+                "Orso (5) must block an attacker, but has not been assigned to block any."));
+        assertEquals("Orso non può bloccare da sola: serve un'altra creatura che blocca.",
+                TestiItaliani.pronto("Orso (5) can't block alone."));
+        assertEquals("In questo combattimento possono bloccare al massimo 2 creature.",
+                TestiItaliani.pronto("No more than 2 creatures can block each combat."));
+        assertEquals("Scegli una carta", TestiItaliani.pronto("Scegli una carta"));
+    }
 }

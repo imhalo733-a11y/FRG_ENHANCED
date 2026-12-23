@@ -13,6 +13,7 @@ config_version=5
 config/name="FRG_ENHANCED"
 config/description="Client grafico non ufficiale per Forge, di Daniele Diciolla"
 run/main_scene="res://scene/tavolo.tscn"
+run/low_processor_mode=true
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [display]

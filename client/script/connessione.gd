@@ -51,9 +51,9 @@ func _prova_a_collegarti() -> void:
 	_ws.max_queued_packets = 4096
 	var errore := _ws.connect_to_url(indirizzo)
 	if errore != OK:
-		stato_cambiato.emit("Impossibile contattare il ponte (%d)" % errore)
+		stato_cambiato.emit("Il gioco non parte (errore %d)" % errore)
 	else:
-		stato_cambiato.emit("In attesa del ponte su %s…" % indirizzo)
+		stato_cambiato.emit("Avvio del gioco…")
 
 
 func _process(delta: float) -> void:
@@ -62,13 +62,13 @@ func _process(delta: float) -> void:
 	if stato == WebSocketPeer.STATE_OPEN:
 		if not _collegato:
 			_collegato = true
-			stato_cambiato.emit("Collegato al ponte")
+			stato_cambiato.emit("")
 		while _ws.get_available_packet_count() > 0:
 			_leggi(_ws.get_packet().get_string_from_utf8())
 	elif stato == WebSocketPeer.STATE_CLOSED:
 		if _collegato:
 			_collegato = false
-			stato_cambiato.emit("Ponte scollegato")
+			stato_cambiato.emit("Collegamento perso")
 		if not _finito:
 			_attesa += delta
 			if _attesa >= 1.0:

@@ -41,6 +41,7 @@ public final class JsonRemote implements IRemote {
     private volatile Supplier<GameView> partita = () -> null;
     private volatile Telemetria telemetria;
     private volatile java.util.function.BiFunction<String, Integer, JsonObject> pagamento = (t, c) -> null;
+    private volatile java.util.function.IntFunction<String> annullare = c -> null;
 
     /** @param uscita dove vanno i messaggi JSON già pronti (il server WebSocket) */
     public JsonRemote(final Consumer<String> uscita) {
@@ -52,6 +53,11 @@ public final class JsonRemote implements IRemote {
     }
 
     /** Che cosa si sta pagando quando Forge chiede il mana ({@link Pagamento}, prova del 15/12/2026). */
+    /** Che cosa fa «Annulla» in una scelta di carte (Pagamento.annullare). */
+    void collegaAnnullare(final java.util.function.IntFunction<String> calcolo) {
+        this.annullare = calcolo;
+    }
+
     void collegaPagamento(final java.util.function.BiFunction<String, Integer, JsonObject> calcolo) {
         this.pagamento = calcolo == null ? (t, c) -> null : calcolo;
     }
@@ -101,7 +107,7 @@ public final class JsonRemote implements IRemote {
             case showPromptMessage -> {
                 final JsonObject dati = new JsonObject();
                 dati.add("giocatore", id(a[0]));
-                dati.addProperty("testo", a[1] == null ? "" : TestiItaliani.diTu((String) a[1]));
+                dati.addProperty("testo", a[1] == null ? "" : TestiItaliani.pronto((String) a[1]));
                 dati.add("carta", id(a[2]));
                 aggiungiPagamento(dati);
                 invia("prompt", dati);
@@ -120,7 +126,7 @@ public final class JsonRemote implements IRemote {
             case flashIncorrectAction -> invia("azioneNonValida", new JsonObject());
             case message, showErrorDialog -> {
                 final JsonObject dati = new JsonObject();
-                dati.addProperty("testo", a[0] == null ? "" : TestiItaliani.diTu(String.valueOf(a[0])));
+                dati.addProperty("testo", a[0] == null ? "" : TestiItaliani.pronto(String.valueOf(a[0])));
                 dati.addProperty("titolo", a[1] == null ? "" : TestiItaliani.diTu(String.valueOf(a[1])));
                 dati.addProperty("errore", ev.getMethod() == forge.gamemodes.net.ProtocolMethod.showErrorDialog);
                 invia("messaggio", dati);
@@ -207,7 +213,7 @@ public final class JsonRemote implements IRemote {
         }
     }
 
-    /** Aggiunge «pagamento» a un prompt che chiede il mana; un errore del calcolo non deve mai fermare la partita. */
+    /** Aggiunge «pagamento» a un prompt che chiede il mana, «annullare» a una scelta di carte; un errore del calcolo non deve mai fermare la partita. */
     private void aggiungiPagamento(final JsonObject dati) {
         try {
             final JsonElement carta = dati.get("carta");
@@ -215,6 +221,11 @@ public final class JsonRemote implements IRemote {
             final JsonObject p = pagamento.apply(dati.get("testo").getAsString(), id);
             if (p != null) {
                 dati.add("pagamento", p);
+                return;
+            }
+            final String no = annullare.apply(id);
+            if (no != null) {
+                dati.addProperty("annullare", no);
             }
         } catch (final RuntimeException e) {
             System.err.println("[ponte] pagamento non calcolato: " + e);
