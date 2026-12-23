@@ -260,14 +260,10 @@ func _eta_avviso_combattimento() -> int:
 func _avviso_combattimento() -> void:
 	if _eta_avviso_combattimento() > DURATA_AVVISO_COMBATTIMENTO_MS:
 		return
-	var voce := tavolo._cronistoria.ultimo_avviso()
-	var r := Rect2(Schermo.lato() + 485.0, 248, 470, 22)
+	if Time.get_ticks_msec() <= tavolo._avviso_fino and tavolo._ultimo_avviso != "":
+		return  # stesso posto: un messaggio di Forge viene prima
 	var scritte_prima := tavolo._scritte.size()
-	var fondo := Piano3D.pannello_scuro(r, Stile.TAVOLO_FILO, 0.94, Stile.RAGGIO, false)
-	tavolo._livello.add_child(fondo)
-	tavolo._fisso(fondo)
-	var t := tavolo._riquadro(String(voce.get("testo", "")), r.position + Vector2(12, 2), r.size - Vector2(16, 4), Stile.TESTO_S, tavolo.finestre._c_testo())
-	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_foglietto_al_centro(String(tavolo._cronistoria.ultimo_avviso().get("testo", "")), Stile.TESTO_L)
 	_avvisi_combattimento_disegnati += 1
 	tavolo._scritte.resize(scritte_prima)
 	tavolo.voli._ridisegna_tra(DURATA_AVVISO_COMBATTIMENTO_MS + 100)
@@ -475,19 +471,24 @@ static func rettangolo_avviso(alto: float, con_pila: bool) -> Rect2:
 func _avviso() -> void:
 	if Time.get_ticks_msec() > tavolo._avviso_fino or tavolo._ultimo_avviso == "":
 		return
+	_foglietto_al_centro(tavolo._ultimo_avviso, Stile.TESTO_M)
+
+
+## Un avviso di poche righe al centro del tavolo.
+func _foglietto_al_centro(testo: String, taglia: int) -> void:
 	# Centrato, su un fondo scuro e alto quanto serve: il 23/12/2026 il responsabile non ha visto perché Forge
 	# rifiutava il suo blocco (una riga piccola, tagliata, senza fondo)
 	var largo := rettangolo_avviso(0, false).size.x - 32.0
 	# 8 in più: la Label aggiunge qualche punto fra le righe, e senza spazio taglia l'ultima
-	var alto := minf(Stile.CARATTERE.get_multiline_string_size(tavolo._ultimo_avviso, HORIZONTAL_ALIGNMENT_CENTER, largo,
-			Stile.TESTO_M).y + 8.0, AVVISO_ALTO_MAX)
+	var alto := minf(Stile.CARATTERE.get_multiline_string_size(testo, HORIZONTAL_ALIGNMENT_CENTER, largo,
+			taglia).y + 8.0, AVVISO_ALTO_MAX)
 	# Mentre si blocca la pila non è disegnata e _pila_mostrata è null (23/12/2026: il rifiuto del blocco non compariva)
 	var area := rettangolo_avviso(alto, tavolo._pila_mostrata is Array and not tavolo._pila_mostrata.is_empty())
 	tavolo._livello.add_child(Piano3D.pannello_scuro(area, Stile.TAVOLO_DANNO))
-	var riga := tavolo._riquadro(tavolo._ultimo_avviso, area.position + Vector2(16, 8), Vector2(largo, alto), Stile.TESTO_M, Stile.TAVOLO_TESTO_FORTE)
+	var riga := tavolo._riquadro(testo, area.position + Vector2(16, 8), Vector2(largo, alto), taglia, Stile.TAVOLO_TESTO_FORTE)
 	riga.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	riga.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	riga.tooltip_text = tavolo._ultimo_avviso
+	riga.tooltip_text = testo
 	if tavolo._prova and alto < AVVISO_ALTO_MAX and riga.get_visible_line_count() < riga.get_line_count():
-		_scritte_sbagliate["avviso"] = "l'avviso di Forge è tagliato: «%s»" % tavolo._ultimo_avviso
+		_scritte_sbagliate["avviso"] = "l'avviso di Forge è tagliato: «%s»" % testo
 	riga.mouse_filter = Control.MOUSE_FILTER_STOP
