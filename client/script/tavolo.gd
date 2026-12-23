@@ -91,6 +91,7 @@ var _pilota := PilotaAutomatico.new()
 # --- Leggibilità (Issue #13): frecce di combattimento e movimenti
 ## Livello degli effetti: carte in volo, carte rivelate, numeri del danno. Non si cancella a ogni ridisegno.
 var _effetti: Control
+var _colpi: Colpi  # i danni che si vedono (colpi.gd)
 ## id carta -> vista disegnata nell'ultimo ridisegno
 var _viste: Dictionary = {}
 ## id carta -> {pos, rot, misura}: dove è stata disegnata l'ultima volta (resta anche se sparisce)
@@ -218,6 +219,8 @@ func _ready() -> void:
 
 	combattimento._mira = Frecce.new()
 	_effetti.add_child(combattimento._mira)
+	_colpi = Colpi.new(self)
+	_effetti.add_child(_colpi)
 
 	_sopra = Control.new()
 	_sopra.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -374,6 +377,7 @@ func _su_messaggio(m: Dictionary) -> void:
 	_cronistoria.osserva(m, stato, _giro())
 	if String(m.get("tipo", "")) == "statoCompleto":
 		_tempi = Tempi.new()
+		_colpi.svuota()
 		storia._chiudi_cronistoria()
 	# Prova del 08/12/2026: l'elenco iniziale delle carte che l'IA gioca male non deve più arrivare
 	if _prova and String(m.get("tipo", "")) == "richiesta":
@@ -435,6 +439,7 @@ func _su_messaggio(m: Dictionary) -> void:
 			_ultimo_avviso = TestiTavolo._parola(d.get("testo"))
 			_avviso_fino = Time.get_ticks_msec() + 5000
 		"delta":
+			_colpi.ricevi(m.get("dati", {}))
 			if _prova:
 				prova._osserva()
 		"tocca":
@@ -483,11 +488,12 @@ func _ridisegna() -> void:
 		if is_instance_valid(v):
 			# Tavolo 3D: «pos» è nei punti del piano per le carte del piano; «schermo» è sempre sullo schermo
 			var piano := _piano.contiene(v)
-			_attuale[id] = {"pos": v.position, "rot": v.rotation, "scala": v.scale, "piano": piano,
+			_attuale[id] = {"pos": v.position, "rot": v.rotation, "scala": v.scale, "misura": v.size, "piano": piano,
 				"schermo": Piano3D.rettangolo_sullo_schermo(Rect2(v.position, v.size), v.rotation).position if piano else v.position}
 			for m in _membri.get(id, []):
 				_attuale[m] = _attuale[id]
 	_ridisegna_livelli()
+	_colpi.parti()
 	# (l'indice serve a rimettere al suo posto una carta alzata: vale solo a disegno finito)
 	for e in mano._mano_3d:
 		if is_instance_valid(e["vista"]):

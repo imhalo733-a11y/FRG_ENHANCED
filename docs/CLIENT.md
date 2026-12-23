@@ -26,6 +26,7 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 | `script/testi_tavolo.gd` | Le frasi che non dipendono dal disegno: pulsanti, messaggi di Forge, segnalini, costo in mana. Solo funzioni statiche |
 | `script/combattimento_tavolo.gd` | Frecce, fila degli attaccanti, riassunto del combattimento, e i clic con cui scegli chi attacca e chi blocca |
 | `script/voli_tavolo.gd` | I movimenti: carte che volano, aloni, vita che cambia, suoni delle carte tappate |
+| `script/colpi.gd` | I danni che si vedono: creature che si scagliano, fendenti e fiammate, il lampo rosso, il numero sulla carta o sul ritratto |
 | `script/pila_tavolo.gd` | La pila al centro del tavolo |
 | `script/azioni_tavolo.gd` | La colonna in basso a destra: fase, richiesta di Forge, pulsanti, mana in riserva; l'annuncio di fine partita |
 | `script/campo_tavolo.gd` | I riquadri dei giocatori sul piano: carte in campo, mucchi, carte attaccate, zona di comando, grimorio, cimitero, esilio, segnalini e danno |
@@ -126,12 +127,16 @@ Mockup approvato: tavole «Combattimento con le frecce» e «Animazioni di gioco
 | L'IA gioca una carta | Esce coperta e va dritta nella pila, dove si gira in grande (se non passa dalla pila si gira al centro del tavolo), poi va al suo posto con un alone rosso che resta finché non agisci. Un clic salta l'attesa | 1 s circa |
 | Tappare, stappare | La carta ruota; tappata è un po' più scura | 0,15 s |
 | Pescare | La carta vola dal grimorio alla mano | 0,25 s |
-| Una creatura muore | Scivola nel cimitero e svanisce | 0,35 s |
-| Danno ai giocatori | Il numero vola sopra il ritratto, la vita trema ed è rossa per un attimo | 0,7 s |
+| Una creatura muore | Resta un attimo dov'era, così si vede il colpo che la uccide, poi scivola nel cimitero e svanisce | 0,65 s + 0,35 s |
+| Danno in combattimento | La creatura si scaglia addosso al bersaglio, lo tocca e torna (se si colpiscono a vicenda si scontrano a metà strada); sul colpito resta un fendente, la carta si accende di rosso e il numero scoppia al suo centro | 0,25 s + 1,3 s |
+| Danno di una magia o di un'abilità | Una fiammata del colore della carta vola sul bersaglio, poi lampo rosso e numero | 0,4 s + 1,3 s |
+| Un giocatore perde vita | Lo stesso sul ritratto, con un anello rosso che si allarga; la vita resta rossa finché si legge il numero. La vita guadagnata è un numero verde | 1,3 s dal colpo |
 
 **Animazioni**, nel menu di pausa (**Menu** o Esc) e nelle Opzioni del menu, passa tra *Normali*, *Veloci* (metà tempo) e *Spente* (lo stato finale compare subito; frecce e aloni restano). La scelta resta salvata sul PC. Da riga di comando: `--animazioni=normali|veloci|spente`, solo per quella partita.
 
 Come funziona, in breve: a ogni ridisegno il tavolo ricorda dove si trovava ogni carta e in quale zona. Se una carta ha cambiato posto, il disegno nuovo parte dal posto vecchio e scivola a quello nuovo (`voli_tavolo.gd`, `_muovi`). Se ha cambiato zona, una copia vola su un livello a parte mentre la carta vera resta invisibile fino all'arrivo (`_vola`). Le frecce (senza scritte né tratteggi, decisione del 07/12/2026) sono disegnate da `frecce.gd` con i dati del combattimento che manda il ponte; la velocità sta in `movimenti.gd`.
+
+**I colpi** (`colpi.gd`, 23/12/2026) nascono dagli eventi `GameEventCardDamaged` e `GameEventPlayerDamaged` del ponte (chi, a chi, quanto) e dalla vita che cambia. Tutti quelli arrivati insieme partono insieme, quindi dieci danni durano quanto uno; due di fila sullo stesso bersaglio si sommano. Si disegnano sopra il tavolo; il piano si ridipinge solo mentre le creature si scagliano, e il loro tempo avanza al massimo di 66 ms per fotogramma: su un PC che si blocca si vedono dopo, interi. La creatura morta resta sul piano con `Piano3D.saluta`.
 
 I testi delle richieste e le etichette dei pulsanti sono quelli di Forge, in italiano: alcuni restano in inglese perché la traduzione di Forge non è completa («Alpha Strike»). Dalla 0.4.0-alpha.8 il client accorda al singolare «1 carte» («Poni 1 carta in fondo al tuo grimorio»), che Forge lascia al plurale.
 
