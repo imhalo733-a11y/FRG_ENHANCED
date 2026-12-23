@@ -542,6 +542,7 @@ final class Telemetria {
                     return true;
                 }
                 case "tempi" -> {
+                    mettiOra(dati);
                     synchronized (Telemetria.this) {
                         tempi.put(posto, dati);
                     }
@@ -1061,6 +1062,57 @@ final class Telemetria {
         return b.toString();
     }
 
+    /** Il client dice quanti millisecondi fa è stato ogni scatto: qui diventa il «mm:ss» della cronaca. */
+    private void mettiOra(final JsonObject dati) {
+        if (!dati.has("peggiori") || !dati.get("peggiori").isJsonArray()) {
+            return;
+        }
+        final long adesso = System.currentTimeMillis() - inizio;
+        for (final JsonElement e : dati.getAsJsonArray("peggiori")) {
+            if (e.isJsonObject() && e.getAsJsonObject().has("fa")) {
+                final JsonObject o = e.getAsJsonObject();
+                o.addProperty("alle", Math.max(0, adesso - o.get("fa").getAsLong()));
+            }
+        }
+    }
+
+    /** Gli scatti peggiori in ordine di tempo, con quello che succedeva: si confrontano con la cronaca allo stesso minuto. */
+    private static String scatti(final JsonObject d) {
+        if (!d.has("peggiori") || d.getAsJsonArray("peggiori").isEmpty()) {
+            return ""; // client fino alla 0.7.0-alpha.57, o nessuno scatto
+        }
+        final StringBuilder b = new StringBuilder("\nScatti, la parte più lunga:");
+        d.getAsJsonObject("colpe").entrySet().stream()
+                .sorted(Comparator.comparing((Map.Entry<String, JsonElement> e) -> -e.getValue().getAsInt()))
+                .forEach(e -> b.append(' ').append(PARTI.getOrDefault(e.getKey(), e.getKey())).append(' ')
+                        .append(e.getValue().getAsInt()).append(" ·"));
+        b.setLength(b.length() - 2);
+        b.append("\nScatti peggiori, in ordine di tempo:");
+        final List<JsonObject> peggiori = new ArrayList<>();
+        d.getAsJsonArray("peggiori").forEach(e -> peggiori.add(e.getAsJsonObject()));
+        peggiori.sort(Comparator.comparing(o -> -o.get("fa").getAsLong()));
+        for (final JsonObject o : peggiori) {
+            final long s = o.get("alle").getAsLong() / 1000;
+            final String fase = o.get("fase").getAsString();
+            b.append(String.format("\n  %02d:%02d T%d %s: %s ms (", s / 60, s % 60, o.get("turno").getAsInt(),
+                    FASI.getOrDefault(fase, fase), o.get("ms").getAsString()));
+            double resto = o.get("ms").getAsDouble();
+            for (final Map.Entry<String, JsonElement> c : o.getAsJsonObject("costi").entrySet()) {
+                resto -= c.getValue().getAsDouble();
+                b.append(PARTI.getOrDefault(c.getKey(), c.getKey())).append(' ').append(c.getValue().getAsString()).append(", ");
+            }
+            b.append("altro ").append(Math.max(0, Math.round(resto)));
+            if (o.get("immagini").getAsInt() > 0) {
+                b.append("; immagini lette ").append(o.get("immagini").getAsInt());
+            }
+            b.append(o.get("piano").getAsBoolean() ? "; piano ridipinto)" : ")");
+        }
+        return b.toString();
+    }
+
+    private static final Map<String, String> PARTI = Map.of("tavolo", "aggiornare il tavolo", "messaggi", "leggere i messaggi",
+            "immagini", "leggere immagini", "disegno", "disegnare", "altro", "altro (Windows, Java, altri programmi)");
+
     private static String tavolo(final JsonObject d) {
         final JsonArray finestra = d.getAsJsonArray("finestra");
         return "aggiornarlo costa " + serie(d.getAsJsonObject("ridisegni")) + " · un fotogramma disegnato mentre il piano si ridipinge "
@@ -1069,7 +1121,7 @@ final class Telemetria {
                 + ", il peggiore " + d.get("peggiore").getAsString() + " ms\n"
                 + "PC: " + Riassunto.taglia(d.get("processore").getAsString(), 80) + ", " + d.get("core").getAsInt() + " core, "
                 + d.get("memoria").getAsInt() + " MB · " + Riassunto.taglia(d.get("scheda").getAsString(), 80) + " · finestra "
-                + finestra.get(0).getAsInt() + "×" + finestra.get(1).getAsInt();
+                + finestra.get(0).getAsInt() + "×" + finestra.get(1).getAsInt() + scatti(d);
     }
 
     private static String serie(final JsonObject m) {

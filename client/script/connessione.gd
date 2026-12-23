@@ -63,8 +63,11 @@ func _process(delta: float) -> void:
 		if not _collegato:
 			_collegato = true
 			stato_cambiato.emit("")
-		while _ws.get_available_packet_count() > 0:
-			_leggi(_ws.get_packet().get_string_from_utf8())
+		if _ws.get_available_packet_count() > 0:
+			var inizio := Time.get_ticks_usec()
+			while _ws.get_available_packet_count() > 0:
+				_leggi(_ws.get_packet().get_string_from_utf8())
+			Tempi.costa("messaggi", inizio)
 	elif stato == WebSocketPeer.STATE_CLOSED:
 		if _collegato:
 			_collegato = false
