@@ -68,6 +68,11 @@ final class SpiaFughe {
         return segreti.size();
     }
 
+    /** Questa persona non deve ancora conoscere questa carta. */
+    synchronized boolean segreta(final String nome) {
+        return segreti.containsValue(nome);
+    }
+
     private static List<PaperCard> carte(final Deck d) {
         final List<PaperCard> r = new ArrayList<>();
         for (final DeckSection s : List.of(DeckSection.Commander, DeckSection.Main)) {
@@ -177,9 +182,11 @@ final class SpiaFughe {
     private void guarda(final Card c, final ZoneType z) {
         final Game g = partita.get();
         final Player chi = g.getRegisteredPlayers().stream().filter(p -> p.getId() == io.get()).findFirst().orElse(null);
-        // Quando qualcuno perde, le carte a faccia in giù sul campo si rivelano a tutti (regola 708.9)
-        final boolean rivelata = z == ZoneType.Battlefield
-                && g.getRegisteredPlayers().stream().anyMatch(p -> p.getOutcome() != null);
+        // Quando qualcuno perde, Forge mostra a tutti le carte a faccia in giù sul campo e in esilio: in due quelle di
+        // tutti, in più persone solo quelle di chi esce (Player.revealFaceDownCards, chiamato da Game.onPlayerLost)
+        final boolean rivelata = (z == ZoneType.Battlefield || z == ZoneType.Exile)
+                && (g.getRegisteredPlayers().size() > 2 ? c.getOwner().getOutcome() != null
+                        : g.getRegisteredPlayers().stream().anyMatch(p -> p.getOutcome() != null));
         final boolean scoperta = !z.isHidden() && (!c.isFaceDown() || rivelata);
         if (scoperta || chi != null && c.mayPlayerLook(chi)) {
             boolean nuova = false;
