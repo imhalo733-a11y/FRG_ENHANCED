@@ -506,6 +506,7 @@ static func immagine_da(corpo: PackedByteArray) -> Image:
 	# Si guarda la firma del file prima di leggerlo: dati sbagliati non arrivano al lettore di Godot
 	if corpo.size() < 8:
 		return null
+	var inizio := Time.get_ticks_usec()
 	var immagine := Image.new()
 	var ok := FAILED
 	if corpo[0] == 0xFF and corpo[1] == 0xD8 and corpo[2] == 0xFF:
@@ -514,6 +515,7 @@ static func immagine_da(corpo: PackedByteArray) -> Image:
 		ok = immagine.load_png_from_buffer(corpo)
 	elif corpo.size() >= 12 and corpo.slice(0, 4).get_string_from_ascii() == "RIFF" and corpo.slice(8, 12).get_string_from_ascii() == "WEBP":
 		ok = immagine.load_webp_from_buffer(corpo)
+	Tempi.costa("immagini", inizio)
 	return immagine if ok == OK and not immagine.is_empty() else null
 
 

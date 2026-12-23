@@ -141,6 +141,22 @@ class TelemetriaTest {
     }
 
     @Test
+    void gliScattiPeggioriDiconoQuandoECheCosaSuccedeva() throws IOException {
+        final Telemetria t = Telemetria.apri(9, "prova");
+        assertTrue(t.ricevuto("{\"v\":1,\"tipo\":\"tempi\",\"dati\":{\"ridisegni\":{\"n\":10,\"medio\":12.5,\"p95\":31,\"max\":80.2},"
+                + "\"movimento\":{\"n\":900,\"medio\":21.0,\"p95\":34,\"max\":140.0},\"scatti\":3,\"scattiTavolo\":1,\"peggiore\":140.5,"
+                + "\"colpe\":{\"tavolo\":1,\"disegno\":2},\"peggiori\":["
+                + "{\"ms\":140.5,\"fa\":0,\"turno\":3,\"fase\":\"MAIN1\",\"piano\":true,\"immagini\":2,\"costi\":{\"disegno\":90.5,\"immagini\":20.0}},"
+                + "{\"ms\":60.0,\"fa\":999999999,\"turno\":1,\"fase\":\"UNTAP\",\"piano\":false,\"immagini\":0,\"costi\":{}}],"
+                + "\"finestra\":[1366,768],\"processore\":\"AMD\",\"core\":2,\"scheda\":\"Radeon\",\"memoria\":3500}}"));
+        final String testo = Files.readString(t.chiudi(null, null), StandardCharsets.UTF_8);
+        assertTrue(testo.contains("Scatti, la parte più lunga: disegnare 2 · aggiornare il tavolo 1\n"), testo);
+        assertTrue(testo.contains("T3 principale1: 140.5 ms (disegnare 90.5, leggere immagini 20.0, altro 30; immagini lette 2; piano ridipinto)"), testo);
+        assertTrue(testo.contains("  00:00 T1 stap: 60.0 ms (altro 60)"), testo);
+        assertTrue(testo.indexOf("T1 stap: 60.0") < testo.indexOf("T3 principale1: 140.5"), "in ordine di tempo: " + testo);
+    }
+
+    @Test
     void tempiRovinatiNonFermanoIlRegistro() throws IOException {
         final Telemetria t = Telemetria.apri(9, "prova");
         assertTrue(t.ricevuto("{\"v\":1,\"tipo\":\"tempi\",\"dati\":{\"scatti\":7}}"));
