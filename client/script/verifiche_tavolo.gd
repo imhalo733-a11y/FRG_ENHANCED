@@ -1,0 +1,764 @@
+## I controlli di fine partita della prova automatica (solo con --prova): ogni funzione «_verifica_…» disegna o usa una
+## parte del tavolo, spesso con dati inventati, e dice gli errori trovati. Le chiama ProvaTavolo._concludi_prova.
+class_name VerificheTavolo
+extends RefCounted
+
+var tavolo: Tavolo
+
+
+func _init(t: Tavolo) -> void:
+	tavolo = t
+
+
+## Prova: dichiari un attaccante, lo togli e lo rimetti: il suono dell'attacco parte due volte.
+## Le frecce vere del tavolo (la partita può finire durante un combattimento) restano intatte e
+## ogni suono si conta subito dopo la sua freccia, così i ridisegni nel frattempo non contano.
+func _verifica_attacco_ripetuto() -> Array:
+	var f := Frecce.new()
+	var volte := 0
+	# Se la partita è finita con un attacco, il suo suono è appena partito: si aspetta la pausa
+	await tavolo.get_tree().create_timer(0.3).timeout
+	for giro in 2:
+		var prima := int(tavolo._suoni.conteggio["attacco"])
+		tavolo._aggiungi_freccia(f, "a-prova", Vector2.ZERO, Vector2(100, 0), "attacco", 0.0)
+		volte += int(tavolo._suoni.conteggio["attacco"]) - prima
+		# L'attaccante viene tolto: la sua freccia non è più disegnata e va dimenticata
+		tavolo._frecce_disegnate.erase("a-prova")
+		tavolo._dimentica_frecce_tolte()
+		await tavolo.get_tree().create_timer(0.3).timeout
+	f.free()
+	return [] if volte == 2 else ["attaccante tolto e rimesso: suono dell'attacco %d volte invece di 2" % volte]
+
+
+## Controllo fisso della traduzione «creatura → attaccante» nei clic che Forge si aspetta.
+func _verifica_comandi_blocco() -> Array:
+	var errori: Array = []
+	var gruppi := [
+		{"attaccanti": [5], "bloccanti": []},
+		{"attaccanti": [7], "bloccanti": [9]},
+		{"attaccanti": [8], "bloccanti": []},
+	]
+	var casi := [
+		[11, 5, [5, 11]],      # creatura libera: scegli l'attaccante, poi la creatura
+		[9, 8, [7, 9, 8, 9]],  # blocca già il 7: prima la si toglie, poi va sull'8
+		[9, 7, [7, 9]],        # blocca già il 7 e riclicchi il 7: il blocco si toglie
+	]
+	for caso in casi:
+		var ottenuto := Tavolo._comandi_blocco(caso[0], caso[1], gruppi)
+		if ottenuto != caso[2]:
+			errori.append("blocco %d→%d: clic %s, attesi %s" % [caso[0], caso[1], str(ottenuto), str(caso[2])])
+	return errori
+
+
+## Controllo fisso del pilota (Issue #64): Forge accetta un bloccante al clic ma rifiuta il blocco all'OK
+## (minaccia). Il pilota deve togliere la creatura dopo due OK, provare la successiva e poi smettere,
+## mai premere OK all'infinito; e non deve toccare un blocco accettato.
+func _verifica_pilota_blocco_rifiutato() -> Array:
+	var s := StatoPartita.new()
+	var combattimento := {"attaccanti": [20], "difensore": {"rif": "giocatore", "id": 1}, "bloccanti": null, "bloccantiPrevisti": null}
+	s.oggetti = {
+		"partita:1": {"Players": [1, 2], "Turn": 5, "Phase": "COMBAT_DECLARE_BLOCKERS", "PlayerTurn": 2,
+			"Stack": [], "CombatView": [combattimento]},
+		"carta:10": {"Controller": 1, "Zone": "Battlefield"},
+		"carta:11": {"Controller": 1, "Zone": "Battlefield"},
+		"carta:20": {"Controller": 2, "Zone": "Battlefield", "Attacking": true},
+	}
+	s.miei = [1]
+	s.pulsanti = {"giocatore": 1, "ok": {"testo": "OK", "attivo": true}, "annulla": {"testo": "Annulla", "attivo": false}}
+	s.selezione = {"agibili": [10, 11]}
+	var p := PilotaAutomatico.new()
+	var azioni: Array = []
+	for i in 12:
+		var a := p.decidi(s)
+		azioni.append("%s%s" % [a.get("azione", "-"), (" " + str(a["id"])) if a.has("id") else ""])
+		# Forge: un clic sulla creatura la mette fra i previsti, un secondo clic la toglie; l'OK non passa mai
+		if a.get("azione") == "carta":
+			var id := int(a["id"])
+			var previsti: Variant = combattimento["bloccantiPrevisti"]
+			combattimento["bloccantiPrevisti"] = null if previsti is Array and previsti == [id] else [id]
+	var attese := ["carta 10", "ok", "ok", "carta 10", "carta 11", "ok", "ok", "carta 11", "ok", "ok", "ok", "ok"]
+	var errori: Array = []
+	if azioni != attese:
+		errori.append("pilota con blocco rifiutato all'OK: %s, attese %s" % [str(azioni), str(attese)])
+	if int(p.conteggi["blocchi"]) != 0:
+		errori.append("pilota con blocco rifiutato all'OK: %d blocchi contati, attesi 0" % int(p.conteggi["blocchi"]))
+	# Blocco accettato (bloccanti dichiarati): solo OK, nessun clic che lo tolga
+	combattimento["bloccantiPrevisti"] = [10]
+	combattimento["bloccanti"] = [10]
+	var dopo := PilotaAutomatico.new()
+	dopo._provate_in_blocco = [10]
+	dopo._blocco_nel_turno = 5
+	for i in 4:
+		var a := dopo.decidi(s)
+		if a.get("azione") != "ok":
+			errori.append("pilota con blocco accettato: %s invece di OK" % str(a))
+			break
+	return errori
+
+
+## Controllo fisso del pilota (Issue #66): Forge rifiuta ogni attacco (a 4, tutto il giro: OK, ritira, altro
+## avversario, attacco totale). Il pilota deve rinunciare e confermare senza attaccanti, non girare all'infinito.
+func _verifica_pilota_attacco_rifiutato() -> Array:
+	var s := StatoPartita.new()
+	var creatura := {"Controller": 1, "Zone": "Battlefield", "Attacking": false}
+	s.oggetti = {
+		"partita:1": {"Players": [1, 2, 3, 4], "Turn": 9, "Phase": "COMBAT_DECLARE_ATTACKERS", "PlayerTurn": 1, "Stack": []},
+		"giocatore:1": {"Battlefield": [10]}, "giocatore:2": {}, "giocatore:3": {}, "giocatore:4": {},
+		"carta:10": creatura,
+	}
+	s.miei = [1]
+	s.pulsanti = {"giocatore": 1, "ok": {"testo": "OK", "attivo": true}, "annulla": {"testo": "Ritira", "attivo": true}}
+	s.selezione = {"agibili": [10], "scelte": [{"rif": "giocatore", "id": 2}]}
+	var p := PilotaAutomatico.new()
+	var azioni: Array = []
+	for i in 60:
+		var a := p.decidi(s)
+		var nome := String(a.get("azione", "-"))
+		azioni.append(nome)
+		if nome in ["attaccaConTutti", "attaccoInDueClic"]:
+			creatura["Attacking"] = true
+		elif nome == "annulla":
+			creatura["Attacking"] = false
+		elif nome == "carta":
+			creatura["Attacking"] = not bool(creatura["Attacking"])
+		elif nome == "ok" and not bool(creatura["Attacking"]):
+			return []  # Forge accetta la dichiarazione senza attaccanti: il pilota ne è uscito
+	return ["pilota con attacco sempre rifiutato: dopo 60 azioni ancora nella dichiarazione (%s)" % str(azioni.slice(-14))]
+
+
+## Controlli fissi delle illustrazioni, senza rete: indirizzi accettati, nomi dei file, lettura.
+func _verifica_illustrazioni() -> Array:
+	var errori: Array = []
+	var buoni := ["m10/31/en?format=image&version=art_crop", "khm/123a/en?format=image&version=art_crop&face=back"]
+	var cattivi := ["https://altro.sito/x", "m10/31/en?format=image&version=large", "../m10/31/en?format=image&version=art_crop", ""]
+	for p in buoni:
+		if not Illustrazioni.valido(p):
+			errori.append("illustrazione: percorso valido rifiutato: %s" % p)
+	for p in cattivi:
+		if Illustrazioni.valido(p):
+			errori.append("illustrazione: percorso non valido accettato: %s" % p)
+	if Illustrazioni.file_di(buoni[0]) != "user://illustrazioni/m10_31_en.jpg":
+		errori.append("illustrazione: nome del file in cache %s" % Illustrazioni.file_di(buoni[0]))
+	if not Illustrazioni.file_di(buoni[1]).ends_with("_retro.jpg"):
+		errori.append("illustrazione: il retro non ha un file suo")
+	var prova := Image.create(8, 6, false, Image.FORMAT_RGB8)
+	prova.fill(Color.ORANGE)
+	if Illustrazioni.immagine_da(prova.save_jpg_to_buffer()) == null:
+		errori.append("illustrazione: un JPEG valido non si legge")
+	if Illustrazioni.immagine_da(PackedByteArray([1, 2, 3, 4, 5, 6, 7, 8, 9])) != null:
+		errori.append("illustrazione: dati non validi letti come immagine")
+	# Disegno: con l'immagine in memoria la carta la mostra, tappata o no, mai scurita (regola di Scryfall),
+	# e lo zoom mostra illustratore e copyright
+	var percorso := "prv/1/en?format=image&version=art_crop"
+	var trama := ImageTexture.create_from_image(prova)
+	tavolo.illustrazioni._memoria[percorso] = trama
+	var finta := {"Name": "Carta di prova con un nome lungo", "ManaCost": "{2}{R}", "Type": "Creature - Prova",
+		"Scryfall": percorso, "Artista": "Nome Artista", "Power": 2, "Toughness": 2}
+	for tappata in [false, true]:
+		var vista := CartaVista.fronte(finta, tappata)
+		var arti := vista.find_children("*", "TextureRect", true, false)
+		if arti.size() != 1 or (arti[0] as TextureRect).texture != trama:
+			errori.append("illustrazione: la carta (tappata %s) non mostra l'immagine" % tappata)
+		else:
+			var n: CanvasItem = arti[0]
+			while n != null:
+				if n.modulate != Color.WHITE or n.self_modulate != Color.WHITE:
+					errori.append("illustrazione: immagine scurita o ricolorata (tappata %s)" % tappata)
+					break
+				n = n.get_parent() as CanvasItem
+		vista.free()
+	var zoom := CartaVista.dettaglio(finta)
+	var scritte := ""
+	for l in zoom.find_children("*", "Label", true, false):
+		scritte += (l as Label).text + "|"
+	if not scritte.contains("Ill. Nome Artista") or not scritte.contains("Wizards of the Coast"):
+		errori.append("illustrazione: lo zoom non mostra illustratore e copyright (%s)" % scritte)
+	zoom.free()
+	# Carta intera (16/12/2026): stesso percorso con «version=normal», file suo, immagine mai scurita; lo zoom
+	# intero aggiunge solo forza/costituzione di adesso e le parole chiave date da altre carte
+	var tutta := Illustrazioni.intera(percorso)
+	if tutta != "prv/1/en?format=image&version=normal" or not Illustrazioni.valido(tutta):
+		errori.append("carta intera: percorso %s" % tutta)
+	if Illustrazioni.file_di(Illustrazioni.intera(buoni[1])) != "user://illustrazioni/khm_123a_en_retro_intera.jpg":
+		errori.append("carta intera: nome del file in cache %s" % Illustrazioni.file_di(Illustrazioni.intera(buoni[1])))
+	var senza_intera := CartaVista.intera(finta)
+	if senza_intera.has_meta("intera"):
+		errori.append("carta intera: disegnata senza l'immagine")
+	tavolo.add_child(senza_intera)
+	var trama_tutta := ImageTexture.create_from_image(prova)
+	tavolo.illustrazioni._memoria[tutta] = trama_tutta
+	# Quando l'immagine arriva, la cornice in attesa diventa la carta intera da sola
+	tavolo.illustrazioni.pronta.emit(tutta)
+	if not senza_intera.has_meta("intera"):
+		errori.append("carta intera: la cornice in attesa non diventa carta intera quando l'immagine arriva")
+	senza_intera.free()
+	var vista_tutta := CartaVista.intera(finta)
+	var immagini := vista_tutta.find_children("*", "TextureRect", true, false)
+	if not vista_tutta.has_meta("intera") or immagini.size() != 1 or (immagini[0] as TextureRect).texture != trama_tutta:
+		errori.append("carta intera: la mano non mostra l'immagine intera")
+	else:
+		# Prova della CI del 16/12/2026: con il pannello che ritaglia trasparente la carta spariva del tutto
+		var ritaglio := (immagini[0] as Control).get_parent() as Panel
+		var fondo := ritaglio.get_theme_stylebox("panel") as StyleBoxFlat if ritaglio != null else null
+		if ritaglio == null or ritaglio.clip_children != CanvasItem.CLIP_CHILDREN_AND_DRAW or fondo == null or fondo.bg_color.a < 1.0:
+			errori.append("carta intera: il ritaglio degli angoli nasconde l'immagine")
+		var n2: CanvasItem = immagini[0]
+		while n2 != null:
+			if n2.modulate != Color.WHITE or n2.self_modulate != Color.WHITE:
+				errori.append("carta intera: immagine scurita o ricolorata")
+				break
+			n2 = n2.get_parent() as CanvasItem
+	vista_tutta.free()
+	var con_parole := finta.duplicate()
+	con_parole["Keywords"] = [{"title": "Indestructible"}]
+	var zoom_tutto := CartaVista.dettaglio(con_parole)
+	var scritte_tutto := ""
+	for l in zoom_tutto.find_children("*", "Label", true, false):
+		scritte_tutto += (l as Label).text + "|"
+	if not zoom_tutto.has_meta("intera") or not scritte_tutto.contains("2/2") or not scritte_tutto.contains("Da altre carte: Indestructible"):
+		errori.append("carta intera: lo zoom non dice forza e parole ricevute (%s)" % scritte_tutto)
+	zoom_tutto.free()
+	var zoom_editor := CartaVista.dettaglio(con_parole, false)
+	if zoom_editor.find_children("*", "Label", true, false).size() != 0:
+		errori.append("carta intera: lo zoom dell'editor scrive sopra la carta")
+	zoom_editor.free()
+	tavolo.illustrazioni._memoria.erase(tutta)
+	# Scaricamento in sottofondo: le carte si chiedono a Scryfall per set e numero, 75 alla volta
+	var id := Illustrazioni.identificatore("plst/MH2%2D132/en?format=image&version=art_crop")
+	if id != {"set": "plst", "collector_number": "MH2-132"}:
+		errori.append("sottofondo: identificatore %s" % str(id))
+	var semplice := {"set": "m10", "collector_number": "31", "image_uris": {"art_crop": "https://cards.scryfall.io/art_crop/a.jpg", "normal": "https://cards.scryfall.io/normal/a.jpg"}}
+	var due_facce := {"card_faces": [{"image_uris": {"normal": "https://cards.scryfall.io/normal/f.jpg"}},
+		{"image_uris": {"normal": "https://cards.scryfall.io/normal/r.jpg"}}]}
+	if str(Illustrazioni.indirizzi_di(semplice, false).get("normal")) != "https://cards.scryfall.io/normal/a.jpg" \
+			or str(Illustrazioni.indirizzi_di(due_facce, true).get("normal")) != "https://cards.scryfall.io/normal/r.jpg" \
+			or not Illustrazioni.indirizzi_di(null, false).is_empty():
+		errori.append("sottofondo: indirizzi delle immagini sbagliati")
+	if Menu.migliaia(33138) != "33.138" or Menu.migliaia(512) != "512" or Menu.peso(6.25) != "6,2 GB" and Menu.peso(6.25) != "6,3 GB":
+		errori.append("impostazioni: numeri scritti male (%s, %s)" % [Menu.migliaia(33138), Menu.peso(6.25)])
+	tavolo.illustrazioni._memoria.erase(percorso)
+	# Le carte coperte non hanno mai l'indirizzo: arriva solo nello stato della carta, che per loro non parte
+	var con_indirizzo := 0
+	for g in tavolo.stato.giocatori():
+		for zona in ["Battlefield", "Graveyard", "Hand"]:
+			for c in tavolo.stato.zona(g, zona):
+				if tavolo.stato.nascosta_per_me(c) and tavolo.stato.stato_carta(c).has("Scryfall"):
+					errori.append("carta %d coperta ma con l'illustrazione" % c)
+				elif not tavolo.stato.nascosta_per_me(c) and tavolo.stato.stato_carta(c).has("Scryfall"):
+					con_indirizzo += 1
+	if con_indirizzo == 0:
+		errori.append("nessuna carta scoperta con l'indirizzo dell'illustrazione")
+	return errori
+
+
+## Commander: zone di comando disegnate per tutti e due, comandante lanciato dal client, tassa salita.
+func _verifica_commander() -> Array:
+	if not tavolo.stato.e_commander():
+		return []
+	var errori: Array = []
+	for g in tavolo.stato.giocatori():
+		if not tavolo._comando_visto.has(g):
+			errori.append("zona di comando mai disegnata per il giocatore %d" % g)
+	if int(tavolo._pilota.conteggi["comandante"]) == 0:
+		errori.append("il pilota non ha mai lanciato il comandante dalla zona di comando")
+	elif tavolo._tassa_vista < 2:
+		errori.append("comandante lanciato ma la tassa mostrata non è mai salita (massimo %d)" % tavolo._tassa_vista)
+	return errori
+
+
+## Tavolo a più giocatori: il pilota ha scelto chi attaccare toccando un ritratto; Forge deve averlo
+## accettato, il combattimento deve mostrare l'attacco verso quel giocatore e gli anelli devono essersi visti.
+func _verifica_attacchi_a_piu() -> Array:
+	var errori: Array = []
+	var chiesti: Dictionary = tavolo._pilota.difensori_chiesti
+	if tavolo._pilota.conteggi["attacchi"] > 0 and tavolo._anelli_di_attacco == 0:
+		errori.append("dichiarando gli attacchi non si è mai visto l'anello sugli avversari attaccabili")
+	if not tavolo._pilota.due_clic.is_empty() and tavolo.prova._due_clic_riusciti.is_empty():
+		errori.append("attacco in due clic (creatura, poi avversario) mai riuscito: provate %s" % str(tavolo._pilota.due_clic))
+	if not tavolo._pilota.spostamenti.is_empty() and tavolo.prova._spostamenti_riusciti.is_empty():
+		errori.append("il clic su un altro avversario non ha mai spostato l'attacco: provati %s" % str(tavolo._pilota.spostamenti))
+	if chiesti.is_empty():
+		return errori
+	var accettati := false
+	var visti := false
+	for g in chiesti:
+		accettati = accettati or tavolo._pilota.difensori_attaccati.has(g)
+		visti = visti or tavolo.prova._difensori_miei.has(g)
+	if not accettati:
+		errori.append("Forge non ha mai accettato l'avversario scelto toccando il ritratto (chiesti %s)" % str(chiesti.keys()))
+	elif not visti:
+		errori.append("nessun attacco verso l'avversario scelto nel combattimento (chiesti %s, visti %s)" % [
+				str(chiesti.keys()), str(tavolo.prova._difensori_miei.keys())])
+	return errori
+
+
+## Prova del 17/12/2026: Esc apre e chiude il menu di pausa con tasti e clic veri, e lascia la precedenza
+## alla cronistoria grande. «Menu principale» ed «Esci dal gioco» non si premono: chiuderebbero la prova.
+func _verifica_menu_pausa() -> Array:
+	var errori: Array = []
+	tavolo._apri_cronistoria()
+	await tavolo.prova._tasto_vero(KEY_ESCAPE)
+	if tavolo._cronistoria_grande != null or tavolo._pausa != null:
+		errori.append("menu di pausa: con la cronistoria grande aperta Esc non la chiude o apre il menu")
+	await tavolo.prova._tasto_vero(KEY_ESCAPE)
+	if tavolo._pausa == null:
+		return errori + ["menu di pausa: Esc non lo apre"]
+	for v in ["Torna a giocare", "Menu principale", "Esci dal gioco"]:
+		if tavolo._pausa.voce(v) == null:
+			errori.append("menu di pausa: manca «%s»" % v)
+	if tavolo._cartella_foto != "":
+		await tavolo.prova._scatta("menu-pausa.png")
+	await tavolo.prova._tasto_vero(KEY_SPACE)
+	if tavolo._pausa == null:
+		errori.append("menu di pausa: la barra spaziatrice lo chiude o arriva al tavolo")
+	await tavolo.prova._tasto_vero(KEY_ESCAPE)
+	if tavolo._pausa != null:
+		errori.append("menu di pausa: Esc non lo chiude")
+	await tavolo.prova._tasto_vero(KEY_ESCAPE)
+	if tavolo._pausa == null:
+		return errori + ["menu di pausa: Esc non lo riapre"]
+	await tavolo.prova._clic_vero(tavolo._pausa.voce("Torna a giocare"))
+	if tavolo._pausa != null:
+		errori.append("menu di pausa: «Torna a giocare» non lo chiude")
+	errori.append_array(await _verifica_pulsante_menu())
+	return errori
+
+
+## Tavolo 3D (Issue #114): il pulsante «Menu» in alto a sinistra apre lo stesso menu di pausa, con le tre regolazioni
+## che prima stavano in alto (Animazioni, Suoni, Priorità). Tre clic su «Suoni» fanno il giro delle tre scelte e
+## tornano a quella di partenza, quindi la prova non cambia niente.
+func _verifica_pulsante_menu() -> Array:
+	if not tavolo._pulsante_menu.is_visible_in_tree():
+		return ["tavolo 3D: il pulsante «Menu» non si vede"]
+	await tavolo.prova._clic_vero(tavolo._pulsante_menu)
+	if tavolo._pausa == null:
+		return ["tavolo 3D: il pulsante «Menu» non apre il menu di pausa"]
+	var errori: Array = []
+	for v in ["Animazioni", "Suoni", "Priorità"]:
+		if tavolo._pausa.voce(v) == null:
+			errori.append("tavolo 3D: nel menu di pausa manca la regolazione «%s»" % v)
+	var suoni := tavolo._pausa.voce("Suoni")
+	if suoni != null:
+		var prima := suoni.text
+		await tavolo.prova._clic_vero(suoni)
+		if suoni.text == prima or suoni.text != Tavolo._scritta_suoni():
+			errori.append("tavolo 3D: «%s» nel menu di pausa non cambia i suoni" % prima)
+		await tavolo.prova._clic_vero(suoni)
+		await tavolo.prova._clic_vero(suoni)
+		if suoni.text != prima:
+			errori.append("tavolo 3D: tre clic su «Suoni» non tornano a «%s»" % prima)
+	if tavolo._cartella_foto != "":
+		await tavolo.prova._scatta("menu-pausa-3d.png")
+	await tavolo.prova._clic_vero(tavolo._pausa.voce("Torna a giocare"))
+	if tavolo._pausa != null:
+		errori.append("tavolo 3D: «Torna a giocare» non chiude il menu aperto da «Menu»")
+	return errori
+
+
+## Prova del 15/12/2026: la cronistoria si è riempita con la partita vera; riquadro «ti ha preso di mira»,
+## avviso del combattimento saltato e cronistoria grande si disegnano e si chiudono (con dati veri della partita,
+## perché nelle partite della CI le IA possono non prendere mai di mira il pilota).
+func _verifica_cronistoria() -> Array:
+	var errori: Array = []
+	var io := tavolo.stato.io()
+	var voci := tavolo._cronistoria.voci
+	if voci.is_empty():
+		return ["cronistoria vuota a fine partita"]
+	# Seconda partita a 4 sul tavolo 3D (19/12/2026, 72 turni): le righe del pilota, eliminato presto, erano già
+	# uscite dalla cronistoria (tiene le ultime 600 voci). Conta ogni riga aggiunta, anche quelle uscite.
+	for k in ["gioca", "lancia"]:
+		if not tavolo._cronistoria.verbi_visti.has("%d %s" % [io, k]):
+			errori.append("cronistoria: nessuna riga «%s» del pilota" % k)
+	if Tavolo.testo_voce({"testo": "lancia Despark su Lathliss"}, true) != "lanci Despark su Lathliss":
+		errori.append("cronistoria: il verbo non passa alla seconda persona")
+	# Riquadro con una carta vera di un avversario contro una tua carta vera
+	var fonte := -1
+	var bersaglio := -1
+	for g in tavolo.stato.giocatori():
+		for zona in Tavolo.ZONE:
+			for c in tavolo.stato.zona(g, zona):
+				if tavolo.stato.stato_carta(c).is_empty():
+					continue
+				if g == io and bersaglio < 0:
+					bersaglio = c
+				elif g != io and fonte < 0:
+					fonte = c
+	# Pilota eliminato a più giocatori: Forge toglie le sue carte dalla partita (prima CI della 0.7.0-alpha.21).
+	# Per provare il disegno del riquadro basta un'altra carta scoperta come bersaglio.
+	if bersaglio < 0 and fonte >= 0:
+		for g in tavolo.stato.giocatori():
+			for zona in Tavolo.ZONE:
+				for c in tavolo.stato.zona(g, zona):
+					if bersaglio < 0 and c != fonte and not tavolo.stato.stato_carta(c).is_empty():
+						bersaglio = c
+	if fonte < 0 or bersaglio < 0:
+		return errori + ["cronistoria: niente carte scoperte per provare il riquadro"]
+	# Prova del 19/12/2026: a fine partita può esserci ancora un riquadro vero da leggere («1 di 2»): OK chiudeva
+	# quello e il riquadro della prova restava. Quelli veri si mettono da parte e tornano dopo la prova.
+	var veri: Array = tavolo._cronistoria.riquadri.duplicate()
+	tavolo._cronistoria.riquadri.clear()
+	tavolo._cronistoria.riquadri.append({"pila": -1, "fonte": fonte, "chi": Tavolo._numero(tavolo.stato.carta(fonte).get("Controller"), -1),
+		"verbo": "lancia", "carte": [bersaglio], "te": true,
+		"zone": {bersaglio: "Battlefield"}, "vita": Tavolo._numero(tavolo.stato.giocatore(io).get("Life")) + 3, "descrizione": ""})
+	tavolo._cronistoria._aggiungi(tavolo._giro(), -1, "Combattimento saltato: nessuna creatura può attaccare (prova).", -1, true)
+	var prima := tavolo._riquadri_disegnati
+	var avvisi_prima := tavolo._avvisi_combattimento_disegnati
+	tavolo._ridisegna()
+	tavolo._riquadro_bersaglio()
+	if tavolo._riquadri_disegnati == prima:
+		errori.append("riquadro «ti ha preso di mira» non disegnato")
+	if tavolo._avvisi_combattimento_disegnati == avvisi_prima:
+		errori.append("avviso del combattimento saltato non disegnato")
+	if not tavolo._livello.find_children("*", "Label", true, false).any(func(l: Node) -> bool: return (l as Label).text.contains("ha preso di mira")):
+		errori.append("riquadro senza il titolo «ha preso di mira»")
+	if tavolo.prova._conta_pulsanti("OK") < 1:
+		errori.append("riquadro senza il pulsante OK")
+	if tavolo._cartella_foto != "":
+		await tavolo.prova._scatta("riquadro-bersaglio.png")
+	tavolo._chiudi_riquadro()
+	if not tavolo._cronistoria.riquadri.is_empty():
+		errori.append("OK non ha chiuso il riquadro")
+	tavolo._cronistoria.riquadri.append_array(veri)
+	# Prova del 16/12/2026 (Spinerock Knoll): un'abilità che adesso non farebbe nulla si dice anche al centro
+	var prompt_prima := tavolo.stato.prompt
+	var pulsanti_prima := tavolo.stato.pulsanti
+	tavolo.stato.prompt = {"testo": "Spinerock Knoll - Paga il costo in mana: {R}", "pagamento": {"tipo": "abilita",
+		"condizione": "{R}, {T}: You may play the exiled card without paying its mana cost if an opponent was dealt 7 or more damage this turn"}}
+	tavolo.stato.pulsanti = {"ok": {"testo": "Auto", "attivo": true}, "annulla": {"testo": "Annulla", "attivo": true}, "evidenziato": "ok"}
+	tavolo._ridisegna()
+	var condizioni_prima := tavolo._avvisi_condizione_disegnati
+	tavolo._riquadro_area = Rect2()  # il riquadro del bersaglio è appena stato chiuso
+	tavolo._avviso_condizione_al_centro(true)
+	if tavolo._avvisi_condizione_disegnati == condizioni_prima:
+		errori.append("avviso «Adesso non farà nulla» al centro non disegnato")
+	elif tavolo.prova._conta_pulsanti("Lascia stare") < 1 or tavolo.prova._conta_pulsanti("Paga lo stesso") < 1:
+		errori.append("avviso al centro senza «Lascia stare» o «Paga lo stesso»")
+	if tavolo._cartella_foto != "":
+		await tavolo.prova._scatta("avviso-condizione.png")
+	tavolo.stato.prompt = prompt_prima
+	tavolo.stato.pulsanti = pulsanti_prima
+	tavolo._apri_cronistoria()
+	await tavolo.get_tree().process_frame
+	await tavolo.get_tree().process_frame
+	if tavolo._righe_grandi == null or tavolo._righe_grandi.get_child_count() < voci.size():
+		errori.append("cronistoria grande: righe %d per %d voci" % [
+			-1 if tavolo._righe_grandi == null else tavolo._righe_grandi.get_child_count(), voci.size()])
+	elif tavolo._scorri_grande.get_v_scroll_bar().max_value > tavolo._scorri_grande.size.y \
+			and tavolo._scorri_grande.scroll_vertical < tavolo._scorri_grande.get_v_scroll_bar().max_value - tavolo._scorri_grande.size.y - 30:
+		errori.append("cronistoria grande: non parte dall'ultima azione (scorrimento %d di %d)" % [
+			tavolo._scorri_grande.scroll_vertical, tavolo._scorri_grande.get_v_scroll_bar().max_value])
+	if tavolo._cartella_foto != "":
+		await tavolo.prova._scatta("cronistoria-grande.png")
+	tavolo._chiudi_cronistoria()
+	return errori
+
+
+## Prova del 08/12/2026: testo intero nella carta ingrandita e carte attaccate dietro il loro ospite.
+func _verifica_attaccate_e_testo() -> Array:
+	var errori: Array = []
+	var t := CartaVista.testo_regole({"OracleText": "Choose one —\r\n\r\n• Abrade deals 3 damage to target creature.\r\n\r\n• Destroy target artifact."})
+	if t != "Choose one —\n• Abrade deals 3 damage to target creature.\n• Destroy target artifact.":
+		errori.append("testo della carta ingrandita: %s" % t.c_escape())
+	# Testo lungo: deve stare tutto dentro la carta (si accorcia l'illustrazione, poi il carattere)
+	for lungo in ["Trample\nWhenever Wyleth, Soul of Steel attacks, draw a card for each Aura and Equipment attached to it.",
+			"Flying, vigilance, trample. " + "Whenever this creature attacks, draw a card for each Aura and Equipment you control. ".repeat(6)]:
+		errori.append_array(await _verifica_testo_ingrandito(lungo))
+	# Carte attaccate: dietro l'ospite (prima nell'elenco) e spostate a destra
+	var vecchie := tavolo._attaccate.duplicate(true)
+	tavolo._attaccate = {900001: [900002, 900003]}
+	var posti := tavolo._metti_attaccate([[900001, Vector2(500, 474), CartaVista.GRANDE]])
+	tavolo._attaccate = vecchie
+	if posti.size() != 3 or int(posti[2][0]) != 900001:
+		errori.append("carte attaccate: ordine di disegno sbagliato %s" % str(posti))
+	elif not (posti[0][1].x > posti[1][1].x and posti[1][1].x > 500.0):
+		errori.append("carte attaccate: non spuntano a destra dell'ospite %s" % str(posti))
+	if not Tavolo._in_seconda_fila({"Type": "Legendary Artifact"}) or Tavolo._in_seconda_fila({"Type": "Artifact Creature - Golem"}) \
+			or not Tavolo._in_seconda_fila({"Type": "Enchantment - Aura"}) or Tavolo._in_seconda_fila({"Type": "Legendary Planeswalker - Chandra"}):
+		errori.append("fila dietro: tipi di carta divisi male")
+	return errori
+
+
+func _verifica_testo_ingrandito(lungo: String) -> Array:
+	var errori: Array = []
+	var d := CartaVista.dettaglio({"Name": "Prova", "Type": "Legendary Creature", "OracleText": lungo, "Power": 2, "Toughness": 2})
+	tavolo.add_child(d)
+	await tavolo.get_tree().process_frame
+	var trovato := false
+	for figlio in d.get_children():
+		if figlio is Label and String(figlio.text) == CartaVista.testo_regole({"OracleText": lungo}):
+			trovato = true
+			if figlio.get_line_count() > figlio.get_visible_line_count() or figlio.position.y + figlio.size.y > CartaVista.DETTAGLIO.y:
+				errori.append("testo fuori dalla carta ingrandita: %d righe, ne stanno %d («%s…»)" % [figlio.get_line_count(), figlio.get_visible_line_count(), lungo.left(30)])
+	if not trovato:
+		errori.append("testo della carta ingrandita non trovato")
+	d.queue_free()
+	return errori
+
+
+## Prova del 08/12/2026: «Poni 1 carta» al singolare e forza 0 visibile (Forge non manda i valori a 0).
+func _verifica_testi_e_forza() -> Array:
+	var errori: Array = []
+	var prove := {"Poni 1 carte in fondo al tuo grimorio": "Poni 1 carta in fondo al tuo grimorio",
+			"Poni 11 carte in fondo": "Poni 11 carte in fondo", "Scarta 2 carte": "Scarta 2 carte",
+			"Scegli 1 carte. Pesca 1 carte": "Scegli 1 carta. Pesca 1 carta"}
+	for prima in prove:
+		if Tavolo.testo_forge(prima) != prove[prima]:
+			errori.append("testo di Forge corretto male: «%s» diventa «%s»" % [prima, Tavolo.testo_forge(prima)])
+	var descrizioni := {
+		"Poggio Spina Rocciosa (85)\n - \nScegli la carta o le carte da mettere in esilio": ["Poggio Spina Rocciosa", "Scegli la carta o le carte da mettere in esilio"],
+		"Lightning Bolt (12) - Seleziona i bersagli": ["Lightning Bolt", "Seleziona i bersagli"],
+		"Scegli 1 carte da scartare.": ["", "Scegli 1 carta da scartare."],
+		"Lathliss, Dragon Queen: If a commander is in a graveyard or in exile and that card was put into that zone since the last time state-based actions were checked, its owner may put it into the command zone.":
+			["Lathliss, Dragon Queen", "Il tuo comandante è finito nel cimitero o in esilio. Vuoi rimetterlo nella zona di comando? Da lì potrai lanciarlo di nuovo, pagando 2 in più per ogni volta che l'hai già lanciato."]}
+	for prima in descrizioni:
+		var d := Tavolo.descrizione_forge(prima, 0, "OK")
+		if [d["titolo"], d["corpo"]] != descrizioni[prima]:
+			errori.append("descrizione di Forge divisa male: «%s» diventa %s" % [prima.c_escape(), d])
+	# Ordine del Monarca: testo comune sopra una volta, righe senza numeri interni
+	var monarca := "Whenever a creature deals combat damage to you, its controller becomes the monarch."
+	var ordine := Tavolo.testi_ordine([monarca + " [Fonte del danno: Mostruosità Ammuffita (154), Danneggiato: Giocatore, Quantità: 5]",
+			monarca + " [Fonte del danno: Titania, Potenza della Natura (189), Danneggiato: Giocatore, Quantità: 6]"],
+			func(c: int) -> String: return "IA 1" if c == 154 else "IA 3")
+	if ordine["righe"] != ["IA 1 diventa il Monarca: Mostruosità Ammuffita ti ha inflitto 5 danni",
+			"IA 3 diventa il Monarca: Titania, Potenza della Natura ti ha inflitto 6 danni"] \
+			or not String(ordine["comune"]).contains("diventa il Monarca"):
+		errori.append("ordine del Monarca scritto male: %s" % ordine)
+	if Tavolo.testi_ordine(["Pesca una carta (12).", "Guadagni 2 punti vita."], func(_c: int) -> String: return "")["righe"] \
+			!= ["Pesca una carta.", "Guadagni 2 punti vita."]:
+		errori.append("ordine con testi diversi scritto male")
+	# Zona di comando: monarca ed effetti diventano segnalini con nomi italiani, senza numeri né «'s Effect»
+	var effetti := {"The Monarch": "Monarca", "Dragonhawk, Fate's Tempest (21)'s Effect": "Effetto"}
+	for nome in effetti:
+		var e := Tavolo.descrizione_effetto({"Name": nome, "OracleText": "Testo"})
+		if e.get("nome") != effetti[nome] or String(e.get("spiegazione")).contains("(21)") or String(e.get("spiegazione")).contains("'s Effect"):
+			errori.append("segnalino della zona di comando sbagliato per «%s»: %s" % [nome, e])
+	# Giri: a 4 con un eliminato (il 3 salta); collegati a partita iniziata, turno diviso i giocatori in vita
+	var visti := {1: 10, 2: 11, 3: 12, 4: 13, 5: 10, 6: 11, 7: 13, 8: 10, 9: 11}
+	for coppia in [[1, 1], [4, 1], [5, 2], [7, 2], [8, 3], [9, 3]]:
+		if Tavolo.giro_da(visti, coppia[0], 3) != coppia[1]:
+			errori.append("giro sbagliato al turno %d: %d invece di %d" % [coppia[0], Tavolo.giro_da(visti, coppia[0], 3), coppia[1]])
+	if Tavolo.giro_da({}, 11, 4) != 3 or Tavolo.giro_da({}, 0, 4) != 0:
+		errori.append("giro sbagliato senza il primo turno")
+	var segni := Tavolo.testi_segnalini({"P1P1": 3, "GOLD": 2, "MANABOOST": 1, "TIME": 0})
+	var dal_ponte := Tavolo.testi_segnalini(["P1P1", "GOLD", "P1P1", "GOLD", "MANABOOST", "P1P1"])
+	if segni != ["Oro 2", "Manaboost 1", "+3/+3"] or dal_ponte != segni:
+		errori.append("segnalini scritti male: %s, %s" % [str(segni), str(dal_ponte)])
+	# +1/+1 e −1/−1 si sommano; se si annullano non resta niente
+	for prova in [[["M1M1"], ["−1/−1"]], [["P1P1", "P1P1", "M1M1"], ["+1/+1"]], [["P1P1", "M1M1", "CHARGE", "CHARGE"], ["Carica 2"]]]:
+		if Tavolo.testi_segnalini(prova[0]) != prova[1]:
+			errori.append("segnalini +1/+1 e −1/−1 sommati male: %s diventa %s" % [str(prova[0]), str(Tavolo.testi_segnalini(prova[0]))])
+	# Valori che non sono testo (segnalini-abilità come oggetto, null, numeri) non devono fermare il disegno
+	var misti := Tavolo.testi_segnalini(["P1P1", null, 3, {"keyword": {"original": "Vigilance"}}, &"GOLD", []])
+	if misti != ["Oro 1", "+1/+1", "Vigilance 1"]:
+		errori.append("segnalini con valori non di testo letti male: %s" % str(misti))
+	# X di Magmaquake (prova sulla 0.7.0-alpha.18): massimo di X già senza {R}{R}, e oltre non si conferma
+	var magma := {"colore": "", "puoi": 9, "riserva": 0, "effetto": "", "fisso": "{R}{R}"}
+	var righe_magma := Tavolo.righe_mana(magma, 11)
+	if not String(righe_magma["disponibile"]).contains("X può valere al massimo 9 (paghi anche {R}{R})") \
+			or not righe_magma["troppo"] or Tavolo.numero_pagabile(magma, 11) or not Tavolo.numero_pagabile(magma, 9) \
+			or not Tavolo.numero_pagabile({}, 50) or String(Tavolo.righe_mana(magma, 4)["scelta"]) != "Paghi X = 4 più {R}{R}.":
+		errori.append("scelta di X di una magia spiegata male: %s" % str(righe_magma))
+	# Attacco di un'IA (prova sulla 0.7.0-alpha.18): il riquadro dice che i bloccanti si scelgono dopo «OK»
+	var attacco := Tavolo.attacco_contro_di_me("COMBAT_DECLARE_ATTACKERS", true, 0, 2, "IA 2", "OK")
+	if not String(attacco.get("corpo", "")).contains("creature che bloccheranno") or attacco.get("titolo") != "IA 2 ti attacca" \
+			or not Tavolo.attacco_contro_di_me("COMBAT_DECLARE_ATTACKERS", false, 0, 2, "IA 2", "OK").is_empty() \
+			or not Tavolo.attacco_contro_di_me("COMBAT_DECLARE_ATTACKERS", true, 1, 2, "IA 2", "OK").is_empty() \
+			or not Tavolo.attacco_contro_di_me("COMBAT_DECLARE_ATTACKERS", true, 0, 0, "IA 2", "OK").is_empty() \
+			or not Tavolo.attacco_contro_di_me("MAIN1", true, 0, 2, "IA 2", "OK").is_empty():
+		errori.append("attacco di un'IA spiegato male: %s" % str(attacco))
+	# Pulsanti che dicono che cosa fanno (prova sulla 0.7.0-alpha.20): Hellkite Charger, Spinerock Knoll, blocchi, attacchi
+	var casi_pulsanti := [
+		["Auto", "Annulla", {"pagamento": {"tipo": "effetto"}}, "Paga in automatico", "Non pagare"],
+		["Auto", "Annulla", {"pagamento": {"tipo": "magia"}}, "Paga in automatico", "Annulla il lancio"],
+		["Auto", "Annulla", {"pagamento": {"tipo": "abilita"}}, "Paga in automatico", "Annulla l'attivazione"],
+		["Auto", "Annulla", {"pagamento": {"tipo": "abilita", "condizione": "{R}, {T}: You may play"}}, "Paga in automatico", "Lascia stare"],
+		["Auto", "Annulla", {}, "Paga in automatico", "Annulla"],
+		["OK", "Annulla", {"blocchi": true}, "Non bloccare", "Annulla"],
+		["OK", "Annulla", {"blocchi": true, "miei_bloccanti": 1}, "Blocca", "Annulla"],
+		["OK", "Alpha Strike", {"attacco": true}, "Non attaccare", "Attacca con tutte"],
+		["OK", "Ritira", {"attacco": true, "miei_attaccanti": 2}, "Attacca", "Ritira tutte"],
+		["OK", "Concludi il turno", {"priorita": true, "attacco_contro": true}, "Vai ai blocchi", "Concludi il turno"],
+		["OK", "Concludi il turno", {"priorita": true, "pila": 2}, "Risolvi", "Concludi il turno"],
+		["OK", "Concludi il turno", {"priorita": true, "prossimo": "Fine turno"}, "Fine turno", ""],
+		["OK", "Concludi il turno", {"priorita": true, "prossimo": "Vai all'attacco"}, "Vai all'attacco", "Concludi il turno"],
+		["OK", "Annulla", {"annullare": "effetto", "testo": "Scegli 1 carta da scartare."}, "OK", "Non scartare"],
+		["OK", "Annulla", {"annullare": "effetto", "testo": "Scegli una carta"}, "OK", "Salta"],
+		["OK", "Annulla", {"annullare": "magia", "testo": "Scegli 1 carta da scartare."}, "OK", "Annulla il lancio"],
+		["OK", "Concludi il turno", {"priorita": true}, "Avanti", "Concludi il turno"],
+		["Tieni", "Mulligan", {}, "Tieni", "Mulligan"],
+		["OK", "Annulla", {}, "OK", "Annulla"],
+	]
+	for caso in casi_pulsanti:
+		var e := Tavolo.etichette_pulsanti(caso[0], caso[1], caso[2])
+		if e["ok"] != caso[3] or e["annulla"] != caso[4]:
+			errori.append("pulsanti «%s»/«%s» con %s: «%s»/«%s», attesi «%s»/«%s»" % [caso[0], caso[1], str(caso[2]),
+					e["ok"], e["annulla"], caso[3], caso[4]])
+	var casi_passi := [["MAIN1", true, true, false, "Vai all'attacco"], ["MAIN1", true, false, false, "Avanti"],
+		["MAIN1", false, true, false, "Avanti"], ["COMBAT_DECLARE_ATTACKERS", true, true, true, "Vai ai blocchi"],
+		["COMBAT_DECLARE_BLOCKERS", false, false, true, "Vai ai danni"], ["MAIN2", true, true, false, "Fine turno"],
+		["MAIN2", false, false, false, "Avanti"], ["UPKEEP", true, true, false, "Avanti"]]
+	for caso in casi_passi:
+		if Tavolo.prossimo_passo(caso[0], caso[1], caso[2], caso[3]) != caso[4]:
+			errori.append("prossimo passo sbagliato: %s" % str(caso))
+	var inizio := "IA comincia.\nGiocatore, giochi per 2º.\n\nVuoi tenere la mano?"
+	if Tavolo.testo_inizio(inizio, "Giocatore", 2) != "IA comincia.\n\nVuoi tenere la mano?" \
+			or Tavolo.testo_inizio(inizio, "Giocatore", 4) != "IA comincia.\nGiochi per 2º.\n\nVuoi tenere la mano?":
+		errori.append("domanda della mano iniziale scritta male")
+	if Tavolo.frase_conferma("Non bloccare") != "Se non vuoi bloccare premi «Non bloccare»." \
+			or not Tavolo.avviso_senza_mana("Paga in automatico", "Non pagare").contains("premi «Non pagare»") \
+			or not Tavolo.avviso_condizione("{R}, {T}: x", "Lascia stare").contains("non succederà nulla"):
+		errori.append("frasi dei pulsanti scritte male")
+	var priorita := Tavolo.descrizione_forge("Priorità: Giocatore\nTurno: 11 (IA 2)\nFase: Mantenimento\nPila: Vuoto", 0, "OK")
+	if String(priorita["corpo"]).contains("Turno") or String(priorita["corpo"]).contains("Pila:"):
+		errori.append("il riepilogo tecnico della priorità resta nella descrizione")
+	var polygoyf := {"Name": "Polygoyf", "Type": "Creature - Lhurgoyf", "Toughness": 1}
+	if not CartaVista.ha_forza(polygoyf) or CartaVista.ha_forza({"Name": "Sol Ring", "Type": "Artifact"}):
+		errori.append("forza e costituzione: creature e non creature divise male")
+	for vista in [CartaVista.fronte(polygoyf, false), CartaVista.dettaglio(polygoyf)]:
+		if not tavolo.prova._contiene_testo(vista, "0/1"):
+			errori.append("Polygoyf senza «0/1» (forza 0 non mostrata)")
+		vista.free()
+	return errori
+
+
+## Difetti della prova a 4 del 13/12/2026, con dati inventati: zoom sulle carte tappate, carta «in pagamento»
+## rimasta nella pila, fila degli attaccanti, danno scritto in parole, testo delle radiazioni.
+func _verifica_prova_a_4() -> Array:
+	var errori: Array = []
+	# Zoom: una carta tappata (girata di 90 gradi attorno al centro) è sotto il mouse anche dove sporge
+	var c := Control.new()
+	c.size = Tavolo.MEDIA
+	c.position = Vector2(300, 300)
+	c.pivot_offset = Tavolo.MEDIA / 2.0
+	c.rotation_degrees = 90
+	tavolo.add_child(c)
+	var sporge := Vector2(300, 300) + Tavolo.MEDIA / 2.0 + Vector2(-Tavolo.MEDIA.y / 2.0 + 4.0, 0)
+	if not Tavolo.contiene_punto(c, sporge) or Tavolo.contiene_punto(c, Vector2(300 + 2, 300 + 2)):
+		errori.append("zoom: la carta tappata non è riconosciuta dove sporge (o lo è dove non c'è)")
+	c.free()
+	# Zoom durante una scelta (Gadrak, 13/12/2026 sera): mai sopra un bersaglio valido, se c'è un posto libero
+	var dz := CartaVista.DETTAGLIO
+	var posti_zoom: Array = [Tavolo.POSTO_DETTAGLIO, Vector2(40, Tavolo.ALTEZZA - dz.y - 8), Vector2(Tavolo.LARGHEZZA - dz.x - 14, 110)]
+	var bersaglio := Rect2(Vector2(200, 130), Tavolo.MEDIA)
+	var scelto := Tavolo.posto_libero(posti_zoom, [bersaglio], dz)
+	if Rect2(scelto, dz).intersects(bersaglio) or scelto == Tavolo.POSTO_DETTAGLIO:
+		errori.append("zoom: copre il bersaglio valido in alto a sinistra (posto %s)" % str(scelto))
+	if Tavolo.posto_libero(posti_zoom, [], dz) != Tavolo.POSTO_DETTAGLIO:
+		errori.append("zoom: senza scelte non resta al suo posto in alto a sinistra")
+	# Tutti i posti coperti: quello che copre meno
+	var piccolo := Rect2(posti_zoom[1] + Vector2(10, 10), Vector2(20, 20))
+	var ovunque: Array = [Rect2(posti_zoom[0], dz), piccolo, Rect2(posti_zoom[2], dz)]
+	if Tavolo.posto_libero(posti_zoom, ovunque, dz) != posti_zoom[1]:
+		errori.append("zoom: con tutti i posti coperti non sceglie quello che copre meno")
+	# Zoom fuori dalle scelte (prova sulla 0.7.0-alpha.18): mai sopra le carte di IA 1 in alto a sinistra, se c'è posto
+	var carte_ia1: Array = [Rect2(Vector2(150, 120), Tavolo.MEDIA), Rect2(Vector2(220, 120), Tavolo.MEDIA), Rect2(Vector2(150, 220), Tavolo.MEDIA)]
+	var pesi_ia1: Array = [1.0, 1.0, 1.0]
+	var guardata := Vector2(200, 160)
+	var posto_zoom := Tavolo.posto_migliore([Tavolo.POSTO_DETTAGLIO] + Tavolo.griglia_posti(dz), carte_ia1, pesi_ia1, dz, guardata)
+	for r in carte_ia1:
+		if Rect2(posto_zoom, dz).intersects(r):
+			errori.append("zoom: copre le carte di IA 1 anche se c'è un posto libero (posto %s)" % str(posto_zoom))
+			break
+	if Rect2(posto_zoom, dz).end.x > Tavolo.LARGHEZZA or Rect2(posto_zoom, dz).end.y > Tavolo.ALTEZZA:
+		errori.append("zoom: esce dal tavolo (posto %s)" % str(posto_zoom))
+	# Carta in lancio: si vede nella fase in cui è partita, poi non più; mai se il suo giocatore è fuori
+	var finta := 990001
+	var fuori := 990009
+	var p := tavolo.stato.partita()
+	var fase_vera: Variant = p.get("Phase")
+	var giocatori := tavolo.stato.giocatori()
+	# A partita finita quasi tutti hanno perso: un giocatore finto ancora in gioco e uno eliminato
+	var chi := 990008
+	tavolo.stato.oggetti["carta:%d" % finta] = {"Zone": "Stack", "Controller": chi, "Owner": chi}
+	tavolo.stato.oggetti["giocatore:%d" % chi] = {"HasLost": false}
+	tavolo.stato.oggetti["giocatore:%d" % fuori] = {"HasLost": true}
+	tavolo._zona_prima[finta] = {"zona": "Command", "chi": chi}
+	var vista_prima := finta in tavolo._in_transito(giocatori)
+	p["Phase"] = "PROVA_FASE_DOPO"
+	var vista_dopo := finta in tavolo._in_transito(giocatori)
+	p["Phase"] = fase_vera
+	tavolo._transito_dal.erase(finta)
+	tavolo.stato.oggetti["carta:%d" % finta] = {"Zone": "Stack", "Controller": fuori, "Owner": fuori}
+	var vista_fuori := finta in tavolo._in_transito(giocatori)
+	# Issue #99 e #102: la richiesta resta quella di prima anche quando il suo giocatore ha perso (Forge non ne manda
+	# altre a chi è fuori). La carta di cui parlava è uscita dal gioco con lui (regola 800.4a) e il tavolo, giustamente,
+	# non la mostra: per la prova del pagamento non è una carta «sparita». Con il giocatore in gioco invece sì che conta.
+	var pagamenti_veri := tavolo.prova._pagamenti.duplicate()
+	var prompt_vero := tavolo.stato.prompt
+	var prova_vera := tavolo._prova
+	tavolo._prova = true
+	tavolo.prova._pagamenti = {true: 0, false: 0}
+	tavolo.stato.prompt = {"carta": finta}
+	tavolo._zona_prima[finta] = {"zona": "Hand", "chi": fuori}
+	tavolo.prova._controlla_pagamento(giocatori, tavolo._in_transito(giocatori))
+	var contati_fuori := tavolo.prova._pagamenti.duplicate()
+	tavolo.prova._pagamenti = {true: 0, false: 0}
+	tavolo.stato.oggetti["carta:%d" % finta] = {"Zone": "Stack", "Controller": chi, "Owner": chi}
+	tavolo._zona_prima[finta] = {"zona": "Hand", "chi": chi}
+	tavolo.prova._controlla_pagamento(giocatori, tavolo._in_transito(giocatori))
+	var contati_in_gioco := tavolo.prova._pagamenti.duplicate()
+	tavolo.prova._pagamenti = pagamenti_veri
+	tavolo.stato.prompt = prompt_vero
+	tavolo._prova = prova_vera
+	if int(contati_fuori[false]) + int(contati_fuori[true]) != 0 or int(contati_in_gioco[true]) != 1:
+		errori.append("pagamento: con il giocatore eliminato contati %s (attesi nessuno), in gioco %s (atteso 1 nella pila)" % [
+			str(contati_fuori), str(contati_in_gioco)])
+	tavolo.stato.oggetti.erase("carta:%d" % finta)
+	tavolo.stato.oggetti.erase("giocatore:%d" % fuori)
+	tavolo.stato.oggetti.erase("giocatore:%d" % chi)
+	tavolo._zona_prima.erase(finta)
+	tavolo._transito_dal.erase(finta)
+	if not vista_prima or vista_dopo or vista_fuori:
+		errori.append("carta in lancio: nella pila %s, dopo un cambio di fase %s, con il giocatore eliminato %s" % [vista_prima, vista_dopo, vista_fuori])
+	# Fila degli attaccanti: tutti dentro il pannello; fino a 24 senza sovrapporsi, oltre ne resta una parte larga
+	var area := Tavolo.FILA_ATTACCANTI_3D.grow_individual(-12, -16, -12, -10)
+	if Rect2(Tavolo.posti_fila_attaccanti(12, area)[0]).size != CartaVista.PICCOLA:
+		errori.append("fila degli attaccanti: con 12 attaccanti le carte non sono di misura piccola")
+	for quanti in [2, 6, 10, 12, 21, 24, 30]:
+		var posti := Tavolo.posti_fila_attaccanti(quanti, area)
+		if posti.size() != quanti:
+			errori.append("fila degli attaccanti: %d posti per %d attaccanti" % [posti.size(), quanti])
+			continue
+		for i in quanti:
+			var r: Rect2 = posti[i]
+			if not area.grow(0.5).encloses(r):
+				errori.append("fila degli attaccanti: con %d attaccanti il %d° esce dal pannello %s" % [quanti, i + 1, str(r)])
+				break
+			if i > 0:
+				var prima: Rect2 = posti[i - 1]
+				var visibile := r.position.x - prima.position.x if is_equal_approx(r.position.y, prima.position.y) else prima.size.x
+				if (quanti <= 24 and r.intersects(prima)) or visibile < 12.0:
+					errori.append("fila degli attaccanti: con %d attaccanti il %d° copre il precedente" % [quanti, i + 1])
+					break
+	# Danno in parole e testo delle radiazioni
+	if Tavolo.testo_danno(1) != "1 danno" or Tavolo.testo_danno(3) != "3 danni":
+		errori.append("danno scritto male: %s, %s" % [Tavolo.testo_danno(1), Tavolo.testo_danno(3)])
+	# L'avviso di Forge, anche il più lungo, non copre la pila né le creature, tue o dell'avversario di fronte
+	for con_pila in [false, true]:
+		var avviso := Tavolo.rettangolo_avviso(Tavolo.AVVISO_ALTO_MAX, con_pila)
+		if (con_pila and avviso.intersects(Tavolo.PILA_3D)) or avviso.end.y > Tavolo.PILA_3D.end.y or avviso.position.y < 278.0:
+			errori.append("avviso di Forge fuori posto: %s (pila: %s)" % [str(avviso), con_pila])
+	# Indistruttibile (anche data da un'altra carta): la creatura con danni pari alla costituzione resta in campo
+	var sliver := {"Toughness": 3, "Keywords": [{"tipo": "DefaultKeywordView", "original": "Indestructible",
+			"keyword": "INDESTRUCTIBLE", "title": "Indestructible", "reminderText": ""}]}
+	if not Tavolo.ha_parola_chiave(sliver, "INDESTRUCTIBLE") or not Tavolo.ha_parola_chiave({"Keywords": ["Indestructible"]}, "INDESTRUCTIBLE") \
+			or Tavolo.ha_parola_chiave({"Keywords": [{"keyword": "FLYING"}]}, "INDESTRUCTIBLE") or Tavolo.ha_parola_chiave({}, "INDESTRUCTIBLE"):
+		errori.append("parola chiave «indistruttibile» letta male")
+	sliver["OracleText"] = "Sliver creatures you control have \"Whenever this creature deals combat damage to a player, exile the top card of your library.\""
+	var hivelord := {"OracleText": "Sliver creatures you control have indestructible.", "Keywords": sliver["Keywords"]}
+	if CartaVista.parole_ricevute(sliver) != PackedStringArray(["Indestructible"]) or not CartaVista.parole_ricevute(hivelord).is_empty() \
+			or not CartaVista.parole_ricevute({"OracleText": "Flying"}).is_empty():
+		errori.append("parole chiave da altre carte sbagliate: %s, %s" % [CartaVista.parole_ricevute(sliver), CartaVista.parole_ricevute(hivelord)])
+	# Ingenious Prodigy (prova sulla 0.7.0-alpha.18): la voce interna «etbCounter:P1P1:X» non va nello zoom
+	var prodigio := {"OracleText": "Skulk", "Keywords": [{"original": "etbCounter:P1P1:X", "title": "etbCounter:P1P1:X"}]}
+	if not CartaVista.parole_ricevute(prodigio).is_empty() or CartaVista.voce_interna("Protection: red") \
+			or CartaVista.voce_interna("Ward 2") or not CartaVista.voce_interna("etbCounter:P1P1:X"):
+		errori.append("voci interne di Forge nello zoom: %s" % str(CartaVista.parole_ricevute(prodigio)))
+	var radiazioni := Tavolo.descrizione_effetto({"Name": "Radiation"})
+	if radiazioni.get("tipo") != "radiazioni" or not String(radiazioni.get("spiegazione")).contains("macina"):
+		errori.append("radiazioni senza spiegazione: %s" % str(radiazioni))
+	if CartaVista.testo_regole({"OracleText": "", "AbilityText": "At the beginning of your precombat main phase, mill."}) == "":
+		errori.append("carta senza testo stampato: lo zoom non usa il testo delle abilità")
+	if Tavolo.conta_segnalini(["RAD", "RAD", "POISON"], "RAD") != 2 or Tavolo.conta_segnalini({"RAD": 4}, "RAD") != 4:
+		errori.append("segnalini radiazione contati male")
+	return errori

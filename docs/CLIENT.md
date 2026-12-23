@@ -21,6 +21,7 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 | `script/illustrazioni.gd` | Scarica le illustrazioni da Scryfall e le tiene sul PC |
 | `script/suoni.gd` e `suoni/` | I sei suoni base e il loro volume; fonti e licenze in `suoni/FONTI.md` |
 | `script/tavolo.gd` | Il tavolo: riquadri dei giocatori sul piano, ritratti, pila, mano e pulsanti sopra, carta ingrandita al passaggio del mouse; dalla Fase 4 i clic, i pulsanti e i riquadri delle richieste |
+| `script/prova_tavolo.gd`, `script/verifiche_tavolo.gd`, `script/verifiche_finestre.gd`, `script/prova_menu.gd` | La prova automatica (solo con `--prova`), fuori da `tavolo.gd` dal 23/12/2026: guida il pilota e tiene il conto di ciò che si è visto; i controlli di fine partita (`_verifica_…`); quelli sulle finestre delle richieste; i clic veri nel menu e nell'editor |
 | `script/piano_3d.gd` | Il piano del tavolo in prospettiva (vedi «Il tavolo 3D»): la scena 3D, il passaggio dei clic dallo schermo al piano, i riquadri dei giocatori |
 | `script/online.gd` | Schermata «Online»: il tuo nome, le carte «Ospita» ed «Entra», la finestra in cui si incolla l'invito (Issue #138) |
 | `script/sala_online.gd` | «Ospita» e «Tavolo di…»: la stessa schermata di «Nuova partita», con i posti che si riempiono di amici o IA, l'invito da copiare, «Ci sono» e «Inizia la partita» |
@@ -37,6 +38,15 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 | `script/tempi.gd` | Misura quanto è fluido il gioco su questo PC e lo manda al registro della partita |
 | `script/pilota_automatico.gd` | Solo per la prova della CI: gioca al posto della persona usando gli stessi comandi dei clic |
 | `script/pilota_a_caso.gd` | Solo per cercare bug (`strumenti/caccia-bug.py`): sceglie a caso fra tutto ciò che Forge dichiara valido |
+
+### I pezzi del tavolo
+
+`tavolo.gd` era arrivato a 9.400 righe. Si divide in pezzi, uno per parte del tavolo: ogni pezzo è un file con la sua classe, creato in cima a `tavolo.gd` (`var prova := ProvaTavolo.new(self)`).
+
+- Dal tavolo un pezzo si usa con il suo nome: `prova._scatta(…)`. Da un pezzo il resto si raggiunge con `tavolo`: `tavolo.stato`, `tavolo._ridisegna()`, `tavolo.verifiche._verifica_commander()`.
+- Una variabile sta nel pezzo che la usa; resta in `tavolo.gd` solo ciò che serve a più pezzi (lo stato della partita, il livello su cui si disegna, dove sta ogni carta).
+- Un pezzo non è un nodo della scena: per aggiungere figli o aspettare un fotogramma passa dal tavolo (`tavolo.add_child`, `tavolo.get_tree()`).
+- Codice nuovo: nel pezzo della sua parte del gioco, non in `tavolo.gd`.
 
 ## Cosa mostra
 
