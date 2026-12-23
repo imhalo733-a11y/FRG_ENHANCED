@@ -11,6 +11,7 @@ var _tentativi := 0
 var _toccate: Dictionary = {}  # «turno:fase:carta» → volte
 var _nel_turno := 0
 var _turno_visto := -1
+var _da_togliere: Array = []  # clic ancora da fare per togliere i blocchi che Forge rifiuta
 
 
 func _init(seme := 1) -> void:
@@ -53,6 +54,14 @@ func decidi(stato: StatoPartita) -> Dictionary:
 		if _forse(0.7) and _tentativi < 9:
 			return _tocca(_uno(agibili))
 		return _premi_ok()
+	if not mio and fase == "COMBAT_DECLARE_BLOCKERS":
+		# Forge rifiuta il blocco (una creatura sola contro minaccia) e OK non chiude: si tolgono i blocchi e si riprova
+		if _da_togliere.is_empty() and _tentativi > (4 if agibili.is_empty() else 14):
+			_da_togliere = _clic_per_togliere_i_blocchi(stato)
+		if not _da_togliere.is_empty():
+			return _tocca(_da_togliere.pop_front())
+	else:
+		_da_togliere.clear()
 	if not mio and fase == "COMBAT_DECLARE_BLOCKERS" and not agibili.is_empty() and _tentativi <= 14:
 		if _forse(0.65) and _tentativi < 9:
 			# Un attaccante (per scegliere chi bloccare) o una tua creatura
@@ -90,6 +99,21 @@ func decidi(stato: StatoPartita) -> Dictionary:
 		return _premi_ok()
 	conteggi["annulla"] += 1
 	return {"azione": "annulla"}
+
+
+## Per ogni tua creatura che blocca: un clic sull'attaccante e uno su di lei. Forge toglie il blocco solo se
+## l'attaccante scelto è quello bloccato (InputBlock.onCardSelected).
+func _clic_per_togliere_i_blocchi(stato: StatoPartita) -> Array:
+	var clic: Array = []
+	var mie: Array = stato.zona(stato.io(), "Battlefield")
+	var gruppi: Variant = stato.partita().get("CombatView")
+	for g in (gruppi if gruppi is Array else []):
+		var attaccanti: Array = g.get("attaccanti") if g.get("attaccanti") is Array else []
+		var previsti: Array = g.get("bloccantiPrevisti") if g.get("bloccantiPrevisti") is Array else []
+		for b in previsti:
+			if not attaccanti.is_empty() and int(b) in mie:
+				clic.append_array([int(attaccanti[0]), int(b)])
+	return clic
 
 
 func _paga(agibili: Array, ok: bool, annulla: bool) -> Dictionary:
