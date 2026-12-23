@@ -194,7 +194,7 @@ func _pannello_azioni() -> void:
 			titolo = attacco["titolo"]
 			testo = attacco["corpo"]
 		if tavolo.stato.scelta_sul_tavolo():
-			testo += "\nLe scelte valide hanno il contorno rosa."
+			testo = TestiTavolo.con_dove_scegliere(testo, tavolo.pila._scelte_nella_pila(), tavolo.pila._scelte_fuori_dalla_pila())
 		if TestiTavolo.senza_pagamento_automatico(tavolo.stato.pulsanti):
 			testo += "\n" + TestiTavolo.avviso_senza_mana(etichette["ok"], etichette["annulla"])
 		var condizione := tavolo.storia._condizione_pagamento()
