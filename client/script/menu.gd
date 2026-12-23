@@ -21,7 +21,7 @@ signal gioca                        ## apre «Nuova partita»
 signal gioca_di_nuovo(dati: Dictionary)   ## manda di nuovo l'ultima «nuovaPartita»
 signal online                       ## apre «Online»: ospitare un tavolo o entrare in quello di un amico
 signal mazzi                        ## apre i mazzi
-signal impostazione(quale: String, valore: String)  ## «animazioni», «suoni» o «priorita»: il tavolo la salva
+signal impostazione(quale: String, valore: String)  ## «animazioni», «suoni», «priorita» o «schermo»: il tavolo la salva
 signal scarica_tutte(attiva: bool)   ## «Scarica tutte le carte» acceso o spento: il tavolo chiede l'elenco e salva
 
 const FILE_IMPOSTAZIONI := "user://impostazioni.cfg"
@@ -50,7 +50,7 @@ const VOCI := [
 var illustrazioni: Illustrazioni
 ## Nella prova della CI l'ultima partita non si legge dal PC.
 var ricorda := true
-## Le scelte di oggi, dal tavolo: {"animazioni": "normali", "suoni": "bassi", "priorita": "si"}
+## Le scelte di oggi, dal tavolo: {"animazioni": "normali", "suoni": "bassi", "priorita": "si", "schermo": "si"}
 var valori_impostazioni := {}
 
 ## Scaricamento di tutte le carte (Opzioni): acceso, e quante carte ha il catalogo di Forge.
@@ -143,6 +143,13 @@ func apri_impostazioni(aperte: bool) -> void:
 		_costruisci_impostazioni()
 	elif _quale_finestra == "impostazioni":
 		_chiudi_finestra()
+
+
+## Le scelte sono cambiate fuori da qui (F11 per lo schermo intero).
+func aggiorna_impostazioni(valori: Dictionary) -> void:
+	valori_impostazioni = valori
+	if _quale_finestra == "impostazioni":
+		_costruisci_impostazioni()
 
 
 func apri_riconoscimenti(aperti: bool) -> void:
@@ -340,9 +347,10 @@ func _ferma_carte(ferme: bool) -> void:
 func _costruisci_impostazioni() -> void:
 	const LARGO := 640.0
 	const MARGINE := 32.0
-	_apri_finestra("impostazioni", Pezzi.finestra("Opzioni", Vector2(LARGO, 456), _chiudi_finestra))
+	_apri_finestra("impostazioni", Pezzi.finestra("Opzioni", Vector2(LARGO, 524), _chiudi_finestra))
 	var p := Pezzi.pannello(_finestra)
 	var righe := [
+		["schermo", "Schermo intero", "Anche con il tasto F11", [["si", "Sì"], ["no", "No"]]],
 		["animazioni", "Animazioni", "", [["normali", "Normali"], ["veloci", "Veloci"], ["spente", "Spente"]]],
 		["suoni", "Suoni", "", [["normali", "Normali"], ["bassi", "Bassi"], ["spenti", "Spenti"]]],
 		["priorita", "Passa da solo", "Ti fermi solo quando serve", [["si", "Sì"], ["no", "No"]]],

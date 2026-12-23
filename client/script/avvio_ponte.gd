@@ -234,6 +234,8 @@ func _mostra(titolo: String, testo: String, errore: bool) -> void:
 	_titolo.add_theme_color_override("font_color", Stile.MENU_AVVISO if errore else Stile.OTTONE_CHIARO)
 	_testo.text = testo
 	visible = true
+	if errore:
+		Schermo.mostra_la_x()  # il cartello dice di chiudere la finestra
 	if is_inside_tree():
 		move_to_front()
 	print("[pacchetto] %s %s" % [titolo, testo])

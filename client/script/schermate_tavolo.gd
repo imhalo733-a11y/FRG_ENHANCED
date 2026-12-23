@@ -97,6 +97,8 @@ func _apri_menu() -> void:
 			"priorita":
 				Tavolo.priorita_automatica = valore == "si"
 				_salva_priorita()
+			"schermo":
+				Schermo.scegli(valore == "si")
 		_menu.valori_impostazioni = _valori_impostazioni())
 	tavolo.add_child(_menu)
 	if tavolo._prova:
@@ -115,6 +117,7 @@ func _apri_menu() -> void:
 		if not _menu.has_node("riconoscimenti"):
 			tavolo.prova._errori_menu.append("Riconoscimenti: la finestra non si apre")
 		_menu.apri_riconoscimenti(false)
+		await tavolo.prova_menu._prova_schermo_intero(_menu)
 		await tavolo.get_tree().create_timer(0.2).timeout
 		if tavolo._cartella_foto != "" and not _foto_menu_fatte:
 			_foto_menu_fatte = true
@@ -158,7 +161,14 @@ func _valori_impostazioni() -> Dictionary:
 		"animazioni": Movimenti.scelta,
 		"suoni": Suoni.scelta,
 		"priorita": "si" if Tavolo.priorita_automatica else "no",
+		"schermo": "si" if Schermo.pieno else "no",
 	}
+
+
+## Una regolazione è cambiata da tastiera (F11): se le Opzioni sono aperte mostrano la scelta nuova.
+func _aggiorna_opzioni() -> void:
+	if _menu != null:
+		_menu.aggiorna_impostazioni(_valori_impostazioni())
 
 
 ## Il menu di pausa si apre solo con la partita sul tavolo: non nel menu, in «Nuova partita», nei mazzi o nell'editor

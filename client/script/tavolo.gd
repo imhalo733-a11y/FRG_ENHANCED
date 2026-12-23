@@ -181,10 +181,10 @@ func _ready() -> void:
 	# Nelle prove della CI niente download, salvo per le foto della revisione grafica
 	if _prova and _cartella_foto == "":
 		Illustrazioni.attive = false
-	# La finestra parte massimizzata: su schermi più bassi di 900 punti (o con la barra delle
-	# applicazioni) la mano non finisce più sotto il bordo. Il tavolo si ridimensiona da solo.
-	if DisplayServer.get_name() != "headless" and _cartella_foto == "":
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)
+	# Schermo intero, o finestra massimizzata se il giocatore l'ha scelta. Il tavolo si ridimensiona da solo.
+	Schermo.comanda_finestra = DisplayServer.get_name() != "headless" and _cartella_foto == ""
+	Schermo.carica()
+	Schermo.metti()
 	# Prima di costruire qualunque schermata: quanto è larga la finestra, in punti
 	Schermo.adatta(get_window())
 	get_window().size_changed.connect(_adatta_schermo)
@@ -732,6 +732,12 @@ func _giocatori_da_scegliere() -> Array:
 func _input(evento: InputEvent) -> void:
 	if evento is InputEventMouse:
 		_mouse_premuto = evento.button_mask != 0
+	# F11 vale in ogni schermata, anche con il menu di pausa o una finestra aperta
+	if evento is InputEventKey and evento.pressed and not evento.echo and evento.keycode == KEY_F11:
+		Schermo.scegli(not Schermo.pieno)
+		schermate._aggiorna_opzioni()
+		get_viewport().set_input_as_handled()
+		return
 	if voli._rivelazioni.is_empty():
 		return
 	if evento is InputEventMouseButton and evento.pressed:
