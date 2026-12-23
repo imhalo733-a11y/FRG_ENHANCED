@@ -100,6 +100,10 @@ final class Telemetria {
     private boolean chiuso;
     private boolean saltaTraccia;
     private int righeRumore;
+    /** Una TimeoutException di cui non si sa ancora chi l'ha avuta: lo dice la sua traccia, nelle righe dopo. */
+    private final List<String> timeoutInDubbio = new ArrayList<>();
+    private int tempoScadutoIa;
+    private int giocabiliIncerte;
 
     /**
      * Righe di Forge che non dicono nulla della partita (la stessa idea di FlatMonteCarloVetoSweep.QuietStream nei
@@ -108,6 +112,10 @@ final class Telemetria {
      * dalla scelta normale (FlatMonteCarloPicker: stampa l'eccezione e la traccia, ma la partita va avanti).
      */
     static final String ROLLOUT_FALLITO = "Flat Monte Carlo rollout failed";
+    /** Forge non ha finito di guardare quali carte puoi giocare e dà per buone le altre (Ponte.preparaForge). */
+    static final String GIOCABILI_INCERTE = "AvailableActions: heuristic timed out";
+    private static final String TIMEOUT = "java.util.concurrent.TimeoutException";
+    private static final int RIGHE_IN_DUBBIO = 6;
     private static final List<String> RUMORE_DI_FORGE = List.of(
             "Warning: default (ie. inherited from base class) implementation of",
             "AI Attack declaration invalid, defaulting to",
@@ -123,6 +131,7 @@ final class Telemetria {
             "Couldn't add to stack, failed to target",
             "AI looped too much with",
             "No AI assigned for API:",
+            GIOCABILI_INCERTE,
             ROLLOUT_FALLITO);
 
     /** Il pezzo di rumore noto contenuto nella riga, o null se la riga va contata come errore. */
@@ -775,6 +784,28 @@ final class Telemetria {
                 return;
             }
             saltaTraccia = false;
+            if (testo.startsWith(TIMEOUT)) {
+                erroriInDubbio();
+                timeoutInDubbio.add(testo);
+                return;
+            }
+            if (!timeoutInDubbio.isEmpty()) {
+                // L'IA che non finisce di pensare in tempo (AiController) rinuncia a giocare e la partita va avanti: PC
+                // lento, non un errore. Qualunque altra TimeoutException resta un avviso (registro del 23/12/2026).
+                if (testo.startsWith("\t") && testo.contains("forge.ai.AiController")) {
+                    timeoutInDubbio.clear();
+                    tempoScadutoIa++;
+                    righeRumore++;
+                    saltaTraccia = true;
+                    riga("NOTA", "Tempo scaduto per l'IA: in questo momento rinuncia a giocare", false);
+                    return;
+                }
+                if (testo.startsWith("\t") && timeoutInDubbio.size() < RIGHE_IN_DUBBIO) {
+                    timeoutInDubbio.add(testo);
+                    return;
+                }
+                erroriInDubbio();
+            }
         }
         if (testo.contains("Translation missing")) {
             riga("NOTA", testo, false);
@@ -787,10 +818,22 @@ final class Telemetria {
             synchronized (this) {
                 righeRumore++;
                 saltaTraccia = rumore.equals(ROLLOUT_FALLITO);
+                giocabiliIncerte += rumore.equals(GIOCABILI_INCERTE) ? 1 : 0;
             }
             riga("NOTA", testo, false);
             return;
         }
+        errore(testo);
+    }
+
+    /** La TimeoutException in attesa non era dell'IA: va nel registro come ogni altro errore. */
+    private synchronized void erroriInDubbio() {
+        final List<String> righe = List.copyOf(timeoutInDubbio);
+        timeoutInDubbio.clear();
+        righe.forEach(this::errore);
+    }
+
+    private void errore(final String testo) {
         final boolean grave = testo.startsWith("Exception") || testo.matches("^[\\w.$]+(Exception|Error)\\b.*")
                 || testo.startsWith("[ponte] Errore") || testo.startsWith("[ponte] Richiesta non ancora gestita");
         synchronized (this) {
@@ -903,6 +946,7 @@ final class Telemetria {
         if (g != null) {
             scriviLog(g.getGameLog());
         }
+        erroriInDubbio();
         final String riepilogo;
         final int quanti;
         synchronized (this) {
@@ -965,6 +1009,10 @@ final class Telemetria {
         b.append("Errori del client: ").append(erroriClient).append(" · righe di errore del ponte: ").append(righeErrore)
                 .append(righeErrore > MAX_RIGHE_ERRORE ? " (scritte solo le prime " + MAX_RIGHE_ERRORE + ")" : "")
                 .append(" · note di Forge (rumore noto dell'IA): ").append(righeRumore).append('\n');
+        if (tempoScadutoIa > 0 || giocabiliIncerte > 0) {
+            b.append("PC lento: l'IA ha finito il tempo per pensare ").append(tempoScadutoIa)
+                    .append(" volte · carte giocabili non controllate tutte ").append(giocabiliIncerte).append(" volte\n");
+        }
         b.append(velocita(s));
         b.append('\n');
         if (avvisi.isEmpty()) {
@@ -1014,8 +1062,9 @@ final class Telemetria {
 
     private static String tavolo(final JsonObject d) {
         final JsonArray finestra = d.getAsJsonArray("finestra");
-        return "aggiornarlo costa " + serie(d.getAsJsonObject("ridisegni")) + " · un fotogramma mentre si muove "
+        return "aggiornarlo costa " + serie(d.getAsJsonObject("ridisegni")) + " · un fotogramma disegnato mentre il piano si ridipinge "
                 + serie(d.getAsJsonObject("movimento")) + " · scatti oltre 50 ms: " + d.get("scatti").getAsInt()
+                + (d.has("scattiTavolo") ? " (" + d.get("scattiTavolo").getAsInt() + " aggiornando il tavolo)" : "")
                 + ", il peggiore " + d.get("peggiore").getAsString() + " ms\n"
                 + "PC: " + Riassunto.taglia(d.get("processore").getAsString(), 80) + ", " + d.get("core").getAsInt() + " core, "
                 + d.get("memoria").getAsInt() + " MB · " + Riassunto.taglia(d.get("scheda").getAsString(), 80) + " · finestra "
