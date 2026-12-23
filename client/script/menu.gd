@@ -522,7 +522,11 @@ class Segno:
 				_riquadro(Rect2(34, 30, 92, 62), Stile.PERGAMENA, Stile.TAVOLO_INCHIOSTRO, 2)
 				for l in [[35, 90, 72, 58], [125, 90, 88, 58]]:
 					draw_line(Vector2(l[0], l[1]), Vector2(l[2], l[3]), Stile.OTTONE_SCURO, 2.0, true)
-				_forma([35, 32, 80, 68, 125, 32], Stile.OTTONE_CHIARO, Stile.OTTONE_SPENTO, 2.0)
+				var lembo := PackedVector2Array([Vector2(35, 32), Vector2(80, 68), Vector2(125, 32), Vector2(35, 32)])
+				draw_colored_polygon(lembo.slice(0, 3), Stile.OTTONE_CHIARO)
+				for k in 3:  # tratti separati con la punta tonda: una linea sola esce dalla busta negli angoli stretti
+					draw_line(lembo[k], lembo[k + 1], Stile.OTTONE_SPENTO, 2.0, true)
+					draw_circle(lembo[k], 1.0, Stile.OTTONE_SPENTO, true, -1.0, true)
 				_disco(Vector2(80, 67), 11.0, Stile.PASSA, Stile.CERALACCA_BORDO, 2.0)
 			"online":
 				# I quattro posti del tavolo con i loro colori, uniti da un filo

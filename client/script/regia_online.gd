@@ -277,6 +277,7 @@ func _prova_ospita(file: String, mazzo: String, clic: Callable, aspetta: Callabl
 	_sala.scegli_mazzo("Draconic Domination [C17] [2017]")
 	if not await aspetta.call(func() -> bool: return _sala._di(2).get("mazzo") is Dictionary, 5):
 		return ["ospita: il mazzo scelto per l'IA non arriva al tavolo"]
+	await foto.call("ospita-ia.png")
 	await clic.call(_sala.get_node("avversari/scelta_1"))
 	if not await aspetta.call(func() -> bool: return _sala.avversari() == 1, 5):
 		return ["ospita: il clic su 1 avversario non cambia i posti"]
@@ -284,6 +285,9 @@ func _prova_ospita(file: String, mazzo: String, clic: Callable, aspetta: Callabl
 	await clic.call(_sala.pulsante("posto_1/scelte/scelta_amico"))
 	if not await aspetta.call(func() -> bool: return _sala.pulsante("invito/copia") != null, 5):
 		return ["ospita: il clic su «Amico» non libera il posto"]
+	for l in _sala.find_children("*", "Label", true, false):
+		if (l as Label).text == "Mazzo dell'IA":
+			return ["ospita: il posto è di un amico ma l'elenco sceglie ancora il mazzo dell'IA"]
 	_sala.scegli_mazzo(mazzo)
 	await clic.call(_sala.pulsante("invito/copia"))
 	if _sala.puo_iniziare():

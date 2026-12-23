@@ -451,7 +451,7 @@ func _riga_giocatore(posto: int, quanti: int) -> void:
 
 ## Il quadro di una riga: l'illustrazione del comandante (o i colori del mazzo), «?» se il mazzo è a caso,
 ## tratteggiato se è ancora da scegliere.
-func _quadro(p: Panel, m: Dictionary, da_scegliere: bool) -> void:
+func _quadro(p: Panel, m: Dictionary, da_scegliere: bool, vuoto := false) -> void:
 	var r := Rect2(122, 19, 142, 100)
 	if not m.is_empty():
 		var percorso := ElencoMazzi.arte_di(m)
@@ -476,7 +476,7 @@ func _quadro(p: Panel, m: Dictionary, da_scegliere: bool) -> void:
 		var colori := Mana.icone(ElencoMazzi.simboli(m), 44.0, r.size.x - 24.0)
 		colori.position = (r.size - colori.size) / 2.0
 		q.add_child(colori)
-	else:
+	elif not vuoto:
 		var ignoto := Pezzi.testo("?", Stile.MENU_IGNOTO, Stile.OTTONE_CHIARO, Stile.TITOLO_NERO)
 		ignoto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ignoto.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

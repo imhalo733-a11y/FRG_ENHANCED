@@ -1,6 +1,8 @@
 package frg.bridge;
 
 import forge.game.Game;
+import forge.game.GameView;
+import forge.game.event.GameEvent;
 import forge.game.phase.PhaseType;
 import forge.gamemodes.match.YieldUpdate;
 import forge.localinstance.properties.ForgePreferences;
@@ -14,19 +16,30 @@ import forge.interfaces.IGameController;
 import forge.trackable.TrackableCollection;
 import forge.util.ThreadUtil;
 
+import java.util.List;
 import java.util.function.Supplier;
 
 /**
  * L'interfaccia di partita che il ponte dà a Forge.
  *
- * È ProtocolGuiGame di Forge così com'è, con due aggiunte:
+ * È ProtocolGuiGame di Forge così com'è, con tre aggiunte:
  * - da spettatori: Forge collega l'inoltro degli eventi solo ai giocatori umani, quindi qui lo
  *   colleghiamo noi quando la partita si apre in modalità spettatore;
  * - con un giocatore umano (Fase 4): ricorda chi è «io» e imposta gli stop di fase predefiniti di
  *   Forge. Con ProtocolGuiGame Forge li legge da una copia che di solito riempie il client di rete;
- *   senza, il giocatore dovrebbe premere OK in ogni singola fase.
+ *   senza, il giocatore dovrebbe premere OK in ogni singola fase;
+ * - un thread per volta legge lo stato della partita ({@link #STATO}).
  */
 public final class GuiPonte extends ProtocolGuiGame {
+
+    /**
+     * Forge prevede che lo stato da mandare al client lo raccolga solo il thread di gioco, ma quando un giocatore finisce
+     * di pagare una magia lo fanno insieme quello di gioco e quello dell'interfaccia. A volte uno dei due si interrompeva
+     * con una ConcurrentModificationException prima di svegliare la partita, che restava ferma per sempre (vista il
+     * 23/12/2026 in PartitaFraPersoneTest). Il lucchetto è uno per tutti: le persone alla stessa partita segnano ciò che
+     * hanno già ricevuto sugli stessi oggetti di Forge. Sotto il lucchetto si spedisce soltanto, non si aspetta nessuno.
+     */
+    private static final Object STATO = new Object();
 
     private final Supplier<Game> partitaInCorso;
     private volatile IGameController spettatore;
@@ -50,6 +63,27 @@ public final class GuiPonte extends ProtocolGuiGame {
         }
         final forge.game.spellability.SpellAbility sa = g.getStack().getResolvingAbility();
         return sa == null || sa.getHostCard() == null ? null : CardView.get(sa.getHostCard());
+    }
+
+    @Override
+    public void updateGameView() {
+        synchronized (STATO) {
+            super.updateGameView();
+        }
+    }
+
+    @Override
+    public void handleGameEvents(final List<GameEvent> eventi) {
+        synchronized (STATO) {
+            super.handleGameEvents(eventi);
+        }
+    }
+
+    @Override
+    public void setGameView(final GameView stato) {
+        synchronized (STATO) {
+            super.setGameView(stato);
+        }
     }
 
     @Override

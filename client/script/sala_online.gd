@@ -38,7 +38,8 @@ func aggiorna(dati: Dictionary) -> void:
 	_avviso = ""
 	_avversari = maxi(1, _posti_tavolo().size() - 1)
 	if _scelgo_per == "ia" and (_posto + 1 >= _posti_tavolo().size() or _di(_posto + 1).get("chi") != "ia"):
-		_scelgo_per = "tu"
+		_scelgo_per = "tu"  # quel posto non è più di un'IA: l'elenco torna al tuo mazzo
+		da_rifare = true
 	_avviata = bool(dati.get("iniziata", false))
 	if da_rifare or prima != _pronto_io():
 		_costruisci()
@@ -256,7 +257,7 @@ func _riga_posto(k: int) -> void:
 		anello.focus_mode = Control.FOCUS_NONE
 		p.add_child(anello)
 	var m := _mazzo_mostrato(k, p_dati)
-	_quadro(p, m, libero)
+	_quadro(p, m, libero, libero)
 
 	var destra := DESTRA
 	if io and ((ospite and _scelgo_per != "tu") or (not ospite and _pronto_io())):

@@ -1,7 +1,7 @@
 FRG_ENHANCED @VERSIONE@ - versione di prova per Windows
 =====================================================
 
-Un tavolo per giocare a Commander contro il computer, costruito sopra Forge (il motore
+Un tavolo per giocare a Commander contro il computer o con gli amici, costruito sopra Forge (il motore
 che conosce le regole di Magic). È un progetto gratuito e non ufficiale.
 Grazie per provarlo!
 
@@ -25,8 +25,8 @@ COME SI GIOCA
    In «Mazzi» puoi copiare un mazzo precostruito, cambiarlo o farne uno nuovo.
 
 Non devi installare niente: Java, il motore delle regole e i dati delle carte sono già
-nella cartella «gioco». Serve internet solo per le illustrazioni delle carte: si
-scaricano da Scryfall la prima volta e poi restano sul PC. Senza internet si gioca lo
+nella cartella «gioco». Serve internet solo per giocare con gli amici e per le
+illustrazioni delle carte: si scaricano da Scryfall la prima volta e poi restano sul PC. Senza internet si gioca lo
 stesso, con le carte senza disegno.
 
 Questa versione funziona fino al @SCADENZA@ compreso. Poi chiedi a Dani quella nuova:
@@ -35,6 +35,21 @@ la estrai in una cartella nuova e ritrovi i tuoi mazzi e le tue impostazioni.
 Per uscire chiudi la finestra (o «Esci» nel menu): il gioco chiude tutto da solo.
 Durante la partita il tasto Esc apre il menu di pausa: Torna a giocare, Menu
 principale (ti arrendi) o Esci dal gioco.
+
+
+GIOCARE CON GLI AMICI
+---------------------
+Tutti devono avere la stessa versione del gioco. Uno ospita, gli altri entrano.
+
+- Chi ospita: «Online» > «Ospita», sceglie il mazzo, preme «Copia» e manda l'invito agli
+  amici (WhatsApp, email...). Quando tutti sono pronti: «Inizia la partita».
+  La prima volta Windows chiede se il gioco può usare la rete: premi «Consenti», altrimenti
+  gli amici non entrano. Finché si gioca il suo PC deve restare acceso, con il gioco aperto.
+- Chi entra: «Online» > «Entra», incolla l'invito, sceglie il mazzo e preme «Ci sono».
+
+Ogni tavolo ha un invito nuovo: se il tavolo si chiude, quello vecchio non vale più. Dentro c'è
+l'indirizzo internet di chi ospita: mandalo solo a chi conosci.
+Per ora chi si scollega a metà partita non può rientrare.
 
 
 COPIARE E INCOLLARE UN MAZZO
@@ -57,7 +72,8 @@ SE TROVI UN PROBLEMA
 Ogni partita lascia da sola un registro nella cartella «registri», qui accanto: un
 file .txt per partita, con data e ora nel nome (si tengono gli ultimi 30). Dentro ci
 sono le mosse della partita e quanto va veloce il gioco sul tuo PC (con il modello di
-processore e scheda video). Nessun tuo dato personale, e niente parte da solo.
+processore e scheda video) e, se giochi online, i nomi scritti dai giocatori. Nessun altro
+dato personale, e niente parte da solo.
 
 Quando qualcosa va storto:
 1. scrivi in IDEE.txt che cosa è successo (più o meno a che turno, con che carta);

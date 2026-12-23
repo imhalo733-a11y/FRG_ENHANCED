@@ -27,6 +27,7 @@ var _finestra: Control
 var _campo: LineEdit
 var _errore: Label
 var _vai: Button
+var _no: Button
 var _collegando := false
 var _avviso: Label
 
@@ -45,7 +46,7 @@ func _ready() -> void:
 	add_child(_nome)
 	var scritta := Pezzi.testo("Il tuo nome", Stile.MENU_RIGA, Stile.TAVOLO_TESTO)
 	add_child(scritta)
-	scritta.position = Vector2(1168.0 - scritta.get_minimum_size().x, 38)
+	scritta.position = Vector2(1168.0 - scritta.get_minimum_size().x, 41)
 	var x := 384.0
 	for v in [["ospita", "Ospita", Stile.MENU_GIOCA], ["entra", "Entra", Stile.MENU_ONLINE]]:
 		var chiave := String(v[0])
@@ -110,29 +111,32 @@ func _tocca(chiave: String) -> void:
 # ---------------------------------------------------------------- finestra «Entra»
 
 func apri_finestra() -> void:
-	_finestra = Pezzi.finestra("Entra", Vector2(640, 320))
+	_finestra = Pezzi.finestra("Entra", Vector2(640, 310))
 	_finestra.name = "entra"
 	add_child(_finestra)
 	for chiave in _carte:
 		(_carte[chiave] as Menu.Carta).ferma(true)
 	var p := Pezzi.pannello(_finestra)
+	(p.get_node("titolo") as Label).position.y = 28
 	var scritta := Pezzi.testo("Incolla l'invito", Stile.MENU_VOCE, Stile.TAVOLO_TESTO, Stile.CARATTERE_FORTE)
-	scritta.position = Vector2(40, 82)
+	scritta.position = Vector2(40, 94)
 	p.add_child(scritta)
-	_campo = Pezzi.campo("", Rect2(40, 114, 560, 54))
+	_campo = Pezzi.campo("", Rect2(40, 130, 560, 54))
 	_campo.name = "invito"
+	_campo.clear_button_enabled = false
+	_campo.select_all_on_focus = true  # un invito sbagliato si cambia incollandoci sopra quello nuovo
 	_campo.add_theme_font_size_override("font_size", Stile.TAVOLO_SIGLA)
 	_campo.text_changed.connect(func(_t: String) -> void: _mostra_errore(""))
 	_campo.text_submitted.connect(func(_t: String) -> void: prova_a_entrare())
 	p.add_child(_campo)
 	_errore = Pezzi.testo("", Stile.TESTO_L, Stile.MENU_AVVISO)
 	_errore.name = "errore"
-	_errore.position = Vector2(40, 178)
+	_errore.position = Vector2(40, 196)
 	p.add_child(_errore)
-	var no := Pezzi.pulsante("Annulla", Vector2(270, 234), Vector2(90, 44))
-	no.name = "annulla"
-	no.pressed.connect(chiudi_finestra)
-	p.add_child(no)
+	_no = Pezzi.pulsante("Annulla", Vector2(156, 222), Vector2(88, 44))
+	_no.name = "annulla"
+	_no.pressed.connect(chiudi_finestra)
+	p.add_child(_no)
 	_rifai_pulsante("Entra")
 	_campo.grab_focus()
 
@@ -180,8 +184,14 @@ func non_entrato(perche: String) -> void:
 	_rifai_pulsante("Riprova")
 
 
+## Con l'errore la finestra si allunga di una riga, sopra e sotto (docs/mockup/entra-errore.dc.html).
 func _mostra_errore(testo: String) -> void:
 	_errore.text = testo
+	var p := Pezzi.pannello(_finestra)
+	p.size.y = 346.0 if testo != "" else 310.0
+	p.position.y = roundf((Pezzi.SCHERMO.y - p.size.y) / 2.0)
+	_no.position.y = p.size.y - 88.0
+	_vai.position.y = p.size.y - 94.0
 	for n in ["normal", "focus"]:
 		var st := _campo.get_theme_stylebox(n) as StyleBoxFlat
 		st.border_color = Stile.MENU_AVVISO if testo != "" else (Stile.OTTONE_SPENTO if n == "normal" else Stile.OTTONE_CHIARO)
@@ -189,7 +199,7 @@ func _mostra_errore(testo: String) -> void:
 
 func _rifai_pulsante(scritta: String, spento := false) -> void:
 	Pezzi.togli(_vai)
-	_vai = Pezzi.principale(scritta, Vector2(380, 228), Vector2(220, 56), Stile.TAVOLO_SIGLA, spento)
+	_vai = Pezzi.principale(scritta, Vector2(264, Pezzi.pannello(_finestra).size.y - 94.0), Vector2(220, 56), Stile.TAVOLO_SIGLA, spento)
 	_vai.name = "vai"
 	_vai.pressed.connect(prova_a_entrare)
 	Pezzi.pannello(_finestra).add_child(_vai)
