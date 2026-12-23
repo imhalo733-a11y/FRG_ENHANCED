@@ -38,6 +38,8 @@ const CORNICI_3D := {
 const CORNICE_3D_MULTI := Color("#b08a3c")
 const CORNICE_3D_INCOLORE := Color("#857a68")
 const CORNICE_3D_TERRA := Color("#6d6250")
+## La fiammata di una magia che fa danno (colpi.gd), per il colore della sua carta
+const FIAMME := {"W": Color("#ffe9a8"), "U": Color("#5ab4ff"), "B": Color("#a874d8"), "R": Color("#ff6a2b"), "G": Color("#7fd65a")}
 const NOMI := {"W": "bianco", "U": "blu", "B": "nero", "R": "rosso", "G": "verde", "C": "incolore"}
 
 

@@ -48,6 +48,7 @@ const TRAMA_MINIMA := 2.0
 
 ## Il disegno del piano che cambia a ogni ridisegno: i controlli figli usano i punti del piano.
 var radice: Control
+var _caduti: Control  # le creature appena morte, ferme al loro posto finché non volano via (saluta)
 var _fondo: Control  # legno e panno
 var _vista_fondo: SubViewport  # dove legno e panno si dipingono una volta sola
 var _fondo_pronto: TextureRect  # quel dipinto, copiato in fondo al piano
@@ -102,6 +103,10 @@ func _init() -> void:
 	radice.size = MISURA
 	radice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_vista_piano.add_child(radice)
+	_caduti = Control.new()
+	_caduti.name = "Caduti"
+	_caduti.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vista_piano.add_child(_caduti)
 
 	_vista_3d = SubViewport.new()
 	_vista_3d.name = "Vista3D"
@@ -298,6 +303,7 @@ func _imposta_scala(scala: float, trama: float) -> void:
 	_fondo_pronto.size = Vector2(_vista_piano.size)
 	_vista_fondo.render_target_update_mode = SubViewport.UPDATE_ONCE
 	radice.scale = Vector2.ONE * trama
+	_caduti.scale = Vector2.ONE * trama
 	sveglia()
 
 
@@ -713,6 +719,23 @@ func segui(animazione: Tween, nodo: Node) -> void:
 	_animazioni.append([animazione, nodo])
 
 
+## «nodo» sta sul piano, fra le carte del tavolo o fra quelle appena morte.
+func sul_disegno(nodo: Node) -> bool:
+	return contiene(nodo) or nodo.get_parent() == _caduti
+
+
+## Una carta che non c'è più resta ferma sul piano per «secondi», poi sparisce. Il piano si ridipinge due volte sole: quando
+## compare e quando va via.
+func saluta(carta: Control, secondi: float) -> void:
+	_caduti.add_child(carta)
+	var t := carta.create_tween()
+	t.tween_interval(secondi)
+	t.tween_callback(func() -> void:
+		carta.queue_free()
+		sveglia(0))
+	sveglia(0)
+
+
 ## Dopo un ridisegno del tavolo: il piano si ridipinge solo se quello che ci sta sopra è cambiato. I pezzi riusati (riuso.gd) sono
 ## gli stessi nodi di prima e dentro non cambiano, quindi basta guardare quali sono, in che ordine e dove stanno: se è cambiata
 ## solo la mano, un ritratto o «Ultime azioni», il lavoro più pesante per la scheda video non si fa (23/12/2026).
@@ -732,7 +755,7 @@ func _animato() -> bool:
 	if _animazioni.is_empty():
 		return false
 	_animazioni = _animazioni.filter(func(a: Array) -> bool: return (a[0] as Tween).is_valid() and is_instance_valid(a[1]))
-	return _animazioni.any(func(a: Array) -> bool: return contiene(a[1]))
+	return _animazioni.any(func(a: Array) -> bool: return sul_disegno(a[1]))
 
 
 const CONTROLLO_MS := 1000

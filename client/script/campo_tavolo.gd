@@ -46,7 +46,6 @@ const NOMI_MUCCHI := {"Library": "Grimorio", "Graveyard": "Cimitero"}
 ## Prova del 10/12/2026 («come Arena»): il danno che una creatura ha già preso in questo turno, in tempo reale,
 ## anche nei combattimenti fra le IA. Pillola rossa «N danni» in basso a sinistra, sopra l'illustrazione; quando il
 ## danno sale la pillola pulsa una volta. Forge toglie il danno a fine turno, e la pillola sparisce con lui.
-var _danno_visto: Dictionary = {}  # id carta → danno all'ultimo disegno
 var _danni_disegnati := 0  # prova: pillole del danno disegnate
 
 
@@ -695,8 +694,6 @@ func _segnalini(vista: Control, id: int, misura: Vector2) -> void:
 
 func _danno_su_carta(vista: Control, id: int, misura: Vector2) -> void:
 	var danno := TestiTavolo._numero(tavolo.stato.carta(id).get("Damage"))
-	var prima := int(_danno_visto.get(id, 0))
-	_danno_visto[id] = danno
 	if danno <= 0 or TestiTavolo._parola(tavolo.stato.carta(id).get("Zone")) != "Battlefield":
 		return
 	var scala := misura.x / CartaVista.GRANDE.x
@@ -722,12 +719,6 @@ func _danno_su_carta(vista: Control, id: int, misura: Vector2) -> void:
 	l.position = Vector2(3.0 * scala, misura.y * 0.58)
 	vista.add_child(l)
 	_danni_disegnati += 1
-	if danno > prima and not Movimenti.spente():
-		l.pivot_offset = Vector2(12, 10) * scala
-		var t := l.create_tween()
-		t.tween_property(l, "scale", Vector2(1.5, 1.5), 0.12)
-		t.tween_property(l, "scale", Vector2.ONE, 0.18)
-		tavolo._piano.segui(t, l)
 
 
 ## Fase 5, bersagli: durante una scelta sul tavolo le carte in campo che non puoi scegliere
