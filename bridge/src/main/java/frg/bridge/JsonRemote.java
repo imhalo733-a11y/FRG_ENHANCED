@@ -34,18 +34,32 @@ public final class JsonRemote implements IRemote {
 
     private final Gson gson = new GsonBuilder().serializeNulls().create();
     private final Consumer<String> uscita;
-    private final FiltroVisibilita filtro = new FiltroVisibilita();
+    /** I numeri delle carte di questo client; null = quelli di Forge. */
+    private final NumeriCarte numeri;
+    private final FiltroVisibilita filtro;
     private final AtomicInteger numero = new AtomicInteger();
-    private final RichiesteBloccanti richieste =
-            new RichiesteBloccanti(this::invia, filtro::visibile, () -> invia("azioneNonValida", new JsonObject()));
+    private final RichiesteBloccanti richieste;
     private volatile Supplier<GameView> partita = () -> null;
-    private volatile Telemetria telemetria;
+    private volatile Telemetria.Canale telemetria;
     private volatile java.util.function.BiFunction<String, Integer, JsonObject> pagamento = (t, c) -> null;
     private volatile java.util.function.IntFunction<String> annullare = c -> null;
 
     /** @param uscita dove vanno i messaggi JSON già pronti (il server WebSocket) */
     public JsonRemote(final Consumer<String> uscita) {
+        this(uscita, null);
+    }
+
+    /** @param numeri fra più persone, i numeri con cui questo client conosce le carte (null = quelli di Forge) */
+    JsonRemote(final Consumer<String> uscita, final NumeriCarte numeri) {
         this.uscita = uscita;
+        this.numeri = numeri;
+        this.filtro = new FiltroVisibilita(numeri);
+        this.richieste = new RichiesteBloccanti(this::invia, filtro::visibile, () -> invia("azioneNonValida", new JsonObject()));
+    }
+
+    /** Un messaggio di questo client, con i numeri delle carte di Forge. */
+    String inArrivo(final String messaggio) {
+        return numeri == null ? messaggio : numeri.inArrivo(messaggio);
     }
 
     void collegaPartita(final Supplier<GameView> partita) {
@@ -63,7 +77,7 @@ public final class JsonRemote implements IRemote {
     }
 
     /** Il registro della partita, che riceve in breve ogni messaggio inviato (13/12/2026). */
-    void collegaTelemetria(final Telemetria t) {
+    void collegaTelemetria(final Telemetria.Canale t) {
         this.telemetria = t;
     }
 
@@ -205,9 +219,9 @@ public final class JsonRemote implements IRemote {
         final int n = numero.incrementAndGet();
         busta.addProperty("n", n);
         busta.addProperty("tipo", tipo);
-        busta.add("dati", dati);
+        busta.add("dati", numeri == null ? dati : numeri.inUscita(dati));
         uscita.accept(gson.toJson(busta));
-        final Telemetria t = telemetria;
+        final Telemetria.Canale t = telemetria;
         if (t != null) {
             t.inviato(n, tipo, dati);
         }

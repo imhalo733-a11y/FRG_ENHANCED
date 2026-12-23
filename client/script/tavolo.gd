@@ -5268,7 +5268,8 @@ func _avviso() -> void:
 	# 8 in più: la Label aggiunge qualche punto fra le righe, e senza spazio taglia l'ultima
 	var alto := minf(Stile.CARATTERE.get_multiline_string_size(_ultimo_avviso, HORIZONTAL_ALIGNMENT_CENTER, largo,
 			Stile.TESTO_M).y + 8.0, AVVISO_ALTO_MAX)
-	var area := rettangolo_avviso(alto, not _pila_mostrata.is_empty())
+	# Mentre si blocca la pila non è disegnata e _pila_mostrata è null (23/12/2026: il rifiuto del blocco non compariva)
+	var area := rettangolo_avviso(alto, _pila_mostrata is Array and not _pila_mostrata.is_empty())
 	_livello.add_child(Piano3D.pannello_scuro(area, Stile.TAVOLO_DANNO))
 	var riga := _riquadro(_ultimo_avviso, area.position + Vector2(16, 8), Vector2(largo, alto), Stile.TESTO_M, Stile.TAVOLO_TESTO_FORTE)
 	riga.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

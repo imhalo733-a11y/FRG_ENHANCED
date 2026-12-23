@@ -29,13 +29,14 @@ Il progetto riguarda solo l'interfaccia. Tutto ciò che è regole di gioco resta
 
 | Dentro | Fuori (per ora) | Fuori (sempre) |
 | --- | --- | --- |
-| Partita contro l'IA, offline | Gioco online tra amici (Fase 9) | Modifiche al motore di regole |
+| Partita contro l'IA, offline | Gioco online tra amici con la rete vera (Fase 9) | Modifiche al motore di regole |
 | Layout pensato per 4 giocatori (Commander) | Deck editor con funzioni nuove, diverse da quelle di Forge | Scrittura degli script delle carte |
 | Veste grafica nuova dell'editor di mazzi di Forge, con le sue funzioni (Fase 7, Issue #22) | | |
 | Menu iniziale e schermata «Nuova partita» (Issue #21) | Musica | |
 | Veste grafica unica «Tavolo di casa», pila leggibile, animazioni ed effetti da un elenco chiuso (Fase 8, Issue #54 e #68); cronistoria della partita e riquadro «ti ha preso di mira» (chiesti dal responsabile il 15/12/2026, mockup approvato) | | |
 | Primo prototipo 1 contro 1 | Modalità Adventure, Quest, Draft | Vendita, pubblicità, donazioni |
 | Pacchetto zip per Windows con Java incluso, senza installazione, con registri e file delle idee (chiesto dal responsabile il 16/12/2026 per un beta tester, `docs/PACCHETTO.md`) | | |
+| Più persone nella stessa partita, in locale e senza rete: primo pezzo della Fase 9 (avviato dal responsabile il 23/12/2026, Issue #132) | | |
 | Ponte Java tra Forge e il client | Installer vero (icone, menu Start, aggiornamenti automatici) | Grafica, suoni o layout copiati da prodotti commerciali |
 | Client Godot per Windows | Altri sistemi operativi | |
 
@@ -140,6 +141,7 @@ Ogni fase ha un criterio di riuscita verificabile. Non si passa alla successiva 
    - *Cambio di direzione del 18-19/12/2026:* il responsabile sceglie una grafica più bella partendo dal suo concept fantasy; «Tavolo di casa» resta valido solo fino a quando ogni schermata non è passata allo stile nuovo. Prima il tavolo della partita, in 3D (Issue #114, sei blocchi, mockup `docs/mockup/tavolo-3d.dc.html`), poi menu e mazzi con un loro mockup.
    - *Riuscita:* il responsabile gioca una partita Commander a 4 fino alla fine passando da menu, «Nuova partita» e «I miei mazzi», e non trova pezzi del vecchio stile; la pila si legge a colpo d'occhio; ogni animazione dice qualcosa. Nella CI nessun colore, carattere o misura fuori da `stile.gd` e una foto di ogni schermata (piano approvato il 10/12/2026).
 9. **Online.** Gioco in rete tra amici: il responsabile ospita Forge e il ponte, gli amici usano solo il client Godot in un pacchetto installabile. Proposta da riprendere dopo la Fase 8.
+   - *Avviata il 23/12/2026 in parallelo alla Fase 8, per scelta del responsabile, solo per il primo pezzo (Issue #132):* più persone nella stessa partita, tutto in locale. Rete vera, schermate per ospitare ed entrare e riconnessione restano da approvare.
 
 ## 7. Principi di design dell'interfaccia
 
