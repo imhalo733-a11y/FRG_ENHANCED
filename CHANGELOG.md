@@ -2,6 +2,38 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.57 — 23/12/2026
+
+**Le tue magie e abilità si risolvono da sole**, senza premere «Risolvi» ogni volta: scelto dal responsabile dopo i registri del beta tester.
+
+- Vale con «Passa da solo» acceso (priorità «Automatica»). Dopo un secondo, il tempo di vederla, la tua magia si risolve; tanti inneschi uguali in fila scorrono più in fretta.
+- Ti fermi ancora davanti a ogni magia o abilità degli avversari se hai qualcosa da giocare, anche quando rispondono alla tua, e se puoi copiare la tua magia.
+- Per rispondere con calma a una tua magia scegli Menu, «Priorità: Completa», anche a partita in corso.
+- Dopo il mulligan gratuito non arriva più «Poni 0 carte in fondo», e le pedine tutte uguali non si mettono più in ordine a mano.
+
+**Le immagini delle carte continuano ad arrivare anche dopo il 1° gennaio 2027**, quando Scryfall cambia nomi e formato delle immagini.
+
+- Il gioco legge il formato nuovo (WebP) e quello vecchio, e sceglie da solo quello che c'è. Senza questa correzione le illustrazioni non ancora scaricate sarebbero rimaste riquadri scuri.
+- Le immagini già sul PC restano valide: non si riscarica niente.
+- Le carte che compaiono insieme si chiedono a Scryfall con una sola richiesta, invece di una per immagine.
+
+**La carta ingrandita spiega le sue parole chiave**, scelto dal responsabile per imparare a giocare il proprio mazzo.
+
+- Accanto alla carta un riquadro dice che cosa fanno Flying, Trample, Equip e le altre, in inglese come le carte. Vale sul tavolo e nell'editor dei mazzi.
+- Il riquadro non copre mai le carte che puoi scegliere: se non c'è posto, si vede solo la carta.
+- Corretto: su carte come Akroma, «Protection from red» sembrava data da un'altra carta.
+
+**Con una contromagia si capisce dove cliccare**, dal vocale del beta tester.
+
+- La richiesta dice di cliccare nella pila, al centro del tavolo. Prima parlava solo di «contorno rosa» e si cercavano carte accese sul tavolo.
+- Se la pila ha più di dieci oggetti, quelli che puoi scegliere si vedono sempre.
+
+**Da una partita contro 2 o 3 avversari si esce davvero**, difetto trovato nei registri dell'amico che prova il gioco.
+
+- «Menu principale» chiude la partita anche se restano più IA in gioco, e anche se sei già stato eliminato: in un paio di secondi si può cominciarne un'altra. Prima il gioco restava fermo su quella vecchia.
+- Il registro della partita si chiude con il suo riepilogo. Se esci quando restano più avversari, non risulta vincitore nessuno.
+- Uscire funziona anche se premi proprio nell'istante in cui il gioco sta provando una mossa: capitava di rado, e la partita restava aperta lo stesso.
+
 ## 0.7.0-alpha.56 — 23/12/2026
 
 **Cimitero ed esilio di tutti i giocatori si sfogliano in grande**, chiesto dal responsabile dopo la prova della alpha.54.
