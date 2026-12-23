@@ -94,7 +94,7 @@ func _mano_iniziale(io: int) -> void:
 	var x: float = (Tavolo.LARGHEZZA - totale) / 2.0
 	for c in carte:
 		var abbassata := tavolo.stato.in_selezione("scelte", c)
-		tavolo._metti_carta(c, Vector2(x, y_contenuto + (28 if abbassata else 0)), MANO_GRANDE, true)
+		tavolo.campo._metti_carta(c, Vector2(x, y_contenuto + (28 if abbassata else 0)), MANO_GRANDE, true)
 		x += passo
 	var ok: Dictionary = tavolo.stato.pulsanti.get("ok", {})
 	var annulla: Dictionary = tavolo.stato.pulsanti.get("annulla", {})
@@ -190,7 +190,7 @@ func _finestra_carte_fuori() -> void:
 	for i in carte.size():
 		var riga := i / per_riga
 		var col := i % per_riga
-		tavolo._metti_carta(carte[i], dove + Vector2(24 + col * (misura.x + 12.0), 48 + riga * (misura.y + 12.0)), misura)
+		tavolo.campo._metti_carta(carte[i], dove + Vector2(24 + col * (misura.x + 12.0), 48 + riga * (misura.y + 12.0)), misura)
 		_in_finestra[carte[i]] = true
 	if tavolo._prova:
 		_finestre_carte_fuori += 1
@@ -373,7 +373,7 @@ func _carta_che_chiede(r: Dictionary, riquadro: Control) -> void:
 	if id < 0 or tavolo.stato.stato_carta(id).is_empty():
 		id = TestiTavolo._numero(r.get("fonte"), -1)
 	if id < 0 or tavolo.stato.stato_carta(id).is_empty():
-		id = tavolo._carta_in_lancio()  # scelte mentre lanci (modalità, valore di X…): la carta che stai lanciando
+		id = tavolo.zoom._carta_in_lancio()  # scelte mentre lanci (modalità, valore di X…): la carta che stai lanciando
 	var s := tavolo.stato.stato_carta(id) if id >= 0 else {}
 	if s.is_empty():
 		return
@@ -573,7 +573,7 @@ func _cella_carta(opzione: Dictionary, i: int, scelta: bool, cliccabile: bool, m
 		vista = CartaVista.dorso(misura) if s.is_empty() else CartaVista.intera(s, misura)
 		cella.set_meta("nome", TestiTavolo._parola(s.get("Name"), TestiTavolo._parola(opzione.get("testo"))))
 		if not s.is_empty():
-			tavolo._zoom_su(cella, id)
+			tavolo.zoom._zoom_su(cella, id)
 	vista.position = Vector2(5, 5)
 	vista.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cella.add_child(vista)
@@ -885,7 +885,7 @@ func _riga_ordine(opzione: Dictionary, posto: int, quante: int, con_carta: bool,
 		figura.add_child(vista)
 		if not s.is_empty():
 			figura.mouse_filter = Control.MOUSE_FILTER_PASS
-			tavolo._zoom_su(figura, carta)
+			tavolo.zoom._zoom_su(figura, carta)
 		dentro.add_child(figura)
 		larga_carta = CartaVista.PICCOLA.x + 12.0
 	var testo := tavolo._testo(testo_riga if testo_riga != "" else TestiTavolo._parola(opzione.get("testo"), "?"), 15, _c_testo())

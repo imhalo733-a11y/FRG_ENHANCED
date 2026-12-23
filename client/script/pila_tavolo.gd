@@ -139,7 +139,7 @@ func _oggetto_pila_3d(r: Dictionary, i: int, dove: Rect2, vera: bool) -> void:
 	fondo.size = dove.size
 	fondo.mouse_filter = Control.MOUSE_FILTER_PASS
 	if c >= 0 and not tavolo.stato.stato_carta(c).is_empty():
-		tavolo._zoom_su(fondo, c)
+		tavolo.zoom._zoom_su(fondo, c)
 	if vera and r["magia"] and tavolo.stato.scelta_sul_tavolo() and tavolo.stato.in_selezione("carte", c):
 		# Una magia sulla pila che puoi scegliere (per esempio da neutralizzare): l'oggetto brilla e si tocca
 		st.border_color = Stile.ROSA
@@ -152,7 +152,7 @@ func _oggetto_pila_3d(r: Dictionary, i: int, dove: Rect2, vera: bool) -> void:
 	_righe_pila_disegnate += 1
 	var posto := dove.position + Vector2(7, (dove.size.y - Tavolo.MINI.y) / 2.0)
 	if vera and r["magia"] and c >= 0:
-		tavolo._metti_carta(c, posto, Tavolo.MINI)
+		tavolo.campo._metti_carta(c, posto, Tavolo.MINI)
 	else:
 		var s := tavolo.stato.stato_carta(c)
 		var mini := CartaVista.dorso(Tavolo.MINI) if s.is_empty() else CartaVista.fronte(s, false, Tavolo.MINI)
@@ -213,7 +213,7 @@ func _tocco_pila(r: Dictionary, dove: Rect2, bordo: StyleBoxFlat) -> void:
 	tocco.gui_input.connect(tavolo._su_clic.bind(tavolo._comando.bind({"azione": "pila", "id": id})))
 	tocco.set_meta("pila", id)
 	if not tavolo.stato.stato_carta(int(r["carta"])).is_empty():
-		tavolo._zoom_su(tocco, int(r["carta"]))
+		tavolo.zoom._zoom_su(tocco, int(r["carta"]))
 	tavolo._livello.add_child(tocco)
 
 

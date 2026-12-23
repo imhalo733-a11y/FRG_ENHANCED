@@ -114,7 +114,7 @@ func _riga_cronistoria(voce: Dictionary, largo: float) -> Control:
 	riga.tooltip_text = cosa.text if cosa.text.length() > 40 else ""
 	var carta := int(voce.get("carta", -1))
 	if carta >= 0 and not tavolo.stato.stato_carta(carta).is_empty():
-		tavolo._zoom_su(riga, carta)
+		tavolo.zoom._zoom_su(riga, carta)
 		var sopra := Color(Stile.OTTONE, 0.22)
 		riga.mouse_entered.connect(func() -> void: st.bg_color = sopra)
 		riga.mouse_exited.connect(func() -> void: st.bg_color = Color.TRANSPARENT)
@@ -151,7 +151,7 @@ func _riga_grande(voce: Dictionary, largo: float) -> Control:
 	fila.add_child(cosa)
 	var carta := int(voce.get("carta", -1))
 	if carta >= 0 and not tavolo.stato.stato_carta(carta).is_empty():
-		tavolo._zoom_su(riga, carta)
+		tavolo.zoom._zoom_su(riga, carta)
 		var sopra := Color(Stile.OTTONE, 0.22)
 		riga.mouse_entered.connect(func() -> void: st.bg_color = sopra)
 		riga.mouse_exited.connect(func() -> void: st.bg_color = Color.TRANSPARENT)
@@ -328,7 +328,7 @@ func _riquadro_bersaglio() -> void:
 	var vista_fonte := CartaVista.dorso(misura) if s.is_empty() else tavolo.finestre._faccia(s, misura)
 	vista_fonte.position = Vector2(area.position.x + 26, y)
 	if not s.is_empty():
-		tavolo._zoom_su(vista_fonte, fonte)
+		tavolo.zoom._zoom_su(vista_fonte, fonte)
 	tavolo._livello.add_child(vista_fonte)
 	# Freccia rosa dalla carta dell'IA al bersaglio
 	var freccia := Polygon2D.new()
@@ -345,7 +345,7 @@ func _riquadro_bersaglio() -> void:
 		var vista_b := CartaVista.dorso(misura) if sb2.is_empty() else tavolo.finestre._faccia(sb2, misura)
 		vista_b.position = Vector2(x_bersaglio, y)
 		if not sb2.is_empty():
-			tavolo._zoom_su(vista_b, b)
+			tavolo.zoom._zoom_su(vista_b, b)
 		tavolo._livello.add_child(vista_b)
 		var dove := String(tavolo.stato.carta(b).get("Zone", ""))
 		if dove != String(r["zone"].get(b, "")) and Cronistoria.DOVE.has(dove):

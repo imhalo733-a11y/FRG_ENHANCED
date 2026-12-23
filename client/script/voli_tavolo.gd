@@ -85,7 +85,7 @@ func _suoni_tappate(giocatori: Array) -> void:
 	var adesso := {}
 	for g in giocatori:
 		for c in tavolo.stato.zona(g, "Battlefield"):
-			adesso[c] = tavolo._tappata(c)
+			adesso[c] = tavolo.campo._tappata(c)
 			if adesso[c] and _tap_prima.has(c) and not _tap_prima[c]:
 				tavolo._suoni.suona("tappa")
 	_tap_prima = adesso
@@ -151,12 +151,12 @@ func _cambio_vita(id: int, vita_ora: int, pannello: Panel, stile: StyleBoxFlat) 
 
 
 func _numero_volante(id: int, differenza: int) -> void:
-	if Movimenti.spente() or not tavolo._centri_giocatore.has(id):
+	if Movimenti.spente() or not tavolo.ritratti._centri_giocatore.has(id):
 		return
 	var t := tavolo._testo(("%+d" % differenza).replace("-", "−"), 30, Tavolo.ROSSO if differenza < 0 else Stile.VERDE_TESTO)
 	t.add_theme_constant_override("outline_size", 8)
 	t.add_theme_color_override("font_outline_color", Stile.PANNELLO)
-	var centro: Vector2 = tavolo._centri_giocatore[id]
+	var centro: Vector2 = tavolo.ritratti._centri_giocatore[id]
 	t.position = centro + Vector2(46, -40)
 	tavolo._effetti.add_child(t)
 	var tw := t.create_tween()

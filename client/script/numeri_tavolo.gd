@@ -414,7 +414,7 @@ func _riga_dividi(voce: Dictionary, i: int, resto: int, almeno: bool, danno: boo
 		figura.add_child(vista)
 		if not s.is_empty():
 			figura.mouse_filter = Control.MOUSE_FILTER_STOP
-			tavolo._zoom_su(figura, id)
+			tavolo.zoom._zoom_su(figura, id)
 	elif voce.has("mana"):
 		# Un colore del mana: la nostra icona, accanto al nome del colore
 		riga.custom_minimum_size = Vector2(larghezza, ALTEZZA_RIGA_MANA)

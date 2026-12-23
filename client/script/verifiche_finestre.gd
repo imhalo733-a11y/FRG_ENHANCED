@@ -22,7 +22,7 @@ func _verifica_mano_iniziale() -> Array:
 	# Carte scoperte, dritte e non raggruppate, come in una mano vera
 	for g in tavolo.stato.giocatori():
 		for c in tavolo.stato.zona(g, "Graveyard") + tavolo.stato.zona(g, "Battlefield"):
-			if not tavolo.stato.stato_carta(c).is_empty() and not tavolo._tappata(c) and int(tavolo._quante.get(c, 1)) == 1 \
+			if not tavolo.stato.stato_carta(c).is_empty() and not tavolo.campo._tappata(c) and int(tavolo._quante.get(c, 1)) == 1 \
 					and not tavolo._membri.has(c) and finta.size() < 7:
 				finta.append(c)
 	if finta.size() < 2:
@@ -141,10 +141,10 @@ func _verifica_finestre() -> Array:
 				scelta = c
 				break
 		tavolo._ridisegna()
-		tavolo._mostra_dettaglio(scelta, false)
+		tavolo.zoom._mostra_dettaglio(scelta, false)
 		tavolo._da_ridisegnare = false
 		await tavolo.prova._scatta("carta-ingrandita.png")
-		tavolo._togli_dettaglio()
+		tavolo.zoom._togli_dettaglio()
 		# Foto della fila «Attaccanti» mentre blocchi (prova a 4 del 13/12/2026), con le carte del tavolo
 		if tavolo._a_piu:
 			tavolo.combattimento._attaccanti_finti = carte.slice(0, mini(carte.size(), 12))
