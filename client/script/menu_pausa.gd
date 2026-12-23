@@ -20,7 +20,8 @@ var _voci: Dictionary = {}
 ## «regolazioni»: le regolazioni della partita in una fila di pulsanti piccoli sotto «Torna a giocare»
 ## (Animazioni, Suoni e Priorità). Ogni voce è [nome, azione]: un clic chiama l'azione, che cambia la regolazione e
 ## dice la scritta nuova del pulsante.
-func costruisci(in_partita: bool, con_menu: bool, regolazioni: Array) -> void:
+## «online»: "" contro le IA, «ospite» se il tavolo è tuo, «amico» se è di un altro.
+func costruisci(in_partita: bool, con_menu: bool, regolazioni: Array, online := "") -> void:
 	var riquadro := RIQUADRO
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP  # i clic non arrivano al tavolo sotto
@@ -58,14 +59,15 @@ func costruisci(in_partita: bool, con_menu: bool, regolazioni: Array) -> void:
 	y += 40.0
 	if con_menu:
 		_voce("Menu principale", "", Vector2(x, y), menu_principale)
-		var nota := Pezzi.paragrafo("Abbandoni la partita: conta come sconfitta." if in_partita
-				else "La partita è finita.", Stile.TESTO_S, Stile.TAVOLO_TESTO_TENUE,
+		var nota := Pezzi.paragrafo("La partita è finita." if not in_partita
+				else "Il tavolo è tuo: la partita finisce per tutti." if online == "ospite"
+				else "Abbandoni la partita: conta come sconfitta.", Stile.TESTO_S, Stile.TAVOLO_TESTO_TENUE,
 				Vector2(x, y + 58.0), LARGO)
 		nota.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		add_child(nota)
 		y += 108.0
 	_voce("Esci dal gioco", "rosso", Vector2(x, y), esci)
-	var piede := Pezzi.paragrafo("Esc: torna a giocare." + ("\nIl gioco non si ferma: le IA continuano a giocare." if in_partita else ""),
+	var piede := Pezzi.paragrafo("Esc: torna a giocare." + ("" if not in_partita else "\nIl gioco non si ferma: le IA continuano a giocare." if online == "" else "\nIl gioco non si ferma."),
 			Stile.TESTO_S, Stile.TAVOLO_TESTO_TENUE,
 			Vector2(riquadro.position.x + 24.0, riquadro.end.y - 62.0), riquadro.size.x - 48.0)
 	piede.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

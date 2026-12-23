@@ -1,6 +1,6 @@
 ## Menu iniziale nello stile del tavolo 3D (Issue #124; mockup docs/mockup/menu.dc.html approvato dal responsabile
 ## il 23/12/2026). Lo apre il tavolo quando il ponte manda l'elenco dei mazzi («mazzi»).
-## Quattro carte: Gioca, Mazzi, Opzioni, Esci. Dritte; sotto il mouse «semi-tappano» (15 gradi, bordo d'oro), al
+## Cinque carte: Gioca, Online, Mazzi, Opzioni, Esci (mockup docs/mockup/online-menu.dc.html, 23/12/2026). Dritte; sotto il mouse «semi-tappano» (15 gradi, bordo d'oro), al
 ## clic si tappano del tutto e la schermata si apre. In basso a sinistra il mazzo dell'ultima partita, a destra
 ## «Gioca di nuovo», che riparte con la stessa scelta in un clic.
 ##
@@ -18,6 +18,7 @@ extends Control
 
 signal gioca                        ## apre «Nuova partita»
 signal gioca_di_nuovo(dati: Dictionary)   ## manda di nuovo l'ultima «nuovaPartita»
+signal online                       ## apre «Online»: ospitare un tavolo o entrare in quello di un amico
 signal mazzi                        ## apre i mazzi
 signal impostazione(quale: String, valore: String)  ## «animazioni», «suoni» o «priorita»: il tavolo la salva
 signal scarica_tutte(attiva: bool)   ## «Scarica tutte le carte» acceso o spento: il tavolo chiede l'elenco e salva
@@ -33,9 +34,10 @@ const RICONOSCIMENTI := [
 	["Caratteri", "Alegreya e Alegreya Sans (Huerta Tipográfica), SIL Open Font License 1.1."],
 	["Motore grafico", "Godot Engine (godotengine.org), licenza MIT."],
 ]
-## Le quattro carte: [chiave, nome, colore del disegno]
+## Le cinque carte: [chiave, nome, colore del disegno]
 const VOCI := [
 	["gioca", "Gioca", Stile.MENU_GIOCA],
+	["online", "Online", Stile.MENU_ONLINE],
 	["mazzi", "Mazzi", Stile.MENU_MAZZI],
 	["opzioni", "Opzioni", Stile.MENU_OPZIONI],
 	["esci", "Esci", Stile.MENU_ESCI],
@@ -94,7 +96,7 @@ func ha_ultima() -> bool:
 	return not _ultima.get("dati", {}).is_empty()
 
 
-## I tasti (non scritti sulle carte): Invio = Gioca, M = Mazzi, I = Opzioni, R = Riconoscimenti, Esc = Esci.
+## I tasti (non scritti sulle carte): Invio = Gioca, O = Online, M = Mazzi, I = Opzioni, R = Riconoscimenti, Esc = Esci.
 ## Con una finestra aperta Invio ed Esc la chiudono.
 func _unhandled_key_input(e: InputEvent) -> void:
 	var k := e as InputEventKey
@@ -106,6 +108,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 				_tocca("esci" if k.keycode == KEY_ESCAPE else "gioca")
 			elif _quale_finestra != "attesa":
 				_chiudi_finestra()
+		KEY_O:
+			_tocca("online")
 		KEY_M:
 			_tocca("mazzi")
 		KEY_I:
@@ -212,17 +216,17 @@ func _costruisci() -> void:
 	crediti.name = "voce_riconoscimenti"
 	crediti.pressed.connect(func() -> void: apri_riconoscimenti(true))
 	add_child(crediti)
-	var x := 114.0
+	var x := 48.0
 	for v in VOCI:
 		var chiave := String(v[0])
 		var c := Carta.new()
 		c.name = "voce_" + chiave
 		c.costruisci(chiave, String(v[1]), v[2])
-		c.position = Vector2(x, 216)
+		c.position = Vector2(x, 226)
 		c.pressed.connect(func() -> void: _tocca(chiave))
 		add_child(c)
 		_carte[chiave] = c
-		x += 314.0
+		x += 276.0
 	_costruisci_ultima()
 	_avviso = Pezzi.testo("", Stile.TESTO_L, Stile.MENU_AVVISO)
 	_avviso.name = "avviso"
@@ -279,6 +283,8 @@ func _tocca(chiave: String) -> void:
 	match chiave:
 		"gioca":
 			gioca.emit()
+		"online":
+			online.emit()
 		"mazzi":
 			mazzi.emit()
 		"opzioni":
@@ -388,7 +394,8 @@ func testo_riconoscimenti() -> String:
 class Carta:
 	extends Button
 
-	const MISURA := Vector2(270, 356)
+	const MISURA := Vector2(240, 330)
+	const SCALA := 1.5  ## dal disegno del mockup (160×120) alla carta
 	const FASCIA := 70.0
 	const SPESSORE := 3
 	const MEZZO_TAP := 15.0
@@ -399,14 +406,14 @@ class Carta:
 	var _ferma := false
 	var _moto: Tween
 
-	func costruisci(chiave: String, nome: String, fondo: Color) -> void:
-		size = MISURA
+	func costruisci(chiave: String, nome: String, fondo: Color, misura := MISURA, scala := SCALA) -> void:
+		size = misura
 		for n in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 			add_theme_stylebox_override(n, StyleBoxEmpty.new())
 		tooltip_text = ""
 		_disegno = Panel.new()
-		_disegno.size = MISURA
-		_disegno.pivot_offset = MISURA / 2.0
+		_disegno.size = misura
+		_disegno.pivot_offset = misura / 2.0
 		_disegno.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_disegno)
 		_bordo(false)
@@ -417,17 +424,18 @@ class Carta:
 		st.corner_radius_bottom_right = Stile.RAGGIO_ZONA - SPESSORE
 		arte.add_theme_stylebox_override("panel", st)
 		arte.position = Vector2(SPESSORE, FASCIA + SPESSORE)
-		arte.size = Vector2(MISURA.x - SPESSORE * 2.0, MISURA.y - FASCIA - SPESSORE * 2.0)
+		arte.size = Vector2(misura.x - SPESSORE * 2.0, misura.y - FASCIA - SPESSORE * 2.0)
 		arte.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_disegno.add_child(arte)
 		var segno := Segno.new()
 		segno.quale = chiave
+		segno.scala = scala
 		segno.fondo = fondo
 		segno.size = arte.size
 		segno.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		arte.add_child(segno)
 		_disegno.add_child(Pezzi.riga(nome, Stile.MENU_CARTA, Stile.TAVOLO_INCHIOSTRO,
-				Rect2(21, SPESSORE, MISURA.x - 42.0, FASCIA), Stile.TITOLO_NERO))
+				Rect2(21, SPESSORE, misura.x - 42.0, FASCIA), Stile.TITOLO_NERO))
 		mouse_entered.connect(_aggiorna)
 		mouse_exited.connect(_aggiorna)
 		focus_entered.connect(_aggiorna)
@@ -484,17 +492,16 @@ class Carta:
 		_disegno.add_theme_stylebox_override("panel", st)
 
 
-## I quattro disegni delle carte, a forme piene come nel mockup (niente immagini da fuori).
+## I disegni delle carte (anche di «Ospita» ed «Entra», in online.gd), a forme piene come nel mockup (niente immagini da fuori).
 class Segno:
 	extends Control
 
-	const SCALA := 5.0 / 3.0  ## dal disegno del mockup (160×120) alla carta
-
+	var scala := 1.0
 	var quale := ""
 	var fondo := Color.TRANSPARENT
 
 	func _draw() -> void:
-		draw_set_transform(size / 2.0 - Vector2(80, 60) * SCALA, 0.0, Vector2.ONE * SCALA)
+		draw_set_transform(size / 2.0 - Vector2(80, 60) * scala, 0.0, Vector2.ONE * scala)
 		match quale:
 			"gioca":
 				_forma([44, 30, 116, 30, 146, 96, 14, 96], Stile.TAVOLO_LEGNO)
@@ -503,6 +510,32 @@ class Segno:
 				_forma([36, 56, 51, 56, 46, 76, 29, 76], Stile.OTTONE)
 				_forma([109, 56, 124, 56, 131, 76, 114, 76], Stile.OTTONE)
 				_forma([66, 64, 94, 64, 97, 86, 63, 86], Stile.PASSA, Stile.PASSA_BORDO, 2.0)
+			"ospita":
+				# Il tavolo di «Gioca» con il tuo posto già occupato e gli altri tre da riempire
+				_forma([44, 30, 116, 30, 146, 96, 14, 96], Stile.TAVOLO_LEGNO)
+				_forma([49, 37, 111, 37, 134, 89, 26, 89], Stile.FELTRO_LUCE, Stile.OTTONE, 2.0)
+				_tratteggiata([70, 42, 90, 42, 92, 54, 68, 54])
+				_tratteggiata([45, 57, 57, 57, 53, 75, 39, 75])
+				_tratteggiata([103, 57, 115, 57, 121, 75, 107, 75])
+				_forma([66, 64, 94, 64, 97, 86, 63, 86], Stile.PASSA, Stile.PASSA_BORDO, 2.0)
+			"entra":
+				_riquadro(Rect2(34, 30, 92, 62), Stile.PERGAMENA, Stile.TAVOLO_INCHIOSTRO, 2)
+				for l in [[35, 90, 72, 58], [125, 90, 88, 58]]:
+					draw_line(Vector2(l[0], l[1]), Vector2(l[2], l[3]), Stile.OTTONE_SCURO, 2.0, true)
+				var lembo := PackedVector2Array([Vector2(35, 32), Vector2(80, 68), Vector2(125, 32), Vector2(35, 32)])
+				draw_colored_polygon(lembo.slice(0, 3), Stile.OTTONE_CHIARO)
+				for k in 3:  # tratti separati con la punta tonda: una linea sola esce dalla busta negli angoli stretti
+					draw_line(lembo[k], lembo[k + 1], Stile.OTTONE_SPENTO, 2.0, true)
+					draw_circle(lembo[k], 1.0, Stile.OTTONE_SPENTO, true, -1.0, true)
+				_disco(Vector2(80, 67), 11.0, Stile.PASSA, Stile.CERALACCA_BORDO, 2.0)
+			"online":
+				# I quattro posti del tavolo con i loro colori, uniti da un filo
+				var filo := PackedVector2Array([Vector2(80, 24), Vector2(122, 60), Vector2(80, 96), Vector2(38, 60), Vector2(80, 24)])
+				draw_polyline(filo, Stile.OTTONE, 3.5, true)
+				_disco(Vector2(80, 24), 14.0, Stile.POSTO_ALTO, Stile.GIOCATORE_ALTO, 4.0)
+				_disco(Vector2(38, 60), 14.0, Stile.POSTO_SINISTRA, Stile.GIOCATORE_SINISTRA, 4.0)
+				_disco(Vector2(122, 60), 14.0, Stile.POSTO_DESTRA, Stile.GIOCATORE_DESTRA, 4.0)
+				_disco(Vector2(80, 96), 16.0, Stile.POSTO_TU, Stile.GIOCATORE_TU, 4.0)
 			"mazzi":
 				_dorso(Vector2(66, 30), Stile.OTTONE_SPENTO, Stile.TAVOLO_INCHIOSTRO, 2)
 				_dorso(Vector2(60, 25), Stile.OTTONE_SCURO, Stile.TAVOLO_INCHIOSTRO, 2)
@@ -542,7 +575,21 @@ class Segno:
 		punti.append(punti[1])  # così anche il primo angolo è chiuso bene
 		draw_polyline(punti, bordo if bordo.a > 0.0 else colore, spessore, true)
 
+	## Il contorno a trattini di un posto vuoto.
+	func _tratteggiata(numeri: Array) -> void:
+		var n := numeri.size()
+		for i in range(0, n, 2):
+			draw_dashed_line(Vector2(numeri[i], numeri[i + 1]), Vector2(numeri[(i + 2) % n], numeri[(i + 3) % n]),
+					Stile.OTTONE_CHIARO, 1.8, 4.0, true, true)
+
+	func _disco(centro: Vector2, raggio: float, colore: Color, bordo: Color, spessore: float) -> void:
+		draw_circle(centro, raggio + spessore / 2.0, bordo, true, -1.0, true)
+		draw_circle(centro, raggio - spessore / 2.0, colore, true, -1.0, true)
+
 	func _dorso(dove: Vector2, colore: Color, bordo: Color, spessore: int) -> void:
+		_riquadro(Rect2(dove, Vector2(50, 70)), colore, bordo, spessore)
+
+	func _riquadro(r: Rect2, colore: Color, bordo: Color, spessore: int) -> void:
 		var st := StyleBoxFlat.new()
 		st.bg_color = colore
 		st.border_color = bordo
@@ -550,4 +597,4 @@ class Segno:
 		st.set_corner_radius_all(Stile.RAGGIO_CARTA)
 		st.corner_detail = 8
 		st.anti_aliasing_size = 0.6
-		draw_style_box(st, Rect2(dove - Vector2.ONE * spessore / 2.0, Vector2(50, 70) + Vector2.ONE * spessore))
+		draw_style_box(st, r.grow(spessore / 2.0))

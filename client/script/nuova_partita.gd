@@ -284,14 +284,17 @@ func _lato_acceso() -> String:
 	return "tu" if _scelgo_per == "tu" else String(LATI[_avversari][_posto])
 
 
+func _titolo_elenco() -> String:
+	if _scelgo_per == "tu":
+		return "Il tuo mazzo"
+	return "Mazzo dell'avversario" if _avversari == 1 else "Mazzo di IA %d" % (_posto + 1)
+
+
 func _costruisci_elenco() -> void:
 	var colore: Color = COLORI_POSTI[_lato_acceso()][0]
 	add_child(Pezzi.riquadro(PANNELLO, Color(colore, 0.85), 2))
 	var x := ELENCO.position.x
-	var titolo := "Il tuo mazzo"
-	if _scelgo_per == "ia":
-		titolo = "Mazzo dell'avversario" if _avversari == 1 else "Mazzo di IA %d" % (_posto + 1)
-	add_child(Pezzi.riga(titolo, Stile.MENU_NOME, Stile.TAVOLO_TESTO_FORTE, Rect2(x, 113, 404, 36), Stile.TITOLO))
+	add_child(Pezzi.riga(_titolo_elenco(), Stile.MENU_NOME, Stile.TAVOLO_TESTO_FORTE, Rect2(x, 113, 404, 36), Stile.TITOLO))
 	_cerca = Pezzi.campo("Cerca", Rect2(x, 160, 404, 44))
 	_cerca.text = _filtro
 	_cerca.text_changed.connect(func(t: String) -> void:
@@ -448,7 +451,7 @@ func _riga_giocatore(posto: int, quanti: int) -> void:
 
 ## Il quadro di una riga: l'illustrazione del comandante (o i colori del mazzo), «?» se il mazzo è a caso,
 ## tratteggiato se è ancora da scegliere.
-func _quadro(p: Panel, m: Dictionary, da_scegliere: bool) -> void:
+func _quadro(p: Panel, m: Dictionary, da_scegliere: bool, vuoto := false) -> void:
 	var r := Rect2(122, 19, 142, 100)
 	if not m.is_empty():
 		var percorso := ElencoMazzi.arte_di(m)
@@ -473,7 +476,7 @@ func _quadro(p: Panel, m: Dictionary, da_scegliere: bool) -> void:
 		var colori := Mana.icone(ElencoMazzi.simboli(m), 44.0, r.size.x - 24.0)
 		colori.position = (r.size - colori.size) / 2.0
 		q.add_child(colori)
-	else:
+	elif not vuoto:
 		var ignoto := Pezzi.testo("?", Stile.MENU_IGNOTO, Stile.OTTONE_CHIARO, Stile.TITOLO_NERO)
 		ignoto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ignoto.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

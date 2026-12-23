@@ -11,6 +11,9 @@
 ##   --animazioni=normali|veloci|spente  velocità delle animazioni per questa partita (non viene salvata)
 ##   --prova-mazzi=semplici|MAZZO;MAZZO_IA  con --prova: cosa sceglie il pilota nella schermata «Nuova partita»
 ##   --prova-giocatori=4               con --prova: quanti giocatori deve avere la partita (predefinito 2)
+##   --prova-ospita=FILE               con --prova: apre un tavolo online, scrive l'invito in FILE e gioca con chi arriva;
+##                                     il mazzo è il primo di --prova-mazzi
+##   --prova-entra=FILE                con --prova: entra nel tavolo dell'invito scritto in FILE
 ##   --prova-editor                    con --prova: prima passa da «Mazzi», copia il primo mazzo di --prova-mazzi,
 ##                                     lo cambia, lo salva come «Prova FRG» e gioca con quella copia (Fase 7)
 ##   --pacchetto=CARTELLA              finge il pacchetto per Windows in CARTELLA: avvia da sé il ponte di
@@ -94,6 +97,10 @@ var _menu: Menu = null
 ## Fase 7: «Mazzi» e l'editor; una sola delle due alla volta.
 var _mazzi_utente: MazziUtente = null
 var _editor: EditorMazzo = null
+## Fase 9: ospitare un tavolo o entrare in quello di un amico
+var _regia: RegiaOnline
+var _prova_online := ""  # con --prova-ospita o --prova-entra: il file dell'invito
+var _prova_da_ospite := false
 var _mazzi_in_attesa: Array = []  # risposte arrivate a mouse premuto, vedi _ricevi_mazzi
 var _mouse_premuto := false
 var _dati_mazzi := {}
@@ -312,6 +319,9 @@ func _ready() -> void:
 			Illustrazioni.attive = false
 		elif a.begins_with("--prova-mazzi="):
 			_prova_mazzi = a.trim_prefix("--prova-mazzi=")
+		elif a.begins_with("--prova-ospita=") or a.begins_with("--prova-entra="):
+			_prova_online = a.get_slice("=", 1)
+			_prova_da_ospite = a.begins_with("--prova-ospita=")
 		elif a == "--prova-editor":
 			_prova_editor = true
 		elif a.begins_with("--prova-giocatori="):
@@ -395,9 +405,23 @@ func _ready() -> void:
 
 	_connessione = Connessione.new()
 	_connessione.indirizzo = indirizzo
-	_connessione.messaggio.connect(_su_messaggio)
+	_connessione.messaggio.connect(func(m: Dictionary) -> void:
+		if String(m.get("tipo", "")) == "tavolo":
+			stato.applica(m)
+		if not _regia.dal_ponte_di_casa(m):
+			_su_messaggio(m))
 	_connessione.stato_cambiato.connect(func(t: String) -> void: _stato_rete.text = t)
 	add_child(_connessione)
+	_regia = RegiaOnline.new()
+	_regia.casa = _connessione
+	_regia.illustrazioni = illustrazioni
+	_regia.ricorda = not _prova
+	_regia.schermo = self
+	_regia.al_menu.connect(_apri_menu)
+	_regia.comincia.connect(func(c: Connessione) -> void: _connessione = c)
+	_regia.messaggio.connect(_su_messaggio)
+	_regia.perso.connect(_partita_persa)
+	add_child(_regia)
 
 	# Pacchetto per Windows (docs/PACCHETTO.md): GIOCA.exe avvia da sé il ponte e lo chiude all'uscita.
 	# Con un indirizzo scelto a mano il ponte è già di qualcun altro: niente avvio.
@@ -409,6 +433,7 @@ func _ready() -> void:
 	if pacchetto != "" and not indirizzo_scelto:
 		var avvio := AvvioPonte.new()
 		add_child(avvio)
+		avvio.ci_sono_amici = func() -> bool: return _regia.ospito()
 		avvio.avvia(pacchetto, _connessione, argomenti_ponte)
 
 
@@ -552,6 +577,8 @@ func _manda_errori() -> void:
 
 func _su_messaggio(m: Dictionary) -> void:
 	stato.applica(m)
+	if String(m.get("tipo", "")) == "tavolo":
+		return
 	_cronistoria.osserva(m, stato, _giro())
 	if String(m.get("tipo", "")) == "statoCompleto":
 		_tempi = Tempi.new()
@@ -588,6 +615,8 @@ func _su_messaggio(m: Dictionary) -> void:
 			_precarica_percorsi[str(x)] = true
 		illustrazioni.precarica(m.get("dati", {}).get("illustrazioni", []))
 		return
+	if _regia.aperta() and stato.giocatori().size() >= 2:
+		_regia.partita_aperta()
 	if _nuova_partita != null:
 		if stato.giocatori().size() >= 2:
 			_nuova_partita.queue_free()
@@ -625,6 +654,7 @@ func _su_messaggio(m: Dictionary) -> void:
 			if _prova and String(stato.prompt.get("testo", "")).begins_with("Priorità:"):
 				_fermate["utili" if not stato.selezione.get("agibili", []).is_empty() else "inutili"] += 1
 	if String(m.get("tipo", "")) == "fine":
+		_regia.partita_finita()
 		if _prova:
 			_connessione.chiudi()
 		else:
@@ -8179,6 +8209,7 @@ func _verifica_cronistoria() -> Array:
 
 func _apri_menu() -> void:
 	_chiudi_schermate_mazzi()
+	_regia.chiudi()
 	if _nuova_partita != null:
 		_nuova_partita.queue_free()
 		_nuova_partita = null
@@ -8194,6 +8225,7 @@ func _apri_menu() -> void:
 			_menu.avvisa("Il gioco non risponde: chiudilo e riaprilo.")
 		else:
 			_menu.attendi("Preparo la partita…"))
+	_menu.online.connect(_apri_online)
 	_menu.mazzi.connect(_apri_mazzi_utente)
 	_menu.scarica_tutte_attivo = _scarica_tutte_attivo()
 	_menu.scarica_tutte.connect(func(attiva: bool) -> void:
@@ -8250,6 +8282,13 @@ func _apri_menu() -> void:
 			await _prova_editor_mazzi()
 			_apri_menu()
 			return
+		if _prova_online != "":
+			await _clic_vero(_menu.get_node("voce_online"))
+			await _aspetta(func() -> bool: return _regia.aperta(), 5)
+			_errori_menu.append_array(await _regia.prova(_prova_da_ospite, _prova_online, _prova_mazzi, _clic_vero, _aspetta, _foto_online))
+			if not _errori_menu.is_empty():
+				_prova_online_fallita()
+			return
 		await _prova_carta_gioca()
 
 
@@ -8272,6 +8311,20 @@ func _prova_carta_gioca() -> void:
 		await get_tree().create_timer(0.05).timeout
 	_errori_menu.append("menu iniziale: il clic su «Gioca» non apre «Nuova partita»")
 	_menu.gioca.emit()
+
+
+## Nella prova con due giochi, senza tavolo non c'è partita: gli errori si dicono subito, senza aspettare il tempo massimo.
+func _prova_online_fallita() -> void:
+	print("PROVA CLIENT FALLITA: online")
+	for e in _errori_menu:
+		print("  - " + str(e))
+	get_tree().quit(1)
+
+
+func _foto_online(nome: String) -> void:
+	if _cartella_foto != "":
+		await get_tree().create_timer(0.3).timeout
+		await _scatta(nome)
 
 
 ## «Scarica tutte le carte», salvato in impostazioni.cfg: resta acceso finché il giocatore non lo spegne.
@@ -8299,7 +8352,7 @@ func _valori_impostazioni() -> Dictionary:
 ## (lì Esc ha già i suoi compiti) e non mentre si aspetta il ponte.
 func _pausa_possibile() -> bool:
 	return stato.giocatori().size() >= 2 and _menu == null and _nuova_partita == null \
-			and _mazzi_utente == null and _editor == null
+			and _mazzi_utente == null and _editor == null and not _regia.aperta()
 
 
 func _apri_pausa() -> void:
@@ -8308,7 +8361,8 @@ func _apri_pausa() -> void:
 	_togli_dettaglio()
 	_pausa = MenuPausa.new()
 	# «Menu principale» c'è quando giochi tu; nello spettatore IA contro IA solo a partita finita
-	_pausa.costruisci(not stato.e_finita(), not stato.miei.is_empty() or stato.e_finita(), _regolazioni())
+	_pausa.costruisci(not stato.e_finita(), not stato.miei.is_empty() or stato.e_finita(), _regolazioni(),
+			"" if not _regia.in_partita() else "ospite" if _regia.ospito() else "amico")
 	_pausa.torna.connect(_chiudi_pausa)
 	_pausa.menu_principale.connect(_pausa_menu_principale)
 	_pausa.esci.connect(_pausa_esci)
@@ -8376,9 +8430,48 @@ func _pausa_menu_principale() -> void:
 
 ## «Esci dal gioco»: chiude il gioco. Il ponte vede il client scollegarsi e fa arrendere il giocatore, chiudendo
 ## partita e registro; nel pacchetto (GIOCA.exe) AvvioPonte aspetta il registro e poi ferma il ponte.
+## In una partita con gli amici lo si dice prima di andare: agli altri risulta che hai abbandonato, non che sei caduto.
 func _pausa_esci() -> void:
 	_chiudi_pausa()
+	_saluta()
 	get_tree().quit()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_saluta()
+
+
+func _saluta() -> void:
+	if _regia == null or not _regia.in_partita() or stato.e_finita() or not _connessione.collegato():
+		return
+	_connessione.invia("comando", {"azione": "abbandona"})
+	for _i in 5:  # il tempo che il messaggio parta
+		_connessione.aggiorna()
+		OS.delay_msec(20)
+
+
+## Il tavolo dell'amico non c'è più: la partita non può continuare.
+func _partita_persa(testo: String) -> void:
+	if stato.e_finita():
+		return
+	_chiudi_pausa()
+	if _torna_al_menu:
+		get_tree().reload_current_scene()
+		return
+	if _prova:
+		_errori_menu.append(testo)
+		_prova_online_fallita()
+		return
+	var f := Pezzi.finestra("Partita interrotta", Vector2(560, 214))
+	var p := Pezzi.pannello(f)
+	var t := Pezzi.paragrafo(testo, Stile.TESTO_L, Stile.TAVOLO_TESTO, Vector2(32, Pezzi.CONTENUTO - 6.0), 496.0)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.add_child(t)
+	var b := Pezzi.principale("Torna al menu", Vector2(180, 136), Vector2(200, 50), Stile.TAVOLO_SIGLA)
+	b.pressed.connect(func() -> void: get_tree().reload_current_scene())
+	p.add_child(b)
+	add_child(f)
 
 
 ## Dopo «Inizia la partita»: la scelta, con titolo e illustrazione per il menu.
@@ -8432,6 +8525,14 @@ func _invia_mazzi(tipo: String, dati: Dictionary) -> void:
 	if not _connessione.invia(tipo, dati):
 		var avviso := {"tipo": "messaggio", "dati": {"testo": "Ponte non collegato: riavvia con GIOCA.bat", "errore": true}}
 		_ricevi_mazzi(avviso)
+
+
+func _apri_online() -> void:
+	if _menu != null:
+		_menu.queue_free()
+		_menu = null
+	_menu_visto = true
+	_regia.apri(_dati_mazzi)
 
 
 func _apri_mazzi_utente(scelto := "") -> void:

@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Schermata «Nuova partita» (Fase 5, Issue #21 parte 1), lato ponte: manda al client l'elenco dei mazzi
@@ -21,8 +22,13 @@ final class SceltaMazzi {
     /**
      * I mazzi della partita: il tuo e uno per avversario (da 1 a 3, Fase 6), nell'ordine dei posti.
      * Null e nessun avversario = i mazzi semplici della Fase 4.
+     * Con {@code tavolo} (Fase 9) si gioca con gli amici seduti a quel tavolo, e i mazzi li ha lui.
      */
-    record Scelta(String tu, List<String> avversari) { }
+    record Scelta(String tu, List<String> avversari, TavoloOnline tavolo) {
+        Scelta(final String tu, final List<String> avversari) {
+            this(tu, avversari, null);
+        }
+    }
 
     static final int AVVERSARI_MAX = 3;
 
@@ -45,7 +51,11 @@ final class SceltaMazzi {
         final Random caso = new Random(); // il mazzo «a caso» cambia a ogni partita, il resto della partita no
         // Editor dei mazzi (Fase 7, Issue #22): prima della partita il client può anche aprire e salvare mazzi
         final EditorMazzi editor = new EditorMazzi(EditorMazzi.archivio(), forgeDir);
+        final AtomicReference<TavoloOnline> tavolo = new AtomicReference<>();
         server.suMessaggio(testo -> {
+            if (online(testo, server, voci, editor, tavolo, scelta)) {
+                return;
+            }
             final EditorMazzi.Risposta r = editor(editor, testo);
             if (r != null) {
                 remote.invia(r.tipo(), r.dati());
@@ -61,7 +71,8 @@ final class SceltaMazzi {
                 remote.invia("messaggio", m);
             }
         });
-        server.suChiusura(() -> { });
+        // Fase 9: senza chi ospita il tavolo non ha senso, gli amici lo sanno subito
+        server.suChiusura(() -> chiudi(tavolo.getAndSet(null)));
         // Fase 7: il client può chiudersi e riaprirsi (per esempio tornando al menu a fine partita). Il ponte
         // aspetta un po' che torni e gli rimanda l'elenco; se non torna, si chiude.
         int collegamenti = -1;
@@ -70,7 +81,9 @@ final class SceltaMazzi {
         try {
             while (System.currentTimeMillis() < limite) {
                 if (scelta.isDone()) {
-                    return scelta.getNow(null);
+                    final Scelta s = scelta.getNow(null);
+                    tavolo.compareAndSet(s.tavolo(), null); // si gioca lì: lo chiude chi gioca la partita
+                    return s;
                 }
                 if (server.haClient()) {
                     sparitoDa = -1;
@@ -78,6 +91,7 @@ final class SceltaMazzi {
                         collegamenti = server.collegamenti();
                         final JsonObject elenco = MazziPrecostruiti.messaggio(voci, SEMPLICE_TU, SEMPLICE_IA);
                         elenco.add("utente", editor.elenco().get("mazzi")); // Fase 7: anche i mazzi del giocatore
+                        elenco.addProperty("versione", Ponte.versione()); // Fase 9: chi entra deve avere la stessa
                         remote.invia("mazzi", elenco);
                     }
                 } else if (sparitoDa < 0) {
@@ -91,7 +105,61 @@ final class SceltaMazzi {
             System.err.println("[ponte] Nessuna scelta dei mazzi entro " + attesaMax + " secondi");
             return null;
         } finally {
+            chiudi(tavolo.getAndSet(null));
             server.suMessaggio(m -> System.out.println("[ponte] Messaggio dal client ignorato: " + m));
+        }
+    }
+
+    /**
+     * I messaggi della schermata «Ospita» (Fase 9): «ospita» apre il tavolo, «tavoloChiudi» lo chiude, «tavoloInizia»
+     * comincia la partita, gli altri li conosce il tavolo. Falso se il messaggio non è di questi.
+     */
+    private static boolean online(final String testo, final ServerProtocollo server, final List<MazziPrecostruiti.Voce> voci,
+                                  final EditorMazzi editor, final AtomicReference<TavoloOnline> tavolo,
+                                  final CompletableFuture<Scelta> scelta) {
+        final JsonObject m;
+        try {
+            m = JsonParser.parseString(testo).getAsJsonObject();
+        } catch (final RuntimeException e) {
+            return false;
+        }
+        final String tipo = testo(m, "tipo");
+        if (!tipo.equals("ospita") && !tipo.startsWith("tavolo")) {
+            return false;
+        }
+        final JsonObject d = m.has("dati") && m.get("dati").isJsonObject() ? m.getAsJsonObject("dati") : new JsonObject();
+        final TavoloOnline aperto = tavolo.get();
+        if (tipo.equals("ospita")) {
+            chiudi(aperto);
+            final TavoloOnline nuovo = new TavoloOnline(server, voci, editor, Ponte.versione(), testo(d, "nome"),
+                    d.has("avversari") ? intero(d.get("avversari")) : AVVERSARI_MAX);
+            tavolo.set(nuovo);
+            try {
+                nuovo.apri();
+            } catch (final InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        } else if (aperto == null) {
+            return true; // un clic arrivato dopo la chiusura
+        } else if (tipo.equals("tavoloChiudi")) {
+            tavolo.set(null);
+            chiudi(aperto);
+        } else if (tipo.equals("tavoloInizia")) {
+            if (aperto.inizia()) {
+                scelta.complete(new Scelta(null, List.of(), aperto));
+            }
+        } else {
+            final String errore = aperto.diCasa(tipo, d);
+            if (errore != null) {
+                System.err.println("[ponte] Richiesta al tavolo non valida: " + errore);
+            }
+        }
+        return true;
+    }
+
+    private static void chiudi(final TavoloOnline tavolo) {
+        if (tavolo != null) {
+            tavolo.close();
         }
     }
 

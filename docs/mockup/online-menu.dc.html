@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Menu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700;800&amp;family=Alegreya+Sans:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#120d09}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.g{font-family:Alegreya,Georgia,serif;font-weight:700;color:#f6ecd6}
+.p{height:44px;box-sizing:border-box;padding:0 18px;border-radius:22px;border:1px solid #8a6c3c;background:#17110c;color:#e2c27e;font:500 16px/42px 'Alegreya Sans','Segoe UI',sans-serif;cursor:pointer;white-space:nowrap;display:inline-block}
+.p:hover{background:#33261a;color:#e2c27e}
+.seg{display:flex;flex:none}.seg .p{border-radius:0;margin-left:-1px;height:38px;line-height:36px;padding:0 15px}.seg .p:first-child{border-radius:19px 0 0 19px}.seg .p:last-child{border-radius:0 19px 19px 0}
+.seg .on,.seg .on:hover{background:#e2c27e;color:#17110c;border-color:#e2c27e;font-weight:700}
+.vai{width:300px;height:66px;box-sizing:border-box;border-radius:33px;border:2px solid #f4c98a;background:#c4621f;color:#fff7ea;font:800 25px/62px Alegreya,Georgia,serif;text-align:center;box-shadow:0 0 0 3px #17110c,0 0 24px rgba(232,140,60,.5);cursor:pointer;display:block}
+.vai:hover{background:#d9782f;color:#fff7ea}.vai:disabled{background:#33261a;border-color:#8a6c3c;color:#cdbd9c;box-shadow:0 0 0 3px #17110c;cursor:default}
+.campo{height:44px;box-sizing:border-box;padding:0 16px;border-radius:8px;border:1px solid #8a6c3c;background:#0e0906;color:#f1e6cf;font:400 17px 'Alegreya Sans','Segoe UI',sans-serif}.campo::placeholder{color:#b5a585}
+.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scelta{display:block;transition:transform .18s cubic-bezier(.2,.8,.3,1)}.scelta:hover,.scelta:focus-visible{transform:rotate(15deg);position:relative;z-index:5}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #f4c98a;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.scelta{transition:none}}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 18%,#3a2818 0%,#1d140d 55%,#120d09 100%);color:#f1e6cf;font:400 16px/1.35 'Alegreya Sans','Segoe UI',sans-serif">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="s-G" viewBox="0 0 200 140" preserveAspectRatio="xMidYMid slice"><rect width="200" height="140" fill="#b9cf9a"></rect><circle cx="148" cy="38" r="17" fill="#eef0c4"></circle><path d="M0 92 40 60 82 88 128 52 200 90V140H0Z" fill="#7da06a"></path><path d="M0 140V96l12-30 12 30 10-40 14 44 12-26 13 32 14-52 16 52 12-30 14 32 12-46 15 48 12-28 13 30 9-22V140Z" fill="#3f6a35"></path><path d="M0 140v-16q50-16 100-6t100-8v30Z" fill="#274a24"></path></symbol><symbol id="v-esci" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice"><rect width="160" height="120" fill="#2b1613"></rect><path d="M52 104V46a28 28 0 0 1 56 0v58Z" fill="#f4c98a"></path><path d="M52 104V46a28 28 0 0 1 34-27v85Z" fill="#6b3a20" stroke="#17110c" stroke-width="2"></path><circle cx="77" cy="64" r="3.500" fill="#e2c27e"></circle><path d="M20 104h120" stroke="#c9a35a" stroke-width="4"></path></symbol><symbol id="v-gioca" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice"><rect width="160" height="120" fill="#2a1c11"></rect><path d="M44 30h72l30 66H14Z" fill="#4a2f1c"></path><path d="M49 37h62l23 52H26Z" fill="#3a3428" stroke="#c9a35a" stroke-width="2"></path><path d="M70 41h20l2 13H68ZM36 56h15l-5 20H29ZM109 56h15l7 20h-17Z" fill="#c9a35a"></path><path d="M66 64h28l3 22H63Z" fill="#c4621f" stroke="#f4c98a" stroke-width="2"></path></symbol><symbol id="v-impostazioni" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice"><rect width="160" height="120" fill="#1f2a36"></rect><g stroke="#e2c27e" stroke-width="11"><path d="M80 20v80M40 60h80M51.700 31.700l56.600 56.600M108.300 31.700 51.700 88.300"></path></g><circle cx="80" cy="60" r="27" fill="#c9a35a"></circle><circle cx="80" cy="60" r="12" fill="#1f2a36"></circle></symbol><symbol id="v-mazzi" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice"><rect width="160" height="120" fill="#24301f"></rect><g stroke="#17110c" stroke-width="2"><rect x="66" y="30" width="50" height="70" rx="5" fill="#8a6c3c"></rect><rect x="60" y="25" width="50" height="70" rx="5" fill="#b8904f"></rect><rect x="54" y="20" width="50" height="70" rx="5" fill="#3b2a1a" stroke="#e2c27e" stroke-width="3"></rect></g><circle cx="79" cy="55" r="12" fill="none" stroke="#e2c27e" stroke-width="3"></circle></symbol><symbol id="v-online" viewBox="0 0 160 120"><path d="M80 24 122 60 80 96 38 60Z" fill="none" stroke="#c9a35a" stroke-width="3.500"></path><g stroke-width="4"><circle cx="80" cy="24" r="14" fill="#4f4630" stroke="#f0dfa8"></circle><circle cx="38" cy="60" r="14" fill="#24384f" stroke="#5b9be0"></circle><circle cx="122" cy="60" r="14" fill="#4f2418" stroke="#e8603a"></circle><circle cx="80" cy="96" r="16" fill="#2d4a2a" stroke="#6fc24f"></circle></g></symbol></defs></svg>
+<h1 class="g" style="position:absolute;left:40px;top:26px;margin:0;font-weight:800;font-size:60px;line-height:1">FRG Enhanced</h1>
+<div style="position:absolute;left:42px;top:94px;font-size:18px;color:#e2c27e">di Daniele Diciolla</div>
+<button class="p" style="position:absolute;right:28px;top:28px">Riconoscimenti</button>
+<div style="position:absolute;left:48px;top:226px;display:flex;gap:36px"><button class="scelta" style="width:240px;height:330px;box-sizing:border-box;padding:0;border-radius:12px;border:3px solid #6e5532;background:#f1e7cf;overflow:hidden;text-align:left;box-shadow:0 8px 16px rgba(0,0,0,.6);cursor:pointer"><span class="g" style="display:block;height:70px;line-height:68px;padding:0 18px;color:#17110c;font-size:34px;font-weight:800">Gioca</span><span style="display:flex;align-items:center;height:254px;background:#2a1c11"><svg style="display:block;width:100%;height:180px" aria-hidden="true"><use href="#v-gioca"></use></svg></span></button><a href="Online.dc.html" class="scelta" style="width:240px;height:330px;box-sizing:border-box;padding:0;border-radius:12px;border:3px solid #6e5532;background:#f1e7cf;overflow:hidden;text-align:left;box-shadow:0 8px 16px rgba(0,0,0,.6);cursor:pointer"><span class="g" style="display:block;height:70px;line-height:68px;padding:0 18px;color:#17110c;font-size:34px;font-weight:800">Online</span><span style="display:flex;align-items:center;height:254px;background:#16302f"><svg style="display:block;width:100%;height:180px" aria-hidden="true"><use href="#v-online"></use></svg></span></a><button class="scelta" style="width:240px;height:330px;box-sizing:border-box;padding:0;border-radius:12px;border:3px solid #6e5532;background:#f1e7cf;overflow:hidden;text-align:left;box-shadow:0 8px 16px rgba(0,0,0,.6);cursor:pointer"><span class="g" style="display:block;height:70px;line-height:68px;padding:0 18px;color:#17110c;font-size:34px;font-weight:800">Mazzi</span><span style="display:flex;align-items:center;height:254px;background:#24301f"><svg style="display:block;width:100%;height:180px" aria-hidden="true"><use href="#v-mazzi"></use></svg></span></button><button class="scelta" style="width:240px;height:330px;box-sizing:border-box;padding:0;border-radius:12px;border:3px solid #6e5532;background:#f1e7cf;overflow:hidden;text-align:left;box-shadow:0 8px 16px rgba(0,0,0,.6);cursor:pointer"><span class="g" style="display:block;height:70px;line-height:68px;padding:0 18px;color:#17110c;font-size:34px;font-weight:800">Opzioni</span><span style="display:flex;align-items:center;height:254px;background:#1f2a36"><svg style="display:block;width:100%;height:180px" aria-hidden="true"><use href="#v-impostazioni"></use></svg></span></button><button class="scelta" style="width:240px;height:330px;box-sizing:border-box;padding:0;border-radius:12px;border:3px solid #6e5532;background:#f1e7cf;overflow:hidden;text-align:left;box-shadow:0 8px 16px rgba(0,0,0,.6);cursor:pointer"><span class="g" style="display:block;height:70px;line-height:68px;padding:0 18px;color:#17110c;font-size:34px;font-weight:800">Esci</span><span style="display:flex;align-items:center;height:254px;background:#2b1613"><svg style="display:block;width:100%;height:180px" aria-hidden="true"><use href="#v-esci"></use></svg></span></button></div>
+<div style="position:absolute;left:32px;top:738px;height:92px;display:flex;align-items:center;gap:20px"><svg style="width:126px;height:88px;border-radius:8px;border:2px solid #e2c27e" aria-hidden="true"><use href="#s-G"></use></svg><div><div style="color:#e2c27e;font-size:17px">Ultima partita</div><div class="g" style="font-size:28px;line-height:1.15">Elfi di Ezuri</div></div></div>
+<button class="vai" style="position:absolute;left:1112px;top:750px">Gioca di nuovo</button>
+<div style="position:absolute;left:32px;top:876px;font-size:14px;line-height:18px;color:#bdad8c">Progetto gratuito, non affiliato a Wizards of the Coast.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
