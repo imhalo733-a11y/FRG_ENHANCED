@@ -2,11 +2,11 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
-## 0.7.0-alpha.43 — 23/12/2026
+## 0.7.0-alpha.46 — 23/12/2026
 
 **Correzioni dalla prova del responsabile sul portatile** (partita a 2, schermo 1366×768, Issue #114).
 
-- **Le carte non sono più sgranate.** Le immagini erano rimpicciolite senza copie intermedie e perdevano righe a caso: succedeva su ogni schermo, di più su quelli piccoli. Ora in mano, nella mano iniziale e sul tavolo sono nitide. Su uno schermo piccolo anche le scritte in fondo al tavolo sono più pulite.
+- **Le carte non sono più sgranate.** Le immagini erano rimpicciolite senza copie intermedie e perdevano righe a caso: succedeva su ogni schermo, di più su quelli piccoli. Ora sono nitide in mano, nella mano iniziale, sul tavolo, in «Nuova partita» e in «Mazzi». Su uno schermo piccolo anche le scritte in fondo al tavolo sono più pulite.
 - **Il gioco non lavora più quando è tutto fermo.** Prima il tavolo si ridisegnava di continuo, adesso solo quando cambia qualcosa. Durante le frecce di combattimento si ridisegnano le frecce, non il tavolo.
 - **I pulsanti dicono l'azione**, al posto di «Passa»: «Attacca», «Blocca», «Risolvi» (sotto, la carta in cima alla pila), «Vai all'attacco», «Vai ai blocchi», «Vai ai danni», «Fine turno», «Avanti». Con «Fine turno» sparisce «Concludi il turno», che direbbe la stessa cosa.
 - **Dire no a un effetto facoltativo** non è più «Annulla»: «Non scartare», «Non sacrificare», «Non esiliare», negli altri casi «Salta». Se invece la scelta è un costo della magia che stai lanciando, «Annulla il lancio».
@@ -14,6 +14,31 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - **La mano degli avversari** si vede: carte coperte accanto al ritratto. Le carte che pescano e giocano volano da lì.
 - **Blocco rifiutato spiegato in italiano**: «Una creatura sola non può bloccare Kozilek…: aggiungine un'altra o togli il blocco», in un riquadro più grande al centro del tavolo che non copre le carte.
 - **Testi**: «1 danno» (era «1 danni»), «IA comincia» (era «sta andando per primo»), «Scegli 1 carta da scartare» (era «Seleziona altre1 card»), «Sacrifica 2 permanenti», spiegazioni più corte. Via «Collegato al ponte» e «Giro 0 · turno di ?».
+## 0.7.0-alpha.45 — 23/12/2026
+
+**«Mazzi» nello stile del tavolo 3D**, blocco 3 della Issue #124 (mockup approvato dal responsabile, `docs/mockup/menu.dc.html`).
+
+- **Ogni mazzo è una pila di carte** con il comandante intero sopra, il nome e i colori sotto. Quello scelto ha la cornice d'oro.
+- **Un disco arancio solo quando qualcosa non va**: il numero di carte se non sono 100, «!» se il problema è un altro. A destra c'è scritto quale.
+- A destra il mazzo scelto: comandante, colori, curva di mana con i numeri, quante carte per tipo. «Gioca» è il pulsante arancione, sotto Modifica, Duplica ed Elimina.
+- «Nuovo mazzo» e «Copia un precostruito» sono il primo posto della griglia, tratteggiato. L'elenco dei precostruiti è lo stesso di «Nuova partita», con miniature e colori.
+- «Elimina» chiede conferma nella finestra del gioco, non più in quella grigia di sistema.
+- Via i messaggi «Salvato» ed «Eliminato»: si vede già dall'elenco. Restano solo gli avvisi di qualcosa che non va.
+- Corretto (dalla alpha.42): dopo il clic la carta «Gioca» restava disegnata sopra «Nuova partita».
+- Corretto: un clic su «+» o «−» poteva andare perso se in quell'istante arrivava il controllo del mazzo e la lista si ridisegnava. Ora la schermata aspetta che il mouse sia rilasciato.
+- La CI apre «Copia un precostruito», cerca un mazzo e lo sceglie con il mouse vero.
+
+## 0.7.0-alpha.44 — 23/12/2026
+
+**«Nuova partita» nello stile del tavolo 3D**, blocco 2 della Issue #124 (mockup approvato dal responsabile, `docs/mockup/menu.dc.html`).
+
+- **Una riga uguale per ogni giocatore**, tu e le IA, con l'illustrazione del comandante, il nome del mazzo e i colori. Prima con un avversario la schermata era fatta in un modo e con due o tre in un altro.
+- **Il colore dice per chi scegli**: la riga accesa e il bordo dell'elenco hanno il colore che quel giocatore avrà al tavolo (tu verde, poi blu, crema e rosso).
+- Per un'IA l'elenco non mostra i tuoi mazzi, che non può giocare. Un tuo mazzo non pronto dice che cosa manca («Mancano 3 carte»).
+- «Inizia la partita» resta spento finché manca una scelta. Esc torna al menu.
+- Meno scritte: via set, numero di carte, vita iniziale e spiegazioni.
+- La CI preme con il mouse vero «Scegli» di IA 1 e una riga dell'elenco, e controlla che il mazzo vada a quel giocatore.
+
 ## 0.7.0-alpha.42 — 23/12/2026
 
 **Il menu nello stile del tavolo 3D**, blocco 1 della Issue #124 (mockup approvato dal responsabile, `docs/mockup/menu.dc.html`).
