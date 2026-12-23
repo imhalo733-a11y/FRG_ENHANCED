@@ -45,6 +45,8 @@ final class PilotaProva {
     boolean fine;
     JsonObject datiFine;
     volatile boolean fermo;
+    /** Passa la mano e risponde alle domande, ma non gioca carte e non attacca: il tavolo resta com'è. */
+    volatile boolean passaSoltanto;
 
     private JsonObject pulsanti;
     private JsonObject prompt = new JsonObject();
@@ -153,7 +155,7 @@ final class PilotaProva {
                 || partita.getAsJsonArray("Stack").isEmpty();
         final boolean ok = pulsanti.getAsJsonObject("ok").get("attivo").getAsBoolean();
         final boolean annulla = pulsanti.getAsJsonObject("annulla").get("attivo").getAsBoolean();
-        if (selezione != null && ok && mio && pilaVuota && fase.startsWith("MAIN")) {
+        if (!passaSoltanto && selezione != null && ok && mio && pilaVuota && fase.startsWith("MAIN")) {
             for (final JsonElement e : selezione.getAsJsonArray("agibili")) {
                 final int id = e.getAsInt();
                 if (provate.add(turno + ":" + id)) {
@@ -162,7 +164,7 @@ final class PilotaProva {
                 }
             }
         }
-        if (mio && fase.equals("COMBAT_DECLARE_ATTACKERS") && provate.add(turno + ":attacco")) {
+        if (!passaSoltanto && mio && fase.equals("COMBAT_DECLARE_ATTACKERS") && provate.add(turno + ":attacco")) {
             attacchi++;
             return comando("attaccaConTutti", -1);
         }

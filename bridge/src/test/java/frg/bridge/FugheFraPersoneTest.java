@@ -188,6 +188,9 @@ class FugheFraPersoneTest {
             fatte.set(new Card[] {manifestata, nascosta, girata});
         });
         attendi("le carte coperte", 20, () -> fatte.get() != null);
+        // Due turni senza giocare: con Swords to Plowshares un pilota esiliava la manifestata, che lasciando il campo si
+        // scopre a tutti come da regole, e la prova la credeva una fuga (CI del 23/12/2026)
+        posti.forEach(p -> p.pilota.passaSoltanto = true);
         posti.forEach(p -> p.pilota.riprendi());
         final int turno = partita.getPhaseHandler().getTurn();
         attendi("altri due turni", 90, () -> partita.getPhaseHandler().getTurn() >= turno + 2 || partita.isGameOver());
