@@ -154,6 +154,18 @@ func _prova_nuovo_mazzo() -> void:
 	if not ingrandita or ed.zoom_aperto() or not ed.comandanti().is_empty():
 		tavolo.prova._errori_menu.append("nuovo mazzo: tieni premuto → ingrandita %s, chiusa dopo %s, comandanti %s" % [
 			str(ingrandita), str(not ed.zoom_aperto()), str(ed.comandanti())])
+	# Una carta con sette parole chiave, ingrandita, le spiega tutte (testi di Forge, dal ponte)
+	var angelo := "Akroma, Angel of Wrath"
+	ed.cerca(angelo)
+	if await tavolo.prova._aspetta(func() -> bool: return ed.cella_catalogo(angelo) != null, 20):
+		await tavolo.prova._premi_vero(ed.cella_catalogo(angelo), true)
+		await tavolo.get_tree().create_timer(EditorMazzo.TIENI_MS / 1000.0 + 0.3).timeout
+		var spiegate := ed.parole_spiegate()
+		await tavolo.prova._premi_vero(ed.cella_catalogo(angelo), false)
+		if spiegate != 7 or ed.parole_spiegate() != 0:
+			tavolo.prova._errori_menu.append("nuovo mazzo: %s spiega %d parole chiave su 7, dopo il rilascio %d" % [angelo, spiegate, ed.parole_spiegate()])
+	else:
+		tavolo.prova._errori_menu.append("nuovo mazzo: «%s» non è fra i comandanti" % angelo)
 	# Clic sul comandante
 	ed.cerca(comandante)
 	if not await tavolo.prova._aspetta(func() -> bool: return ed.cella_catalogo(comandante) != null, 20):
