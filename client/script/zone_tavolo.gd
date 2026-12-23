@@ -8,11 +8,16 @@ var tavolo: Tavolo
 
 const NOMI := {"Graveyard": "Cimitero", "Exile": "Esilio"}
 ## A sinistra resta il posto per l'ingrandimento (300 punti), sotto si vedono la mano e i pulsanti
-const AREA := Rect2(330, 36, 1080, 606)
+static var AREA: Rect2:
+	get:
+		return Rect2(330, 36, 1080.0 + Schermo.extra(), 606)
 const CARTA := Vector2(160, 224)
-const PER_RIGA := 6
 const STACCO := 12.0
 const MARGINE := 20.0
+## Quante carte per riga: sei a 16:10, di più su uno schermo più largo
+static var PER_RIGA: int:
+	get:
+		return int((AREA.size.x - MARGINE * 2.0) / (CARTA.x + STACCO))
 
 var _finestra: Control = null
 var _chi := -1
@@ -82,7 +87,7 @@ func _nome(id: int) -> String:
 
 
 func _calcola_impronta() -> int:
-	var parti: Array = [_chi, _zona]
+	var parti: Array = [_chi, _zona, Schermo.largo]
 	for g in _giocatori():
 		parti.append([g, _nome(g), tavolo.stato.zona(g, "Graveyard").size(), tavolo.stato.zona(g, "Exile").size()])
 	for c in tavolo.stato.zona(_chi, _zona):
@@ -96,7 +101,7 @@ func _rifai(tieni_scorrimento: bool) -> void:
 	_impronta = _calcola_impronta()
 	_finestra = Control.new()
 	_finestra.name = "zone"
-	_finestra.size = Pezzi.SCHERMO
+	_finestra.size = Vector2(Tavolo.LARGHEZZA, Tavolo.ALTEZZA)
 	_finestra.mouse_filter = Control.MOUSE_FILTER_STOP
 	_finestra.gui_input.connect(tavolo._su_clic.bind(chiudi))
 	tavolo._sopra.add_child(_finestra)
@@ -132,9 +137,10 @@ func _rifai(tieni_scorrimento: bool) -> void:
 	var passo := CARTA + Vector2(STACCO, STACCO)
 	_griglia.custom_minimum_size = Vector2(PER_RIGA * passo.x, 12.0 + ceili(carte.size() / float(PER_RIGA)) * passo.y)
 	_griglia.mouse_filter = Control.MOUSE_FILTER_PASS
+	var per_riga := PER_RIGA
 	for i in carte.size():
 		var v := _carta(int(carte[i]))
-		v.position = Vector2(6.0 + (i % PER_RIGA) * passo.x, 6.0 + (i / PER_RIGA) * passo.y)
+		v.position = Vector2(6.0 + (i % per_riga) * passo.x, 6.0 + (i / per_riga) * passo.y)
 		_griglia.add_child(v)
 	if carte.is_empty():
 		var vuoto := Pezzi.testo("Nessuna carta", Stile.TESTO_L, Stile.TAVOLO_TESTO_TENUE)
