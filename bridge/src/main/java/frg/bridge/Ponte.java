@@ -162,6 +162,10 @@ public final class Ponte {
             prefs.setPref(FPref.UI_LANGUAGE, "it-IT");
             // Forge indica le carte su cui conviene agire: il client le evidenzia (PIANO, sezione 7)
             prefs.setPref(FPref.UI_SHOW_ACTIONABLE_HIGHLIGHTS, true);
+            // Forge cerca le carte giocabili entro 50 ms per carta; scaduto il tempo dà per giocabili tutte quelle non
+            // ancora guardate. Sul portatile del responsabile (registro del 23/12/2026) è successo 6 volte: al turno 6
+            // Lathliss era accesa con 4 mana su 6. È solo un tetto: chi finisce prima non aspetta.
+            prefs.setPref(FPref.YIELD_AVAILABLE_ACTIONS_BUDGET_MS, "2000");
             // Senza questa, Forge chiede Profetizza e Sorveglia con «manipulateCardList» (la finestra a trascinamento
             // dell'interfaccia desktop), che il ponte non gestisce: tutte le carte restavano in cima senza chiedere.
             // Così Forge usa le domande normali (carta per carta, o la scelta delle carte da mettere in fondo).
