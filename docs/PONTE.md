@@ -12,7 +12,7 @@ Il ponte avvia Forge senza finestre, gli fa giocare una partita, e manda tutto q
 | --- | --- | --- |
 | `AVVIA_PONTE.bat` (nessuna opzione) | **Tu contro l'IA**: «Rosso semplice» (Mountain, Raging Goblin, Gray Ogre) contro «Bianco semplice» (Plains, Savannah Lions, Pearled Unicorn) | Giocare (Fase 4) |
 | `AVVIA_PONTE.bat --spettatore --veloce` | IA contro IA, il client guarda | Prove delle Fasi 2 e 3 |
-| `AVVIA_PONTE.bat --umani 2` | Più persone nella stessa partita, ognuna con il suo client, sullo stesso PC (dalla 0.7.0-alpha.49) | Prove della Fase 9 |
+| `AVVIA_PONTE.bat --umani 2` | Più persone nella stessa partita, ognuna con il suo client, sullo stesso PC (dalla 0.7.0-alpha.51) | Prove della Fase 9 |
 
 ## I pezzi
 
@@ -22,10 +22,10 @@ Il ponte avvia Forge senza finestre, gli fa giocare una partita, e manda tutto q
 | `GuiPonte.java` | L'interfaccia di partita che diamo a Forge: è `ProtocolGuiGame` di Forge, con due aggiunte per la modalità spettatore | La presa a cui si attacca il cavo |
 | `JsonRemote.java` | Riceve ogni messaggio di Forge e lo trasforma nel JSON di `protocol/README.md` | Il traduttore |
 | `FiltroVisibilita.java` | Decide quali carte il client può conoscere; delle altre manda solo i dati pubblici | Il croupier che non mostra le carte coperte |
-| `NumeriCarte.java` | Fra più persone dà a ogni client numeri suoi per le carte, e li ritraduce quando rispondono (dalla 0.7.0-alpha.49) | Il mazziere che mescola i dorsi |
+| `NumeriCarte.java` | Fra più persone dà a ogni client numeri suoi per le carte, e li ritraduce quando rispondono (dalla 0.7.0-alpha.51) | Il mazziere che mescola i dorsi |
 | `JsonValori.java` | Conversione dei singoli valori di Forge in JSON | Il dizionario del traduttore |
 | `ServerProtocollo.java` | Il server WebSocket su `127.0.0.1`: solo questo PC può collegarsi. Fra più persone dà un posto a ogni client | Il cavo |
-| `Persona.java` | Una persona seduta a una partita fra più persone: il suo posto, la sua interfaccia di Forge, il suo filtro, i suoi comandi, la sua uscita (dalla 0.7.0-alpha.49) | La sedia al tavolo |
+| `Persona.java` | Una persona seduta a una partita fra più persone: il suo posto, la sua interfaccia di Forge, il suo filtro, i suoi comandi, la sua uscita (dalla 0.7.0-alpha.51) | La sedia al tavolo |
 | `Ponte.java` | Il programma: prepara Forge, apre il server, aspetta il client, avvia la partita, chiude | L'interruttore generale |
 | `RichiesteBloccanti.java` | Le domande di Forge che fermano la partita («quale abilità?», «sì o no?», «come dividi il danno?»): le trasforma in un elenco di opzioni, aspetta la risposta del client, la controlla e la riconsegna a Forge | Il cameriere che porta la domanda al tavolo e torna con l'ordinazione giusta |
 | `ComandiClient.java` | I clic del giocatore (carta, ritratto, OK, Annulla, attacca con tutti) diventano i comandi di Forge, eseguiti sul thread giusto | Il volante e i pedali |
@@ -45,7 +45,7 @@ Il ponte avvia Forge senza finestre, gli fa giocare una partita, e manda tutto q
    - lo stato di una carta coperta (nome, costo, testo) non esce mai.
 4. Il messaggio JSON parte sul WebSocket con la sua busta `{v, n, tipo, dati}`.
 
-Di una carta il client può avere tre viste (`FiltroVisibilita.Vista`, dalla 0.7.0-alpha.49):
+Di una carta il client può avere tre viste (`FiltroVisibilita.Vista`, dalla 0.7.0-alpha.51):
 
 | Vista | Quando | Cosa arriva |
 | --- | --- | --- |

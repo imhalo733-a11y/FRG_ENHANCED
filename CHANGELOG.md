@@ -2,7 +2,7 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
-## 0.7.0-alpha.49 — 23/12/2026
+## 0.7.0-alpha.51 — 23/12/2026
 
 **Più persone nella stessa partita, in locale**: il primo pezzo dell'online (Fase 9, Issue #132). Chi gioca da `GIOCA.bat` o dallo zip non vede niente di nuovo: per ora è solo la parte invisibile, provata dalla CI.
 
@@ -13,6 +13,15 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - **I numeri delle carte sono diversi per ogni persona.** Quelli di Forge seguono la lista del mazzo: con un precostruito, un client truccato avrebbe letto la mano dell'altro e la prossima carta del grimorio.
 - Corretto: mentre si bloccava, il messaggio che spiega perché Forge rifiuta un blocco non compariva.
 - Prove nuove: una spia legge ogni messaggio mandato a ciascuno e cerca le carte segrete dell'altro; due client veri giocano l'uno contro l'altro nella CI.
+
+## 0.7.0-alpha.50 — 23/12/2026
+
+**Lo zip per Windows si estrae in circa un terzo del tempo.**
+
+- I file nello zip passano da 7.214 a 1.289: Windows perde tempo su ogni file, non sui MB. Misurato su una macchina Windows con 2 core: da 17,5-19,9 secondi a 6,2-8,8.
+- Tolti i dati di Forge delle modalità che il gioco non ha (Quest, Rogue, Puzzle, Draft) e i formati fuori uso. I 184 mazzi Commander precostruiti restano tutti.
+- Le 864 pedine stanno in un solo file, come già le carte.
+- La CI si ferma se i file tornano a crescere.
 
 ## 0.7.0-alpha.48 — 23/12/2026
 

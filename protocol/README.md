@@ -7,7 +7,7 @@
 
 - WebSocket su `localhost`. Il ponte è il server, il client Godot si collega.
 - Un messaggio JSON per frame, codifica UTF-8.
-- In una partita fra più persone (Fase 9, dalla 0.7.0-alpha.49) ogni collegamento occupa un posto: riceve solo i messaggi del suo giocatore, con la sua numerazione `n`, e comanda solo lui. A posti finiti o a partita cominciata il ponte chiude il collegamento con il codice **4001**. Chi si scollega abbandona.
+- In una partita fra più persone (Fase 9, dalla 0.7.0-alpha.51) ogni collegamento occupa un posto: riceve solo i messaggi del suo giocatore, con la sua numerazione `n`, e comanda solo lui. A posti finiti o a partita cominciata il ponte chiude il collegamento con il codice **4001**. Chi si scollega abbandona.
 
 ## Busta
 
@@ -238,9 +238,9 @@ Forge invia tutto e lascia all'interfaccia la scelta di cosa mostrare (rischio R
 { "tipo": "carta", "id": 55, "proprieta": { "Owner": 1, "Controller": 1, "Zone": "Hand", "GamePieceType": "CARD", "FacedownImageKey": "t:hidden", "Sickness": true, "Nascosta": true } }
 ```
 
-**Creature a faccia in giù** (dalla 0.7.0-alpha.49). Chi può guardarla la riceve intera. Gli altri ricevono la carta senza `Nascosta`, con `Facedown: true` e le proprietà di una creatura in gioco (tappata, danno, segnalini, combattimento), più il solo `statoCarta` a faccia in giù (`CurrentState` 1: la 2/2). `AlternateState` e lo stato 0, che dicono che carta è, non partono. In esilio a faccia in giù una carta altrui è `Nascosta`.
+**Creature a faccia in giù** (dalla 0.7.0-alpha.51). Chi può guardarla la riceve intera. Gli altri ricevono la carta senza `Nascosta`, con `Facedown: true` e le proprietà di una creatura in gioco (tappata, danno, segnalini, combattimento), più il solo `statoCarta` a faccia in giù (`CurrentState` 1: la 2/2). `AlternateState` e lo stato 0, che dicono che carta è, non partono. In esilio a faccia in giù una carta altrui è `Nascosta`.
 
-**Numeri delle carte fra più persone** (dalla 0.7.0-alpha.49). Ogni client ha i suoi: la stessa carta ha un `id` diverso per ognuno. Il client li usa e li rimanda come li riceve. Due cose da sapere: una carta coperta che torna visibile può avere un numero che prima era di un'altra (arriva sempre in `nuovi`, che sostituisce tutto), e l'ordine di `Library` e della mano altrui non significa niente. Di una carta coperta in mano o nel grimorio arrivano solo `Owner`, `Controller`, `Zone` e `Nascosta`.
+**Numeri delle carte fra più persone** (dalla 0.7.0-alpha.51). Ogni client ha i suoi: la stessa carta ha un `id` diverso per ognuno. Il client li usa e li rimanda come li riceve. Due cose da sapere: una carta coperta che torna visibile può avere un numero che prima era di un'altra (arriva sempre in `nuovi`, che sostituisce tutto), e l'ordine di `Library` e della mano altrui non significa niente. Di una carta coperta in mano o nel grimorio arrivano solo `Owner`, `Controller`, `Zone` e `Nascosta`.
 
 **Proprietà che non partono**: a nessuno `Remembered`, `PaperCardBackup`, `Dependencies` (testi interni di Forge, con nomi di altre carte); solo al giocatore stesso `HasAvailableActions` e `Flashback`.
 

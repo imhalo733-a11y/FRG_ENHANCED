@@ -63,4 +63,17 @@ done
 for f in javaw.exe java.exe vcruntime140.dll vcruntime140_1.dll msvcp140.dll ucrtbase.dll; do
   test -f "$R/bin/$f" || { echo "Manca $f nel Java del pacchetto"; exit 1; }
 done
+# Le licenze di Java sono oltre 100 file piccoli e quasi tutti uguali: in un solo zip accanto alle altre licenze, che
+# Windows apre con due clic. A Java per partire non servono. Meno file, estrazione più veloce (docs/PACCHETTO.md).
+mkdir -p "$P/gioco/LICENZE"
+python3 - "$R/legal" "$P/gioco/LICENZE/java-licenze.zip" <<'PY'
+import os, sys, zipfile
+cartella, uscita = sys.argv[1:]
+with zipfile.ZipFile(uscita, "w", zipfile.ZIP_DEFLATED) as z:
+    for dove, _, nomi in sorted(os.walk(cartella)):
+        for nome in sorted(nomi):
+            f = os.path.join(dove, nome)
+            z.write(os.path.realpath(f), os.path.relpath(f, cartella))
+PY
+rm -r "$R/legal"
 du -sh "$R"
