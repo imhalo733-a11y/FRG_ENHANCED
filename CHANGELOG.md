@@ -12,6 +12,11 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - **Un errore a fine partita** (Issue #111): il ponte e Forge potevano aggiornare il gioco nello stesso istante, da due parti. Mentre si gioca non si vedeva, ma ogni tanto faceva fallire i controlli automatici.
 - Per chi sviluppa: `strumenti/caccia-bug.py` fa giocare molte partite, anche con un pilota che sceglie a caso, e riassume cosa guardare.
 
+**Altre frasi di Forge sistemate**, viste in un secondo giro di partite automatiche.
+
+- «Seleziona una carta Zombie da scarificare (1 rimasta/e)» è «Scegli Zombie da sacrificare (da scegliere ancora: 1)»; «Cerchi il tuo grimorio?» è «Vuoi cercare nel tuo grimorio?»; «Scegli quale bloccante attaccare» è «Scegli chi attaccare».
+- L'avviso con la pila scelta dall'avversario (Fact or Fiction, Steam Augury) mette le carte in fila e non perde più le ultime.
+
 **Si gioca online con gli amici**: chi ospita manda un invito, gli altri lo incollano ed entrano (Issue #138, mockup approvato dal responsabile).
 
 - Nel menu c'è una quinta carta, «Online», con «Ospita» ed «Entra».
