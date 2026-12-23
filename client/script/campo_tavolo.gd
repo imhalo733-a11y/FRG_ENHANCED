@@ -448,13 +448,34 @@ func _raggruppa(carte: Array) -> Array:
 			gruppi[chiave] = []
 			ordine.append(chiave)
 		gruppi[chiave].append(c)
+	# Le creature prese da un mucchio mentre dichiari gli attacchi vanno in fondo alla fila: tutti gli altri mucchi
+	# restano dove sono e i clic seguenti cadono ancora su quello giusto
+	var insieme := {}
+	for chiave: String in ordine:
+		var senza_tipo := chiave.get_slice("§", 0)
+		insieme[senza_tipo] = int(insieme.get(senza_tipo, 0)) + 1
+	var in_fondo := ordine.filter(func(chiave: String) -> bool: return int(insieme[chiave.get_slice("§", 0)]) > 1 \
+			and (chiave.get_slice("§", 1) == "scelta" or chiave.get_slice("§", 1).begins_with("richiamata")))
+	ordine = ordine.filter(func(chiave: String) -> bool: return not chiave in in_fondo) + in_fondo
 	var r: Array = []
 	for chiave in ordine:
 		var primo: int = gruppi[chiave][0]
 		if gruppi[chiave].size() > 1:
 			tavolo._quante[primo] = gruppi[chiave].size()
 			tavolo._membri[primo] = gruppi[chiave]
+			if TestiTavolo._numero(tavolo.stato.carta(primo).get("Controller"), -1) == tavolo.stato.io():
+				tavolo.combattimento._tipo_mucchio[primo] = tavolo.combattimento._tipo_in_attacco(primo)
 		r.append(primo)
+	return r
+
+
+## Le carte coperte da quella in cima al loro mucchio.
+func _sotto_ai_mucchi() -> Dictionary:
+	var r := {}
+	for primo in tavolo._membri:
+		for c in tavolo._membri[primo]:
+			if c != primo:
+				r[c] = true
 	return r
 
 
@@ -462,16 +483,26 @@ func _raggruppa(carte: Array) -> Array:
 func _chiave_mucchio(c: int) -> String:
 	var k := tavolo.stato.carta(c)
 	var s := tavolo.stato.stato_carta(c)
-	if k.get("Attacking") == true or k.get("Blocking") == true or _attaccate.has(c) or s.is_empty():
+	if k.get("Blocking") == true or _attaccate.has(c) or s.is_empty():
+		return ""
+	# Come in Arena (23/12/2026): le tue creature uguali restano un mucchio anche scelte per attaccare o in attacco
+	# contro lo stesso avversario, finché nessuno le blocca. Quelle degli altri no: devi poterle bloccare una per una.
+	var attacco := ""
+	var mia := TestiTavolo._numero(k.get("Controller"), -1) == tavolo.stato.io()
+	if mia and not CartaVista.e_terra(s) and (tavolo.combattimento._dichiarazione_aperta or k.get("Attacking") == true):
+		if tavolo.combattimento._bloccate.has(c):
+			return ""
+		attacco = tavolo.combattimento._tipo_in_attacco(c)
+	elif k.get("Attacking") == true or tavolo._in_combattimento.has(c):
 		return ""
 	# Prova a 4 del 13/12/2026: nel mucchio «Dragon Token ×2» si poteva scegliere un solo bloccante, perché il
 	# clic sul mucchio sceglie sempre la stessa carta (quella in cima). Una pedina che hai appena scelto, o che
 	# blocca o attacca già mentre dichiari, esce dal mucchio: il clic seguente sul mucchio prende un'altra pedina.
-	if c in tavolo.combattimento._bloccanti_scelti or c in tavolo.combattimento._bloccanti_preparati or c in tavolo.combattimento._attaccanti_scelti or tavolo._in_combattimento.has(c):
+	if c in tavolo.combattimento._bloccanti_scelti or c in tavolo.combattimento._bloccanti_preparati:
 		return ""
 	return "|".join([TestiTavolo._parola(s.get("Name")), str(_tappata(c)), str(s.get("Power")), str(s.get("Toughness")),
 		str(k.get("Counters")), str(k.get("Damage")), str(k.get("Sickness")), str(k.get("Token")),
-		str(tavolo.stato.in_selezione("scelte", c))])
+		str(tavolo.stato.in_selezione("scelte", c))]) + "§" + attacco
 
 
 ## Una fila di carte centrata. Una carta tappata è girata e occupa la sua altezza in larghezza.
@@ -545,7 +576,7 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2, intera := false, grad
 			vista = CartaVista.intera(s, misura)
 		elif tavolo._sul_piano:
 			# Tavolo 3D: la carta del mockup, con «×N» dentro per un mucchio di carte uguali
-			vista = CartaVista.sul_tavolo(s, _tappata(id), misura, tavolo._quante.get(id, 1))
+			vista = CartaVista.sul_tavolo(s, _tappata(id), misura, 1 if tavolo.combattimento._ha_linguetta(id) else int(tavolo._quante.get(id, 1)))
 		else:
 			vista = CartaVista.fronte(s, _tappata(id), misura)
 		vista.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -623,7 +654,7 @@ func _chiave_carta(id: int, s: Dictionary, misura: Vector2, intera: bool, segno:
 	if (intera and id == tavolo.mano._mano_alzata) or (quante > 1 and not tavolo._sul_piano) \
 			or tavolo._riuso.usato("carta_%s_%d" % ["piano" if tavolo._sul_piano else "schermo", id]):
 		return []
-	return [misura, intera, s.hash(), tavolo.stato.carta(id).hash(), quante, segno, segno == "sceglibile" and tavolo.stato.scelta_sul_tavolo(),
+	return [misura, intera, s.hash(), tavolo.stato.carta(id).hash(), quante, tavolo.combattimento._ha_linguetta(id), segno, segno == "sceglibile" and tavolo.stato.scelta_sul_tavolo(),
 			alone, not s.is_empty() and _spenta(id, s), tavolo.stato.miei.is_empty(), CartaVista.immagini_di(s, intera)]
 
 

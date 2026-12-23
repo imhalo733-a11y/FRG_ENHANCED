@@ -18,6 +18,10 @@ const SCIA_VUOTO := 34.0
 const SCIA_PERIODO := 0.7  # secondi per un passo di scia (mockup: 0,7 s)
 const PUNTA_LUNGA := 26.0
 const PUNTA_LARGA := 13.0
+## La freccia di chi attacca senza essere bloccato è sottile (scelta del responsabile, 23/12/2026), con la punta in
+## proporzione un poco più grande, perché si veda. Lo scontro di un blocco resta spesso
+const SOTTILE := 0.4
+const PUNTA_SOTTILE := 0.6
 ## Dove si scontrano attaccante e bloccante, dall'attaccante (0) al bloccante (1)
 const SCONTRO := 0.55
 
@@ -80,11 +84,12 @@ func _disegna_luce(f: Dictionary, tipo: String, avanzamento: float) -> void:
 	if tipo == "blocco":
 		_fascio(punti(da, a), Stile.BLOCCO, Stile.BLOCCO_CHIARO, avanzamento)
 	else:
-		_fascio(punti(da, a), Stile.COMBATTIMENTO, Stile.COMBATTIMENTO_CHIARO, avanzamento)
+		_fascio(punti(da, a), Stile.COMBATTIMENTO, Stile.COMBATTIMENTO_CHIARO, avanzamento, SOTTILE, PUNTA_SOTTILE)
 
 
 ## Un fascio di luce lungo «linea», disegnato fino ad «avanzamento» (da 0 a 1), con la punta quando è finito.
-func _fascio(linea: PackedVector2Array, colore: Color, chiaro: Color, avanzamento: float) -> void:
+## «k» e «kp»: quanto è spesso il fascio e quanto è grande la punta.
+func _fascio(linea: PackedVector2Array, colore: Color, chiaro: Color, avanzamento: float, k := 1.0, kp := 1.0) -> void:
 	var quanti := int(round((linea.size() - 1) * avanzamento)) + 1
 	var tratto := linea.slice(0, maxi(2, quanti))
 	# La linea finisce sotto la punta, che non resta coperta
@@ -92,30 +97,30 @@ func _fascio(linea: PackedVector2Array, colore: Color, chiaro: Color, avanzament
 	if finito and tratto.size() >= 3:
 		var fine := tratto[tratto.size() - 1]
 		var dir := (fine - tratto[tratto.size() - 3]).normalized()
-		tratto[tratto.size() - 1] = fine - dir * PUNTA_LUNGA * 0.6
+		tratto[tratto.size() - 1] = fine - dir * PUNTA_LUNGA * kp * 0.6
 	# Alone (il mockup lo sfoca: qui due passate larghe e trasparenti), contorno scuro, linea che si accende
-	draw_polyline(tratto, Color(colore, 0.14), 30.0, true)
-	draw_polyline(tratto, Color(colore, 0.24), 20.0, true)
-	draw_polyline(tratto, Color(Stile.TAVOLO_INCHIOSTRO, 0.35), 14.0, true)
+	draw_polyline(tratto, Color(colore, 0.14), 30.0 * k, true)
+	draw_polyline(tratto, Color(colore, 0.24), 20.0 * k, true)
+	draw_polyline(tratto, Color(Stile.TAVOLO_INCHIOSTRO, 0.35), 14.0 * k, true)
 	var colori := PackedColorArray()
 	for i in tratto.size():
 		var t := float(i) / maxf(1.0, linea.size() - 1)
 		colori.append(Color(colore, 0.35).lerp(colore, t / 0.45) if t < 0.45 else colore.lerp(chiaro, (t - 0.45) / 0.55))
-	draw_polyline_colors(tratto, colori, 10.0, true)
+	draw_polyline_colors(tratto, colori, 10.0 * k, true)
 	# Le scie: tratti chiari che corrono verso la punta
 	var fase := 0.0 if Movimenti.spente() else \
 			fmod(Time.get_ticks_msec() / 1000.0 / SCIA_PERIODO, 1.0) * (SCIA_PIENO + SCIA_VUOTO)
 	for scia in scie(tratto, SCIA_PIENO, SCIA_VUOTO, fase):
-		draw_polyline(scia, Color(Stile.FLUSSO, 0.75), 3.0, true)
+		draw_polyline(scia, Color(Stile.FLUSSO, 0.75), 3.0 * k, true)
 	# Il punto da cui parte, acceso
-	draw_circle(linea[0], 14.0, Color(colore, 0.25))
-	draw_circle(linea[0], 8.0, Color(colore, 0.9))
+	draw_circle(linea[0], 14.0 * k, Color(colore, 0.25))
+	draw_circle(linea[0], 8.0 * k, Color(colore, 0.9))
 	if finito:
 		var punta := linea[linea.size() - 1]
 		var dir := (punta - linea[linea.size() - 3]).normalized()
 		var lato := dir.orthogonal()
-		var forma := PackedVector2Array([punta, punta - dir * PUNTA_LUNGA + lato * PUNTA_LARGA,
-				punta - dir * (PUNTA_LUNGA - 8.0), punta - dir * PUNTA_LUNGA - lato * PUNTA_LARGA])
+		var forma := PackedVector2Array([punta, punta + (lato * PUNTA_LARGA - dir * PUNTA_LUNGA) * kp,
+				punta - dir * (PUNTA_LUNGA - 8.0) * kp, punta - (lato * PUNTA_LARGA + dir * PUNTA_LUNGA) * kp])
 		draw_colored_polygon(forma, chiaro)
 		forma.append(punta)
 		draw_polyline(forma, colore, 2.0, true)

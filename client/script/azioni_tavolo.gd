@@ -137,6 +137,7 @@ func _pannello_azioni() -> void:
 	var titolo := ""
 	var testo := ""
 	var effetto := ""  # la riga che dice che cosa fa la carta: si accorcia se il testo è troppo lungo
+	var mucchi := not tavolo.combattimento._linguette_disegnate.is_empty()  # il numero sopra i mucchi si può cliccare
 	# Con la fila «Attaccanti» nella colonna di destra (prova a 4 del 13/12/2026) l'attaccante si clicca anche lì
 	var anche_sopra := " (anche qui sopra)" if tavolo.combattimento._mostra_fila_attaccanti() else ""
 	if not tavolo.combattimento._bloccanti_preparati.is_empty() and tavolo.combattimento._attacco_contro_di_me_aperto():
@@ -152,9 +153,14 @@ func _pannello_azioni() -> void:
 		titolo = "Attacco"
 		testo = "Ora clicca l'avversario (o il suo planeswalker) da attaccare con %s. Puoi aggiungere altre creature; un clic su una scelta la toglie." % \
 				tavolo._nomi_carte(tavolo.combattimento._attaccanti_scelti)
+	elif not tavolo.combattimento._richiamate.is_empty() and tavolo.combattimento._attacco_in_due_clic():
+		titolo = "Attacco"
+		testo = ("Hai richiamato %s. Clicca un avversario per mandarla lì, o lasciala ferma." if tavolo.combattimento._richiamate.size() == 1 \
+				else "Hai richiamato %s. Clicca un avversario per mandarle lì, o lasciale ferme.") % tavolo._nomi_carte(tavolo.combattimento._richiamate)
 	elif tavolo.combattimento._attacco_in_due_clic() and tavolo.stato.richiesta.is_empty():
 		titolo = "Attacco"
-		testo = "Clicca le creature con cui attaccare, poi l'avversario. Un altro clic le toglie. %s" % \
+		testo = ("Clic sul numero: tutto il mucchio. Clic sulla carta: una. Poi l'avversario. %s" if mucchi \
+				else "Clicca le creature con cui attaccare, poi l'avversario. Un altro clic le toglie. %s") % \
 				TestiTavolo.frase_conferma(etichette["ok"])
 	elif tavolo.combattimento._in_dichiarazione_blocchi() and tavolo.combattimento._attaccanti().size() > 1 and tavolo.stato.richiesta.is_empty():
 		titolo = "Blocco"
@@ -163,7 +169,8 @@ func _pannello_azioni() -> void:
 	elif tavolo.combattimento._in_dichiarazione_attacchi() and tavolo.stato.richiesta.is_empty():
 		# 1 contro 1 (un solo avversario): mai il testo grezzo di Forge (seconda prova del 10/12/2026)
 		titolo = "Attacco"
-		testo = "Clicca le creature con cui attaccare. Un altro clic le toglie. %s" % \
+		testo = ("Clic sul numero: tutto il mucchio. Clic sulla carta: una. Un altro clic le toglie. %s" if mucchi \
+				else "Clicca le creature con cui attaccare. Un altro clic le toglie. %s") % \
 				TestiTavolo.frase_conferma(etichette["ok"])
 	elif tavolo.combattimento._in_dichiarazione_blocchi() and tavolo.stato.richiesta.is_empty() \
 			and (TestiTavolo._parola(tavolo.stato.prompt.get("testo")).contains("da bloccare") or TestiTavolo._parola(tavolo.stato.prompt.get("testo")).contains("dichiarare i difensori")):

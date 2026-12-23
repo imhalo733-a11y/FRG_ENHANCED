@@ -21,6 +21,18 @@ var _bloccanti_scelti: Array = []  # tue creature cliccate che aspettano l'attac
 var _bloccanti_preparati: Array = []
 var _attaccanti_scelti: Array = []  # a più giocatori: tue creature cliccate che aspettano chi attaccare
 var _bersaglio_di: Dictionary = {}  # creatura tolta dall'attacco → chi attaccava ({"rif", "id"}), in questa dichiarazione
+## Mucchi come in Arena (scelta del responsabile, 23/12/2026): sul numero il clic prende tutto il mucchio, sulla carta
+## una creatura. I clic possono essere più veloci delle risposte di Forge: qui sta quello che è già stato chiesto.
+var _richiamate: Array = []  # tolte dall'attacco con gli ultimi clic: il clic su un avversario le manda lì
+var _in_volo: Dictionary = {}  # creatura → {"verso": chi attaccherà (vuoto se richiamata), "fino": ms}
+const IN_VOLO_MS := 2000  # dopo, se il combattimento non lo conferma, vale quello che dice Forge
+var _dichiarazione_aperta := false  # la tua dichiarazione è in corso, anche mentre Forge elabora un clic
+var _pronte: Dictionary = {}  # le creature che Forge indicava l'ultima volta che aspettava te
+var _tipo_mucchio: Dictionary = {}  # carta in cima a un mucchio → che cos'è il mucchio (_tipo_in_attacco)
+var _verso: Dictionary = {}  # attaccante → chi attacca, ricalcolato a ogni ridisegno
+var _bloccate: Dictionary = {}  # attaccanti con un bloccante, ricalcolati a ogni ridisegno
+var _linguette_disegnate: Dictionary = {}  # carta in cima a un mucchio → il numero da cliccare
+const LINGUETTA := Vector2(52, 28)
 ## Fase 5, bersagli: freccia tratteggiata dalla magia alla scelta valida sotto il mouse
 var _mira: Frecce
 var _mira_chiave := ""
@@ -39,11 +51,13 @@ func _tieni_scelte_di_attacco(io: int) -> void:
 		_attaccanti_scelti.clear()
 		_bersaglio_di.clear()
 		_ultimi_attaccanti.clear()
+		_richiamate.clear()
 	else:
 		var in_campo := tavolo.stato.zona(io, "Battlefield")
 		_ultimi_attaccanti = _ultimi_attaccanti.filter(func(c): return c in in_campo)
 		_attaccanti_scelti = _attaccanti_scelti.filter(func(c): return c in in_campo \
 				and tavolo.stato.carta(c).get("Attacking") != true)
+		_richiamate = _richiamate.filter(func(c): return c in in_campo and _tipo_in_attacco(int(c)).begins_with("richiamata"))
 
 
 ## Prova a 4 del 13/12/2026: quando IA 3 attaccava con una dozzina di creature, nel suo riquadro erano così
@@ -208,15 +222,17 @@ func _danno_in_arrivo(id: int) -> int:
 
 ## Frecce del combattimento in corso, sopra le carte. Una freccia nuova si disegna in 0,2 s,
 ## dopo la precedente: nel turno dell'IA compaiono una alla volta.
+## Un mucchio di attaccanti uguali contro lo stesso avversario ha una freccia sola (scelta del responsabile, 23/12/2026).
 func _frecce() -> void:
 	var gruppi := _combattimento()
+	var sotto := tavolo.campo._sotto_ai_mucchi()
 	if gruppi.is_empty():
 		_frecce_inizio.clear()
 		return
 	var f := Frecce.new()
 	_frecce_disegnate.clear()
 	# Tavolo 3D: le frecce d'attacco arrivano sul bordo del riquadro di chi è attaccato, ognuna nel suo punto
-	var arrivi := _arrivi_attacco_3d(gruppi)
+	var arrivi := _arrivi_attacco_3d(gruppi, sotto)
 	for gruppo in gruppi:
 		var bloccanti := _bloccanti_di(gruppo)
 		var d: Variant = gruppo.get("difensore")
@@ -228,7 +244,7 @@ func _frecce() -> void:
 			elif String(d.get("rif", "")) == "carta" and tavolo._dove.has(did):
 				bersaglio = tavolo.voli._centro_carta(did)
 		for a in Tavolo._ids(gruppo.get("attaccanti")):
-			if not tavolo._dove.has(a):
+			if not tavolo._dove.has(a) or sotto.has(a):
 				continue
 			var ca := tavolo.voli._centro_carta(a)
 			# Attacco bloccato: resta solo la freccia azzurra del blocco, il danno non arriva al giocatore.
@@ -326,7 +342,8 @@ func _attaccato(id: int) -> bool:
 ## Tavolo 3D: dove arriva la freccia di ogni attaccante non bloccato che va contro un giocatore (punti dello
 ## schermo). Come nel mockup sul bordo del riquadro di chi è attaccato, dal lato verso il centro del tavolo, in punti
 ## distribuiti lungo il bordo; ogni attaccante prende il punto che non fa incrociare la sua freccia con le altre.
-func _arrivi_attacco_3d(gruppi: Array) -> Dictionary:
+## «sotto»: le creature coperte da quella in cima al loro mucchio, che non hanno una freccia.
+func _arrivi_attacco_3d(gruppi: Array, sotto := {}) -> Dictionary:
 	var per_difensore := {}  # giocatore → attaccanti
 	for gruppo in gruppi:
 		var d: Variant = gruppo.get("difensore")
@@ -336,7 +353,7 @@ func _arrivi_attacco_3d(gruppi: Array) -> Dictionary:
 		if not tavolo._riquadri_3d.has(did):
 			continue
 		for a in Tavolo._ids(gruppo.get("attaccanti")):
-			if tavolo._dove.has(a):
+			if tavolo._dove.has(a) and not sotto.has(a):
 				if not per_difensore.has(did):
 					per_difensore[did] = []
 				per_difensore[did].append(a)
@@ -578,7 +595,178 @@ func _attacca(quali: Array, d: Dictionary) -> void:
 	for c in quali:
 		tavolo._comando({"azione": "carta", "id": int(c)})
 		_bersaglio_di.erase(c)
+		_segna_in_volo(int(c), d)
 	_ultimi_attaccanti = quali.duplicate()
+	_richiamate.clear()
+
+
+## Le creature «quali» smettono di attaccare: Forge vuole prima il difensore che stanno attaccando, poi ogni creatura.
+func _richiama(quali: Array) -> void:
+	var corrente := {}
+	for c in quali:
+		var d := _verso_chi(int(c))
+		if d.is_empty():
+			continue
+		if d != corrente:
+			tavolo._comando({"azione": d["rif"], "id": d["id"]})
+			corrente = d
+		tavolo._comando({"azione": "carta", "id": int(c)})
+		_segna_in_volo(int(c), {})
+
+
+func _segna_in_volo(creatura: int, verso: Dictionary) -> void:
+	_in_volo[creatura] = {"verso": verso, "fino": Time.get_ticks_msec() + IN_VOLO_MS}
+	tavolo.voli._ridisegna_tra(IN_VOLO_MS + 50)
+
+
+## Chi attacca la creatura contando anche i clic appena fatti, che Forge non ha ancora confermato.
+func _verso_chi(creatura: int) -> Dictionary:
+	if _in_volo.has(creatura) and Time.get_ticks_msec() < int(_in_volo[creatura]["fino"]):
+		return _in_volo[creatura]["verso"]
+	return _difensore_di(creatura)
+
+
+## A ogni ridisegno, prima di fare i mucchi: chi attacca chi, chi è bloccata, e quali clic Forge ha già confermato.
+func _aggiorna_mucchi() -> void:
+	_verso.clear()
+	_bloccate.clear()
+	_tipo_mucchio.clear()
+	_linguette_disegnate.clear()
+	for gruppo in _combattimento():
+		var d: Variant = gruppo.get("difensore")
+		var bloccato := not _bloccanti_di(gruppo).is_empty()
+		for a in Tavolo._ids(gruppo.get("attaccanti")):
+			if d is Dictionary:
+				_verso[a] = {"rif": "giocatore" if String(d.get("rif", "")) == "giocatore" else "carta", "id": int(d.get("id", -1))}
+			if bloccato:
+				_bloccate[a] = true
+	var mia_fase := TestiTavolo._parola(tavolo.stato.partita().get("Phase")) == "COMBAT_DECLARE_ATTACKERS" \
+			and TestiTavolo._numero(tavolo.stato.partita().get("PlayerTurn"), -1) == tavolo.stato.io()
+	if _in_dichiarazione_attacchi():
+		_dichiarazione_aperta = true
+		_pronte.clear()
+		for c in tavolo.stato.selezione.get("agibili", []):
+			_pronte[int(c)] = true
+	elif not mia_fase or tavolo.stato.tocca_a_me() or not tavolo.stato.richiesta.is_empty():
+		_dichiarazione_aperta = false
+	if not _dichiarazione_aperta:
+		_in_volo.clear()
+	for c in _in_volo.keys():
+		var atteso: Dictionary = _in_volo[c]["verso"]
+		var vero: Dictionary = _verso.get(c, {})
+		# Uno contro uno il difensore lo sceglie Forge: conta solo se la creatura attacca o no
+		if atteso == vero or (not tavolo._a_piu and atteso.is_empty() == vero.is_empty()) or Time.get_ticks_msec() >= int(_in_volo[c]["fino"]):
+			_in_volo.erase(c)
+
+
+## Che cos'è una tua creatura mentre dichiari gli attacchi: «libera», «scelta» (aspetta l'avversario), «attacca|chi» o
+## «richiamata|chi» (un altro clic la rimanda lì). I mucchi tengono insieme solo creature dello stesso tipo.
+func _tipo_in_attacco(c: int) -> String:
+	if c in _attaccanti_scelti:
+		return "scelta"
+	var d := _verso_chi(c)
+	if not d.is_empty():
+		return "attacca|%s|%d" % [d["rif"], d["id"]]
+	if _bersaglio_di.has(c):
+		return "richiamata|%s|%d" % [_bersaglio_di[c]["rif"], _bersaglio_di[c]["id"]]
+	return "libera"
+
+
+## Clic su una tua creatura (o, con «tutto», sul numero del suo mucchio) mentre dichiari gli attacchi: libera = scelta,
+## scelta = lasciata, in attacco = richiamata, richiamata = di nuovo contro lo stesso (prova del 10/12/2026).
+## Falso se il clic non riguarda gli attacchi. Uno contro uno non si sceglie l'avversario: libera = in attacco.
+func _clic_attacco(id: int, tutto := false) -> bool:
+	var due_clic := _attacco_in_due_clic()
+	if not tutto and _dichiaro_attacchi():
+		id = _ferma_sotto_il_mouse(id)
+	var mucchio: Array = tavolo._membri.get(id, [id])
+	if not due_clic and (mucchio.size() < 2 or not _dichiaro_attacchi()):
+		return false
+	if not id in tavolo.stato.zona(tavolo.stato.io(), "Battlefield") or CartaVista.e_terra(tavolo.stato.stato_carta(id)):
+		return false
+	# Il tipo che si vedeva: più clic in fretta sulla stessa carta prendono ognuno una creatura diversa
+	var tipo: String = _tipo_mucchio.get(id, _tipo_in_attacco(id))
+	var quali: Array = mucchio.filter(func(c): return _tipo_in_attacco(int(c)) == tipo \
+			and (tipo != "libera" or tavolo.stato.in_selezione("agibili", int(c)) or (not tavolo.stato.tocca_a_me() and _pronte.has(int(c)))))
+	if quali.is_empty():
+		return mucchio.size() > 1 and _tipo_mucchio.has(id) and _linguette_disegnate.has(id)
+	if not tutto:
+		# L'ultima, non quella in cima: così il mucchio resta fermo sotto il mouse e il clic dopo ne prende un'altra
+		quali = [quali[-1]]
+	if tipo.begins_with("attacca"):
+		var chi := {}
+		for c in quali:
+			chi[c] = _verso_chi(int(c))
+		_richiama(quali)
+		for c in quali:
+			if due_clic:
+				_bersaglio_di[c] = chi[c]
+				_richiamate.append(c)
+			_ultimi_attaccanti.erase(c)
+	elif tipo == "scelta":
+		for c in quali:
+			_attaccanti_scelti.erase(c)
+	elif tipo.begins_with("richiamata") and _difensori_possibili().has(_bersaglio_di[quali[0]]):
+		var resto: Array = _richiamate.filter(func(c): return not c in quali)
+		_attacca(quali, _bersaglio_di[quali[0]])
+		_richiamate = resto
+	elif due_clic:
+		_ultimi_attaccanti.clear()
+		_richiamate.clear()
+		_attaccanti_scelti.append_array(quali)
+	else:
+		var avversari := _difensori_possibili()
+		for c in quali:
+			tavolo._comando({"azione": "carta", "id": int(c)})
+			_segna_in_volo(int(c), avversari[0] if not avversari.is_empty() else {})
+	tavolo._da_ridisegnare = true
+	return true
+
+
+## Con i clic veloci la creatura appena presa sta ancora scivolando via dal suo mucchio e gli passa davanti: il clic
+## vale per la carta che in quel punto ci resta.
+func _ferma_sotto_il_mouse(id: int) -> int:
+	var vista: Control = tavolo._viste.get(id)
+	if vista == null or not vista.has_meta("moto") or not (vista.get_meta("moto") as Tween).is_valid():
+		return id
+	var punto := Piano3D.sullo_schermo((vista.get_parent() as CanvasItem).get_local_mouse_position())
+	if tavolo.voli._rettangolo(id).has_point(punto):
+		return id
+	for c in tavolo.stato.zona(tavolo.stato.io(), "Battlefield"):
+		if tavolo._viste.has(c) and tavolo.voli._rettangolo(c).has_point(punto):
+			return c
+	return id
+
+
+## Il mucchio ha il numero da cliccare: è tuo, stai dichiarando gli attacchi e le sue creature possono attaccare.
+func _ha_linguetta(id: int) -> bool:
+	if not _dichiarazione_aperta or not _tipo_mucchio.has(id) or CartaVista.e_terra(tavolo.stato.stato_carta(id)):
+		return false
+	return _tipo_mucchio[id] != "libera" or tavolo.stato.in_selezione("agibili", id) or _pronte.has(id)
+
+
+## Il numero sopra ogni tuo mucchio mentre dichiari gli attacchi (mockup approvato il 23/12/2026): dritto sullo schermo,
+## con il bordo del colore della carta (gialla se può attaccare, rosa se scelta, arancio se attacca).
+func _linguette() -> void:
+	for id in _tipo_mucchio:
+		if not _ha_linguetta(id) or not tavolo._viste.has(id):
+			continue
+		var carta := tavolo.voli._rettangolo(id)
+		var r := Rect2(Vector2(carta.get_center().x - LINGUETTA.x / 2.0, carta.position.y - LINGUETTA.y), LINGUETTA)
+		var tipo: String = _tipo_mucchio[id]
+		var bordo := Stile.ROSA if tipo == "scelta" else (Stile.COMBATTIMENTO if tipo.begins_with("attacca") else Stile.GIOCABILE)
+		var p := Piano3D.pannello_scuro(r, bordo, 1.0, 15, false)  # senza ombra: coprirebbe il nome
+		var l := Pezzi.riga("×%d" % tavolo._quante[id], Stile.TAVOLO_NOME_MIO, Stile.TAVOLO_TESTO_FORTE, Rect2(Vector2.ZERO, r.size), Stile.TITOLO_NERO)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.add_child(l)
+		p.mouse_filter = Control.MOUSE_FILTER_STOP
+		p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		p.gui_input.connect(tavolo._su_clic.bind(func() -> void:
+			if tavolo.stato.richiesta.is_empty():
+				_clic_attacco(id, true)))
+		tavolo._livello.add_child(p)
+		_linguette_disegnate[id] = p
 
 
 ## Seconda prova del 10/12/2026: dopo aver scelto un avversario, un clic su un altro avversario (o su un suo
@@ -588,15 +776,18 @@ func _attacca(quali: Array, d: Dictionary) -> void:
 func _sposta_ultimi(d: Dictionary) -> bool:
 	if not _attaccanti_scelti.is_empty() or not _difensori_possibili().has(d):
 		return false
-	var da_spostare: Array = _ultimi_attaccanti.filter(func(c): return tavolo.stato.carta(c).get("Attacking") == true \
-			and _difensore_di(int(c)) != d)
+	# Prima di tutto quelle appena richiamate: togliere tre pedine da un avversario e cliccarne un altro le manda lì
+	var richiamate: Array = _richiamate.filter(func(c): return _tipo_in_attacco(int(c)).begins_with("richiamata"))
+	if not richiamate.is_empty():
+		_attacca(richiamate, d)
+		tavolo._da_ridisegnare = true
+		return true
+	var da_spostare: Array = _ultimi_attaccanti.filter(func(c): return not _verso_chi(int(c)).is_empty() and _verso_chi(int(c)) != d)
 	if da_spostare.is_empty():
 		da_spostare = _attacco_unico_da_spostare(d)
 	if da_spostare.is_empty():
 		return false
-	for c in da_spostare:
-		for comando in _comandi_ritiro(int(c)):
-			tavolo._comando(comando)
+	_richiama(da_spostare)
 	_attacca(da_spostare, d)
 	tavolo._da_ridisegnare = true
 	return true
@@ -780,22 +971,16 @@ func _difensori_possibili() -> Array:
 ## La sottofase della dichiarazione dei tuoi attacchi, anche nei momenti in cui Forge non aspetta te
 ## (fra un clic e la sua conferma).
 func _fase_dei_miei_attacchi() -> bool:
-	return tavolo._a_piu and TestiTavolo._parola(tavolo.stato.partita().get("Phase")) == "COMBAT_DECLARE_ATTACKERS" \
+	return TestiTavolo._parola(tavolo.stato.partita().get("Phase")) == "COMBAT_DECLARE_ATTACKERS" \
 			and TestiTavolo._numero(tavolo.stato.partita().get("PlayerTurn"), -1) == tavolo.stato.io()
 
 
 ## A più giocatori, con più di un possibile difensore, l'attacco si dichiara in due clic.
 func _attacco_in_due_clic() -> bool:
-	return tavolo._a_piu and _in_dichiarazione_attacchi() and _difensori_possibili().size() > 1
+	return tavolo._a_piu and _dichiaro_attacchi() and _difensori_possibili().size() > 1
 
 
-## Per togliere una creatura dall'attacco Forge vuole come difensore corrente quello che sta attaccando,
-## poi il clic sulla creatura.
-func _comandi_ritiro(creatura: int) -> Array:
-	for gruppo in _combattimento():
-		if creatura in Tavolo._ids(gruppo.get("attaccanti")):
-			var d: Variant = gruppo.get("difensore")
-			if d is Dictionary:
-				var rif := "giocatore" if String(d.get("rif", "")) == "giocatore" else "carta"
-				return [{"azione": rif, "id": int(d.get("id", -1))}, {"azione": "carta", "id": creatura}]
-	return [{"azione": "carta", "id": creatura}]
+## Stai dichiarando gli attacchi, anche nell'attimo in cui Forge elabora il clic di prima: con un mucchio i clic sono
+## tanti e veloci, e uno arrivato in quell'attimo non deve andare perso né valere come un clic qualsiasi.
+func _dichiaro_attacchi() -> bool:
+	return _in_dichiarazione_attacchi() or (_dichiarazione_aperta and _fase_dei_miei_attacchi() and not tavolo.stato.tocca_a_me())

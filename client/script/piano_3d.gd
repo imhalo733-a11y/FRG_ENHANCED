@@ -728,5 +728,6 @@ func esci_col_mouse() -> void:
 	var e := InputEventMouseMotion.new()
 	e.position = FUORI
 	e.global_position = FUORI
-	_vista_piano.push_input(e, true)
+	if _vista_piano.is_inside_tree():  # alla chiusura del gioco il piano è già via
+		_vista_piano.push_input(e, true)
 	sveglia()

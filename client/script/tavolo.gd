@@ -532,12 +532,14 @@ func _disegna_livelli() -> void:
 	for gruppo in combattimento._combattimento():
 		for c in _ids(gruppo.get("attaccanti")) + _ids(gruppo.get("bloccanti")) + _ids(gruppo.get("bloccantiPrevisti")):
 			_in_combattimento[c] = true
+	combattimento._aggiorna_mucchi()
 	_tavolo_3d(giocatori, io, transito, iniziale)
 
 	# Carte da scegliere che non stanno sul tavolo (grimorio, cimitero, esilio): per esempio le quattro
 	# carte di Nascondere. Prova del 09/12/2026: senza questa finestra la partita restava ferma.
 	finestre._finestra_carte_fuori()
 	combattimento._frecce()
+	combattimento._linguette()
 	voli._movimenti_di_zona(giocatori, transito)
 
 	# Fase 4: cosa chiede il motore, vicino alla mano (mockup: in basso a destra)
@@ -751,6 +753,11 @@ func _comando(dati: Dictionary) -> void:
 	for id in voli._alone.keys():
 		if int(voli._alone[id]["fino"]) == 0:
 			voli._alone.erase(id)
+	match String(dati.get("azione", "")):
+		"ok":
+			combattimento._dichiarazione_aperta = false
+		"attaccaConTutti", "annulla":
+			combattimento._in_volo.clear()  # vale per tutte le creature: i clic di prima non contano più
 	if _connessione.invia("comando", dati) and _prova:
 		print("[client] comando ", JSON.stringify(dati))
 
@@ -760,28 +767,10 @@ func _clic_carta(id: int) -> void:
 		return
 	# A più giocatori si attacca come si blocca: prima le creature (anche più d'una), poi l'avversario.
 	# Prova del 10/12/2026: un clic su una creatura che attacca la toglie, un altro la rimette contro lo stesso.
+	# Su un mucchio il clic ne prende una; il numero sopra il mucchio le prende tutte (_linguette).
+	if combattimento._clic_attacco(id):
+		return
 	if combattimento._attacco_in_due_clic():
-		var mia := id in stato.zona(stato.io(), "Battlefield") and not CartaVista.e_terra(stato.stato_carta(id))
-		if mia and stato.carta(id).get("Attacking") == true:
-			var d := combattimento._difensore_di(id)
-			if not d.is_empty():
-				combattimento._bersaglio_di[id] = d
-			for comando in combattimento._comandi_ritiro(id):
-				_comando(comando)
-			combattimento._attaccanti_scelti.erase(id)
-			combattimento._ultimi_attaccanti.erase(id)
-			_da_ridisegnare = true
-			return
-		if mia and stato.in_selezione("agibili", id):
-			combattimento._ultimi_attaccanti.clear()
-			if id in combattimento._attaccanti_scelti:
-				combattimento._attaccanti_scelti.erase(id)
-			elif combattimento._bersaglio_di.has(id) and combattimento._difensori_possibili().has(combattimento._bersaglio_di[id]):
-				combattimento._attacca([id], combattimento._bersaglio_di[id])
-			else:
-				combattimento._attaccanti_scelti.append(id)
-			_da_ridisegnare = true
-			return
 		if not combattimento._attaccanti_scelti.is_empty() and combattimento._difensori_possibili().has({"rif": "carta", "id": id}):
 			combattimento._attacca(combattimento._attaccanti_scelti.duplicate(), {"rif": "carta", "id": id})
 			combattimento._attaccanti_scelti.clear()
@@ -840,11 +829,13 @@ func _clic_giocatore(id: int) -> void:
 	_comando({"azione": "giocatore", "id": id})
 
 
-## «Drago Tonante e Lathliss» per i testi delle istruzioni.
+## «Drago Tonante, Goblin ×10 e Lathliss» per i testi delle istruzioni.
 func _nomi_carte(ids: Array) -> String:
-	var nomi: Array = []
+	var quante := {}
 	for c in ids:
-		nomi.append(TestiTavolo._parola(stato.stato_carta(int(c)).get("Name"), "la creatura scelta"))
+		var nome := TestiTavolo._parola(stato.stato_carta(int(c)).get("Name"), "la creatura scelta")
+		quante[nome] = int(quante.get(nome, 0)) + 1
+	var nomi: Array = quante.keys().map(func(n): return n if quante[n] == 1 else "%s ×%d" % [n, quante[n]])
 	if nomi.size() <= 1:
 		return "" if nomi.is_empty() else String(nomi[0])
 	return ", ".join(PackedStringArray(nomi.slice(0, -1))) + " e " + String(nomi[-1])
