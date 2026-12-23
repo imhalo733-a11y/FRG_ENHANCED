@@ -56,7 +56,7 @@ static func cartella_pacchetto(argomenti: PackedStringArray) -> String:
 
 
 func _init() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	Pezzi.al_centro(self)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var fondo := Pezzi.riquadro(RIQUADRO, Stile.OTTONE)
 	# Pieno: attraverso si leggeva «In attesa della partita» del tavolo, sotto le parole del cartello

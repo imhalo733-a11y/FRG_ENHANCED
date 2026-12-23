@@ -74,6 +74,12 @@ func usato(nome: String) -> bool:
 	return _usati.has(nome)
 
 
+## Butta tutti i pezzi: il prossimo ridisegno rifà il tavolo da capo (la finestra ha cambiato forma).
+func dimentica() -> void:
+	for nome in _pezzi.keys():
+		_butta(nome)
+
+
 ## Il pezzo di prima non serve più (la carta si rifà ogni volta, per esempio mentre il suo alone sfuma).
 func lascia(nome: String) -> void:
 	if _pezzi.has(nome) and not _usati.has(nome):

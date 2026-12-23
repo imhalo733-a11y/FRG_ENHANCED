@@ -107,6 +107,7 @@ const GIOCATORE_DESTRA := Color8(232, 96, 58)  ## l'avversario a destra: rosso
 # Si caricano all'avvio del gioco e non nelle impostazioni del progetto: alla prima importazione (CI, primo
 # avvio di GIOCA.bat) i file non sono ancora importati e Godot darebbe errore.
 static var CARATTERE: Font = _carattere("res://caratteri/AlegreyaSans-Regular.ttf")
+static var CARATTERE_CARTA: Font = _carattere("res://caratteri/AlegreyaSans-Regular.ttf", 0)  ## nomi sulle carte piccole: senza lo spazio in più, che non ci sta
 static var CARATTERE_FORTE: Font = _carattere("res://caratteri/AlegreyaSans-Bold.ttf")  ## pulsanti, nomi, «grassetto»
 static var SANS_MEDIO: Font = _carattere("res://caratteri/AlegreyaSans-Medium.ttf")  ## sottotitolo di «Passa»
 static var TITOLO: Font = _variabile("res://caratteri/Alegreya-Variabile.ttf", 700)  ## nomi, titoli dei pannelli
@@ -115,21 +116,30 @@ static var TITOLO_NERO: Font = _variabile("res://caratteri/Alegreya-Variabile.tt
 
 ## Un carattere variabile (Alegreya ha un solo file per tutti i pesi) al peso voluto, da 400 a 900.
 static func _variabile(percorso: String, peso: int) -> Font:
-	var base := _carattere(percorso)
-	if not base is FontFile:
-		return base
-	var f := FontVariation.new()
-	f.base_font = base
-	f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): peso}
-	return f
+	var base := load(percorso) as Font
+	if base == null:
+		return ThemeDB.fallback_font
+	return _leggibile(base, {TextServerManager.get_primary_interface().name_to_tag("wght"): peso})
 
 
 ## Carica un carattere. Se l'importazione di Godot non l'ha preparato (si è interrotta a metà, come
 ## capita ogni tanto alla prima importazione), ripiega sul carattere di base: testo meno bello ma leggibile,
 ## invece di migliaia di errori e scritte che non si misurano.
-static func _carattere(percorso: String) -> Font:
+static func _carattere(percorso: String, spazio := 1) -> Font:
 	var f := load(percorso) as Font
-	return f if f != null else ThemeDB.fallback_font
+	return _leggibile(f, {}, spazio) if f != null else ThemeDB.fallback_font
+
+
+## Alegreya ha lo spazio fra le parole strettissimo e le cifre basse come le minuscole (lo zero sembra una «o»): in
+## piccolo le parole si attaccavano e «Tassa 0» si leggeva «Tassa o» (prova del responsabile del 23/12/2026, schermo
+## 1366×768). Un punto in più per ogni spazio e le cifre alte.
+static func _leggibile(base: Font, variante: Dictionary, spazio := 1) -> Font:
+	var f := FontVariation.new()
+	f.base_font = base
+	f.variation_opentype = variante
+	f.spacing_space = spazio
+	f.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("lnum"): 1}
+	return f
 
 
 # --- Taglie dei caratteri: sei, non di più (docs/STILE_GRAFICO.md, sezione 5.1) ---

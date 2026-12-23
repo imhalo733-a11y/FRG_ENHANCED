@@ -30,7 +30,10 @@ extends Control
 
 const TESTO := Stile.TESTO
 const TESTO_SPENTO := Stile.TESTO_SPENTO
-const LARGHEZZA := 1440.0
+## Segue la forma della finestra (schermo.gd)
+static var LARGHEZZA: float:
+	get:
+		return Schermo.largo
 const ALTEZZA := 900.0
 const MINI := Vector2(40, 56)
 
@@ -166,6 +169,10 @@ func _ready() -> void:
 			_prova_editor = true
 		elif a.begins_with("--prova-giocatori="):
 			prova._giocatori_attesi = clampi(int(a.trim_prefix("--prova-giocatori=")), 2, 4)
+		elif a.begins_with("--prova-finestra="):
+			get_window().size = ProvaTavolo.misura_finestra(a)
+		elif a.begins_with("--prova-finestra-dopo="):
+			prova._finestra_dopo = ProvaTavolo.misura_finestra(a)
 		elif a.begins_with("--prova-pilota=caso"):
 			_pilota = PilotaACaso.new(int(a.get_slice(":", 1)))
 		elif a.begins_with("--priorita="):
@@ -177,6 +184,9 @@ func _ready() -> void:
 	# applicazioni) la mano non finisce più sotto il bordo. Il tavolo si ridimensiona da solo.
 	if DisplayServer.get_name() != "headless" and _cartella_foto == "":
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)
+	# Prima di costruire qualunque schermata: quanto è larga la finestra, in punti
+	Schermo.adatta(get_window())
+	get_window().size_changed.connect(_adatta_schermo)
 	# Caratteri e tema unico dello stile (docs/STILE_GRAFICO.md): valgono per ogni schermata della finestra
 	Stile.applica(get_tree().root)
 	illustrazioni = Illustrazioni.new()
@@ -450,6 +460,15 @@ func _su_messaggio(m: Dictionary) -> void:
 			await prova._concludi_prova()
 
 
+## La finestra ha cambiato forma: il tavolo si rifà da capo alla larghezza nuova.
+func _adatta_schermo() -> void:
+	if not Schermo.adatta(get_window()):
+		return
+	_piano.cambia_larghezza()
+	_riuso.dimentica()
+	_da_ridisegnare = true
+
+
 # ---------------------------------------------------------------- disegno
 
 func _ridisegna() -> void:
@@ -493,7 +512,7 @@ func _disegna_livelli() -> void:
 	var giocatori := stato.giocatori()
 	if giocatori.size() < 2:
 		_pulsante_menu.visible = false
-		_scrivi("In attesa della partita…", Vector2(560, 430), 22, TESTO)
+		_scrivi("In attesa della partita…", Vector2(Schermo.lato() + 560.0, 430), 22, TESTO)
 		return
 	var io: int = int(stato.miei[0]) if not stato.miei.is_empty() else giocatori[0]
 	var avversario: int = giocatori[1] if giocatori[0] == io else giocatori[0]
@@ -603,6 +622,8 @@ func _tavolo_3d(giocatori: Array, io: int, transito: Array, iniziale: bool) -> v
 		if not prova._prospettiva_provata:
 			prova._prospettiva_provata = true
 			prova._prova_prospettiva()
+			if prova._finestra_dopo != Vector2i.ZERO:
+				prova._prova_cambia_finestra.call_deferred()
 		if not prova._mouse_3d_riuscito and not prova._mouse_3d_in_corso and Time.get_ticks_msec() >= prova._mouse_3d_prossimo_ms:
 			prova._mouse_3d_in_corso = true
 			prova._prova_mouse_3d.call_deferred()
