@@ -62,6 +62,7 @@ Forge sa già giocare con più persone: basta dargli un'interfaccia per ognuna. 
 
 - **Posti.** Ogni client prende il primo posto libero; quando ci sono tutti si chiudono gli ingressi. Chi arriva dopo viene chiuso fuori con il codice 4001: al posto di un altro ne vedrebbe la mano.
 - **Chi se ne va perde.** Forge aspetta per sempre la risposta di chi non c'è più (`InputQueue` si libera solo a partita finita). Il ponte lo fa arrendere e fa cadere ogni domanda rivolta a lui; per lui arriva subito `fine`, gli altri continuano. Se non resta nessuna persona, la partita si chiude.
+- **Una domanda alla volta.** Due thread di Forge possono chiedere insieme alla stessa persona (quando uno abbandona, le sue carte a faccia in giù si mostrano due volte). `RichiesteBloccanti` manda la seconda solo dopo la risposta alla prima: il client ne ricorda una sola.
 - **Cosa non sa l'altro.** Oltre alle carte: se hai qualcosa da giocare adesso (`HasAvailableActions`), quali carte puoi giocare fuori dalla mano (`Flashback`), l'elenco delle carte del tuo mazzo (`precaricaAvversari`, che contro le IA resta).
 
 **I numeri delle carte.** Forge numera le carte nell'ordine della lista del mazzo e manda il grimorio nell'ordine vero: chi conosce il mazzo leggerebbe tutto. `NumeriCarte` lavora sul messaggio già pronto, subito prima di spedirlo:

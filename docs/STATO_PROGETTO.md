@@ -6,7 +6,7 @@ Aggiornato il 23/12/2026. Una pagina: che cosa è in corso **adesso**. Che cosa 
 
 - **Si gioca:** Umano contro IA, Commander da 1 a 3 avversari, con i mazzi precostruiti di Forge o i propri. La versione è in `VERSION`.
 - **Fase 8, veste grafica:** codice completo. Tavolo 3D (Issue #114) e schermate fuori dalla partita (Issue #124) sono nello stile dei mockup in `docs/mockup/`. Per chiuderla manca una partita a 4 completa del responsabile.
-- **Fase 9, online:** avviata dal responsabile il 23/12/2026 in parallelo alla Fase 8. Fatti: più persone nella stessa partita (Issue #132) e, dopo il mockup approvato, «Ospita», «Entra» e il collegamento fra due PC con l'invito (Issue #138). Provato fra due giochi veri sullo stesso computer, non ancora fra due case. Mancano: la decisione su chi si scollega a metà partita e la prova sulla linea del responsabile, dall'8 gennaio 2027.
+- **Fase 9, online: accantonata** dal responsabile il 23/12/2026, dopo il secondo pezzo. Resta nel gioco ciò che è fatto: più persone nella stessa partita (Issue #132), «Ospita», «Entra» e il collegamento con l'invito (Issue #138), provato fra due giochi sullo stesso computer e mai fra due case. Non si aggiunge altro finché non la riapre lui. Da lì si riparte con la prova fra due case e la scelta su chi si scollega a metà partita; condizione: non deve costare soldi.
 - **Fluidità sui PC deboli:** tavolo più leggero e Java in secondo piano (0.7.0-alpha.52 e alpha.53). Misurato solo nel cloud: il registro della prossima partita sul portatile del responsabile dirà quanto è fluido davvero.
 - **Difetto aperto:** errore raro a fine partita fra sole IA, che può far fallire la `Verifica` a caso (Issue #111).
 
