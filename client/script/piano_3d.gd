@@ -50,7 +50,9 @@ var _telecamera: Camera3D
 var _tavola: MeshInstance3D
 var _scala_piano := 1.0  # pixel della trama del piano per punto del piano
 var _sveglio_fino_ms := 0  # fino a quando il piano si ridisegna
+var _sopra_prima: Array = []  # che cosa c'era sul piano all'ultimo ridisegno (sveglia_se_cambiato)
 var _sveglio_da_disegno := 0  # quanti fotogrammi erano già disegnati all'ultima sveglia
+var _animazioni: Array = []  # le animazioni in corso sul piano (segui)
 var _mouse_piano := FUORI  # ultimo punto del piano passato al disegno
 
 
@@ -617,12 +619,42 @@ func _notification(cosa: int) -> void:
 ## Il piano è la parte più pesante del disegno (una trama grande più la scena 3D): si ridisegna solo quando può
 ## essere cambiato, non a ogni fotogramma (prova del responsabile del 23/12/2026 su un portatile lento).
 ## Lo chiama chi cambia qualcosa sul piano; resta sveglio «ms» millisecondi e almeno FOTOGRAMMI_SVEGLIO fotogrammi.
-## Da solo si sveglia con il mouse sul piano, mentre c'è un'animazione in corso, e comunque ogni CONTROLLO_MS:
+## Da solo si sveglia con il mouse sul piano, mentre c'è un'animazione sul piano (segui), e comunque ogni CONTROLLO_MS:
 ## una modifica dimenticata si vede in ritardo, mai persa.
 func sveglia(ms := 200) -> void:
 	_sveglio_fino_ms = maxi(_sveglio_fino_ms, Time.get_ticks_msec() + ms)
 	_sveglio_da_disegno = Engine.get_frames_drawn()
 	_disegna_se_visibile()
+
+
+## Un'animazione che muove «nodo»: se il nodo sta sul piano, il piano si ridisegna finché l'animazione non finisce. Quelle sopra il
+## tavolo (carte in volo, mano, numeri) no: ridisegnare anche il piano, uguale a prima, era il lavoro più pesante per la
+## scheda video proprio mentre qualcosa si muove (23/12/2026).
+func segui(animazione: Tween, nodo: Node) -> void:
+	# Se il nodo sta sul piano si guarda dopo (_animato): spesso l'animazione nasce prima che la sua carta sia sul tavolo
+	_animazioni.append([animazione, nodo])
+
+
+## Dopo un ridisegno del tavolo: il piano si ridipinge solo se quello che ci sta sopra è cambiato. I pezzi riusati (riuso.gd) sono
+## gli stessi nodi di prima e dentro non cambiano, quindi basta guardare quali sono, in che ordine e dove stanno: se è cambiata
+## solo la mano, un ritratto o «Ultime azioni», il lavoro più pesante per la scheda video non si fa (23/12/2026).
+func sveglia_se_cambiato() -> void:
+	var sopra: Array = []
+	for n in radice.get_children():
+		sopra.append(n.get_instance_id())
+		if n is Control:
+			var c := n as Control
+			sopra.append_array([c.position, c.size, c.rotation, c.scale, c.modulate, c.visible])
+	if sopra != _sopra_prima:
+		_sopra_prima = sopra
+		sveglia(0)
+
+
+func _animato() -> bool:
+	if _animazioni.is_empty():
+		return false
+	_animazioni = _animazioni.filter(func(a: Array) -> bool: return (a[0] as Tween).is_valid() and is_instance_valid(a[1]))
+	return _animazioni.any(func(a: Array) -> bool: return contiene(a[1]))
 
 
 ## Due fotogrammi per portare il disegno del piano nella scena 3D, uno di riserva.
@@ -634,7 +666,7 @@ func _process(_delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	var ora := Time.get_ticks_msec()
-	if not get_tree().get_processed_tweens().is_empty() or ora > _sveglio_fino_ms + CONTROLLO_MS:
+	if _animato() or ora > _sveglio_fino_ms + CONTROLLO_MS:
 		sveglia(0)
 	elif sveglio() and ora > _sveglio_fino_ms and Engine.get_frames_drawn() >= _sveglio_da_disegno + FOTOGRAMMI_SVEGLIO:
 		_disegna(false)

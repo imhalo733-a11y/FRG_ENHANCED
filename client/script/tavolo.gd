@@ -69,6 +69,12 @@ var _da_ridisegnare := true
 var _attesa_ridisegno := 0.0
 var _prova := false
 var _tempo_prova := 0.0
+## Ridisegni fra un confronto e l'altro (_prova_riuso): a due spesso, a più giocatori meno, perché lì ridisegni ce ne sono migliaia
+const RIUSO_OGNI := 3
+const RIUSO_OGNI_A_PIU := 10
+var _riuso_attesa := RIUSO_OGNI
+var _riuso_provati := 0
+var _riuso_errore := ""
 ## Con --foto=cartella salva due immagini del tavolo (a metà e a fine partita), per la revisione grafica
 var _cartella_foto := ""
 ## Equipaggiamenti e aure: ospite → carte attaccate, e il contrario (ricalcolati a ogni ridisegno)
@@ -268,6 +274,8 @@ var _avvisi_combattimento_disegnati := 0
 ## Tavolo 3D (Issue #114): il piano inclinato con riquadri e carte, sotto l'interfaccia.
 ## «_sul_piano»: in questo momento si disegna sul piano (_livello è la radice del piano).
 var _piano: Piano3D
+## I pezzi del tavolo che restano da un ridisegno all'altro (riuso.gd)
+var _riuso := Riuso.new()
 var _livello_schermo: Control
 var _sul_piano := false
 var _prospettiva_provata := false
@@ -472,8 +480,34 @@ func _process(delta: float) -> void:
 		_attesa_ridisegno = 0.0
 		_da_ridisegnare = false
 		_ridisegna()
+		if _prova:
+			_prova_riuso()
 		_manda_controllo()
 	_manda_errori()
+
+
+## Prova del client: ogni tanto il tavolo con i pezzi riusati (riuso.gd) si confronta con lo stesso tavolo rifatto da capo.
+## Devono essere uguali nodo per nodo: se un pezzo non si è aggiornato, la prova fallisce e dice quale.
+func _prova_riuso() -> void:
+	_riuso_attesa -= 1
+	if _riuso_attesa > 0 or not _in_volo.is_empty() or not get_tree().get_processed_tweens().is_empty():
+		return  # a metà di un'animazione le due misure non cadono nello stesso istante
+	# Lo stesso per quello che si accende per un attimo: la vita rossa dopo un danno, la richiesta che lampeggia, gli avvisi
+	var ora := Time.get_ticks_msec()
+	if _lampeggio_fino > 0 or _avviso_fino > 0 or _scossa_fino.values().any(func(fino: int) -> bool: return ora < fino):
+		return
+	_riuso_attesa = RIUSO_OGNI_A_PIU if _a_piu else RIUSO_OGNI
+	# Qualcosa si decide a fine ridisegno e si vede dal successivo (l'alone delle carte prese di mira): prima ci si mette alla pari
+	_ridisegna()
+	var livelli: Array = [_piano.radice, _livello_schermo]
+	var riusato := livelli.map(func(l: Node) -> PackedStringArray: return Riuso.impronta(l))
+	_riuso.svuota()
+	_ridisegna()
+	_riuso_provati += 1
+	for k in livelli.size():
+		var rifatto := Riuso.impronta(livelli[k])
+		if _riuso_errore == "" and riusato[k] != rifatto:
+			_riuso_errore = Riuso.differenza(riusato[k], rifatto)
 
 
 ## Registro della partita: dopo il ridisegno che segue un «tocca», quello che il tavolo mostra va al ponte.
@@ -559,7 +593,8 @@ func _su_messaggio(m: Dictionary) -> void:
 			_ultimo_avviso = _parola(d.get("testo"))
 			_avviso_fino = Time.get_ticks_msec() + 5000
 		"delta":
-			_osserva()
+			if _prova:
+				_osserva()
 		"tocca":
 			# Forge è fermo ad aspettarti: il ponte confronta quello che il tavolo mostra con lo stato di Forge
 			if not stato.miei.is_empty():
@@ -600,15 +635,27 @@ func _ridisegna() -> void:
 				"schermo": Piano3D.rettangolo_sullo_schermo(Rect2(v.position, v.size), v.rotation).position if piano else v.position}
 			for m in _membri.get(id, []):
 				_attuale[m] = _attuale[id]
+	_ridisegna_livelli()
+	# (l'indice serve a rimettere al suo posto una carta alzata: vale solo a disegno finito)
+	for e in _mano_3d:
+		if is_instance_valid(e["vista"]):
+			e["indice"] = (e["vista"] as Control).get_index()
+
+
+## Il disegno vero, fra «inizia» e «finisci» del riuso: i pezzi uguali a prima restano, gli altri si rifanno.
+func _ridisegna_livelli() -> void:
+	_riuso.inizia([_livello, _piano.radice])
+	_disegna_livelli()
+	_riuso.finisci()
+	_piano.sveglia_se_cambiato()
+
+
+func _disegna_livelli() -> void:
 	_viste.clear()
 	_membri.clear()
 	_righe_pila_dove.clear()
 	_pila_mostrata = null
 	_dove_prima = _dove.duplicate()
-	for strato in [_livello, _piano.radice]:
-		for figlio in strato.get_children():
-			strato.remove_child(figlio)
-			figlio.queue_free()
 	_quante.clear()
 	_scritte.clear()
 	var giocatori := stato.giocatori()
@@ -783,6 +830,19 @@ static func _rettangolo_riquadro_3d(lato: String) -> Rect2:
 	return RIQUADRO_3D_MIO
 
 
+## Un pezzo del tavolo che non è una carta (vedi riuso.gd): «disegna» si chiama solo se «chiave» è diversa dal ridisegno di prima;
+## altrimenti restano i nodi che c'erano. «disegna» può soltanto aggiungere nodi a _livello e scritte a _fisso.
+func _pezzo(nome: String, chiave: Array, disegna: Callable) -> void:
+	var p := _riuso.prendi(nome, chiave, _livello)
+	if p.is_empty():
+		var da := _livello.get_child_count()
+		var scritte := _scritte.size()
+		disegna.call()
+		_riuso.tieni(nome, chiave, _livello, da)["scritte"] = _scritte.slice(scritte)
+	else:
+		_scritte.append_array(p["scritte"])
+
+
 ## Da qui fino a _finisci_piano() quello che si disegna va sul piano del tavolo 3D.
 func _inizia_piano() -> void:
 	_livello = _piano.radice
@@ -792,7 +852,6 @@ func _inizia_piano() -> void:
 func _finisci_piano() -> void:
 	_livello = _livello_schermo
 	_sul_piano = false
-	_piano.sveglia()
 
 
 ## Dove sta la fila comando-grimorio-cimitero nel riquadro: sul lato alto per gli avversari ai lati (come
@@ -825,7 +884,6 @@ func _zona_comando_3d(id: int, r: Rect2) -> void:
 	var comandanti := stato.comandanti(id)
 	if comandanti.is_empty():
 		return
-	_livello.add_child(Piano3D.cornice_comando(r))
 	var carte: Array = stato.zona(id, "Command").filter(func(c): return int(c) in comandanti)
 	var alto_eti := Stile.CARATTERE_FORTE.get_height(Stile.TESTO_XS)
 	var alto_tassa := Stile.CARATTERE.get_height(Stile.TESTO_XS)
@@ -837,21 +895,23 @@ func _zona_comando_3d(id: int, r: Rect2) -> void:
 		testo_campo = "%s\nin campo" % chi if not in_campo.is_empty() else "Vuota"
 		alto_mezzo = Stile.CARATTERE.get_height(Stile.TESTO_S) * (2.0 if not in_campo.is_empty() else 1.0)
 	var y := r.position.y + (r.size.y - (alto_eti + 3.0 + alto_mezzo + 3.0 + alto_tassa)) / 2.0
-	var eti := _testo_piano("COMANDANTE", Stile.TESTO_XS, Stile.OTTONE_CHIARO, true)
-	eti.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	eti.position = Vector2(r.position.x, y)
-	eti.size = Vector2(r.size.x, alto_eti)
-	_livello.add_child(eti)
+	_pezzo("comando_%d" % id, [r, y, testo_campo, alto_mezzo], func() -> void:
+		_livello.add_child(Piano3D.cornice_comando(r))
+		var eti := _testo_piano("COMANDANTE", Stile.TESTO_XS, Stile.OTTONE_CHIARO, true)
+		eti.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		eti.position = Vector2(r.position.x, y)
+		eti.size = Vector2(r.size.x, alto_eti)
+		_livello.add_child(eti)
+		if testo_campo != "":
+			var t := _testo_piano(testo_campo, Stile.TESTO_S, Stile.TAVOLO_TESTO)
+			t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			t.clip_text = true
+			t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			t.position = Vector2(r.position.x + 4.0, y + alto_eti + 3.0)
+			t.size = Vector2(r.size.x - 8.0, alto_mezzo)
+			_livello.add_child(t))
 	y += alto_eti + 3.0
-	if carte.is_empty():
-		var t := _testo_piano(testo_campo, Stile.TESTO_S, Stile.TAVOLO_TESTO)
-		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		t.clip_text = true
-		t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		t.position = Vector2(r.position.x + 4.0, y)
-		t.size = Vector2(r.size.x - 8.0, alto_mezzo)
-		_livello.add_child(t)
-	else:
+	if not carte.is_empty():
 		var x := r.position.x + (r.size.x - (carte.size() * COMANDO_3D.x + (carte.size() - 1) * 6.0)) / 2.0
 		for c in carte:
 			_metti_carta(c, Vector2(x, y), COMANDO_3D)
@@ -863,11 +923,13 @@ func _zona_comando_3d(id: int, r: Rect2) -> void:
 		tasse.append(str(tassa))
 		if _prova and id == _basso:
 			_tassa_vista = maxi(_tassa_vista, tassa)
-	var t2 := _testo_piano("Tassa " + " · ".join(tasse), Stile.TESTO_XS, Stile.TAVOLO_TESTO_TENUE)
-	t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t2.position = Vector2(r.position.x, y)
-	t2.size = Vector2(r.size.x, alto_tassa)
-	_livello.add_child(t2)
+	var testo_tassa := "Tassa " + " · ".join(tasse)
+	_pezzo("tassa_%d" % id, [r, y, testo_tassa], func() -> void:
+		var t2 := _testo_piano(testo_tassa, Stile.TESTO_XS, Stile.TAVOLO_TESTO_TENUE)
+		t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		t2.position = Vector2(r.position.x, y)
+		t2.size = Vector2(r.size.x, alto_tassa)
+		_livello.add_child(t2))
 	if _prova:
 		_comando_visto[id] = true
 
@@ -885,6 +947,11 @@ func _testo_piano(t: String, taglia: int, colore: Color, forte := false) -> Labe
 ## arrivata, con un clic si apre la fila di tutte.
 func _mucchio_3d(id: int, zona: String, r: Rect2) -> void:
 	var carte := stato.zona(id, zona)
+	_pezzo("mucchio_%s_%d" % [zona, id], [r, carte.size(), carte[-1] if zona != "Library" and not carte.is_empty() else -1],
+			_rifai_mucchio_3d.bind(id, zona, r, carte))
+
+
+func _rifai_mucchio_3d(id: int, zona: String, r: Rect2, carte: Array) -> void:
 	var n := carte.size()
 	for k in [2, 1]:
 		var sotto := ColorRect.new()
@@ -948,13 +1015,16 @@ func _tieni_scelte_di_attacco(io: int) -> void:
 func _riquadro_3d(id: int, r: Rect2, lato: String, posti: Array) -> void:
 	_riquadri_3d[id] = [r, lato]
 	var di_turno := _numero(stato.partita().get("PlayerTurn"), -1) == id and not stato.eliminato(id)
-	var fondo := Piano3D.riquadro(r, colore_posto(lato), di_turno)
-	if stato.eliminato(id):
-		fondo.modulate = Color(Stile.BIANCO, 0.45)
-	_livello.add_child(fondo)
-	# Sotto attacco, come nel mockup: bordo tratteggiato arancio con la luce
-	if _attaccato(id):
-		_livello.add_child(Piano3D.sotto_attacco(r))
+	var fuori := stato.eliminato(id)
+	var attaccato := _attaccato(id)
+	_pezzo("riquadro_%d" % id, [r, lato, di_turno, fuori, attaccato], func() -> void:
+		var fondo := Piano3D.riquadro(r, colore_posto(lato), di_turno)
+		if fuori:
+			fondo.modulate = Color(Stile.BIANCO, 0.45)
+		_livello.add_child(fondo)
+		# Sotto attacco, come nel mockup: bordo tratteggiato arancio con la luce
+		if attaccato:
+			_livello.add_child(Piano3D.sotto_attacco(r)))
 	var t := testata_3d(r, lato)
 	# La cornice del comandante verso il centro del tavolo, la casella delle pile verso il bordo
 	var comando := Rect2(t.position, Piano3D.CORNICE_COMANDO)
@@ -963,7 +1033,7 @@ func _riquadro_3d(id: int, r: Rect2, lato: String, posti: Array) -> void:
 		pile.position.x = t.position.x
 		comando.position.x = pile.end.x + Piano3D.STACCO_TESTATA
 	_zona_comando_3d(id, comando)
-	_livello.add_child(Piano3D.casella(pile))
+	_pezzo("casella_%d" % id, [pile], func() -> void: _livello.add_child(Piano3D.casella(pile)))
 	var mucchi := {"Command": Piano3D.sullo_schermo(comando.position + Vector2(32, 26))}
 	# Come nel mockup nella casella solo grimorio e cimitero; l'esilio sta nel cartellino del giocatore
 	var spazio := (Piano3D.CASELLA_PILE.x - 2.0 * Piano3D.MUCCHIO.x) / 3.0
@@ -1127,22 +1197,24 @@ func _mano_coperta_3d(id: int, dove: Vector2, fine_destra := -1.0) -> Vector2:
 	if n == 0 or stato.eliminato(id):
 		return Vector2.ZERO
 	var passo := minf(16.0, (MANO_COPERTA_LARGA - COPERTA_3D.x) / maxi(1, n - 1))
-	var mano := Control.new()
-	mano.name = "mano_coperta_%d" % id
-	mano.size = Vector2(COPERTA_3D.x + passo * (n - 1), COPERTA_3D.y)
+	var misura := Vector2(COPERTA_3D.x + passo * (n - 1), COPERTA_3D.y)
 	# A destra finisce dove finisce il cartellino: dal lato del tavolo toccherebbe il cimitero
 	if fine_destra > 0.0:
-		dove.x = fine_destra - mano.size.x
-	mano.position = dove
-	mano.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for i in n:
-		var c := CartaVista.dorso(COPERTA_3D)
-		c.position = Vector2(passo * i, 0)
-		mano.add_child(c)
-	_livello.add_child(mano)
-	_fisso(mano)
-	_posti_mucchi[id]["Hand"] = dove + mano.size / 2.0
-	return mano.size
+		dove.x = fine_destra - misura.x
+	_pezzo("mano_coperta_%d" % id, [n, dove], func() -> void:
+		var mano := Control.new()
+		mano.name = "mano_coperta_%d" % id
+		mano.size = misura
+		mano.position = dove
+		mano.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for i in n:
+			var c := CartaVista.dorso(COPERTA_3D)
+			c.position = Vector2(passo * i, 0)
+			mano.add_child(c)
+		_livello.add_child(mano)
+		_fisso(mano))
+	_posti_mucchi[id]["Hand"] = dove + misura / 2.0
+	return misura
 
 
 ## Sotto il ritratto a destra, come nel mockup: come si vede una carta in grande. Non entra mai nel riquadro
@@ -1154,6 +1226,10 @@ func _suggerimento_3d(y: float) -> void:
 	var largo := RITRATTO_DX_FINE_3D - x
 	if largo < 150.0:
 		return
+	_pezzo("suggerimento", [x, y], _rifai_suggerimento_3d.bind(testo, x, y, largo))
+
+
+func _rifai_suggerimento_3d(testo: String, x: float, y: float, largo: float) -> void:
 	var t := _testo(testo, Stile.TESTO_S, Stile.TAVOLO_TESTO_TENUE)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1251,6 +1327,27 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 		r_cart.size.x = maxf(limite - r_cart.position.x, pad_sx + 40.0)
 	var segno := _segno_giocatore(id, grande)
 	var di_turno := _numero(stato.partita().get("PlayerTurn"), -1) == id and not fuori
+	var comandanti_tutti := stato.comandanti(id)
+	var arte: Texture2D = null
+	if not comandanti_tutti.is_empty() and CartaVista.illustrazioni != null:
+		arte = CartaVista.illustrazioni.trama(_parola(stato.stato_carta(int(comandanti_tutti[0])).get("Scryfall")))
+	var vita_ora := _numero(stato.giocatore(id).get("Life"))
+	var danni_ricevuti := "" if fuori else _danni_ricevuti_3d(id)
+	# Tutto quello da cui dipende il ritratto (vedi riuso.gd). Mentre la vita trema (_cambio_vita) si rifà ogni volta.
+	var chiave: Array = [dove, grande, colore, scala, r_cart, nome_testo, righe.hash(), segno.get("brilla", false), segno["cerchio"],
+			segno["spunta"], di_turno, fuori, vita_ora, danni_ricevuti, _danno_in_arrivo(id), stato.zona(id, "Exile").size(),
+			stato.miei.is_empty(), arte.get_instance_id() if arte != null else 0, _posti_mucchi.has(id)]
+	var nome_pezzo := "ritratto_%d" % id
+	if Time.get_ticks_msec() < int(_scossa_fino.get(id, 0)) or (_vita_prima.has(id) and int(_vita_prima[id]) != vita_ora):
+		_riuso.lascia(nome_pezzo)
+	else:
+		var pezzo := _riuso.prendi(nome_pezzo, chiave, _livello)
+		if not pezzo.is_empty():
+			_scritte.append(pezzo["area"])
+			if _posti_mucchi.has(id):
+				_posti_mucchi[id]["Exile"] = pezzo["esilio"]
+			return pezzo["tutto"]
+	var da := _livello.get_child_count()
 	if di_turno:
 		_livello.add_child(Piano3D.luce_tonda(centro, d, Color(colore, 0.8), 24.0 * scala if not grande else 26.0))
 	if segno.get("brilla", false):
@@ -1282,18 +1379,14 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 			cart.add_child(t2)
 			esilio_dove = Rect2(r_cart.position + t2.position, t2.size)
 		y += alto_riga + stacco
-	if not fuori and _danni_ricevuti_3d(id) != "":
-		cart.tooltip_text = _danni_ricevuti_3d(id) + "\nUn giocatore perde se riceve 21 danni dallo stesso comandante."
+	if danni_ricevuti != "":
+		cart.tooltip_text = danni_ricevuti + "\nUn giocatore perde se riceve 21 danni dallo stesso comandante."
 	# L'anello: l'illustrazione del comandante ritagliata nel cerchio, sopra il bordo
 	var bordo := colore if di_turno else Stile.OTTONE
 	var spessore := 4 if grande else 3
 	var dentro := Piano3D.tondo(centro, d - spessore * 2.0, colore.darkened(0.64), colore.darkened(0.64), 0)
 	dentro.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	_livello.add_child(dentro)
-	var comandanti_tutti := stato.comandanti(id)
-	var arte: Texture2D = null
-	if not comandanti_tutti.is_empty() and CartaVista.illustrazioni != null:
-		arte = CartaVista.illustrazioni.trama(_parola(stato.stato_carta(int(comandanti_tutti[0])).get("Scryfall")))
 	if arte != null:
 		var immagine := TextureRect.new()
 		Illustrazioni.metti(immagine, arte)
@@ -1329,7 +1422,6 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 	var r_vita := Rect2(dove + Vector2(d + fuori_x - dv, d + fuori_y - dv), Vector2(dv, dv))
 	var disco := Piano3D.tondo(r_vita.get_center(), dv, Stile.TAVOLO_INCHIOSTRO, Stile.OTTONE, 3 if grande else 2)
 	_livello.add_child(disco)
-	var vita_ora := _numero(stato.giocatore(id).get("Life"))
 	_cambio_vita(id, vita_ora, disco, disco.get_theme_stylebox("panel") as StyleBoxFlat)
 	var scossa := Time.get_ticks_msec() < int(_scossa_fino.get(id, 0))
 	var numero := _testo("—" if fuori else str(vita_ora),
@@ -1371,6 +1463,11 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 	# In basso a sinistra sull'anello, accanto al disco della vita («40» e «→ −2» si leggono insieme): sopra
 	# l'anello copriva il nome del ritratto di fronte (sul bordo alto) e il pulsante «Menu».
 	_segno_danno_in_arrivo(id, dove + Vector2(-8.0, d - 22.0))
+	if Time.get_ticks_msec() >= int(_scossa_fino.get(id, 0)):
+		var nuovo := _riuso.tieni(nome_pezzo, chiave, _livello, da)
+		nuovo["area"] = area
+		nuovo["tutto"] = tutto
+		nuovo["esilio"] = esilio_dove.position if esilio_dove.has_area() else centro
 	return tutto
 
 
@@ -1769,7 +1866,9 @@ func _alza_carta(e: Dictionary, piano: bool) -> void:
 		for k in arrivo:
 			vista.set(k, arrivo[k])
 		return
+	_ferma_moto(vista)
 	var t := vista.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	vista.set_meta("moto", t)
 	for k in arrivo:
 		t.tween_property(vista, k, arrivo[k], Movimenti.durata(Stile.RAPIDO))
 
@@ -1785,7 +1884,9 @@ func _abbassa_carta(e: Dictionary) -> void:
 		for k in arrivo:
 			v.set(k, arrivo[k])
 		return
+	_ferma_moto(v)
 	var t := v.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	v.set_meta("moto", t)
 	for k in arrivo:
 		t.tween_property(v, k, arrivo[k], Movimenti.durata(Stile.RAPIDO))
 
@@ -2074,8 +2175,23 @@ func _tappata(id: int) -> bool:
 func _metti_carta(id: int, dove: Vector2, misura: Vector2, intera := false, gradi := 0.0,
 		perno := Vector2(-1, -1)) -> void:
 	var s := stato.stato_carta(id)
+	var segno := "" if s.is_empty() else _che_segno(id)
+	var nome_pezzo := "carta_%s_%d" % ["piano" if _sul_piano else "schermo", id]
+	var chiave := _chiave_carta(id, s, misura, intera, segno)
+	var pezzo := {}
+	if chiave.is_empty():
+		_riuso.lascia(nome_pezzo)
+	else:
+		pezzo = _riuso.prendi(nome_pezzo, chiave, _livello)
 	var vista: Control
-	if s.is_empty():
+	if not pezzo.is_empty():
+		# La carta è identica a prima: resta lei, si ferma il suo movimento e si rimette dritta come appena fatta
+		vista = pezzo["nodi"][0]
+		_ferma_moto(vista)
+		vista.rotation = pezzo["giro"]
+		vista.scale = Vector2.ONE
+		vista.modulate = Color.WHITE
+	elif s.is_empty():
 		vista = CartaVista.dorso(misura)
 	else:
 		if intera:
@@ -2090,13 +2206,14 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2, intera := false, grad
 		if not stato.miei.is_empty():
 			vista.gui_input.connect(_su_clic.bind(_clic_carta.bind(id)))
 			vista.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		_segni(vista, id, misura)
+		_segno_3d(vista, segno, misura)
 		_segnalini(vista, id, misura)
 		_danno_su_carta(vista, id, misura)
 		# La carta intera non si vela: Scryfall non permette di scurire l'immagine
 		if _spenta(id, s) and not vista.has_meta("intera"):
 			vista.add_child(CartaVista.velo_3d(misura, float(vista.get_meta("fascia"))) if vista.has_meta("fascia")
 					else CartaVista.velo(misura, CartaVista.e_terra(s)))
+	var giro := vista.rotation
 	vista.position = dove
 	vista.pivot_offset = misura / 2 if perno.x < 0.0 else perno
 	if gradi != 0.0:
@@ -2110,6 +2227,9 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2, intera := false, grad
 		_dove[id] = {"pos": dove, "rot": vista.rotation, "misura": misura}
 	for m in _membri.get(id, []):
 		_dove[m] = _dove[id]
+	if not pezzo.is_empty():
+		_muovi(vista, id)
+		return
 	_metti_alone(vista, id, misura)
 	var quante: int = _quante.get(id, 1)
 	if quante > 1 and not vista.has_meta("fascia"):
@@ -2136,8 +2256,37 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2, intera := false, grad
 		_livello.add_child(fondo)
 		_muovi(vista, id)
 		return
+	var da := _livello.get_child_count()
 	_livello.add_child(vista)
+	if not chiave.is_empty():
+		var nuovo := _riuso.tieni(nome_pezzo, chiave, _livello, da)
+		nuovo["giro"] = giro
 	_muovi(vista, id)
+
+
+## Tutto quello da cui dipende l'aspetto di una carta (vedi riuso.gd). Vuota: questa volta la carta si rifà comunque.
+func _chiave_carta(id: int, s: Dictionary, misura: Vector2, intera: bool, segno: String) -> Array:
+	var quante: int = _quante.get(id, 1)
+	var alone: Variant = null
+	if _alone.has(id):
+		if int(_alone[id]["fino"]) != 0:
+			return []  # l'alone dorato sfuma da solo: ogni volta riparte dal punto giusto
+		alone = _alone[id]["colore"]
+	# La carta della mano sotto il mouse è alzata (_ventaglio_al_mouse); un mucchio fuori dal piano ha pezzi in più
+	if (intera and id == _mano_alzata) or (quante > 1 and not _sul_piano) \
+			or _riuso.usato("carta_%s_%d" % ["piano" if _sul_piano else "schermo", id]):
+		return []
+	return [misura, intera, s.hash(), stato.carta(id).hash(), quante, segno, segno == "sceglibile" and stato.scelta_sul_tavolo(),
+			alone, not s.is_empty() and _spenta(id, s), stato.miei.is_empty(), CartaVista.immagini_di(s, intera)]
+
+
+## Ferma l'animazione di una carta che resta sul tavolo: il ridisegno ne fa partire un'altra da dove si trova.
+static func _ferma_moto(vista: Control) -> void:
+	if vista.has_meta("moto"):
+		var t: Variant = vista.get_meta("moto")
+		if t is Tween and (t as Tween).is_valid():
+			(t as Tween).kill()
+		vista.remove_meta("moto")
 
 
 ## Il giro della partita (prova del 09/12/2026: «come facciamo già ad essere al turno 11?»). Forge conta un
@@ -2177,10 +2326,6 @@ func _fase_3d(io: int) -> void:
 	var p := stato.partita()
 	var di_turno := _numero(p.get("PlayerTurn"), -1)
 	var r := FASE_3D
-	var pannello := Piano3D.pannello_scuro(r, Stile.TAVOLO_FILO, 0.85, 6, false)
-	pannello.name = "fase_3d"
-	_livello.add_child(pannello)
-	_fisso(pannello)
 	var chi := "tocca a te" if di_turno == io and not stato.miei.is_empty() \
 			else "turno di %s" % _parola(stato.giocatore(di_turno).get("Name"), "?")
 	var fase := String(p.get("Phase", "")) if p.get("Phase") != null else ""
@@ -2190,6 +2335,14 @@ func _fase_3d(io: int) -> void:
 	var spazio := r.size.x - 24.0 - largo_destra - 10.0
 	if Stile.TITOLO.get_string_size(sinistra, HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.TESTO_M).x > spazio:
 		sinistra = chi.capitalize() if chi == "tocca a te" else "Turno di %s" % _parola(stato.giocatore(di_turno).get("Name"), "?")
+	_pezzo("fase", [sinistra, destra], _rifai_fase_3d.bind(r, sinistra, destra, spazio))
+
+
+func _rifai_fase_3d(r: Rect2, sinistra: String, destra: String, spazio: float) -> void:
+	var pannello := Piano3D.pannello_scuro(r, Stile.TAVOLO_FILO, 0.85, 6, false)
+	pannello.name = "fase_3d"
+	_livello.add_child(pannello)
+	_fisso(pannello)
 	var t := _testo(sinistra, Stile.TESTO_M, Stile.OTTONE_CHIARO)
 	t.add_theme_font_override("font", Stile.TITOLO)
 	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -2537,6 +2690,8 @@ func _muovi(vista: Control, id: int) -> void:
 	t.tween_property(vista, "position", fine_pos, durata)
 	t.tween_property(vista, "rotation", fine_rot, durata)
 	t.tween_property(vista, "scale", Vector2.ONE, durata)
+	vista.set_meta("moto", t)
+	_piano.segui(t, vista)
 	# (solo una carta che si tappa o si stappa: le carte della mano a ventaglio girano anche quando cambia la mano)
 	if gira and (absf(fine_rot) > 1.0 or absf(float(a["rot"])) > 1.0):
 		_conta("tappa")
@@ -2582,7 +2737,9 @@ func _metti_alone(vista: Control, id: int, misura: Vector2) -> void:
 	if fino != 0:
 		var resta := (fino - ora) / 1000.0
 		bordo.modulate.a = clampf(resta, 0.0, 1.0)
-		bordo.create_tween().tween_property(bordo, "modulate:a", 0.0, resta)
+		var t := bordo.create_tween()
+		t.tween_property(bordo, "modulate:a", 0.0, resta)
+		_piano.segui(t, bordo)
 		_ridisegna_tra(fino - ora)
 
 
@@ -3151,6 +3308,7 @@ func _danno_su_carta(vista: Control, id: int, misura: Vector2) -> void:
 		var t := l.create_tween()
 		t.tween_property(l, "scale", Vector2(1.5, 1.5), 0.12)
 		t.tween_property(l, "scale", Vector2.ONE, 0.18)
+		_piano.segui(t, l)
 
 
 ## I giocatori che la richiesta di Forge chiede di toccare (bersagli «giocatore» della selezione).
@@ -3519,11 +3677,11 @@ func _aggiungi_freccia(f: Frecce, chiave: String, da: Vector2, a: Vector2, tipo:
 ## Carte che hanno cambiato zona dall'ultimo ridisegno: pescare, giocare, morire.
 ## La zona precedente resta ricordata anche mentre la carta è sulla pila.
 func _movimenti_di_zona(giocatori: Array, transito: Array) -> void:
-	var adesso := {}
-	for g in giocatori:
-		for z in ZONE:
-			for c in stato.zona(g, z):
-				adesso[c] = {"zona": z, "chi": g}
+	var adesso := _carte_nelle_zone(giocatori)
+	if transito.is_empty() and not _zona_prima.is_empty() and is_same(adesso, _zone_mostrate):
+		return  # nessuna carta ha cambiato zona dal ridisegno di prima
+	if not transito.is_empty():
+		adesso = adesso.duplicate()
 	for c in transito:
 		adesso[c] = {"zona": "Pila", "chi": _numero(stato.carta(c).get("Controller"), _numero(_zona_prima[c]["chi"]))}
 	var primo := _zona_prima.is_empty()
@@ -3536,13 +3694,31 @@ func _movimenti_di_zona(giocatori: Array, transito: Array) -> void:
 		_cambio_zona(c, String(prima["zona"]), String(adesso[c]["zona"]), int(adesso[c]["chi"]))
 
 
+var _nelle_zone: Dictionary = {}  # carta → {"zona", "chi"}, per _firma_zone
+var _firma_zone: Array = []
+
+
+## In che zona sta ogni carta e di chi è. A quattro sono centinaia di carte: si rifà solo se qualcuna si è mossa.
+func _carte_nelle_zone(giocatori: Array) -> Dictionary:
+	var firma: Array = []
+	for g in giocatori:
+		var dati := stato.giocatore(g)
+		firma.append(g)
+		for z in ZONE:
+			firma.append(hash(dati.get(z)))
+	if firma != _firma_zone:
+		_firma_zone = firma
+		_nelle_zone = {}
+		for g in giocatori:
+			for z in ZONE:
+				for c in stato.zona(g, z):
+					_nelle_zone[c] = {"zona": z, "chi": g}
+	return _nelle_zone
+
+
 ## Carte uscite dalla mano o dalla pila e ora sulla pila di Forge: lanciate, anche durante il pagamento.
 func _in_transito(giocatori: Array) -> Array:
-	var nelle_zone := {}
-	for g in giocatori:
-		for z in ZONE:
-			for c in stato.zona(g, z):
-				nelle_zone[c] = true
+	var nelle_zone := _carte_nelle_zone(giocatori)
 	# Mentre paghi, Forge ha già tolto la carta dalla mano ma la segna sulla pila solo a
 	# pagamento finito: la carta di cui parla la richiesta in corso è già in lancio.
 	var in_lancio := _numero(stato.prompt.get("carta"), -1)
@@ -3776,6 +3952,8 @@ func _atterra(c: int, volo: Control, t: Tween, sparisce: bool) -> void:
 	_in_volo.erase(c)
 	if _viste.has(c) and is_instance_valid(_viste[c]):
 		_viste[c].modulate.a = 1.0
+		if _piano.contiene(_viste[c]):
+			_piano.sveglia(0)
 
 
 ## Un clic mentre una carta dell'IA è mostrata al centro porta subito il movimento alla fine.
@@ -3795,7 +3973,7 @@ func _input(evento: InputEvent) -> void:
 
 ## Che segno ha una carta: giocabile, da scegliere, scelta, in attacco o in uno scontro. Il segno (_segno_3d) è figlio
 ## della carta, quindi ruota con lei se è tappata.
-func _segni(vista: Control, id: int, misura: Vector2) -> void:
+func _che_segno(id: int) -> String:
 	var c := stato.carta(id)
 	var segno := ""
 	if id in _bloccanti_scelti or id in _bloccanti_preparati or id in _attaccanti_scelti or stato.in_selezione("scelte", id):
@@ -3809,7 +3987,7 @@ func _segni(vista: Control, id: int, misura: Vector2) -> void:
 	# Come nel mockup: chi blocca e chi è bloccato hanno il contorno rosso dello scontro
 	if segno in ["", "attacca"] and (c.get("Blocking") == true or (c.get("Attacking") == true and _bloccata(id))):
 		segno = "scontro"
-	_segno_3d(vista, segno, misura)
+	return segno
 
 
 ## Come nel mockup: un contorno pulito con un poco di luce attorno alla carta.
@@ -4560,6 +4738,11 @@ func _richiesta_3d(titolo: String, testo: String, lampeggia: bool, combattimento
 			if Stile.TITOLO.get_string_size(riassunto[0], HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.TAVOLO_NOME).x <= largo - 32.0:
 				titolo = riassunto[0]
 			testo = riassunto[1] + ("\n" + testo if testo != "" else "")
+	_pezzo("richiesta", [titolo, testo, lampeggia, combattimento],
+			_rifai_richiesta_3d.bind(titolo, testo, lampeggia, combattimento, largo))
+
+
+func _rifai_richiesta_3d(titolo: String, testo: String, lampeggia: bool, combattimento: bool, largo: float) -> void:
 	var alto_testo := 0.0
 	if testo != "":
 		alto_testo = Stile.CARATTERE.get_multiline_string_size(testo, HORIZONTAL_ALIGNMENT_CENTER, largo - 32.0,
@@ -4605,6 +4788,11 @@ func _richiesta_3d(titolo: String, testo: String, lampeggia: bool, combattimento
 ## «Vai ai blocchi», «Fine turno»…); con la pila dice «Risolvi» e sotto, in piccolo, la carta in cima. Il secondo, scuro con la
 ## scritta d'ottone. Il giallo di Forge («evidenziato») resta: il pulsante evidenziato è quello arancione.
 func _pulsanti_3d(etichette: Dictionary, ok: Dictionary, annulla: Dictionary, evidenziato: String) -> void:
+	_pezzo("pulsanti", [etichette.hash(), ok.hash(), annulla.hash(), evidenziato, _parola(stato.stato_carta(_cima_pila()).get("Name"))],
+			_rifai_pulsanti_3d.bind(etichette, ok, annulla, evidenziato))
+
+
+func _rifai_pulsanti_3d(etichette: Dictionary, ok: Dictionary, annulla: Dictionary, evidenziato: String) -> void:
 	# Il posto non cambia mai: il grande in basso a destra è sempre quello che manda
 	# avanti (OK di Forge), il piccolo sotto è sempre «Annulla». Arancione è solo il pulsante che Forge evidenzia:
 	# quando l'evidenziato è «Annulla» il grande resta scuro e il piccolo prende il bordo arancione.
@@ -4826,6 +5014,23 @@ static func testo_voce(voce: Dictionary, mio: bool) -> String:
 ## «Ultime azioni» in basso a sinistra: le ultime righe della cronistoria; un clic la apre grande.
 func _ultime_azioni() -> void:
 	var r: Rect2 = ULTIME_3D
+	var quante := int((r.size.y - 22.0) / 20.0)
+	var voci: Array = _cronistoria.voci.slice(maxi(0, _cronistoria.voci.size() - quante))
+	const X0 := 12.0
+	_pezzo("ultime_azioni", [voci.is_empty()], _rifai_ultime_azioni.bind(r, X0, voci.is_empty()))
+	# Ogni riga è un pezzo: quando ne arriva una nuova le altre salgono soltanto
+	for i in voci.size():
+		var voce: Dictionary = voci[i]
+		var carta := int(voce.get("carta", -1))
+		var chi := _chi_breve(int(voce.get("chi", -1)))
+		var nome := "azione_%d" % (_cronistoria.voci.size() - voci.size() + i)
+		var chiave: Array = [voce.hash(), chi, _colori_posti.get(int(voce.get("chi", -1))), stato.miei.hash(),
+				carta >= 0 and not stato.stato_carta(carta).is_empty()]
+		_pezzo(nome, chiave, func() -> void: _livello.add_child(_riga_cronistoria(voce, r.size.x - X0 - 4.0)))
+		(_livello.get_child(-1) as Control).position = r.position + Vector2(X0, 22 + i * 20)
+
+
+func _rifai_ultime_azioni(r: Rect2, x0: float, vuote: bool) -> void:
 	# Un pannello scuro come i cartellini dei ritratti (il mockup non ha la cronistoria: stesse
 	# forme e stessi colori degli altri pannelli sopra il tavolo)
 	var fondo: Control = Piano3D.pannello_scuro(r, Stile.TAVOLO_FILO, 0.78, 6, false)
@@ -4837,23 +5042,15 @@ func _ultime_azioni() -> void:
 	_fisso(fondo)
 	var titolo := _testo("Ultime azioni", Stile.TESTO_M, Stile.OTTONE_CHIARO)
 	titolo.add_theme_font_override("font", Stile.TITOLO)
-	var x0 := 12.0
 	titolo.position = r.position + Vector2(x0, 1)
 	_livello.add_child(titolo)
 	var aiuto := _testo("clic per ingrandire", Stile.TESTO_XS, Stile.TAVOLO_TESTO_TENUE)
 	aiuto.position = r.position + Vector2(r.size.x - 10 - aiuto.get_minimum_size().x, 3)
 	_livello.add_child(aiuto)
-	var quante := int((r.size.y - 22.0) / 20.0)
-	var voci: Array = _cronistoria.voci.slice(maxi(0, _cronistoria.voci.size() - quante))
-	if voci.is_empty():
+	if vuote:
 		var vuoto := _testo("Ancora niente.", Stile.TESTO_S, Stile.TAVOLO_TESTO_TENUE)
 		vuoto.position = r.position + Vector2(x0, 22)
 		_livello.add_child(vuoto)
-		return
-	for i in voci.size():
-		var riga := _riga_cronistoria(voci[i], r.size.x - x0 - 4.0)
-		riga.position = r.position + Vector2(x0, 22 + i * 20)
-		_livello.add_child(riga)
 
 
 ## Una riga della cronistoria: chi (in grassetto) e cosa; il mouse sopra apre la carta.
@@ -7600,6 +7797,12 @@ func _concludi_prova() -> void:
 		errori.append("nessuna carta scoperta: il disegno non avrebbe nulla da mostrare")
 	if _livello.get_child_count() == 0:
 		errori.append("il tavolo non ha disegnato nulla")
+	print("Riuso dei pezzi del tavolo: %d riusati, %d rifatti, %d confronti con il tavolo rifatto da capo"
+			% [_riuso.riusati, _riuso.rifatti, _riuso_provati])
+	if _riuso_errore != "":
+		errori.append("un pezzo del tavolo non si è aggiornato (riuso.gd): %s" % _riuso_errore)
+	if _riuso_provati == 0:
+		errori.append("il riuso dei pezzi del tavolo non è mai stato confrontato con il tavolo rifatto da capo")
 	if stato.fughe > 0:
 		errori.append("informazioni nascoste ricevute durante la partita: %d (prima: %s)" % [stato.fughe, stato.prima_fuga])
 	if not stato.richieste_non_gestite.is_empty():

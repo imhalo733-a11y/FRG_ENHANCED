@@ -103,10 +103,11 @@ static func intera(percorso: String) -> String:
 ## L'immagine se è già pronta, altrimenti null; intanto la mette in coda (davanti a quelle preparate
 ## in sottofondo). Quando arriva, parte il segnale «pronta».
 func trama(percorso: String) -> Texture2D:
-	if not valido(percorso):
-		return null
+	# (prima la memoria: ci entrano solo percorsi già controllati, e il controllo costa più di tutto il resto)
 	if _memoria.has(percorso):
 		return _memoria[percorso]
+	if not valido(percorso):
+		return null
 	if _fallite.has(percorso):
 		return null
 	var da_disco := _carica(file_di(percorso))
@@ -128,10 +129,11 @@ func trama(percorso: String) -> Texture2D:
 
 ## L'immagine se è già in memoria o sul PC, senza mai scaricarla.
 func sul_pc(percorso: String) -> Texture2D:
-	if not valido(percorso):
-		return null
+	# (prima la memoria: ci entrano solo percorsi già controllati, e il controllo costa più di tutto il resto)
 	if _memoria.has(percorso):
 		return _memoria[percorso]
+	if not valido(percorso):
+		return null
 	var da_disco := _carica(file_di(percorso))
 	if da_disco != null:
 		_memoria[percorso] = da_disco
@@ -401,10 +403,14 @@ func _rimetti(percorso: String, subito: bool, in_testa: bool) -> void:
 		_bassa[percorso] = true
 
 
+static var _forma: RegEx
+
+
 ## Solo percorsi della forma che manda il ponte (ritaglio o carta intera): niente indirizzi arbitrari.
 static func valido(percorso: String) -> bool:
-	var r := RegEx.create_from_string("^[a-z0-9]+/[^/?#\\s]+/en\\?format=image&version=(art_crop|normal)(&face=(front|back))?$")
-	return r.search(percorso) != null
+	if _forma == null:
+		_forma = RegEx.create_from_string("^[a-z0-9]+/[^/?#\\s]+/en\\?format=image&version=(art_crop|normal)(&face=(front|back))?$")
+	return _forma.search(percorso) != null
 
 
 ## Nome del file in cache: leggibile e senza caratteri vietati da Windows. La carta intera ha «_intera» in fondo.
