@@ -101,12 +101,33 @@ class TelemetriaTest {
         assertEquals("' not defined in Card (", Telemetria.rumoreDiForge("SVar 'Result' not defined in Card (Neverwinter Hydra)"));
     }
 
+    /** Registro del 23/12/2026: l'IA senza più tempo è un PC lento, non un errore. Le altre TimeoutException restano avvisi. */
+    @Test
+    void soloIlTempoScadutoDellIaDiventaUnaNota() throws IOException {
+        Telemetria.copiaConsole();
+        final Telemetria t = Telemetria.apri(11, "prova");
+        System.err.println("java.util.concurrent.TimeoutException");
+        System.err.println("\tat java.base/java.util.concurrent.FutureTask.get(Unknown Source)");
+        System.err.println("\tat forge.ai.AiController.chooseSpellAbilitiesToPlayFromList(AiController.java:3488)");
+        System.err.println("\tat forge.game.phase.PhaseHandler.mainLoopStep(PhaseHandler.java:1192)");
+        System.err.println("17:54:02 [WARN ] AvailableActions: AvailableActions: heuristic timed out after 550ms; returning true.");
+        System.err.println("java.util.concurrent.TimeoutException");
+        System.err.println("\tat java.base/java.util.concurrent.FutureTask.get(Unknown Source)");
+        System.err.println("\tat frg.bridge.Altro.aspetta(Altro.java:1)");
+        final String testo = Files.readString(t.chiudi(null, null), StandardCharsets.UTF_8);
+        assertTrue(testo.contains("righe di errore del ponte: 3 · note di Forge (rumore noto dell'IA): 2"), testo);
+        assertTrue(testo.contains("finito il tempo per pensare 1 volte · carte giocabili non controllate tutte 1 volte"), testo);
+        assertTrue(testo.contains("AVVISI: 1 "), testo);
+        assertTrue(testo.contains("frg.bridge.Altro.aspetta"), testo);
+        assertFalse(testo.contains("PhaseHandler"), testo);
+    }
+
     /** Prova del 23/12/2026 su un portatile a 2 core: il registro dice quanto è fluido il gioco, e resta l'ultimo messaggio. */
     @Test
     void iTempiDelClientFinisconoNelRiepilogo() throws IOException {
         final Telemetria t = Telemetria.apri(9, "prova");
         final String tempi = "{\"v\":1,\"tipo\":\"tempi\",\"dati\":{\"ridisegni\":{\"n\":%d,\"medio\":12.5,\"p95\":31,\"max\":80.2},"
-                + "\"movimento\":{\"n\":900,\"medio\":21.0,\"p95\":34,\"max\":140.0},\"scatti\":7,\"peggiore\":140.0,\"finestra\":[1366,768],"
+                + "\"movimento\":{\"n\":900,\"medio\":21.0,\"p95\":34,\"max\":140.0},\"scatti\":7,\"scattiTavolo\":5,\"peggiore\":140.0,\"finestra\":[1366,768],"
                 + "\"processore\":\"AMD di prova\",\"core\":2,\"scheda\":\"Radeon di prova\",\"memoria\":3500}}";
         assertTrue(t.ricevuto(tempi.formatted(10)), "i tempi restano al registro");
         assertTrue(t.ricevuto(tempi.formatted(250)));
@@ -114,7 +135,7 @@ class TelemetriaTest {
         assertTrue(testo.contains("Motore delle regole e IA: "), testo);
         assertTrue(testo.contains("aggiornarlo costa 12.5 ms in media, 95 volte su 100 sotto 31, al massimo 80.2 (250 misure)"), testo);
         assertFalse(testo.contains("(10 misure)"), "conta l'ultimo messaggio, che ha tutta la partita: " + testo);
-        assertTrue(testo.contains("scatti oltre 50 ms: 7, il peggiore 140.0 ms"), testo);
+        assertTrue(testo.contains("scatti oltre 50 ms: 7 (5 aggiornando il tavolo), il peggiore 140.0 ms"), testo);
         assertTrue(testo.contains("PC: AMD di prova, 2 core, 3500 MB · Radeon di prova · finestra 1366×768"), testo);
         assertTrue(testo.contains("AVVISI: nessuno"), "un PC lento non è un errore delle regole");
     }
