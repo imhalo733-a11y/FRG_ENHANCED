@@ -331,7 +331,7 @@ static func velo_3d(misura: Vector2, fascia: float) -> Control:
 	return radice
 
 
-## La carta intera di Scryfall (immagine «normal», in inglese), come nella mano e nello zoom di un gioco di carte
+## La carta intera di Scryfall (in inglese), come nella mano e nello zoom di un gioco di carte
 ## digitale: richiesta del responsabile del 16/12/2026. Sul tavolo resta fronte(): a 96 pixel il testo di una carta
 ## intera non si legge. Finché l'immagine non è sul PC (o senza rete) si disegna fronte(), come prima.
 ## Mai scurita né ricolorata (regola di Scryfall): una carta che ora non puoi scegliere non ha il velo.
