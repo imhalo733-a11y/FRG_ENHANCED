@@ -74,6 +74,7 @@ var _pagine: Control
 var _destra: Control
 var _azioni: Control
 var _zoom: Control
+var _zoom_parole: Control  # le parole chiave della carta ingrandita, se ne ha
 var _zoom_carta := {}
 var _premuta := {}              # carta premuta: {"nome", "ms", "carta", "maiusc"}
 var _scorri_mazzo := 0
@@ -494,6 +495,11 @@ func sceglie_comandante() -> bool:
 ## La carta grande del «tieni premuto» è aperta.
 func zoom_aperto() -> bool:
 	return _zoom != null
+
+
+## Per la prova: quante parole chiave spiega il riquadro accanto alla carta ingrandita (0 se non si vede).
+func parole_spiegate() -> int:
+	return _zoom_parole.get_child_count() / 2 if _zoom_parole != null and _zoom_parole.get_parent() == self else 0
 
 
 ## L'ultima lista incollata come l'ha letta il ponte: «comandanteDa», «nonRiconosciute», «fuori».
@@ -969,12 +975,23 @@ func _mostra_zoom(c: Dictionary) -> void:
 	_zoom.position = Vector2(DESTRA.get_center().x - CartaVista.DETTAGLIO.x / 2.0, 150)
 	_zoom.z_index = 10
 	add_child(_zoom)
+	# Le parole chiave a sinistra della carta: a destra finisce lo schermo
+	# (accanto e non dentro la carta: la nostra cornice taglia ciò che esce dai suoi bordi)
+	_zoom_parole = ParoleChiave.riquadro(c, Tavolo.ALTEZZA - 16.0)
+	if _zoom_parole != null:
+		_zoom_parole.position = Vector2(_zoom.position.x - _zoom_parole.size.x - ParoleChiave.STACCO,
+				minf(_zoom.position.y, Tavolo.ALTEZZA - 8.0 - _zoom_parole.size.y))
+		_zoom_parole.z_index = 10
+		add_child(_zoom_parole)
 
 
 func _togli_zoom() -> void:
 	if _zoom != null:
 		_zoom.queue_free()
 		_zoom = null
+	if _zoom_parole != null:
+		_zoom_parole.queue_free()
+		_zoom_parole = null
 
 
 # ---------------------------------------------------------------- il mazzo

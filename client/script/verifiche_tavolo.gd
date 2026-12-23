@@ -832,6 +832,7 @@ func _verifica_prova_a_4() -> Array:
 	if not CartaVista.parole_ricevute(prodigio).is_empty() or CartaVista.voce_interna("Protection: red") \
 			or CartaVista.voce_interna("Ward 2") or not CartaVista.voce_interna("etbCounter:P1P1:X"):
 		errori.append("voci interne di Forge nello zoom: %s" % str(CartaVista.parole_ricevute(prodigio)))
+	errori.append_array(_verifica_parole_chiave())
 	var radiazioni := TestiTavolo.descrizione_effetto({"Name": "Radiation"})
 	if radiazioni.get("tipo") != "radiazioni" or not String(radiazioni.get("spiegazione")).contains("macina"):
 		errori.append("radiazioni senza spiegazione: %s" % str(radiazioni))
@@ -839,4 +840,54 @@ func _verifica_prova_a_4() -> Array:
 		errori.append("carta senza testo stampato: lo zoom non usa il testo delle abilità")
 	if TestiTavolo.conta_segnalini(["RAD", "RAD", "POISON"], "RAD") != 2 or TestiTavolo.conta_segnalini({"RAD": 4}, "RAD") != 4:
 		errori.append("segnalini radiazione contati male")
+	return errori
+
+
+## Il riquadro delle parole chiave (mockup del 23/12/2026): spiega ogni parola una volta, senza le voci interne di
+## Forge, sta nella sua larghezza e non copre mai una scelta valida.
+func _verifica_parole_chiave() -> Array:
+	var errori: Array = []
+	var volare := {"title": "Flying", "reminderText": "This creature can't be blocked except by creatures with flying or reach."}
+	var akroma := {"Name": "Akroma", "OracleText": "Flying, protection from black and from red", "Keywords": [volare, volare,
+			{"title": "etbCounter:P1P1:X", "reminderText": "x"}, {"title": "MayFlashSac", "reminderText": "x"}, {"title": "", "reminderText": ""},
+			{"title": "Assist", "reminderText": "Another player can pay up to %s of this spell's cost."},
+			{"title": "Equip {1}", "reminderText": "{1}: Attach to target creature you control. Equip only as a sorcery."},
+			{"title": "Protection from black", "reminderText": ""}, {"title": "Protection from red", "reminderText": ""}]}
+	var voci := ParoleChiave.voci(akroma)
+	if voci.size() != 2 or voci[0][0] != "Flying" or voci[1][0] != "Equip {1}":
+		errori.append("parole chiave: voci sbagliate %s" % str(voci))
+	if not CartaVista.parole_ricevute(akroma).has("Equip {1}") or CartaVista.parole_ricevute(akroma).has("Protection from red"):
+		errori.append("parole chiave: la protezione scritta sulla carta sembra data da altre carte")
+	if ParoleChiave.riquadro({"OracleText": "Draw a card."}, 800.0) != null:
+		errori.append("parole chiave: riquadro vuoto su una carta che non ne ha")
+	var p := ParoleChiave.riquadro(akroma, 800.0)
+	var corto := ParoleChiave.riquadro(akroma, p.size.y - 1.0)
+	if p.get_child_count() != 4 or corto == null or corto.get_child_count() != 2:
+		errori.append("parole chiave: il riquadro non rispetta l'altezza che ha")
+	for figlio in p.get_children():
+		for q in (figlio as ParoleChiave.Scritta)._pezzi:
+			if q[1].x + q[2] > ParoleChiave.LARGO - 2.0 * ParoleChiave.BORDO.x:
+				errori.append("parole chiave: «%s» esce dal riquadro" % q[0])
+	p.free()
+	corto.free()
+	# Sul tavolo: con una scelta in mezzo carta e riquadro la lasciano scoperta; senza posto resta solo la carta
+	var vera: Dictionary = tavolo.stato.selezione
+	var zoom := tavolo.zoom
+	for k in tavolo._dove:
+		if not tavolo.voli._disegnata(int(k)):
+			continue
+		tavolo.stato.selezione = {"carte": [k]}
+		var riquadro := ParoleChiave.riquadro(akroma, 800.0)
+		var alto := riquadro.size.y
+		if zoom._con_le_parole(-1, riquadro):
+			var area := Rect2(zoom._dettaglio.position, CartaVista.DETTAGLIO).merge(Rect2(zoom._dettaglio.position + riquadro.position, Vector2(ParoleChiave.LARGO, alto)))
+			if area.intersects(tavolo.voli._rettangolo(int(k))):
+				errori.append("parole chiave: il riquadro copre una scelta valida")
+			if not Rect2(0, 0, Tavolo.LARGHEZZA, Tavolo.ALTEZZA).encloses(area):
+				errori.append("parole chiave: il riquadro esce dallo schermo (%s)" % str(area))
+			zoom._togli_dettaglio()
+		else:
+			errori.append("parole chiave: nessun posto con una sola scelta sul tavolo")
+		break
+	tavolo.stato.selezione = vera
 	return errori

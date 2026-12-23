@@ -33,6 +33,7 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 | `script/ritratti_tavolo.gd` | I ritratti dei giocatori con vita, cartellino, segnalini ed effetti, e la mano coperta degli avversari |
 | `script/mano_tavolo.gd` | La tua mano a ventaglio |
 | `script/zoom_tavolo.gd` | L'ingrandimento di una carta al passaggio del mouse |
+| `script/parole_chiave.gd` | Il riquadro che spiega le parole chiave della carta ingrandita, sul tavolo e nell'editor |
 | `script/schermate_tavolo.gd` | Apre e chiude menu, «Nuova partita», «Online», «Mazzi», editor e menu di pausa; salva le impostazioni |
 | `script/prova_tavolo.gd`, `script/verifiche_tavolo.gd`, `script/verifiche_finestre.gd`, `script/prova_menu.gd` | La prova automatica (solo con `--prova`), fuori da `tavolo.gd` dal 23/12/2026: guida il pilota e tiene il conto di ciò che si è visto; i controlli di fine partita (`_verifica_…`); quelli sulle finestre delle richieste; i clic veri nel menu e nell'editor |
 | `script/piano_3d.gd` | Il piano del tavolo in prospettiva (vedi «Il tavolo 3D»): la scena 3D, il passaggio dei clic dallo schermo al piano, i riquadri dei giocatori |
@@ -79,6 +80,7 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 - **Mana:** i costi sono icone disegnate da noi (`mana.gd`: sole, goccia, luna, fiamma, foglia, rombo; numeri e X in grigio), sulle carte, nella carta ingrandita, nella riserva e nell'editor. Clic su cimitero o esilio apre la finestra che li sfoglia, di tutti i giocatori (`zone_tavolo.gd`): in alto si sceglie di chi e quale zona, le carte sono intere e dalla più recente, un clic fuori, «Chiudi» o Esc la chiudono; si chiude da sola quando Forge ti chiede una scelta nuova. Le carte che Forge ti lascia giocare da lì (`selezione.agibili`: Flashback, Outpost Siege…) hanno il contorno giallo e si giocano con un clic; a finestra chiusa sono gialli il cimitero o la scritta «Esilio N». Una carta esiliata coperta che non puoi guardare resta un dorso: il ponte non ne manda i dati.
 - **Terre uguali** raggruppate in un mucchio con il numero (×5), come nei client digitali: venti Plains in fila non si leggono.
 - **Carta sotto il mouse**, ingrandita (300×419) dal lato che copre meno, con illustrazione, testo intero, illustratore e copyright.
+- **Parole chiave spiegate** (mockup approvato il 23/12/2026): accanto alla carta ingrandita un riquadro spiega in inglese le parole chiave che la carta ha, sue o ricevute, con i testi di Forge (`Keywords`). Non spiega quelle che il testo nomina soltanto né le azioni come Scry (scelta del responsabile). Carta e riquadro cercano posto insieme, affiancati o uno sotto l'altro; se coprirebbero una scelta valida resta solo la carta.
 - **Fine partita:** riquadro con il vincitore.
 
 Da spettatore entrambe le mani sono coperte: il ponte non manda le carte che nessuno dei giocatori controllati può vedere.
