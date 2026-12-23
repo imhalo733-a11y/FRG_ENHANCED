@@ -30,7 +30,7 @@ var _pila_vista_ms := {}
 var _finestra_dopo := Vector2i.ZERO  # --prova-finestra-dopo=
 var _giocatori_attesi := 2
 var _difensori_miei: Dictionary = {}  # prova a più giocatori: giocatori attaccati dalle tue creature
-var _fila_provata := false
+var _zone_provate := false
 var _due_clic_riusciti: Dictionary = {}  # prova: creature del pilota arrivate in attacco con i due clic
 var _spostamenti_riusciti: Dictionary = {}  # prova: creature spostate con un clic su un altro avversario
 ## Prova: fermate di Forge su una priorità con qualcosa da giocare (utili) e senza (inutili)
@@ -206,26 +206,75 @@ func _muovi_mouse_vero(punto: Vector2) -> void:
 	await tavolo.get_tree().process_frame
 
 
-## Prova (Fase 7): con almeno due carte nel tuo cimitero la fila si apre, mostra le carte e si richiude.
+## Prova: con almeno due carte nel tuo cimitero si sfogliano cimitero ed esilio di tutti con clic veri. Ogni zona deve
+## mostrare tante carte quante ne ha, con il dorso per quelle che non puoi vedere. Intanto il pilota aspetta.
 ## Le carte si contano adesso, non all'inizio: nel frattempo il comandante può essere tornato nella zona di comando
 ## (partite automatiche del 23/12/2026: «1 carte disegnate su 1», e il tavolo aveva ragione).
-func _prova_fila(io: int) -> void:
-	tavolo.campo._apri_fila(io, "Graveyard")
-	await tavolo.get_tree().create_timer(0.25).timeout
-	tavolo._ridisegna()
+func _prova_zone(io: int) -> void:
+	# Il clic sul cimitero passa dal tavolo inclinato; un volo o un ridisegno a metà lo può perdere: tre tentativi
+	for _i in 3:
+		var pila: Node = tavolo._piano.radice.get_node_or_null("mucchio_Graveyard_%d" % io)
+		if pila != null:
+			var p := pila as Control
+			await _clic_punto(Piano3D.rettangolo_sullo_schermo(Rect2(p.position, p.size)).get_center())
+		if tavolo.zone.aperta():
+			break
+		await tavolo.get_tree().create_timer(0.3).timeout
+	if not tavolo.zone.aperta():
+		_errori_menu.append("cimitero: il clic sul mucchio non apre la finestra")
+		return
 	var viste := 0
-	for f in tavolo._livello.get_children():
-		if f is Panel and f.get_child_count() > 1 and f.get_child(0) is Label \
-				and String((f.get_child(0) as Label).text).begins_with("Cimitero tuo"):
-			viste = f.get_children().filter(func(n: Node) -> bool: return not n is Label).size()
-	var attese := mini(tavolo.stato.zona(io, "Graveyard").size(), CampoTavolo.MASSIME_IN_FILA)
-	if viste != attese:
-		_errori_menu.append("fila del cimitero: %d carte disegnate su %d" % [viste, attese])
-	if tavolo._cartella_foto != "":
-		await _scatta("cimitero-fila.png")
-	tavolo.campo._fila_aperta = {}
-	tavolo._da_ridisegnare = true
-	print("[client] fila del cimitero: %d carte" % viste)
+	for g in tavolo.zone._giocatori():
+		for zona in ZoneTavolo.NOMI:
+			for scelta in ["persone/scelta_%d" % g, "quali/scelta_%s" % zona]:
+				await _clic_vero(_pezzo_zone(scelta))
+			if not tavolo.zone.aperta():
+				_errori_menu.append("cimitero ed esilio: la finestra si è chiusa mentre si sfogliava")
+				return
+			viste += _controlla_zona(g, zona)
+			if tavolo._cartella_foto != "":
+				await _scatta("zone-%d-%s.png" % [g, zona.to_lower()])
+	_controlla_zona_giocabile(io)
+	await _tasto_vero(KEY_SPACE)
+	if not tavolo.zone.aperta():
+		_errori_menu.append("cimitero ed esilio: la barra spaziatrice chiude la finestra")
+	await _tasto_vero(KEY_ESCAPE)
+	if tavolo.zone.aperta() or tavolo.schermate._pausa != null:
+		_errori_menu.append("cimitero ed esilio: Esc non chiude la finestra o apre il menu")
+	# Il mouse via dal cimitero: il suo suggerimento comparirebbe dentro il mucchio, che il confronto dei pezzi guarda
+	await _muovi_mouse_vero(Vector2(720, 330))
+	print("[client] cimitero ed esilio di tutti: %d carte sfogliate" % viste)
+
+
+## Un pezzo della testata della finestra, per esempio «quali/scelta_Exile».
+func _pezzo_zone(percorso: String) -> Control:
+	return tavolo.zone._finestra.find_child(percorso.get_slice("/", 0), true, false).get_node_or_null(percorso.get_slice("/", 1)) \
+			if tavolo.zone.aperta() else null
+
+
+func _controlla_zona(g: int, zona: String) -> int:
+	var attese := tavolo.stato.zona(g, zona)
+	attese.reverse()
+	var viste := tavolo.zone._griglia.get_children().map(func(v: Node) -> int: return int(v.get_meta("carta", -1)))
+	if tavolo.zone._chi != g or tavolo.zone._zona != zona or viste != attese:
+		_errori_menu.append("%s del giocatore %d: carte %s, attese %s" % [ZoneTavolo.NOMI[zona], g, str(viste), str(attese)])
+	return viste.size()
+
+
+## Una carta che Forge dice giocabile dal cimitero ha il contorno giallo (con una selezione inventata).
+func _controlla_zona_giocabile(io: int) -> void:
+	var carte := tavolo.stato.zona(io, "Graveyard")
+	if carte.is_empty():
+		return
+	var vera := tavolo.stato.selezione
+	tavolo.stato.selezione = {"agibili": [carte[0]]}
+	tavolo.zone.apri(io, "Graveyard")
+	var accese := tavolo.zone._griglia.get_children().filter(func(v: Node) -> bool: return v.has_node("Luce")) \
+			.map(func(v: Node) -> int: return int(v.get_meta("carta")))
+	tavolo.stato.selezione = vera
+	tavolo.zone.apri(io, "Graveyard")
+	if accese != [carte[0]]:
+		_errori_menu.append("cimitero: accese %s invece della sola carta giocabile %d" % [str(accese), carte[0]])
 
 
 ## Per la revisione grafica: una foto della tua carta ferma nella pila mentre paghi.
@@ -328,6 +377,8 @@ func _controlla_pagamento(giocatori: Array, transito: Array) -> void:
 ## Agisce quando le richieste del motore sono ferme da un attimo (prompt, pulsanti e selezione
 ## arrivano in messaggi separati); se per 2 secondi non cambia nulla, riprova.
 func _guida_pilota(delta: float) -> void:
+	if tavolo.zone.aperta():
+		return
 	if tavolo.stato.versione_richieste != _versione_vista:
 		_versione_vista = tavolo.stato.versione_richieste
 		_quiete = 0.0
@@ -680,7 +731,16 @@ func _clic_vero(c: Control, maiusc := false, tasto := MOUSE_BUTTON_LEFT) -> void
 
 
 func _premi_vero(c: Control, giu: bool, maiusc := false, tasto := MOUSE_BUTTON_LEFT) -> void:
-	var punto := c.get_global_rect().get_center()
+	await _premi_punto(c.get_global_rect().get_center(), giu, maiusc, tasto)
+
+
+## Lo stesso clic in un punto dello schermo: per ciò che sta sul tavolo inclinato.
+func _clic_punto(punto: Vector2) -> void:
+	await _premi_punto(punto, true)
+	await _premi_punto(punto, false)
+
+
+func _premi_punto(punto: Vector2, giu: bool, maiusc := false, tasto := MOUSE_BUTTON_LEFT) -> void:
 	if giu:
 		var mossa := InputEventMouseMotion.new()
 		mossa.position = punto
