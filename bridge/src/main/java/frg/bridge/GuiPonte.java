@@ -6,7 +6,9 @@ import forge.game.GameView;
 import forge.game.event.GameEvent;
 import forge.game.phase.PhaseType;
 import forge.gamemodes.match.YieldUpdate;
+import forge.gamemodes.match.input.Input;
 import forge.gamemodes.match.input.InputLondonMulligan;
+import forge.gamemodes.match.input.InputPayMana;
 import forge.localinstance.properties.ForgePreferences;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
@@ -33,7 +35,8 @@ import java.util.function.Supplier;
  *   Forge. Con ProtocolGuiGame Forge li legge da una copia che di solito riempie il client di rete;
  *   senza, il giocatore dovrebbe premere OK in ogni singola fase;
  * - toglie le conferme che non servono: con «Automatica» le proprie magie si risolvono da sole
- *   ({@link RisoluzioneDaSola}), e «Poni 0 carte in fondo» non si chiede;
+ *   ({@link RisoluzioneDaSola}), «Poni 0 carte in fondo» non si chiede e nemmeno
+ *   un pagamento che di sicuro non puoi fare ({@link PagamentoImpossibile});
  * - un thread per volta legge lo stato della partita ({@link #STATO}).
  */
 public final class GuiPonte extends ProtocolGuiGame {
@@ -55,6 +58,10 @@ public final class GuiPonte extends ProtocolGuiGame {
     private final RisoluzioneDaSola risoluzione = new RisoluzioneDaSola();
     /** «Poni 0 carte in fondo»: la domanda a cui il ponte ha già risposto, di cui non si manda nemmeno il testo. */
     private boolean domandaVuota;
+    /** L'ultimo pagamento già guardato: si decide una volta sola, prima che il giocatore cominci a tappare. */
+    private Input pagamentoVisto;
+    /** Il pagamento che di sicuro non si può fare: i suoi pulsanti non sono partiti, e non partirà nemmeno il testo. */
+    private InputPayMana pagamentoImpossibile;
 
     public GuiPonte(final JsonRemote remote, final Supplier<Game> partitaInCorso) {
         super(remote);
@@ -168,13 +175,48 @@ public final class GuiPonte extends ProtocolGuiGame {
             GuiBase.getInterface().invokeInEdtLater(m::selectButtonOK);
             return;
         }
+        if (pagamentoImpossibile(enable1, enable2)) {
+            return;
+        }
         super.updateButtons(owner, label1, label2, enable1, enable2, focus1);
+    }
+
+    /**
+     * Un effetto chiede di pagare del mana che di sicuro non hai ({@link PagamentoImpossibile}): i pulsanti non partono
+     * e, all'arrivo del testo, il ponte risponde «non pago». Forge accende OK («Auto») in un secondo momento, se il suo
+     * pianificatore trova come pagare: se succede il conto era sbagliato, e la domanda arriva come sempre.
+     */
+    private boolean pagamentoImpossibile(final boolean ok, final boolean annulla) {
+        if (!(controllo() instanceof PlayerControllerHuman c) || !(c.getInputProxy().getInput() instanceof InputPayMana m)) {
+            pagamentoImpossibile = null;
+            return false;
+        }
+        if (m != pagamentoVisto) {
+            pagamentoVisto = m;
+            try {
+                pagamentoImpossibile = !ok && annulla && PagamentoImpossibile.certo(c.getPlayer()) ? m : null;
+            } catch (final RuntimeException e) {
+                pagamentoImpossibile = null;
+                System.err.println("[ponte] pagamento non controllato: " + e);
+            }
+        } else if (ok) {
+            pagamentoImpossibile = null;
+        }
+        return pagamentoImpossibile != null;
     }
 
     @Override
     public void showPromptMessage(final PlayerView playerView, final String message, final CardView card) {
         if (domandaVuota) {
             domandaVuota = false;
+            return;
+        }
+        final InputPayMana impossibile = pagamentoImpossibile;
+        pagamentoImpossibile = null;
+        if (impossibile != null && controllo() instanceof PlayerControllerHuman c
+                && c.getInputProxy().getInput() == impossibile) {
+            System.out.println("[ponte] Non puoi pagare, risposto no: " + (card == null ? "" : card.getName()));
+            GuiBase.getInterface().invokeInEdtLater(impossibile::selectButtonCancel);
             return;
         }
         super.showPromptMessage(playerView, message, card);

@@ -265,7 +265,7 @@ final class RichiesteBloccanti {
         if ((Integer) a[2] != 0 || (Integer) a[3] != 0) {
             return sottoinsieme(a, voci, sorgente.size());
         }
-        if (voci.size() < 2 || pedineUguali(voci)) {
+        if (voci.size() < 2 || pedineUguali(voci) || voci.get(0) instanceof CardView && inEsilio((String) a[0])) {
             return new IGuiGame.OrderResult<>(voci, false);
         }
         final List<Integer> predefinite = new ArrayList<>();
@@ -276,6 +276,15 @@ final class RichiesteBloccanti {
         final List<Integer> s = scegli("order", testo, (String) a[0], (CardView) a[6], opzioni(voci, null),
                 voci.size(), voci.size(), predefinite, List.of());
         return new IGuiGame.OrderResult<>(s == null ? voci : scelte(voci, s), false);
+    }
+
+    /**
+     * L'ordine in esilio non conta (registro di Dani, 23/12/2026: 15 secondi per due carte di Vault 75): l'esilio non è
+     * una zona ordinata e nessuna carta di Forge ne guarda l'ordine. Cimitero e grimorio invece restano una domanda.
+     * Forge dice la zona solo nel titolo (PlayerControllerHuman.orderMoveToZoneList).
+     */
+    private static boolean inEsilio(final String titolo) {
+        return Localizer.getInstance().getMessage("lblChooseOrderCardsPutIntoExile").equals(titolo);
     }
 
     /**
