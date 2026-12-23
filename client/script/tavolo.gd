@@ -5254,14 +5254,17 @@ func _avviso() -> void:
 	# Centrato, su un fondo scuro e alto quanto serve: il 23/12/2026 il responsabile non ha visto perché Forge
 	# rifiutava il suo blocco (una riga piccola, tagliata, senza fondo)
 	var largo := rettangolo_avviso(0, false).size.x - 32.0
+	# 8 in più: la Label aggiunge qualche punto fra le righe, e senza spazio taglia l'ultima
 	var alto := minf(Stile.CARATTERE.get_multiline_string_size(_ultimo_avviso, HORIZONTAL_ALIGNMENT_CENTER, largo,
-			Stile.TESTO_M).y, AVVISO_ALTO_MAX)
+			Stile.TESTO_M).y + 8.0, AVVISO_ALTO_MAX)
 	var area := rettangolo_avviso(alto, not _pila_mostrata.is_empty())
 	_livello.add_child(Piano3D.pannello_scuro(area, Stile.TAVOLO_DANNO))
 	var riga := _riquadro(_ultimo_avviso, area.position + Vector2(16, 8), Vector2(largo, alto), Stile.TESTO_M, Stile.TAVOLO_TESTO_FORTE)
 	riga.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	riga.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	riga.tooltip_text = _ultimo_avviso
+	if _prova and alto < AVVISO_ALTO_MAX and riga.get_visible_line_count() < riga.get_line_count():
+		_scritte_sbagliate["avviso"] = "l'avviso di Forge è tagliato: «%s»" % _ultimo_avviso
 	riga.mouse_filter = Control.MOUSE_FILTER_STOP
 
 
