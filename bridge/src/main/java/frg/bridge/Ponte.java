@@ -1,5 +1,6 @@
 package frg.bridge;
 
+import forge.LobbyPlayer;
 import forge.deck.Deck;
 import forge.deck.DeckSection;
 import forge.deck.io.DeckSerializer;
@@ -7,7 +8,6 @@ import forge.game.Game;
 import forge.game.GameEndReason;
 import forge.game.GameRules;
 import forge.game.GameType;
-import forge.game.GameView;
 import forge.game.player.RegisteredPlayer;
 import forge.gamemodes.match.HostedMatch;
 import forge.gui.GuiBase;
@@ -429,8 +429,7 @@ public final class Ponte {
         if (!finita) {
             System.err.println("[ponte] Durata massima superata: la partita non è finita");
         }
-        final GameView gv = partita.getView();
-        return new Esito(finita, vincitore(gv), gv.getTurn(), senzaRisposta, gestite);
+        return new Esito(finita, vincitore(partita), partita.getView().getTurn(), senzaRisposta, gestite);
     }
 
     private static Esito partita(final int porta, final long seme, final boolean veloce, final long attesaClient,
@@ -584,8 +583,7 @@ public final class Ponte {
             });
             // Se il client si chiude a metà partita, il giocatore abbandona: nessuno risponderebbe più a Forge
             server.suChiusura(() -> {
-                final GameView gv = gui.getGameView();
-                if (gv == null || !gv.isGameOver()) {
+                if (!finita(match.getGame())) {
                     System.out.println("[ponte] Il client si è scollegato: il giocatore abbandona la partita");
                     uscita.esci();
                 }
@@ -632,23 +630,20 @@ public final class Ponte {
         if (spettatore) {
             server.suMessaggio(registro::ricevuto); // da spettatore il client manda solo i suoi errori
         }
-        registro.collega(match.getGame());
+        // Tenuta da parte: da spettatore, a fine partita, HostedMatch la dimentica
+        final Game partita = match.getGame();
+        registro.collega(partita);
 
         final long fine = System.currentTimeMillis() + durataMax * 1000;
         boolean velocita = spettatore ? !veloce : true;
-        while (System.currentTimeMillis() < fine) {
-            final GameView gv = gui.getGameView();
-            if (gv != null && gv.isGameOver()) {
-                break;
-            }
+        while (!finita(partita) && System.currentTimeMillis() < fine) {
             if (!velocita) {
                 velocita = accelera(gui);
             }
             uscita.insisti();
             Thread.sleep(200);
         }
-        final GameView gv = gui.getGameView();
-        final boolean finita = gv != null && gv.isGameOver();
+        final boolean finita = finita(partita);
         Thread.sleep(500); // lascia che il thread di gioco chiuda la partita
         if (gui.getForwarder() != null) {
             gui.getForwarder().flush();
@@ -658,14 +653,24 @@ public final class Ponte {
         if (!finita) {
             System.err.println("[ponte] Durata massima superata: la partita non è finita");
         }
-        return new Esito(finita, vincitore(gv), gv == null ? 0 : gv.getTurn(),
+        return new Esito(finita, vincitore(partita), partita.getView().getTurn(),
                 remote.getRichiesteSenzaRisposta(), remote.getRichiesteGestite());
     }
 
-    /** Chi ha vinto; null se la partita è ancora in corso o non ha vinto nessuno (per Forge è un nome vuoto). */
-    static String vincitore(final GameView gv) {
-        final String nome = gv == null || !gv.isGameOver() ? null : gv.getWinningPlayerName();
-        return nome == null || nome.isBlank() ? null : nome;
+    /**
+     * La partita è finita, e si sa com'è andata. Lo si chiede alla partita e non alla sua vista ({@code
+     * GameView.isGameOver}): mentre prova una mossa Forge tiene ferma la vista ({@code Tracker.freeze}) e poi butta via
+     * ciò che è cambiato nel frattempo ({@code Tracker.clearDelayed}). Se il giocatore usciva proprio in quell'istante,
+     * la vista non diceva mai «finita» e il ponte restava in quella partita ({@link Uscita}).
+     */
+    static boolean finita(final Game partita) {
+        return partita != null && partita.isGameOver() && partita.getOutcome() != null;
+    }
+
+    /** Chi ha vinto; null se la partita è ancora in corso o non ha vinto nessuno. */
+    static String vincitore(final Game partita) {
+        final LobbyPlayer chi = finita(partita) ? partita.getOutcome().getWinningLobbyPlayer() : null;
+        return chi == null || chi.getName() == null || chi.getName().isBlank() ? null : chi.getName();
     }
 
     /**

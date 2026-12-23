@@ -51,6 +51,7 @@ public final class GuiPonte extends ProtocolGuiGame {
     private final Supplier<Game> partitaInCorso;
     private volatile IGameController spettatore;
     private volatile PlayerView io;
+    private volatile Game ultima;
     private final RisoluzioneDaSola risoluzione = new RisoluzioneDaSola();
     /** «Poni 0 carte in fondo»: la domanda a cui il ponte ha già risposto, di cui non si manda nemmeno il testo. */
     private boolean domandaVuota;
@@ -59,11 +60,20 @@ public final class GuiPonte extends ProtocolGuiGame {
         super(remote);
         this.remote = remote;
         this.partitaInCorso = partitaInCorso;
-        remote.collegaPartita(this::getGameView);
+        remote.collegaPartita(this::getGameView, this::partita);
         remote.getRichieste().collegaFonte(this::fonteInRisoluzione);
         remote.getRichieste().collegaManaPerX(titolo -> ManaPerX.calcola(partitaInCorso.get(), io, titolo));
         remote.collegaPagamento((testo, carta) -> Pagamento.calcola(partitaInCorso.get(), testo, carta));
         remote.collegaAnnullare(carta -> Pagamento.annullare(partitaInCorso.get(), carta));
+    }
+
+    /** La partita di questa interfaccia, anche quando HostedMatch l'ha già dimenticata (da spettatore, a fine partita). */
+    private Game partita() {
+        final Game g = partitaInCorso.get();
+        if (g != null) {
+            ultima = g;
+        }
+        return ultima;
     }
 
     /** La carta della magia o dell'abilità che Forge sta risolvendo adesso (MagicStack.getResolvingAbility). */
@@ -207,6 +217,7 @@ public final class GuiPonte extends ProtocolGuiGame {
 
     @Override
     public void openView(final TrackableCollection<PlayerView> myPlayers) {
+        partita(); // da qui in poi la ricorda
         if (myPlayers != null && !myPlayers.isEmpty()) {
             io = myPlayers.get(0);
             impostaStopDiFase(io);

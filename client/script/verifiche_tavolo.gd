@@ -567,6 +567,14 @@ func _verifica_testi_e_forza() -> Array:
 		var d := TestiTavolo.descrizione_forge(prima, 0, "OK")
 		if [d["titolo"], d["corpo"]] != descrizioni[prima]:
 			errori.append("descrizione di Forge divisa male: «%s» diventa %s" % [prima.c_escape(), d])
+	# Vocale del beta tester (23/12/2026): se si sceglie nella pila la richiesta lo dice
+	var dove := "Clicca nella pila, al centro del tavolo: ciò che puoi scegliere ha il contorno rosa."
+	for caso in [["Select target card", true, false, dove], ["Choose target ability", true, false, "Choose target ability\n" + dove],
+			["Select target creature or card", true, true, "Select target creature or card\nLe scelte valide hanno il contorno rosa, sul tavolo e nella pila."],
+			["Select target creature", false, true, "Select target creature\nLe scelte valide hanno il contorno rosa."]]:
+		var scritta := TestiTavolo.con_dove_scegliere(caso[0], caso[1], caso[2])
+		if scritta != caso[3]:
+			errori.append("dove si sceglie, scritto male: «%s» diventa «%s»" % [caso[0], scritta])
 	# Ordine del Monarca: testo comune sopra una volta, righe senza numeri interni
 	var monarca := "Whenever a creature deals combat damage to you, its controller becomes the monarch."
 	var ordine := TestiTavolo.testi_ordine([monarca + " [Fonte del danno: Mostruosità Ammuffita (154), Danneggiato: Giocatore, Quantità: 5]",

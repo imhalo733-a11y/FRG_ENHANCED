@@ -71,6 +71,37 @@ func _sceglibile_in_pila(riga: Dictionary) -> bool:
 	return tavolo.stato.riferimento_in_selezione("bersagli", "pila", int(riga.get("oggetto", -1)))
 
 
+## Forge ti fa scegliere almeno un oggetto della pila.
+func _scelte_nella_pila() -> bool:
+	return tavolo.stato.selezione.get("bersagli", []).any(func(b: Variant) -> bool:
+		return b is Dictionary and String(b.get("rif", "")) == "pila")
+
+
+## Si può scegliere anche altro: un giocatore, o una carta che non sta nella pila (la carta di una magia nella pila
+## Forge la mette fra le carte e anche fra gli oggetti: è la stessa scelta).
+func _scelte_fuori_dalla_pila() -> bool:
+	return tavolo.stato.selezione.get("bersagli", []).any(func(b: Variant) -> bool:
+				return b is Dictionary and String(b.get("rif", "")) != "pila") \
+			or tavolo.stato.selezione.get("carte", []).any(func(c: Variant) -> bool:
+				return tavolo.stato.carta(int(c)).get("Zone") != "Stack")
+
+
+## I posti (nell'ordine della pila) degli oggetti da mostrare quando ce ne stanno solo «quante». Mentre scegli, prima
+## quelli che puoi scegliere: una magia sotto dieci abilità innescate deve restare cliccabile.
+func _posti_mostrati(righe: Array, quante: int) -> Array:
+	var posti := range(righe.size())
+	if righe.size() <= quante or not righe.any(_sceglibile_in_pila):
+		return posti.slice(0, quante)
+	var scelti := posti.filter(func(i: int) -> bool: return _sceglibile_in_pila(righe[i])).slice(0, quante)
+	for i in posti:
+		if scelti.size() >= quante:
+			break
+		if not i in scelti:
+			scelti.append(i)
+	scelti.sort()
+	return scelti
+
+
 ## Cosa fa un oggetto della pila, senza le note tecniche di Forge tra parentesi quadre.
 ## Per una magia Forge ripete solo il nome: si mostra il tipo della carta. Poi i bersagli.
 func _cosa_fa(o: Dictionary) -> String:
@@ -107,7 +138,7 @@ func _disegna_pila(righe: Array, vere: bool) -> int:
 	var quante: int = mini(righe.size(), RIGHE_PILA_SCELTA if righe.any(_sceglibile_in_pila) else RIGHE_PILA)
 	var destra := ""
 	if righe.size() > quante:
-		destra = "…e altri %d sotto" % (righe.size() - quante)
+		destra = ("…e altri %d" if righe.any(_sceglibile_in_pila) else "…e altri %d sotto") % (righe.size() - quante)
 	elif righe.size() >= 2:
 		var chi: int = righe[0]["chi"]
 		var nome := TestiTavolo._parola(tavolo.stato.stato_carta(int(righe[0]["carta"])).get("Name"), "una carta")
@@ -123,8 +154,10 @@ func _disegna_pila(righe: Array, vere: bool) -> int:
 		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		tavolo._fisso(d)
 	var largo := (r.size.x - 24.0 - 8.0 * (quante - 1)) / quante
-	for i in quante:
-		_oggetto_pila_3d(righe[i], i, Rect2(r.position + Vector2(12.0 + i * (largo + 8.0), 40), Vector2(largo, PILA_OGGETTO_3D)), vere)
+	var posti := _posti_mostrati(righe, quante)
+	for k in quante:
+		var i: int = posti[k]
+		_oggetto_pila_3d(righe[i], i, Rect2(r.position + Vector2(12.0 + k * (largo + 8.0), 40), Vector2(largo, PILA_OGGETTO_3D)), vere)
 	return quante
 
 

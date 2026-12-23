@@ -391,6 +391,18 @@ static func descrizione_forge(t: String, in_pila: int, pulsante_ok: String) -> D
 	return {"titolo": titolo, "corpo": "\n".join(righe)}
 
 
+## La richiesta di Forge con, in fondo, dove si clicca. Vocale del beta tester (23/12/2026): con una contromagia si
+## leggeva solo «Le scelte valide hanno il contorno rosa» e si cercavano carte accese sul tavolo, mentre la scelta sta
+## nella pila. Forge per una contromagia scrive soltanto «Select target card»: quella riga non dice niente e si toglie.
+static func con_dove_scegliere(testo: String, nella_pila: bool, altrove: bool) -> String:
+	if not nella_pila:
+		return testo + "\nLe scelte valide hanno il contorno rosa."
+	if altrove:
+		return testo + "\nLe scelte valide hanno il contorno rosa, sul tavolo e nella pila."
+	var dove := "Clicca nella pila, al centro del tavolo: ciò che puoi scegliere ha il contorno rosa."
+	return dove if testo.strip_edges() == "Select target card" else testo + "\n" + dove
+
+
 ## Quanto è alto un testo nel riquadro della richiesta, largo «largo».
 static func alto_richiesta(testo: String, largo: float) -> float:
 	return Stile.CARATTERE.get_multiline_string_size(testo, HORIZONTAL_ALIGNMENT_CENTER, largo, Stile.TESTO_S).y
