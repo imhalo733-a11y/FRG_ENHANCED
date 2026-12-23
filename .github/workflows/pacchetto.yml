@@ -7,8 +7,8 @@ name: Pacchetto
 #
 # Quando gira:
 # - workflow_dispatch: a mano, per avere il pacchetto di un ramo (di solito main);
-# - push su main che non tocca solo documenti: l'ultimo pacchetto corrisponde sempre a main;
-# - pull_request che cambia il pacchetto stesso (strumenti/pacchetto, questo file, l'avvio del ponte dal client).
+# - push su main che cambia VERSION: ogni zip ha un numero solo suo (docs/PIPELINE_SVILUPPO.md, «Versioni»);
+# - pull_request che cambia la versione o il pacchetto stesso (strumenti/pacchetto, questo file, l'avvio del ponte dal client).
 # Lo zip finale si carica come artifact non compresso (FRG_ENHANCED-<versione>-windows.zip). Lo spazio per gli
 # artifact dell'account a volte è esaurito: il caricamento non fa fallire la prova. Fra i due job lo zip passa
 # dalla cache di GitHub (che non usa quello spazio) e la voce si cancella alla fine.
@@ -20,16 +20,11 @@ on:
         default: "7"
   push:
     branches: [main]
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
-      - "LICENSE"
-      - "COPYING"
-      - "**/*.bat"
-      - ".github/ISSUE_TEMPLATE/**"
-      - ".github/pull_request_template.md"
+    paths:
+      - "VERSION"
   pull_request:
     paths:
+      - "VERSION"
       - "strumenti/pacchetto/**"
       - ".github/workflows/pacchetto.yml"
       - "client/script/avvio_ponte.gd"

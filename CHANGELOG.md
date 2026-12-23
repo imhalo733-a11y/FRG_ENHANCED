@@ -2,16 +2,6 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
-## 0.7.0-alpha.54 — 23/12/2026
-
-**Le contromagie ora si possono usare**, e altri tre difetti trovati facendo giocare al computer decine di partite con mazzi sempre diversi.
-
-- **Contromagie e copie** (Issue #139): Forge chiedeva di scegliere una magia sulla pila, ma cliccarla non faceva niente. Restava solo «Annulla». Ora gli oggetti che puoi scegliere hanno il bordo rosa e si cliccano; mentre scegli se ne vedono fino a 10.
-- **La vita non resta più rossa** dopo un danno (Issue #143, dalla 0.7.0-alpha.52): se il lampo finiva proprio mentre il tavolo si disegnava, il numero restava rosso finché non cambiava altro.
-- **Frasi sistemate** (Issue #142): «Seleziona le creature da bloccareSycorax» è «Scegli le creature che bloccano Sycorax»; «Scegl;i una carta da il tuo grimorio» è «Scegli una carta dal tuo grimorio»; alcune domande in inglese ora sono in italiano. Gli avvisi su più righe non perdono più l'ultima, e i voti si leggono: «Planeswalk 2 (Giocatore, IA)». I testi delle carte restano in inglese.
-- **Un errore a fine partita** (Issue #111): il ponte e Forge potevano aggiornare il gioco nello stesso istante, da due parti. Mentre si gioca non si vedeva, ma ogni tanto faceva fallire i controlli automatici.
-- Per chi sviluppa: `strumenti/caccia-bug.py` fa giocare molte partite, anche con un pilota che sceglie a caso, e riassume cosa guardare.
-
 ## 0.7.0-alpha.53 — 23/12/2026
 
 **Mentre l'IA pensa, il gioco che si disegna passa avanti**, per i PC con pochi core.
@@ -19,6 +9,7 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - Regole e IA lavorano un gradino sotto il gioco. Su Windows il compilatore interno di Java si prendeva da solo la priorità più alta: ora no.
 - Nello zip Java usa al massimo 1,2 GB invece di 3: su un PC da 4 GB lascia posto al gioco e a Windows.
 - **Il registro della partita dice quanto è fluido il gioco**: quanto costa aggiornare il tavolo, quanti scatti si vedono, quanto processore usa Java e su che PC. Così si capisce se un PC lento lo è per l'IA o per il disegno. Il `LEGGIMI.txt` lo dice a chi prova il gioco.
+- Il registro controlla di nuovo il tavolo: nelle 0.7.0-alpha.51 e alpha.52, giocando da soli, saltava sempre il confronto fra ciò che mostra il tavolo e ciò che sa Forge.
 
 ## 0.7.0-alpha.52 — 23/12/2026
 
