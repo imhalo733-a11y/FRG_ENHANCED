@@ -16,6 +16,7 @@
 # Prerequisiti: moduli di Forge già installati nel repository Maven locale (come per il ponte), GODOT con il percorso
 # di Godot 4.7.1 per Linux (esporta il gioco, senza modelli di esportazione) e GODOT_WINDOWS con il percorso di
 # Godot_v4.7.1-stable_win64.exe ufficiale, firmato dagli autori di Godot (non va modificato: la firma si romperebbe).
+# FRG_GIORNI: per quanti giorni funziona lo zip, compreso l'ultimo (predefinito 7, massimo 60; client/script/scadenza.gd).
 # I JDK Temurin per Java li scarica runtime.sh (in JDK_CACHE, predefinita ~/.cache/frg-temurin).
 # Uso, dalla radice del repository:
 #   GODOT=/percorso/godot GODOT_WINDOWS=/percorso/Godot_v4.7.1-stable_win64.exe strumenti/pacchetto/prepara.sh USCITA
@@ -35,8 +36,14 @@ COMMIT="$(git rev-parse HEAD)"
 FORGE_COMMIT="$(git rev-parse HEAD:forge)"
 GODOT_VERSIONE="$("$GODOT" --version | sed -E 's/^([0-9]+\.[0-9]+(\.[0-9]+)?)\.stable.*/\1-stable/')"
 DATA="$(date +%d/%m/%Y)"
+GIORNI="${FRG_GIORNI:-7}"
+[[ "$GIORNI" =~ ^[1-9][0-9]?$ ]] && [ "$GIORNI" -le 60 ] \
+  || { echo "FRG_GIORNI deve essere un numero da 1 a 60, non «$GIORNI»"; exit 1; }
+# Scade alla fine del giorno, ora italiana
+SCADE="$(TZ=Europe/Rome date -d "$(TZ=Europe/Rome date -d "+$GIORNI days" +%F) 23:59:59" +%s)"
+SCADE_DATA="$(TZ=Europe/Rome date -d "@$SCADE" +%d/%m/%Y)"
 
-echo "== Pacchetto $NOME (commit ${COMMIT:0:7}, Forge ${FORGE_COMMIT:0:7}, Godot $GODOT_VERSIONE)"
+echo "== Pacchetto $NOME (commit ${COMMIT:0:7}, Forge ${FORGE_COMMIT:0:7}, Godot $GODOT_VERSIONE), funziona fino al $SCADE_DATA"
 rm -rf "$P"
 mkdir -p "$P/registri" "$P/gioco/ponte" "$P/gioco/forge/forge-gui" "$P/gioco/LICENZE"
 
@@ -55,13 +62,15 @@ echo "== 3. Client esportato per Windows"
 # Si esporta solo il pacchetto dei dati, GIOCA.pck (non serve il modello di esportazione, che non è firmato):
 # l'eseguibile è il Godot ufficiale firmato, che all'avvio apre da solo il .pck con il suo stesso nome accanto a sé.
 cp "$QUI/modello-windows.cfg" client/export_presets.cfg
-trap 'rm -f "$RADICE/client/export_presets.cfg"' EXIT
+printf '[pacchetto]\nscade=%s\n' "$SCADE" > client/scadenza.cfg
+trap 'rm -f "$RADICE/client/export_presets.cfg" "$RADICE/client/scadenza.cfg"' EXIT
 "$GODOT" --headless --path client --import > "$USCITA/godot-import.log" 2>&1 || true
 "$GODOT" --headless --path client --export-pack "Windows" "$P/GIOCA.pck" 2>&1 | tee "$USCITA/godot-esporta.log"
 if grep -E "SCRIPT ERROR|Parse Error|ERROR:" "$USCITA/godot-import.log" "$USCITA/godot-esporta.log"; then
   echo "Errori di Godot nell'importazione o nell'esportazione"; exit 1
 fi
 test -s "$P/GIOCA.pck"
+grep -aq "scade=$SCADE" "$P/GIOCA.pck" || { echo "La scadenza non è dentro GIOCA.pck: lo zip non scadrebbe mai"; exit 1; }
 test "$(basename "$GODOT_WINDOWS")" = "Godot_v${GODOT_VERSIONE}_win64.exe" \
   || { echo "GODOT_WINDOWS non è Godot $GODOT_VERSIONE per Windows: $GODOT_WINDOWS"; exit 1; }
 cp "$GODOT_WINDOWS" "$P/GIOCA.exe"
@@ -69,7 +78,7 @@ cp "$GODOT_WINDOWS" "$P/GIOCA.exe"
 echo "== 4. File per chi prova e licenze"
 # Testi per il Blocco note di Windows: a capo CRLF e firma UTF-8, così gli accenti si leggono su ogni versione
 per_windows() {
-  sed -e "s|@VERSIONE@|$VERSIONE|g" -e "s|@GODOT@|$GODOT_VERSIONE|g" -e "s|@COMMIT@|$COMMIT|g" -e "s|@FORGE_COMMIT@|$FORGE_COMMIT|g" -e "s|@DATA@|$DATA|g" "$1" \
+  sed -e "s|@VERSIONE@|$VERSIONE|g" -e "s|@GODOT@|$GODOT_VERSIONE|g" -e "s|@COMMIT@|$COMMIT|g" -e "s|@FORGE_COMMIT@|$FORGE_COMMIT|g" -e "s|@DATA@|$DATA|g" -e "s|@SCADENZA@|$SCADE_DATA|g" "$1" \
     | sed 's/$/\r/' | { printf '\xef\xbb\xbf'; cat; } > "$2"
 }
 per_windows "$QUI/LEGGIMI.txt" "$P/LEGGIMI.txt"

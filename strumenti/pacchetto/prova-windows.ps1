@@ -11,6 +11,7 @@
 #      il ponte all'uscita.
 #   3. Partita Commander passando dall'editor dei mazzi: seconda apertura di fila (resta ponte-avvio-precedente.log),
 #      mazzi salvati nella cartella di Forge.
+#   4. Lo stesso GIOCA.exe con la scadenza anticipata: deve dire che è scaduto e non avviare il ponte.
 # La macchina della CI ha già Java e Visual C++ installati: che il pacchetto non ne abbia bisogno lo controlla
 # runtime.sh (le DLL devono stare nel Java del pacchetto) e qui si controlla che parta il Java del pacchetto.
 # Uso: pwsh strumenti/pacchetto/prova-windows.ps1 -Zip FRG_ENHANCED-<versione>-windows.zip
@@ -110,6 +111,17 @@ if (-not (Test-Path (Join-Path $registri 'ponte-avvio-precedente.log'))) { $erro
 $salvati = Join-Path $env:APPDATA 'Forge\decks\commander'
 Write-Host "Mazzi salvati in ${salvati}:"
 Get-ChildItem $salvati -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ('  ' + $_.Name) }
+
+$dataDaInternet = $r.Testo -match '\[pacchetto\] scadenza .* \(da internet\)'
+if ($r.Testo -notmatch '\[pacchetto\] scadenza ') { $errori += 'lo zip non ha una scadenza' }
+
+# 4. Zip scaduto da un giorno (dalla riga di comando la data del pacchetto si può solo anticipare)
+$ieri = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - 86400
+$r = Avvia $gioca "--headless -- --prova --prova-scadenza=$ieri" 60 'scaduto'
+if (-not $r.Finito -or $r.Codice -ne 3 -or $r.Testo -notmatch 'Questa versione .+ scaduta') { $errori += 'uno zip scaduto non dice che è scaduto' }
+if ($r.Testo -match '\[pacchetto\] ponte avviato') { $errori += 'uno zip scaduto ha avviato lo stesso il ponte' }
+$dataDaInternet = $dataDaInternet -or ($r.Testo -match '\[pacchetto\] scadenza .* \(da internet\)')
+if (-not $dataDaInternet) { $errori += 'il gioco non è mai riuscito a leggere la data da internet: un orologio sbagliato chiuderebbe fuori chi può giocare' }
 
 # I registri delle partite: devono essere chiusi (niente «_in-corso»), con il riepilogo in cima
 $finiti = @(Get-ChildItem $registri -Filter '*.txt' | Where-Object { $_.Name -notmatch '_in-corso' })
