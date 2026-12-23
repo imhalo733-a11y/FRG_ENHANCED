@@ -10,6 +10,8 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - Chi abbandona o si scollega perde subito, e gli altri continuano. Prima Forge avrebbe aspettato per sempre la sua risposta.
 - **Chiuse quattro fughe di informazioni.** Il ponte mandava al client, senza mostrarlo, che carta fosse una creatura a faccia in giù dell'avversario; quale carta fosse nascosta sotto certi effetti (per esempio Spinerock Knoll); se l'avversario avesse qualcosa da giocare in quel momento; quali carte potesse giocare fuori dalla mano. Contro l'IA non cambia niente, fra amici sarebbe stato barare.
 - Di una creatura a faccia in giù dell'avversario ora arriva solo la 2/2 coperta, con i suoi segnalini.
+- **I numeri delle carte sono diversi per ogni persona.** Quelli di Forge seguono la lista del mazzo: con un precostruito, un client truccato avrebbe letto la mano dell'altro e la prossima carta del grimorio.
+- Corretto: mentre si bloccava, il messaggio che spiega perché Forge rifiuta un blocco non compariva.
 - Prove nuove: una spia legge ogni messaggio mandato a ciascuno e cerca le carte segrete dell'altro; due client veri giocano l'uno contro l'altro nella CI.
 
 ## 0.7.0-alpha.48 — 23/12/2026

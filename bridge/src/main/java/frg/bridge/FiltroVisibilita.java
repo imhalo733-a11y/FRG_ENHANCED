@@ -55,6 +55,13 @@ final class FiltroVisibilita {
             TrackableProperty.Tapped, TrackableProperty.Sickness, TrackableProperty.GamePieceType,
             TrackableProperty.FacedownImageKey);
 
+    /**
+     * Fra più persone, di una carta coperta in mano o nel grimorio: solo di chi è e dove sta. «Tappata» o «appena
+     * arrivata», rimaste da prima, la distinguerebbero dalle altre del mucchio ({@link NumeriCarte}).
+     */
+    private static final Set<TrackableProperty> DEL_MUCCHIO = EnumSet.of(
+            TrackableProperty.Owner, TrackableProperty.Controller, TrackableProperty.Zone);
+
     /** Quello che di una carta a faccia in giù sul campo vedono tutti. Un elenco di sì: il resto non esce. */
     private static final Set<TrackableProperty> DEL_DORSO = EnumSet.of(
             TrackableProperty.Owner, TrackableProperty.Controller, TrackableProperty.Zone,
@@ -94,11 +101,17 @@ final class FiltroVisibilita {
     /** Quanto di una carta può vedere questo client. */
     enum Vista { NASCOSTA, DORSO, INTERA }
 
+    /** I numeri delle carte per questo client; null = quelli di Forge (contro l'IA). */
+    private final NumeriCarte numeri;
     private volatile Collection<PlayerView> osservatori = List.of();
     /** Le carte che il client conosce, intere o di dorso; quelle nascoste non ci sono. */
     private final Map<Integer, Vista> visteInviate = new HashMap<>();
     /** Carte mandate complete (con gli stati) nel pacchetto in costruzione. */
     private final Set<Integer> emesseComplete = new HashSet<>();
+
+    FiltroVisibilita(final NumeriCarte numeri) {
+        this.numeri = numeri;
+    }
 
     void impostaOsservatori(final Collection<PlayerView> giocatori) {
         osservatori = giocatori == null ? List.of() : List.copyOf(giocatori);
@@ -181,10 +194,104 @@ final class FiltroVisibilita {
         return false;
     }
 
+    /** Le carte coperte in una mano o in un grimorio non si distinguono fra loro; altrove (esilio) si seguono. */
+    private static ZoneType mucchio(final Vista vista, final Object zona) {
+        return vista == Vista.NASCOSTA && zona instanceof ZoneType z && z.isHidden() ? z : null;
+    }
+
+    /** Le zone coperte di un giocatore che il client riceve come elenco di carte. */
+    private static final Map<TrackableProperty, ZoneType> ELENCHI_COPERTI = Map.of(
+            TrackableProperty.Hand, ZoneType.Hand, TrackableProperty.Library, ZoneType.Library,
+            TrackableProperty.Sideboard, ZoneType.Sideboard);
+    /** Gli ultimi elenchi mandati, per mucchio: «giocatore:zona» → carte. */
+    private final Map<String, Set<Integer>> elencate = new HashMap<>();
+
+    /** Le carte entrate o uscite da un elenco coperto di quel giocatore. */
+    private Set<Integer> aggiornaElenchi(final int giocatore, final Map<TrackableProperty, Object> props) {
+        final Set<Integer> toccate = new HashSet<>();
+        for (final Map.Entry<TrackableProperty, ZoneType> z : ELENCHI_COPERTI.entrySet()) {
+            if (!props.containsKey(z.getKey())) {
+                continue;
+            }
+            final Set<Integer> adesso = new HashSet<>();
+            if (props.get(z.getKey()) instanceof Iterable<?> elenco) {
+                for (final Object o : elenco) {
+                    adesso.add(o instanceof CardView c ? c.getId() : (Integer) o);
+                }
+            }
+            final Set<Integer> prima = elencate.put(giocatore + ":" + z.getValue(), adesso);
+            for (final int id : adesso) {
+                if (prima == null || !prima.contains(id)) {
+                    toccate.add(id);
+                }
+            }
+            if (prima != null) {
+                prima.stream().filter(id -> !adesso.contains(id)).forEach(toccate::add);
+            }
+        }
+        return toccate;
+    }
+
+    private Set<TrackableProperty> pubbliche(final CardView carta, final Map<TrackableProperty, Object> cambiate) {
+        return numeri != null && mucchio(Vista.NASCOSTA,
+                effettiva(TrackableProperty.Zone, cambiate, JsonValori.effettive(carta))) != null ? DEL_MUCCHIO : PUBBLICHE;
+    }
+
+    /** Dove sta una carta per questo client, prima di mandargliela: da qui dipende il suo numero. */
+    private NumeriCarte.Posto posto(final CardView carta, final Map<TrackableProperty, Object> cambiate) {
+        final Map<TrackableProperty, Object> attuali = JsonValori.effettive(carta);
+        final Object di = effettiva(TrackableProperty.Owner, cambiate, attuali);
+        final int proprietario = di instanceof PlayerView p ? p.getId() : di instanceof Integer i ? i : -1;
+        final Vista vista = vista(carta, cambiate);
+        final ZoneType zona = mucchio(vista, effettiva(TrackableProperty.Zone, cambiate, attuali));
+        // Sta nel mucchio solo se è anche nell'elenco: Forge aggiorna i due in momenti diversi, e un elenco già mandato
+        // senza la carta non può contenere un numero che le verrebbe dato dopo
+        final String mucchio = zona == null ? null : proprietario + ":" + zona;
+        final boolean elencata = mucchio != null && elencate.getOrDefault(mucchio, Set.of()).contains(carta.getId());
+        return new NumeriCarte.Posto(carta.getId(), proprietario, elencata ? mucchio : null,
+                vista == Vista.INTERA, Boolean.TRUE.equals(effettiva(TrackableProperty.IsCommander, cambiate, attuali)));
+    }
+
+    /** Aggiorna i numeri per tutte le carte di un pacchetto, prima di scriverne una qualunque. */
+    private void aggiornaNumeri(final DeltaPacket d, final GameView partita) {
+        final List<Map<Integer, Map<TrackableProperty, Object>>> tutti = List.of(d.getNewObjects(), d.getObjectDeltas());
+        final Set<Integer> spostate = new HashSet<>();
+        for (final Map<Integer, Map<TrackableProperty, Object>> oggetti : tutti) {
+            for (final Map.Entry<Integer, Map<TrackableProperty, Object>> e : oggetti.entrySet()) {
+                if (DeltaPacket.getTypeFromDeltaKey(e.getKey()) == DeltaPacket.TYPE_PLAYER_VIEW) {
+                    spostate.addAll(aggiornaElenchi(DeltaPacket.getIdFromDeltaKey(e.getKey()), e.getValue()));
+                }
+            }
+        }
+        final List<NumeriCarte.Posto> posti = new ArrayList<>();
+        final Set<Integer> viste = new HashSet<>();
+        for (final Map<Integer, Map<TrackableProperty, Object>> oggetti : tutti) {
+            for (final Map.Entry<Integer, Map<TrackableProperty, Object>> e : oggetti.entrySet()) {
+                final int id = DeltaPacket.getIdFromDeltaKey(e.getKey());
+                if (DeltaPacket.getTypeFromDeltaKey(e.getKey()) != DeltaPacket.TYPE_CARD_VIEW || !viste.add(id)) {
+                    continue;
+                }
+                final CardView carta = cerca(partita, id);
+                if (carta != null) {
+                    posti.add(posto(carta, e.getValue()));
+                }
+            }
+        }
+        for (final int id : spostate) {
+            final CardView carta = viste.contains(id) ? null : cerca(partita, id);
+            if (carta != null) {
+                posti.add(posto(carta, null));
+            }
+        }
+        numeri.aggiorna(posti);
+    }
+
     /** Stato completo, filtrato. Azzera la memoria di ciò che il client conosce. */
     JsonArray statoCompleto(final GameView partita) {
         visteInviate.clear();
         final JsonArray oggetti = new JsonArray();
+        final List<CardView> carte = new ArrayList<>();
+        elencate.clear();
         final Deque<TrackableObject> coda = new ArrayDeque<>();
         final Set<String> visti = new HashSet<>();
         coda.add(partita);
@@ -200,10 +307,18 @@ final class FiltroVisibilita {
                 accoda(v, coda);
             }
             if (o instanceof CardView carta) {
+                carte.add(carta);
                 aggiungiCarta(carta, null, vista(carta, null), oggetti);
             } else {
+                if (o instanceof PlayerView g) {
+                    aggiornaElenchi(g.getId(), JsonValori.effettive(g));
+                }
                 oggetti.add(oggetto(o, consentite(o)));
             }
+        }
+        if (numeri != null) {
+            numeri.ricomincia();
+            numeri.aggiorna(carte.stream().map(c -> posto(c, null)).toList());
         }
         return oggetti;
     }
@@ -227,6 +342,9 @@ final class FiltroVisibilita {
         final Set<Integer> giaInviate = new HashSet<>();
         emesseComplete.clear();
         indicizza(partita);
+        if (numeri != null) {
+            aggiornaNumeri(d, partita);
+        }
 
         // Prima le carte, perché decidono cosa fare dei loro stati
         trattaCarte(d.getNewObjects(), true, partita, nuovi, modificati, giaInviate);
@@ -277,7 +395,7 @@ final class FiltroVisibilita {
                     modificati.add(o);
                 }
             } else {
-                final JsonObject o = daRete("carta", id, e.getValue(), PUBBLICHE);
+                final JsonObject o = daRete("carta", id, e.getValue(), pubbliche(carta, e.getValue()));
                 if (o.getAsJsonObject("proprieta").size() > 0) {
                     modificati.add(o);
                 }
@@ -353,14 +471,15 @@ final class FiltroVisibilita {
             o.addProperty("tipo", "carta");
             o.addProperty("id", carta.getId());
             final JsonObject p = new JsonObject();
+            final Set<TrackableProperty> pubbliche = pubbliche(carta, cambiate);
             for (final Map.Entry<TrackableProperty, Object> e : JsonValori.effettive(carta).entrySet()) {
-                if (PUBBLICHE.contains(e.getKey())) {
+                if (pubbliche.contains(e.getKey())) {
                     p.add(e.getKey().name(), JsonValori.daRete(e.getKey(), JsonValori.versoRete(e.getKey(), e.getValue())));
                 }
             }
             if (cambiate != null) {
                 for (final Map.Entry<TrackableProperty, Object> e : cambiate.entrySet()) {
-                    if (PUBBLICHE.contains(e.getKey())) {
+                    if (pubbliche.contains(e.getKey())) {
                         p.add(e.getKey().name(), JsonValori.daRete(e.getKey(), e.getValue()));
                     }
                 }

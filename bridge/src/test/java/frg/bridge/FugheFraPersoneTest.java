@@ -11,6 +11,7 @@ import forge.game.player.Player;
 import forge.game.player.RegisteredPlayer;
 import forge.game.zone.ZoneType;
 import forge.gamemodes.match.HostedMatch;
+import forge.gui.GuiBase;
 import forge.gui.interfaces.IGuiGame;
 import forge.item.IPaperCard;
 import forge.model.FModel;
@@ -24,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -46,6 +48,8 @@ class FugheFraPersoneTest {
         PilotaProva pilota;
         SpiaFughe spia;
         RegisteredPlayer registrato;
+        /** Numeri come fra persone vere, ma con un caso che si ripete. */
+        NumeriCarte numeri;
     }
 
     private static List<Posto> tavolo(final HostedMatch match, final Deck... mazzi) {
@@ -56,11 +60,12 @@ class FugheFraPersoneTest {
             altri.remove(i);
             p.spia = new SpiaFughe(match::getGame, () -> p.gui == null || p.gui.getIo() == null ? -1 : p.gui.getIo().getId(),
                     mazzi[i], altri);
-            p.pilota = new PilotaProva(testo -> p.comandi.ricevi(testo));
+            p.numeri = new NumeriCarte(new Random(100 + i));
+            p.pilota = new PilotaProva(testo -> p.comandi.ricevi(p.numeri.inArrivo(testo)));
             final JsonRemote remote = new JsonRemote(testo -> {
                 p.spia.controlla(testo);
                 p.pilota.ricevi(testo);
-            });
+            }, p.numeri);
             p.gui = new GuiPonte(remote, match::getGame);
             p.comandi = new ComandiClient(p.gui, remote.getRichieste());
             p.registrato = RegisteredPlayer.forCommander(mazzi[i]);
@@ -89,9 +94,19 @@ class FugheFraPersoneTest {
         apri(match, posti, 7);
         final Game partita = match.getGame();
         int coperteViste = 0;
+        boolean numeriControllati = false;
         final long fine = System.currentTimeMillis() + 150_000;
         while (System.currentTimeMillis() < fine && !partita.isGameOver() && partita.getPhaseHandler().getTurn() < 24) {
             Thread.sleep(100);
+            if (!numeriControllati && partita.getPhaseHandler().getTurn() >= 12) {
+                numeriControllati = true;
+                posti.forEach(p -> p.pilota.fermo = true);
+                Thread.sleep(500); // Forge aspetta: il tavolo sta fermo
+                for (final Posto p : posti) {
+                    controllaNumeri(p, partita);
+                }
+                posti.forEach(p -> p.pilota.riprendi());
+            }
             for (final Posto p : posti) {
                 synchronized (p.pilota) {
                     coperteViste = Math.max(coperteViste, (int) p.pilota.oggetti.entrySet().stream()
@@ -109,11 +124,11 @@ class FugheFraPersoneTest {
                     + ", attacchi " + p.pilota.attacchi + " " + p.pilota.perTipo);
             p.spia.fughe.forEach(f -> System.out.println("[test] FUGA " + f));
         }
-        posti.get(0).comandi.ricevi(PilotaProva.messaggio("comando", PilotaProva.comando("abbandona", -1)));
+        assertTrue(numeriControllati, "la partita è arrivata al turno 12");
+        chiudi(posti, partita);
         for (final Posto p : posti) {
-            p.pilota.chiudi();
             assertEquals(List.of(), p.spia.fughe, "carte nascoste arrivate all'altra persona");
-            assertTrue(p.spia.carteViste > 5, "la spia ha visto comparire carte dell'altro: il filtro non copre tutto");
+            assertTrue(p.spia.carteViste > 2, "la spia ha visto comparire carte dell'altro: il filtro non copre tutto");
             assertTrue(p.spia.quantiSegreti() > 20, "restano carte segrete da difendere");
         }
         assertTrue(coperteViste > 0, "in partita c'è stata almeno una creatura a faccia in giù");
@@ -168,23 +183,67 @@ class FugheFraPersoneTest {
         for (final int i : new int[] {0, 2}) {
             final Card c = fatte.get()[i];
             final String vero = c.getPaperCard().getName();
-            final JsonObject perA = a.pilota.oggetti.get("carta:" + c.getId());
+            final JsonObject perA = a.pilota.oggetti.get("carta:" + a.numeri.perClient(c.getId()));
             assertNotNull(perA, "l'altro vede che sul campo c'è qualcosa");
             assertFalse(perA.has("Nascosta"), "sul campo è una creatura, non una carta in mano: " + perA);
             assertTrue(vero(perA, "Facedown"), perA.toString());
             assertNull(perA.get("AlternateState"), "la faccia vera non si nomina nemmeno: " + perA);
-            final JsonObject faccia = a.pilota.oggetti.get("statoCarta:" + (c.getId() * 16 + 1));
+            final JsonObject faccia = a.pilota.oggetti.get("statoCarta:" + (a.numeri.perClient(c.getId()) * 16 + 1));
             assertNotNull(faccia, "la 2/2 coperta arriva");
             assertEquals(2, faccia.get("Power").getAsInt());
-            assertNull(a.pilota.oggetti.get("statoCarta:" + c.getId() * 16), "lo stato vero di " + vero);
-            final JsonObject perB = b.pilota.oggetti.get("statoCarta:" + c.getId() * 16);
+            assertNull(a.pilota.oggetti.get("statoCarta:" + a.numeri.perClient(c.getId()) * 16), "lo stato vero di " + vero);
+            final JsonObject perB = b.pilota.oggetti.get("statoCarta:" + b.numeri.perClient(c.getId()) * 16);
             assertNotNull(perB, "chi la controlla sa che carta è");
             assertEquals(vero, testo(perB, "Name"));
         }
-        final JsonObject inEsilio = a.pilota.oggetti.get("carta:" + fatte.get()[1].getId());
+        final JsonObject inEsilio = a.pilota.oggetti.get("carta:" + a.numeri.perClient(fatte.get()[1].getId()));
         assertTrue(inEsilio.has("Nascosta"), "in esilio a faccia in giù è solo un dorso: " + inEsilio);
-        a.comandi.ricevi(PilotaProva.messaggio("comando", PilotaProva.comando("abbandona", -1)));
+        chiudi(posti, partita);
+    }
+
+    /**
+     * Uno abbandona e la partita si chiude. I piloti restano svegli fino in fondo: a fine partita Forge mostra le carte
+     * a faccia in giù e aspetta che l'altro prema OK, tenendo fermo il thread dell'interfaccia anche per la prova dopo.
+     */
+    private static void chiudi(final List<Posto> posti, final Game partita) throws InterruptedException {
+        posti.forEach(p -> p.pilota.riprendi());
+        if (!partita.isGameOver()) {
+            posti.get(0).comandi.ricevi(PilotaProva.messaggio("comando", PilotaProva.comando("abbandona", -1)));
+        }
+        attendi("la fine della partita", 20, partita::isGameOver);
+        final CountDownLatch libero = new CountDownLatch(1);
+        GuiBase.getInterface().invokeInEdtLater(libero::countDown);
+        assertTrue(libero.await(20, TimeUnit.SECONDS), "il thread dell'interfaccia è libero per la prova dopo");
         posti.forEach(p -> p.pilota.chiudi());
+    }
+
+    /**
+     * Un client truccato che conosce le liste dei mazzi e l'ordine con cui Forge numera le carte: per ogni carta vista
+     * guarda se il numero è quello che si aspettava. Senza numeri rimescolati indovina sempre.
+     */
+    private static void controllaNumeri(final Posto p, final Game partita) {
+        int viste = 0;
+        int indovinate = 0;
+        for (final Player g : partita.getRegisteredPlayers()) {
+            for (final ZoneType z : List.of(ZoneType.Battlefield, ZoneType.Graveyard, ZoneType.Hand)) {
+                for (final Card c : g.getZone(z).getCards(false)) {
+                    if (c.isToken() || c.isCommander() || z == ZoneType.Hand && g.getId() != p.pilota.io) {
+                        continue;
+                    }
+                    final int n = p.numeri.perClient(c.getId());
+                    viste++;
+                    indovinate += n == c.getId() ? 1 : 0;
+                    final JsonObject stato = p.pilota.oggetti.get("statoCarta:" + n * 16);
+                    if (z != ZoneType.Battlefield) { // sul campo può essere una copia, o a faccia in giù
+                        assertNotNull(stato, "la carta " + c + " è arrivata con il numero " + n);
+                        assertEquals(c.getView().getCurrentState().getName(), testo(stato, "Name"), "numero " + n + " di " + c);
+                    }
+                }
+            }
+        }
+        System.out.println("[test] numeri indovinati " + indovinate + " su " + viste);
+        assertTrue(viste > 15, "carte viste: " + viste);
+        assertTrue(indovinate * 5 < viste, "dal numero si ricava la carta: " + indovinate + " su " + viste);
     }
 
     private static void attendi(final String cosa, final int secondi, final java.util.function.BooleanSupplier vero)

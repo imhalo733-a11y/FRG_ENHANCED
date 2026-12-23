@@ -22,6 +22,7 @@ Il ponte avvia Forge senza finestre, gli fa giocare una partita, e manda tutto q
 | `GuiPonte.java` | L'interfaccia di partita che diamo a Forge: è `ProtocolGuiGame` di Forge, con due aggiunte per la modalità spettatore | La presa a cui si attacca il cavo |
 | `JsonRemote.java` | Riceve ogni messaggio di Forge e lo trasforma nel JSON di `protocol/README.md` | Il traduttore |
 | `FiltroVisibilita.java` | Decide quali carte il client può conoscere; delle altre manda solo i dati pubblici | Il croupier che non mostra le carte coperte |
+| `NumeriCarte.java` | Fra più persone dà a ogni client numeri suoi per le carte, e li ritraduce quando rispondono (dalla 0.7.0-alpha.49) | Il mazziere che mescola i dorsi |
 | `JsonValori.java` | Conversione dei singoli valori di Forge in JSON | Il dizionario del traduttore |
 | `ServerProtocollo.java` | Il server WebSocket su `127.0.0.1`: solo questo PC può collegarsi. Fra più persone dà un posto a ogni client | Il cavo |
 | `Persona.java` | Una persona seduta a una partita fra più persone: il suo posto, la sua interfaccia di Forge, il suo filtro, i suoi comandi, la sua uscita (dalla 0.7.0-alpha.49) | La sedia al tavolo |
@@ -60,7 +61,15 @@ Forge sa già giocare con più persone: basta dargli un'interfaccia per ognuna. 
 - **Chi se ne va perde.** Forge aspetta per sempre la risposta di chi non c'è più (`InputQueue` si libera solo a partita finita). Il ponte lo fa arrendere e fa cadere ogni domanda rivolta a lui; per lui arriva subito `fine`, gli altri continuano. Se non resta nessuna persona, la partita si chiude.
 - **Cosa non sa l'altro.** Oltre alle carte: se hai qualcosa da giocare adesso (`HasAvailableActions`), quali carte puoi giocare fuori dalla mano (`Flashback`), l'elenco delle carte del tuo mazzo (`precaricaAvversari`, che contro le IA resta).
 
-**Le prove.** `FugheFraPersoneTest` gioca partite fra due persone con mazzi pieni di creature coperte. Una spia confronta ogni messaggio con la partita vera di Forge e fallisce se nomina una carta che l'altro tiene nascosta. Controprova del 23/12/2026: togliendo dal filtro, una per volta, le tre protezioni nuove (dorso, testi interni, dati solo miei), la prova fallisce ogni volta. `PartitaFraPersoneTest` usa collegamenti veri: partita intera, terzo client respinto, chi si scollega, chi abbandona con un'IA al tavolo. Nella `Verifica` due client Godot giocano l'uno contro l'altro.
+**I numeri delle carte.** Forge numera le carte nell'ordine della lista del mazzo e manda il grimorio nell'ordine vero: chi conosce il mazzo leggerebbe tutto. `NumeriCarte` lavora sul messaggio già pronto, subito prima di spedirlo:
+
+- le carte coperte di una mano o di un grimorio formano un mucchio: i loro numeri dicono solo quante sono, sempre in ordine crescente. Mescolare il grimorio non si vede;
+- quando una carta lascia il mucchio prende a caso il numero di una delle sue compagne. Il client la anima dalla mano alla pila, ma non sa da quanto tempo era lì;
+- sul campo, in pila e nel cimitero una carta tiene il suo numero, come al tavolo vero. Il comandante lo tiene sempre, perché i danni si contano su di lui.
+
+Il registro usa i numeri di Forge, i messaggi di un client i suoi: per la stessa carta sono diversi.
+
+**Le prove.** `NumeriCarteTest` misura quanto indovina un client truccato: non più del caso. `FugheFraPersoneTest` gioca partite fra due persone con mazzi pieni di creature coperte. Una spia confronta ogni messaggio con la partita vera di Forge e fallisce se nomina una carta che l'altro tiene nascosta. Controprova del 23/12/2026: togliendo dal filtro, una per volta, le tre protezioni nuove (dorso, testi interni, dati solo miei), la prova fallisce ogni volta. `PartitaFraPersoneTest` usa collegamenti veri: partita intera, terzo client respinto, chi si scollega, chi abbandona con un'IA al tavolo. Nella `Verifica` due client Godot giocano l'uno contro l'altro.
 
 Per provarlo a mano: il ponte con `--umani 2`, poi due client Godot.
 
@@ -159,5 +168,5 @@ Con `-Dfrg.registro=partita.jsonl` sul client di prova, ogni messaggio ricevuto 
 - **Visibilità con giocatori veri.** Con un giocatore umano si usa la regola di Forge (`canBeShownToAny`): verificata in Fase 4 su mano e grimori; rivelazioni e carte guardate restano da verificare in Fase 5.
 - **Una partita per avvio, salvo con «Nuova partita».** Da spettatore o con i mazzi da riga di comando, finita la partita il ponte si chiude. Con la schermata «Nuova partita» (`GIOCA.bat`), dalla 0.6.0-alpha.2 il ponte resta acceso: dopo `fine` rimanda `mazzi` e aspetta un'altra scelta, finché il client resta collegato (o si ricollega entro 20 secondi); ogni partita ha un seme nuovo, scritto nel registro. Il client della 0.5 si scollega a fine partita, quindi sul PC non cambia niente finché non arriva il menu.
 - **Fra più persone (Fase 9).** Gli effetti che fanno giocare il turno di un altro (Mindslaver) non sono provati fra due persone. Chi ospita ha sul suo PC la partita intera e il registro con le carte coperte: deve essere una persona di cui ci si fida. Chi si scollega non può rientrare.
-- **Id e ordine dei mazzi.** Gli id delle carte seguono l'ordine con cui Forge crea i mazzi: un client modificato potrebbe dedurne l'ordine del grimorio, suo e altrui. È lo stesso limite del gioco in rete di Forge. Contro l'IA non importa; fra persone si chiude rimescolando gli id per ogni client (Issue #132, prossimo passo).
+- **Id e ordine dei mazzi.** Gli id delle carte seguono l'ordine con cui Forge crea i mazzi: un client modificato potrebbe dedurne l'ordine del grimorio, suo e altrui. È lo stesso limite del gioco in rete di Forge. Fra persone è chiuso (`NumeriCarte`); contro l'IA resta, perché si imbroglierebbe solo da soli. Fra persone resta un caso raro: carte esiliate a faccia in giù e poi mescolate fra loro si possono ancora seguire.
 - **Cartella di Forge condivisa.** Il ponte usa la stessa cartella utente di un Forge installato sullo stesso PC (cache delle immagini comprese). Crea le cartelle se mancano e non salva preferenze; dalla 0.6.0-alpha.1 scrive però i mazzi Commander salvati dall'editor, nella stessa cartella `decks/commander` dell'editor di Forge (voluto: Forge li vede). Non sovrascrive un mazzo senza conferma. Le prove usano una cartella temporanea.

@@ -7,6 +7,7 @@ import forge.gamemodes.match.HostedMatch;
 import forge.gui.GuiBase;
 import forge.player.PlayerControllerHuman;
 
+import java.security.SecureRandom;
 import java.util.List;
 
 /**
@@ -35,12 +36,13 @@ final class Persona {
         this.mazzo = mazzo;
         this.server = server;
         this.match = match;
-        this.remote = new JsonRemote(testo -> server.invia(posto, testo));
+        this.remote = new JsonRemote(testo -> server.invia(posto, testo), new NumeriCarte(new SecureRandom()));
         this.gui = new GuiPonte(remote, match::getGame);
         final Telemetria.Canale canale = registro.canale(" " + (posto + 1));
         remote.collegaTelemetria(canale);
         final ComandiClient comandi = new ComandiClient(gui, remote.getRichieste(), this::esci);
-        server.suMessaggio(posto, m -> {
+        server.suMessaggio(posto, testo -> {
+            final String m = remote.inArrivo(testo);
             if (!canale.ricevuto(m) && !uscita) {
                 comandi.ricevi(m);
             }

@@ -1,6 +1,7 @@
 package frg.bridge;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -90,12 +91,26 @@ final class SpiaFughe {
         aggiornaNoti();
         controllaProprieta(JsonParser.parseString(messaggio).getAsJsonObject());
         for (final Map.Entry<String, String> s : segreti.entrySet()) {
-            final int i = messaggio.indexOf(s.getKey());
+            final int i = nominata(messaggio, s.getKey());
             if (i >= 0 && fughe.size() < 20) {
                 fughe.add("«" + s.getValue() + "» in: " + messaggio.substring(0, Math.min(60, messaggio.length())) + " … "
                         + messaggio.substring(Math.max(0, i - 160), Math.min(messaggio.length(), i + 100)));
             }
         }
+    }
+
+    /** Dove il messaggio nomina quella carta, a parola intera: «Hex» non è nominata da «Hexproof». */
+    private static int nominata(final String messaggio, final String nome) {
+        int i = messaggio.indexOf(nome);
+        while (i >= 0) {
+            final int dopo = i + nome.length();
+            if ((i == 0 || !Character.isLetter(messaggio.charAt(i - 1)))
+                    && (dopo == messaggio.length() || !Character.isLetter(messaggio.charAt(dopo)))) {
+                return i;
+            }
+            i = messaggio.indexOf(nome, i + 1);
+        }
+        return -1;
     }
 
     /** Le proprietà che un messaggio non deve avere: testi interni di Forge, e quello che riguarda solo gli altri. */
@@ -110,7 +125,14 @@ final class SpiaFughe {
             }
             for (final JsonElement e : d.getAsJsonArray(elenco)) {
                 final JsonObject o = e.getAsJsonObject();
-                final Set<String> chiavi = o.getAsJsonObject("proprieta").keySet();
+                final JsonObject p = o.getAsJsonObject("proprieta");
+                final Set<String> chiavi = p.keySet();
+                if (p.has("Nascosta") && !p.get("Zone").getAsString().equals("Exile") && chiavi.size() > 4) {
+                    fughe.add("una carta coperta si distingue dalle altre: " + p);
+                }
+                if (p.has("Library")) {
+                    controllaGrimorio(p.getAsJsonArray("Library"));
+                }
                 final boolean altro = o.get("tipo").getAsString().equals("giocatore") && o.get("id").getAsInt() != io.get();
                 for (final String k : List.of("Remembered", "PaperCardBackup", "Dependencies", "HasAvailableActions", "Flashback")) {
                     if (chiavi.contains(k) && (altro || !k.equals("HasAvailableActions") && !k.equals("Flashback"))) {
@@ -118,6 +140,17 @@ final class SpiaFughe {
                     }
                 }
             }
+        }
+    }
+
+    /** I numeri di un grimorio coperto sono sempre in ordine crescente: l'ordine vero non deve uscire. */
+    private void controllaGrimorio(final JsonArray numeri) {
+        int fuoriPosto = 0;
+        for (int i = 1; i < numeri.size(); i++) {
+            fuoriPosto += numeri.get(i).getAsInt() < numeri.get(i - 1).getAsInt() ? 1 : 0;
+        }
+        if (fuoriPosto > 8) { // le poche carte che si possono guardare stanno al loro posto vero
+            fughe.add("il grimorio arriva nel suo ordine: " + numeri);
         }
     }
 
