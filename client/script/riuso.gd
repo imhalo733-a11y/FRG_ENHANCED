@@ -158,7 +158,12 @@ static func _scrivi_impronta(n: Node, livello: int, r: PackedStringArray) -> voi
 	if n.is_queued_for_deletion():
 		return
 	var riga := "%s%s" % [" ".repeat(livello), n.get_class()]
+	# Il perno conta solo se il nodo è girato o ingrandito: dopo un'animazione finita resta, ma non si vede
+	var figura := n as Control
+	var dritto := figura != null and figura.rotation == 0.0 and figura.scale == Vector2.ONE
 	for nome in _PROPRIETA:
+		if nome == "pivot_offset" and dritto:
+			continue
 		var v: Variant = n.get(nome)
 		if v is Resource:
 			riga += " %s=%s" % [nome, _descrivi(v)]
