@@ -2,6 +2,18 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.51 — 23/12/2026
+
+**Più persone nella stessa partita, in locale**: il primo pezzo dell'online (Fase 9, Issue #132). Chi gioca da `GIOCA.bat` o dallo zip non vede niente di nuovo: per ora è solo la parte invisibile, provata dalla CI.
+
+- Il ponte può aspettare da 2 a 4 persone (`--umani 2`), anche insieme alle IA. Ognuna ha il suo posto: riceve solo i suoi messaggi e comanda solo il suo giocatore. Chi arriva quando i posti sono finiti resta fuori.
+- Chi abbandona o si scollega perde subito, e gli altri continuano. Prima Forge avrebbe aspettato per sempre la sua risposta.
+- **Chiuse quattro fughe di informazioni.** Il ponte mandava al client, senza mostrarlo, che carta fosse una creatura a faccia in giù dell'avversario; quale carta fosse nascosta sotto certi effetti (per esempio Spinerock Knoll); se l'avversario avesse qualcosa da giocare in quel momento; quali carte potesse giocare fuori dalla mano. Contro l'IA non cambia niente, fra amici sarebbe stato barare.
+- Di una creatura a faccia in giù dell'avversario ora arriva solo la 2/2 coperta, con i suoi segnalini.
+- **I numeri delle carte sono diversi per ogni persona.** Quelli di Forge seguono la lista del mazzo: con un precostruito, un client truccato avrebbe letto la mano dell'altro e la prossima carta del grimorio.
+- Corretto: mentre si bloccava, il messaggio che spiega perché Forge rifiuta un blocco non compariva.
+- Prove nuove: una spia legge ogni messaggio mandato a ciascuno e cerca le carte segrete dell'altro; due client veri giocano l'uno contro l'altro nella CI.
+
 ## 0.7.0-alpha.50 — 23/12/2026
 
 **Lo zip per Windows si estrae in circa un terzo del tempo.**

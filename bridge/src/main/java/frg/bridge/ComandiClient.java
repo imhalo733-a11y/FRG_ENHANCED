@@ -26,15 +26,23 @@ final class ComandiClient {
     private final GuiPonte gui;
     private final RichiesteBloccanti richieste;
     private final Consumer<Runnable> threadInterfaccia;
+    private final Runnable allAbbandono;
 
     ComandiClient(final GuiPonte gui, final RichiesteBloccanti richieste) {
-        this(gui, richieste, r -> GuiBase.getInterface().invokeInEdtLater(r));
+        this(gui, richieste, r -> GuiBase.getInterface().invokeInEdtLater(r), null);
     }
 
-    ComandiClient(final GuiPonte gui, final RichiesteBloccanti richieste, final Consumer<Runnable> threadInterfaccia) {
+    /** @param allAbbandono cosa fare quando il giocatore abbandona (partita fra più persone, {@link Persona}) */
+    ComandiClient(final GuiPonte gui, final RichiesteBloccanti richieste, final Runnable allAbbandono) {
+        this(gui, richieste, r -> GuiBase.getInterface().invokeInEdtLater(r), allAbbandono);
+    }
+
+    private ComandiClient(final GuiPonte gui, final RichiesteBloccanti richieste, final Consumer<Runnable> threadInterfaccia,
+                          final Runnable allAbbandono) {
         this.gui = gui;
         this.richieste = richieste;
         this.threadInterfaccia = threadInterfaccia;
+        this.allAbbandono = allAbbandono;
     }
 
     /** Un messaggio JSON arrivato dal client (thread del WebSocket). */
@@ -75,6 +83,10 @@ final class ComandiClient {
                 threadInterfaccia.accept(() -> c.useMana(colore));
             }
             case "abbandona" -> {
+                if (allAbbandono != null) {
+                    allAbbandono.run();
+                    return;
+                }
                 // Come quando il client si scollega: prima si sbloccano le richieste in attesa (per esempio la mano
                 // iniziale), altrimenti il motore resterebbe fermo ad aspettare e la resa non arriverebbe mai
                 richieste.chiudi();

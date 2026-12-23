@@ -178,7 +178,7 @@ jobs:
           PROVE: ${{ runner.temp }}/partite
           PONTE_CAMBIATO: ${{ steps.cosa.outputs.ponte }}
         run: |
-          partite="spettatore umano commander tavolo4"
+          partite="spettatore umano due commander tavolo4"
           if [ "$PONTE_CAMBIATO" = "true" ]; then partite="$partite quattro-ia"; fi
           strumenti/prova-partite.sh $partite
 
