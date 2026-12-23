@@ -923,3 +923,186 @@ func _verifica_parole_chiave() -> Array:
 		break
 	tavolo.stato.selezione = vera
 	return errori
+
+
+## Forge in piccolo per la prova dei mucchi: capisce i clic come InputAttack (prima il difensore, poi le creature; lo
+## stesso clic due volte toglie la creatura) e risponde solo quando la prova lo dice, come una partita vera.
+class ForgeFinta extends Connessione:
+	var stato: StatoPartita
+	var comandi: Array = []
+	var _difensore := 2
+	var _da_fare: Array = []
+
+	func invia(_tipo: String, dati: Dictionary) -> bool:
+		comandi.append(dati)
+		_da_fare.append(dati)
+		return true
+
+	func rispondi() -> void:
+		for d in _da_fare:
+			var id := int(d.get("id", -1))
+			if d["azione"] == "giocatore":
+				_difensore = id
+			elif d["azione"] == "carta":
+				stato.carta(id)["Attacking"] = null if stato.carta(id).get("Attacking") == true else true
+				stato.carta(id)["difensore"] = _difensore
+		_da_fare.clear()
+		var gruppi: Array = []
+		var libere: Array = []
+		for c in stato.zona(1, "Battlefield"):
+			if stato.carta(c).get("Attacking") == true:
+				gruppi.append({"attaccanti": [c], "difensore": {"rif": "giocatore", "id": stato.carta(c)["difensore"]}, "bloccanti": null, "bloccantiPrevisti": null})
+			else:
+				libere.append(c)
+		stato.partita()["CombatView"] = gruppi
+		stato.selezione = {"agibili": libere, "carte": [], "bersagli": [], "scelte": []}
+
+	## Quante creature attaccano ogni avversario
+	func divise() -> Dictionary:
+		var r := {}
+		for g in stato.partita()["CombatView"]:
+			r[g["difensore"]["id"]] = int(r.get(g["difensore"]["id"], 0)) + 1
+		return r
+
+
+## Mucchi come in Arena (23/12/2026): 28 Goblin divisi 10, 9 e 9 con i clic veri del mouse, anche più veloci delle
+## risposte di Forge; pezzi di mucchio richiamati e mandati a un altro; una freccia sola per mucchio.
+func _verifica_mucchi_in_attacco() -> Array:
+	var errori: Array = []
+	var stato_vero := tavolo.stato
+	var connessione_vera := tavolo._connessione
+	var forge := ForgeFinta.new()
+	var s := StatoPartita.new()
+	forge.stato = s
+	s.miei = [1]
+	s.oggetti = {"partita:1": {"Players": [1, 2, 3, 4], "Turn": 8, "Phase": "COMBAT_DECLARE_ATTACKERS", "PlayerTurn": 1, "Stack": [], "CombatView": []}}
+	for g in 4:
+		s.oggetti["giocatore:%d" % (g + 1)] = {"Name": "Tu" if g == 0 else "IA %d" % g, "Life": 40, "Battlefield": []}
+	for i in 28:
+		var id := 9001 + i
+		s.oggetti["carta:%d" % id] = {"CurrentState": 0, "Controller": 1, "Owner": 1, "Zone": "Battlefield", "Token": true}
+		s.oggetti["statoCarta:%d" % (id * 16)] = {"Name": "Goblin Token", "Type": "Creature - Goblin", "Power": 1, "Toughness": 1}
+		s.giocatore(1)["Battlefield"].append(id)
+	s.prompt = {"testo": "Seleziona le creature con cui attaccare"}
+	s.pulsanti = {"giocatore": 1, "ok": {"testo": "OK", "attivo": true}, "annulla": {"testo": "Attacco totale", "attivo": true}}
+	forge.rispondi()
+	tavolo.stato = s
+	tavolo._connessione = forge
+	var k := tavolo.combattimento
+	var disegna := func() -> void:
+		forge.rispondi()
+		tavolo._ridisegna()
+	# Il mucchio di un certo tipo: la carta in cima
+	var mucchio := func(tipo: String) -> int:
+		for id in k._tipo_mucchio:
+			if String(k._tipo_mucchio[id]).begins_with(tipo):
+				return id
+		return -1
+	# (senza aspettare: _premi_punto manda il clic subito, l'attesa del fotogramma viene dopo)
+	var clic := func(punto: Vector2) -> void:
+		tavolo.prova._premi_punto(punto, true)
+	var clic_numero := func(tipo: String) -> void:
+		var id: int = mucchio.call(tipo)
+		if not k._linguette_disegnate.has(id):
+			errori.append("mucchi in attacco: manca il numero da cliccare sul mucchio «%s»" % tipo)
+			return
+		clic.call((k._linguette_disegnate[id] as Control).get_global_rect().get_center())
+	var clic_carta := func(tipo: String, volte: int) -> void:
+		var id: int = mucchio.call(tipo)
+		if id < 0:
+			errori.append("mucchi in attacco: nessun mucchio «%s»" % tipo)
+			return
+		for i in volte:
+			clic.call(tavolo.voli._centro_carta(id))
+	var clic_giocatore := func(id: int) -> void:
+		clic.call(tavolo.ritratti._centri_giocatore[id])
+	var aspettato := func(che_cosa: String, divise: Dictionary, frecce: int) -> void:
+		disegna.call()
+		var attaccanti := k._arrivi_attacco_3d(k._combattimento(), tavolo.campo._sotto_ai_mucchi()).size()
+		if forge.divise() != divise or attaccanti != frecce:
+			errori.append("mucchi in attacco, %s: attaccano %s con %d frecce, attesi %s con %d" % [che_cosa, str(forge.divise()), attaccanti, str(divise), frecce])
+	var animazioni := Movimenti.scelta
+	Movimenti.scelta = "spente"  # le carte sono subito al loro posto
+	disegna.call()
+	# Dieci clic veloci sulla carta, senza ridisegni in mezzo: dieci creature diverse
+	clic_carta.call("libera", 10)
+	disegna.call()
+	clic_giocatore.call(2)
+	aspettato.call("dieci al primo", {2: 10}, 1)
+	# Nove clic nello stesso punto, con il tavolo ridisegnato ogni volta: il mucchio resta fermo sotto il mouse
+	var fermo := tavolo.voli._centro_carta(mucchio.call("libera"))
+	# e la creatura appena presa ancora sopra il mucchio, all'inizio del suo movimento: il clic non deve lasciarla
+	Movimenti.scelta = "normali"
+	for i in 9:
+		clic.call(fermo)
+		disegna.call()
+	Movimenti.scelta = "spente"
+	disegna.call()
+	clic_giocatore.call(3)
+	aspettato.call("nove al secondo", {2: 10, 3: 9}, 2)
+	clic_numero.call("libera")
+	disegna.call()
+	clic_giocatore.call(4)
+	aspettato.call("il resto al terzo", {2: 10, 3: 9, 4: 9}, 3)
+	# Tre richiamate dal primo, prima che Forge risponda, e mandate al terzo
+	clic_carta.call("attacca|giocatore|2", 3)
+	clic_giocatore.call(4)
+	aspettato.call("tre spostate in fretta", {2: 7, 3: 9, 4: 12}, 3)
+	# Lo stesso, con il tavolo ridisegnato fra un clic e l'altro: nessun mucchio si sposta da sotto il mouse
+	for tipo in ["attacca|giocatore|4", "attacca|giocatore|3", "attacca|giocatore|2"]:
+		fermo = tavolo.voli._centro_carta(mucchio.call(tipo))
+		for i in 2:
+			clic.call(fermo)
+			disegna.call()
+		var richiamate: Array = k._richiamate.duplicate()
+		if richiamate.size() != 2 or richiamate.any(func(c): return not k._tipo_in_attacco(c).ends_with(tipo.get_slice("|", 2))):
+			errori.append("mucchi in attacco: due clic sul mucchio «%s» hanno richiamato %d creature" % [tipo, richiamate.size()])
+		clic_giocatore.call(int(tipo.get_slice("|", 2)))
+		disegna.call()
+	aspettato.call("tre spostate", {2: 7, 3: 9, 4: 12}, 3)
+	# Richiamate e lasciate a casa; un clic sul loro numero le rimanda dove erano
+	clic_numero.call("attacca|giocatore|3")
+	aspettato.call("un mucchio richiamato", {2: 7, 4: 12}, 2)
+	clic_numero.call("richiamata")
+	aspettato.call("rimandato dov'era", {2: 7, 3: 9, 4: 12}, 3)
+	# Scelte e poi lasciate: nessun comando a Forge
+	clic_numero.call("attacca|giocatore|3")
+	disegna.call()
+	k._bersaglio_di.clear()
+	disegna.call()
+	var mandati := forge.comandi.size()
+	clic_numero.call("libera")
+	disegna.call()
+	clic_numero.call("scelta")
+	disegna.call()
+	if forge.comandi.size() != mandati or not k._attaccanti_scelti.is_empty():
+		errori.append("mucchi in attacco: scegliere e lasciare un mucchio ha mandato comandi a Forge")
+	# Uno contro uno: il numero manda tutte, la carta ne richiama una per clic
+	for c in s.zona(1, "Battlefield"):
+		s.carta(c)["Attacking"] = null
+	s.partita()["Players"] = [1, 2]
+	k._bersaglio_di.clear()
+	k._richiamate.clear()
+	k._in_volo.clear()
+	disegna.call()
+	forge._difensore = 2
+	clic_numero.call("libera")
+	aspettato.call("uno contro uno, tutte", {2: 28}, 1)
+	clic_carta.call("attacca", 2)
+	aspettato.call("uno contro uno, due richiamate", {2: 26}, 1)
+	# Con un bloccante la creatura bloccata esce dal mucchio
+	s.partita()["Phase"] = "COMBAT_DECLARE_BLOCKERS"
+	s.partita()["CombatView"][0]["bloccanti"] = [9028]
+	tavolo._ridisegna()
+	if tavolo._membri.values().any(func(m): return s.partita()["CombatView"][0]["attaccanti"][0] in m):
+		errori.append("mucchi in attacco: una creatura bloccata è rimasta nel mucchio")
+	tavolo.stato = stato_vero
+	tavolo._connessione = connessione_vera
+	forge.free()
+	Movimenti.scelta = animazioni
+	var via := InputEventMouseMotion.new()  # il mouse via dal tavolo
+	via.position = Vector2(5, 5)
+	via.global_position = via.position
+	tavolo.get_viewport().push_input(via, true)
+	tavolo._ridisegna()
+	return errori

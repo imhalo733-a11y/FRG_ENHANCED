@@ -440,6 +440,12 @@ func _guida_pilota(delta: float) -> void:
 			# Gli stessi due clic di una persona: la creatura, poi il ritratto dell'avversario
 			tavolo.combattimento._bersaglio_di.erase(int(azione["carta"]))
 			tavolo._clic_carta(int(azione["carta"]))
+			# Da un mucchio il clic prende una creatura uguale a quella toccata: da qui in poi si segue quella
+			var scelte := tavolo.combattimento._attaccanti_scelti
+			if scelte.size() == 1 and int(scelte[0]) != int(azione["carta"]):
+				tavolo._pilota.due_clic.erase(int(azione["carta"]))
+				tavolo._pilota.due_clic[int(scelte[0])] = int(azione["giocatore"])
+				tavolo._pilota._ultima_due_clic = int(scelte[0])
 			tavolo._clic_giocatore(int(azione["giocatore"]))
 		"spostaAttacco":
 			# Lo stesso clic di una persona sul ritratto di un altro avversario, a creatura già in attacco
@@ -669,6 +675,7 @@ func _concludi_prova() -> void:
 	errori.append_array(tavolo.verifiche._verifica_pilota_attacco_rifiutato())
 	errori.append_array(tavolo.verifiche._verifica_illustrazioni())
 	errori.append_array(tavolo.verifiche._verifica_prova_a_4())
+	errori.append_array(tavolo.verifiche._verifica_mucchi_in_attacco())
 	var riepilogo := "messaggi %d, turno %d, vincitore %s, carte scoperte %d, elementi disegnati %d" % [
 		tavolo.stato.messaggi_ricevuti, TestiTavolo._numero(tavolo.stato.partita().get("Turn")), str(tavolo.stato.fine.get("vincitore")),
 		carte_viste, tavolo._livello.get_child_count()]

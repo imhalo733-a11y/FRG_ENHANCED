@@ -471,7 +471,7 @@ func _segno_giocatore(id: int, sono_io: bool) -> Dictionary:
 	elif tavolo._a_piu and tavolo.combattimento._in_dichiarazione_attacchi() and not sono_io and not tavolo.stato.eliminato(id):
 		# Nessuna preselezione del difensore (seconda prova del 10/12/2026): cerchiati tutti quelli attaccabili
 		segno["cerchio"] = true
-		segno["brilla"] = not tavolo.combattimento._attaccanti_scelti.is_empty()
+		segno["brilla"] = not (tavolo.combattimento._attaccanti_scelti.is_empty() and tavolo.combattimento._richiamate.is_empty())
 		_anelli_di_attacco += 1
 	elif tavolo.stato.giocatore_in_selezione("scelte", id):
 		segno["cerchio"] = true
