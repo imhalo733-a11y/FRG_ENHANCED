@@ -68,6 +68,9 @@ const ZONE := ["Hand", "Library", "Battlefield", "Graveyard", "Exile", "Command"
 var prova := ProvaTavolo.new(self)
 var verifiche := VerificheTavolo.new(self)
 var prova_menu := ProvaMenu.new(self)
+var finestre := FinestreTavolo.new(self)
+var storia := StoriaTavolo.new(self)
+var numeri := NumeriTavolo.new(self)
 var verifiche_finestre := VerificheFinestre.new(self)
 
 var stato := StatoPartita.new()
@@ -119,32 +122,6 @@ var _quante: Dictionary = {}
 
 # --- Fase 4: interazione
 const ROSSO := Stile.ROSSO
-## Scelte in corso nel riquadro della richiesta aperta (indici), e danni per la divisione del danno
-var _richiesta_corrente := -1
-## Finestre di scelta (Fase 5): testo cercato fra le carte, la griglia, se la ricerca ha il cursore,
-## e la forma dell'ultima finestra disegnata (per la prova)
-var _filtro_richiesta := ""
-var _griglia_richiesta: GridContainer
-var _cerca_attiva := false
-var _forma_vista := ""
-## Mano iniziale (Fase 5): carte grandi al centro prima del primo turno; contatori per la prova
-const MANO_GRANDE := Vector2(120, 168)
-## Finestra di inizio partita (moneta, chi inizia, mano iniziale): larghezza minima e centro verticale.
-## Il centro è quello della vecchia finestra fissa 1140×520 in (150, 170).
-const FINESTRA_INIZIO_MIN := 560.0
-const CENTRO_INIZIO_Y := 430.0
-## Dove è stata disegnata l'ultima finestra di inizio partita (per le prove)
-var _finestra_inizio := Rect2()
-const CARTE_DA_VEDERE_IN_FILA := 6  # carte rivelate: fino a 6 in una fila, nella finestra compatta
-var _mano_iniziale_disegnata := 0
-var _scelte_richiesta: Array = []
-var _danni: Array = []
-## Fase 6 (Issue #36): testo o numero scritto, numero oltre l'elenco di Forge («Altro…»)
-var _testo_scritto := ""
-var _scrivi_attivo := false
-var _numero_libero := -1
-var _conferma_scritta: Button
-var _riga_mana: Label  # la riga «Paghi N mana…» di una scelta di X, aggiornata mentre scrivi il numero
 ## Fino a quando (ms) il testo della richiesta lampeggia in rosso dopo un'azione non valida
 var _lampeggio_fino := 0
 var _avviso_fino := 0
@@ -183,8 +160,6 @@ var _centri_giocatore: Dictionary = {}
 var _frecce_inizio: Dictionary = {}
 var _frecce_disegnate: Dictionary = {}
 var _scritte: Array = []
-## Prova: scritte trovate sopra una carta o fuori dallo schermo (solo la prima di ogni tipo)
-var _scritte_sbagliate: Dictionary = {}
 var _ultima_freccia_ms := 0
 var _rivelazioni: Array = []
 var _ridisegna_alle := 0
@@ -195,10 +170,7 @@ const MEDIA := Vector2(64, 90)  # carte degli avversari quando sono più di uno
 var _a_piu := false
 var _anelli_di_attacco := 0  # prova: quante volte si è disegnato l'anello sugli avversari attaccabili
 var _ultimi_attaccanti: Array = []  # le creature dell'ultimo attacco dichiarato: un clic su un altro avversario le sposta
-var _finestre_carte_fuori := 0
 var _segnalini_disegnati := 0  # prova: pillole dei segnalini disegnate sulle carte
-var _pulsanti_giocatori_iniziali: Array = []  # prova: i pulsanti «chi inizia» disegnati nella finestra iniziale
-var _in_finestra: Dictionary = {}  # carte disegnate nella finestra delle carte fuori dal tavolo, sopra a tutto
 var _turni_visti: Dictionary = {}  # turno di Forge → giocatore di turno, per contare i giri  # prova: ridisegni con la finestra delle carte da scegliere fuori dal tavolo
 ## Fila aperta con un clic su cimitero o esilio (Fase 7): {"id": giocatore, "zona": "Graveyard"|"Exile"}.
 var _fila_aperta := {}
@@ -239,19 +211,8 @@ var _righe_pila_dove := {}
 var _tap_prima := {}
 ## Cronistoria e riquadri «ti ha preso di mira» (prova del 15/12/2026, mockup approvato dal responsabile)
 var _cronistoria := Cronistoria.new()
-var _avvisi_condizione_disegnati := 0  # per le prove: quante volte è comparso l'avviso al centro
 ## Livello sopra il tavolo che non si ridisegna: la cronistoria grande (si scorre, non deve ripartire da capo)
 var _sopra: Control
-var _cronistoria_grande: Control = null
-var _righe_grandi: VBoxContainer
-var _scorri_grande: ScrollContainer
-var _voci_grandi := 0
-var _giro_grande := -1
-## Prova: riquadri disegnati, cronistoria grande aperta, avvisi del combattimento saltato disegnati
-var _riquadri_disegnati := 0
-var _riquadro_area := Rect2()
-var _cronistoria_aperta_vista := false
-var _avvisi_combattimento_disegnati := 0
 ## Tavolo 3D (Issue #114): il piano inclinato con riquadri e carte, sotto l'interfaccia.
 ## «_sul_piano»: in questo momento si disegna sul piano (_livello è la radice del piano).
 var _piano: Piano3D
@@ -426,7 +387,7 @@ func _process(delta: float) -> void:
 		prova._tempo_prova += delta
 		if prova._tempo_prova > 900.0:
 			# Dove si è fermata: turno, messaggi e azioni del pilota, e cosa chiedeva Forge in quel momento
-			var dove := "turno %d, messaggi %d, finita %s" % [_numero(stato.partita().get("Turn")),
+			var dove := "turno %d, messaggi %d, finita %s" % [TestiTavolo._numero(stato.partita().get("Turn")),
 				stato.messaggi_ricevuti, str(stato.e_finita())]
 			if stato.io() >= 0:
 				dove += ", azioni del pilota %s, azioni non valide %d" % [str(_pilota.conteggi), stato.azioni_non_valide]
@@ -495,12 +456,12 @@ func _su_messaggio(m: Dictionary) -> void:
 	_cronistoria.osserva(m, stato, _giro())
 	if String(m.get("tipo", "")) == "statoCompleto":
 		_tempi = Tempi.new()
-		_chiudi_cronistoria()
+		storia._chiudi_cronistoria()
 	# Prova del 08/12/2026: l'elenco iniziale delle carte che l'IA gioca male non deve più arrivare
 	if _prova and String(m.get("tipo", "")) == "richiesta":
 		var d: Dictionary = m.get("dati", {})
-		if (_parola(d.get("testo")) + " " + _parola(d.get("titolo"))).contains("giocare bene queste carte"):
-			prova._errori_menu.append("arrivato l'elenco delle carte che l'IA non sa giocare: «%s»" % _parola(d.get("titolo")))
+		if (TestiTavolo._parola(d.get("testo")) + " " + TestiTavolo._parola(d.get("titolo"))).contains("giocare bene queste carte"):
+			prova._errori_menu.append("arrivato l'elenco delle carte che l'IA non sa giocare: «%s»" % TestiTavolo._parola(d.get("titolo")))
 	if String(m.get("tipo", "")) == "mazzi":
 		# A fine partita il ponte rimanda subito l'elenco: si resta sul tavolo finché non torni al menu
 		if stato.e_finita():
@@ -535,13 +496,13 @@ func _su_messaggio(m: Dictionary) -> void:
 			_nuova_partita.queue_free()
 			_nuova_partita = null
 		elif String(m.get("tipo", "")) == "messaggio":
-			_nuova_partita.avvisa(_parola(m.get("dati", {}).get("testo")))
+			_nuova_partita.avvisa(TestiTavolo._parola(m.get("dati", {}).get("testo")))
 	if _menu != null:
 		if stato.giocatori().size() >= 2:
 			_menu.queue_free()
 			_menu = null
 		elif String(m.get("tipo", "")) == "messaggio":
-			_menu.avvisa(_parola(m.get("dati", {}).get("testo")))
+			_menu.avvisa(TestiTavolo._parola(m.get("dati", {}).get("testo")))
 	if (_mazzi_utente != null or _editor != null) and String(m.get("tipo", "")) == "messaggio" and stato.giocatori().size() < 2:
 		_ricevi_mazzi(m)
 	# Appena la partita c'è e il client gioca, il ponte riceve la scelta sulla priorità
@@ -553,7 +514,7 @@ func _su_messaggio(m: Dictionary) -> void:
 			_lampeggio_fino = Time.get_ticks_msec() + 600
 		"messaggio":
 			var d: Dictionary = m.get("dati", {})
-			_ultimo_avviso = _parola(d.get("testo"))
+			_ultimo_avviso = TestiTavolo._parola(d.get("testo"))
 			_avviso_fino = Time.get_ticks_msec() + 5000
 		"delta":
 			if _prova:
@@ -633,7 +594,7 @@ func _disegna_livelli() -> void:
 	_a_piu = giocatori.size() > 2
 	_pulsante_menu.visible = true
 	if _in_dichiarazione_attacchi():
-		_cronistoria.attacco_chiesto_al_turno = _numero(stato.partita().get("Turn"))
+		_cronistoria.attacco_chiesto_al_turno = TestiTavolo._numero(stato.partita().get("Turn"))
 	_posti_mucchi.clear()
 	var iniziale := _in_mano_iniziale()
 	# Le carte in lancio (tolte dalla mano ma non ancora risolte, anche mentre paghi il mana)
@@ -648,29 +609,29 @@ func _disegna_livelli() -> void:
 
 	# Carte da scegliere che non stanno sul tavolo (grimorio, cimitero, esilio): per esempio le quattro
 	# carte di Nascondere. Prova del 09/12/2026: senza questa finestra la partita restava ferma.
-	_finestra_carte_fuori()
+	finestre._finestra_carte_fuori()
 	_frecce()
 	_movimenti_di_zona(giocatori, transito)
 
 	# Fase 4: cosa chiede il motore, vicino alla mano (mockup: in basso a destra)
 	if iniziale:
-		_mano_iniziale(io)
+		finestre._mano_iniziale(io)
 	elif not stato.miei.is_empty():
 		_pannello_azioni()
 		_riserva_mana(io)
 	if not iniziale:
-		_ultime_azioni()
-		_avviso_combattimento()
-	_avviso()
+		storia._ultime_azioni()
+		storia._avviso_combattimento()
+	storia._avviso()
 	_disegna_fila()
 	if stato.richiesta.is_empty() and not iniziale:
 		_carta_della_scelta_sul_tavolo()
 	if not iniziale and not stato.e_finita():
-		_riquadro_bersaglio()
-		_avviso_condizione_al_centro()
+		storia._riquadro_bersaglio()
+		storia._avviso_condizione_al_centro()
 	if not stato.richiesta.is_empty() and not stato.e_finita():
-		_finestra_richiesta()
-	_aggiorna_cronistoria_grande()
+		finestre._finestra_richiesta()
+	storia._aggiorna_cronistoria_grande()
 
 	if _prova:
 		prova._controlla_scritte()
@@ -680,7 +641,7 @@ func _disegna_livelli() -> void:
 			prova._prova_fila(io)
 	if stato.e_finita():
 		_annuncia_fine()
-	elif _cartella_foto != "" and not prova._foto_meta_fatta and _numero(stato.partita().get("Turn")) >= 6 \
+	elif _cartella_foto != "" and not prova._foto_meta_fatta and TestiTavolo._numero(stato.partita().get("Turn")) >= 6 \
 			and not stato.zona(avversario, "Battlefield").is_empty() \
 			and (stato.miei.is_empty() or (stato.tocca_a_me() and not stato.zona(io, "Battlefield").is_empty())):
 		prova._foto_meta_fatta = true
@@ -710,11 +671,9 @@ const PILA_OGGETTO_3D := 74.0
 ## Mentre scegli un bersaglio nella pila si vedono più oggetti, stretti fino alla sola carta: quello che cerchi non deve
 ## restare fra «gli altri sotto» (Issue #139).
 const RIGHE_PILA_SCELTA := 10
-const AVVISO_ALTO_MAX := 66.0  ## tre righe
 const FILA_ATTACCANTI_3D := Rect2(530, 270, 380, 224)
 ## (la richiesta di Forge: larga come il riquadro del combattimento del mockup, finisce sopra la fase e cresce in su)
 const RICHIESTA_3D := Rect2(1064, 600, 349, 130)
-const ULTIME_3D := Rect2(16, 632, 300, 102)
 ## Colonna in basso a destra (mockup: x 1300, larga 270, sul nostro schermo più stretto): fase, «Passa», secondo.
 const FASE_3D := Rect2(1166, 742, 254, 30)
 ## Ritratti del tavolo 3D, con le misure del mockup: anello 72 e disco della vita 44 per gli avversari, 104 e 56 per
@@ -858,7 +817,7 @@ func _zona_comando_3d(id: int, r: Rect2) -> void:
 	var alto_mezzo := COMANDO_3D.y
 	if carte.is_empty():
 		var in_campo := comandanti.filter(func(c): return int(c) in stato.zona(id, "Battlefield"))
-		var chi := _parola(stato.stato_carta(int(comandanti[0])).get("Name"), "Comandante").get_slice(",", 0)
+		var chi := TestiTavolo._parola(stato.stato_carta(int(comandanti[0])).get("Name"), "Comandante").get_slice(",", 0)
 		testo_campo = "%s\nin campo" % chi if not in_campo.is_empty() else "Vuota"
 		alto_mezzo = Stile.CARATTERE.get_height(Stile.TESTO_S) * (2.0 if not in_campo.is_empty() else 1.0)
 	var y := r.position.y + (r.size.y - (alto_eti + 3.0 + alto_mezzo + 3.0 + alto_tassa)) / 2.0
@@ -981,7 +940,7 @@ func _tieni_scelte_di_attacco(io: int) -> void:
 ## stanno verso il centro del tavolo, terre, artefatti e incantesimi verso il bordo (richiesta del 13/12/2026).
 func _riquadro_3d(id: int, r: Rect2, lato: String, posti: Array) -> void:
 	_riquadri_3d[id] = [r, lato]
-	var di_turno := _numero(stato.partita().get("PlayerTurn"), -1) == id and not stato.eliminato(id)
+	var di_turno := TestiTavolo._numero(stato.partita().get("PlayerTurn"), -1) == id and not stato.eliminato(id)
 	var fuori := stato.eliminato(id)
 	var attaccato := _attaccato(id)
 	_pezzo("riquadro_%d" % id, [r, lato, di_turno, fuori, attaccato], func() -> void:
@@ -1247,7 +1206,7 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 	# Le righe del cartellino
 	var taglia_nome := Stile.TAVOLO_NOME_MIO if grande else (Stile.TESTO_M if piccolo else Stile.TAVOLO_NOME)
 	var taglia_riga := Stile.TESTO_XS if piccolo else Stile.TESTO_S
-	var nome_testo := "Tu" if sono_io else _parola(stato.giocatore(id).get("Name"), "Giocatore %d" % id)
+	var nome_testo := "Tu" if sono_io else TestiTavolo._parola(stato.giocatore(id).get("Name"), "Giocatore %d" % id)
 	var righe: Array = []
 	if fuori:
 		righe.append(["Hai perso" if sono_io else "Eliminato", Stile.TAVOLO_TESTO_TENUE])
@@ -1255,7 +1214,7 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 		var comandanti := stato.comandanti(id)
 		if not comandanti.is_empty():
 			var c0 := int(comandanti[0])
-			var nome_c := _parola(stato.stato_carta(c0).get("Name"), "Comandante").get_slice(",", 0)
+			var nome_c := TestiTavolo._parola(stato.stato_carta(c0).get("Name"), "Comandante").get_slice(",", 0)
 			righe.append(["%s · Tassa %d" % [nome_c, stato.tassa_comandante(id, c0)], Stile.TAVOLO_TESTO_TENUE])
 		# L'esilio sta qui e non nella casella delle pile (mockup): se c'è qualcosa la scritta è d'ottone e con un
 		# clic si apre la fila delle carte esiliate. Per te solo quando c'è qualcosa: la tua mano la vedi già.
@@ -1293,12 +1252,12 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 	if r_cart.end.x > limite:
 		r_cart.size.x = maxf(limite - r_cart.position.x, pad_sx + 40.0)
 	var segno := _segno_giocatore(id, grande)
-	var di_turno := _numero(stato.partita().get("PlayerTurn"), -1) == id and not fuori
+	var di_turno := TestiTavolo._numero(stato.partita().get("PlayerTurn"), -1) == id and not fuori
 	var comandanti_tutti := stato.comandanti(id)
 	var arte: Texture2D = null
 	if not comandanti_tutti.is_empty() and CartaVista.illustrazioni != null:
-		arte = CartaVista.illustrazioni.trama(_parola(stato.stato_carta(int(comandanti_tutti[0])).get("Scryfall")))
-	var vita_ora := _numero(stato.giocatore(id).get("Life"))
+		arte = CartaVista.illustrazioni.trama(TestiTavolo._parola(stato.stato_carta(int(comandanti_tutti[0])).get("Scryfall")))
+	var vita_ora := TestiTavolo._numero(stato.giocatore(id).get("Life"))
 	var danni_ricevuti := "" if fuori else _danni_ricevuti_3d(id)
 	# Tutto quello da cui dipende il ritratto (vedi riuso.gd). Mentre la vita trema (_cambio_vita) si rifà ogni volta.
 	var chiave: Array = [dove, grande, colore, scala, r_cart, nome_testo, righe.hash(), segno.get("brilla", false), segno["cerchio"],
@@ -1364,7 +1323,7 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 		dentro.add_child(immagine)
 	else:
 		# Come nel mockup le iniziali stanno un po' in alto a sinistra, lontane dal disco della vita
-		var sigla := _testo(sigla_giocatore(nome_testo, sono_io),
+		var sigla := _testo(TestiTavolo.sigla_giocatore(nome_testo, sono_io),
 				Stile.TAVOLO_SIGLA_MIA if grande else (Stile.TESTO_L if piccolo else Stile.TAVOLO_SIGLA),
 				Stile.TAVOLO_TESTO_FORTE)
 		sigla.add_theme_font_override("font", Stile.TITOLO_NERO)
@@ -1452,23 +1411,9 @@ func _danni_ricevuti_3d(id: int) -> String:
 		var suoi := stato.comandanti(int(colpevole))
 		var chi := _nome_breve(int(colpevole))
 		if not suoi.is_empty():
-			chi = _parola(stato.stato_carta(int(suoi[0])).get("Name"), chi).get_slice(",", 0)
+			chi = TestiTavolo._parola(stato.stato_carta(int(suoi[0])).get("Name"), chi).get_slice(",", 0)
 		parti.append(("%d danni da comandante (%s)" if parti.is_empty() else "%d (%s)") % [int(per[colpevole]), chi])
 	return ", ".join(parti)
-
-
-## Le lettere nell'anello quando l'illustrazione del comandante non c'è: «Tu», un nome corto per intero
-## («IA 1»), altrimenti le iniziali delle prime due parole.
-static func sigla_giocatore(nome: String, sono_io: bool) -> String:
-	if sono_io:
-		return "Tu"
-	if nome.length() <= 4:
-		return nome
-	var parole := nome.split(" ", false)
-	var sigla := ""
-	for p in parole.slice(0, 2):
-		sigla += p.substr(0, 1).to_upper()
-	return sigla
 
 
 ## Prova a 4 del 13/12/2026: quando IA 3 attaccava con una dozzina di creature, nel suo riquadro erano così
@@ -1511,7 +1456,7 @@ func _fila_attaccanti() -> void:
 		var a: int = attaccanti[i]
 		var s := stato.stato_carta(a)
 		var posto: Rect2 = posti[i]
-		var vista := CartaVista.dorso(posto.size) if s.is_empty() else _faccia(s, posto.size)
+		var vista := CartaVista.dorso(posto.size) if s.is_empty() else finestre._faccia(s, posto.size)
 		vista.position = posto.position
 		if not s.is_empty():
 			vista.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -1567,7 +1512,7 @@ func _avversari_in_ordine(giocatori: Array, io: int) -> Array:
 func _nome_breve(id: int) -> String:
 	if id == stato.io() and not stato.miei.is_empty():
 		return "te"
-	return _parola(stato.giocatore(id).get("Name"), "?")
+	return TestiTavolo._parola(stato.giocatore(id).get("Name"), "?")
 
 
 ## Gli stessi segnalini in fila da sinistra a destra, dentro una colonna larga «largo» (quella del cartellino): va a capo se non ci stanno. Dice quanto spazio in altezza hanno preso.
@@ -1594,9 +1539,9 @@ func _effetti_di(id: int) -> Array:
 	for c in stato.zona(id, "Command"):
 		if int(c) in comandanti:
 			continue
-		var segno := descrizione_effetto(stato.stato_carta(int(c)))
+		var segno := TestiTavolo.descrizione_effetto(stato.stato_carta(int(c)))
 		if segno.get("tipo") == "radiazioni":
-			var quanti := conta_segnalini(stato.giocatore(id).get("Counters"), "RAD")
+			var quanti := TestiTavolo.conta_segnalini(stato.giocatore(id).get("Counters"), "RAD")
 			segno["nome"] = "Radiazioni %d" % quanti
 			segno["spiegazione"] += "\nOra: %d segnalini radiazione." % quanti
 		if not segno.is_empty():
@@ -1626,46 +1571,6 @@ func _pillola_effetto(segno: Dictionary) -> Label:
 	_livello.add_child(pillola)
 	_segni_effetti_visti += 1
 	return pillola
-
-
-const REGOLA_RADIAZIONI := "All'inizio della prima fase principale del suo turno, chi ha segnalini radiazione macina tante carte quanti sono i segnalini. Per ogni carta non terra macinata perde 1 punto vita e un segnalino radiazione."
-const SPIEGAZIONE_RADIAZIONI := "Radiazioni. " + REGOLA_RADIAZIONI
-
-
-## Quanti segnalini di un tipo ci sono: Forge li manda come elenco, un elemento per segnalino
-## (["RAD", "RAD"]), oppure come dizionario tipo → quanti.
-static func conta_segnalini(segnalini: Variant, tipo: String) -> int:
-	if segnalini is Dictionary:
-		return int((segnalini as Dictionary).get(tipo, 0))
-	var n := 0
-	if segnalini is Array:
-		for x in segnalini:
-			if tipo_segnalino(x) == tipo:
-				n += 1
-	return n
-
-
-## Nome breve e spiegazione italiana di una carta della zona di comando che non è un comandante.
-static func descrizione_effetto(s: Dictionary) -> Dictionary:
-	var nome := _parola(s.get("Name"))
-	if nome == "":
-		return {}
-	var testo := CartaVista.testo_regole(s)
-	var pulito := RegEx.create_from_string(" \\(\\d+\\)").sub(nome, "", true)
-	if nome == "Radiation":
-		# Prova a 4 del 13/12/2026: l'effetto delle radiazioni (Fallout) non ha testo stampato
-		return {"nome": "Radiazioni", "tipo": "radiazioni", "spiegazione": SPIEGAZIONE_RADIAZIONI}
-	if nome == "The Monarch":
-		return {"nome": "Monarca", "spiegazione": "Monarca: alla fine del suo turno pesca una carta. Se una creatura gli infligge danno da combattimento, il controllore di quella creatura diventa il Monarca."}
-	if nome.contains("Initiative"):
-		return {"nome": "Iniziativa", "spiegazione": "Iniziativa: avanza nel Sottosuolo quando la prende e all'inizio del suo mantenimento. Se una creatura gli infligge danno da combattimento, il controllore di quella creatura prende l'iniziativa."}
-	if _parola(s.get("Type")).contains("Dungeon"):
-		return {"nome": "Dungeon", "spiegazione": pulito + ("\n" + testo if testo != "" else "")}
-	if nome.begins_with("Emblem") or _parola(s.get("Type")).contains("Emblem"):
-		return {"nome": "Emblema", "spiegazione": pulito.trim_prefix("Emblem - ") + ("\n" + testo if testo != "" else "")}
-	if pulito.ends_with("'s Effect"):
-		return {"nome": "Effetto", "spiegazione": "Effetto di " + pulito.trim_suffix("'s Effect") + ("\n" + testo if testo != "" else "")}
-	return {"nome": pulito, "spiegazione": testo if testo != "" else pulito}
 
 
 ## Tavolo 3D: la tua mano a ventaglio come nel mockup, carte intere di 124×172 che escono dal bordo basso dello
@@ -1874,7 +1779,7 @@ func _disegna_fila() -> void:
 	carte.reverse()
 	var misura := CartaVista.PICCOLA
 	var quante := mini(carte.size(), MASSIME_IN_FILA)
-	var di := "tuo" if id == _basso and not stato.miei.is_empty() else "di " + _parola(stato.giocatore(id).get("Name"), "?")
+	var di := "tuo" if id == _basso and not stato.miei.is_empty() else "di " + TestiTavolo._parola(stato.giocatore(id).get("Name"), "?")
 	var intestazione := "%s %s · %d carte, dalla più recente" % [NOMI_MUCCHI[zona], di, carte.size()]
 	var larga := maxf(24.0 + quante * (misura.x + 6.0) + (90.0 if carte.size() > MASSIME_IN_FILA else 0.0),
 		Pezzi.larghezza(intestazione, 12) + 28.0)
@@ -2001,7 +1906,7 @@ func _chiave_mucchio(c: int) -> String:
 	# blocca o attacca già mentre dichiari, esce dal mucchio: il clic seguente sul mucchio prende un'altra pedina.
 	if c in _bloccanti_scelti or c in _bloccanti_preparati or c in _attaccanti_scelti or _in_combattimento.has(c):
 		return ""
-	return "|".join([_parola(s.get("Name")), str(_tappata(c)), str(s.get("Power")), str(s.get("Toughness")),
+	return "|".join([TestiTavolo._parola(s.get("Name")), str(_tappata(c)), str(s.get("Power")), str(s.get("Toughness")),
 		str(k.get("Counters")), str(k.get("Damage")), str(k.get("Sickness")), str(k.get("Token")),
 		str(stato.in_selezione("scelte", c))])
 
@@ -2173,8 +2078,8 @@ static func _ferma_moto(vista: Control) -> void:
 ## ogni turno visto: il giro è quante volte è tornato il turno di chi ha cominciato.
 func _giro() -> int:
 	var p := stato.partita()
-	var turno := _numero(p.get("Turn"))
-	var di_turno := _numero(p.get("PlayerTurn"), -1)
+	var turno := TestiTavolo._numero(p.get("Turn"))
+	var di_turno := TestiTavolo._numero(p.get("PlayerTurn"), -1)
 	if turno > 0 and di_turno >= 0 and not _turni_visti.has(turno):
 		_turni_visti[turno] = di_turno
 	var vivi := 0
@@ -2203,17 +2108,17 @@ static func giro_da(turni: Dictionary, turno: int, vivi: int) -> int:
 ## («Giro 9 · tocca a te») e la fase a destra, con i nomi corti del mockup. Se non ci stanno, il giro si toglie.
 func _fase_3d(io: int) -> void:
 	var p := stato.partita()
-	var di_turno := _numero(p.get("PlayerTurn"), -1)
+	var di_turno := TestiTavolo._numero(p.get("PlayerTurn"), -1)
 	var r := FASE_3D
 	var chi := "tocca a te" if di_turno == io and not stato.miei.is_empty() \
-			else "turno di %s" % _parola(stato.giocatore(di_turno).get("Name"), "?")
+			else "turno di %s" % TestiTavolo._parola(stato.giocatore(di_turno).get("Name"), "?")
 	var fase := String(p.get("Phase", "")) if p.get("Phase") != null else ""
 	var destra := String(FASI_3D.get(fase, FASI.get(fase, fase)))
 	var sinistra := "Giro %d · %s" % [_giro(), chi]
 	var largo_destra := Stile.CARATTERE.get_string_size(destra, HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.TESTO_S).x
 	var spazio := r.size.x - 24.0 - largo_destra - 10.0
 	if Stile.TITOLO.get_string_size(sinistra, HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.TESTO_M).x > spazio:
-		sinistra = chi.capitalize() if chi == "tocca a te" else "Turno di %s" % _parola(stato.giocatore(di_turno).get("Name"), "?")
+		sinistra = chi.capitalize() if chi == "tocca a te" else "Turno di %s" % TestiTavolo._parola(stato.giocatore(di_turno).get("Name"), "?")
 	_pezzo("fase", [sinistra, destra], _rifai_fase_3d.bind(r, sinistra, destra, spazio))
 
 
@@ -2263,18 +2168,18 @@ func _righe_pila(transito: Array) -> Array:
 	var magie := {}
 	for o in oggetti:
 		if o.get("Ability") != true:
-			magie[_numero(o.get("SourceCard"), -1)] = true
+			magie[TestiTavolo._numero(o.get("SourceCard"), -1)] = true
 	var righe: Array = []
 	for c in transito:
 		if not magie.has(c):
-			righe.append({"carta": c, "chi": _numero(stato.carta(c).get("Controller"), -1),
+			righe.append({"carta": c, "chi": TestiTavolo._numero(stato.carta(c).get("Controller"), -1),
 				"testo": CartaVista._tipo_breve(stato.stato_carta(c).get("Type")), "tipo": "lancio", "magia": true})
 	for id in _ids(stato.partita().get("Stack")):
 		var o := stato.prendi("pila", id)
 		var tipo := "magia"
 		if o.get("Ability") == true:
-			tipo = "innescata" if _numero(o.get("SourceTrigger"), -1) >= 0 else "attivata"
-		righe.append({"carta": _numero(o.get("SourceCard"), -1), "chi": _numero(o.get("ActivatingPlayer"), -1),
+			tipo = "innescata" if TestiTavolo._numero(o.get("SourceTrigger"), -1) >= 0 else "attivata"
+		righe.append({"carta": TestiTavolo._numero(o.get("SourceCard"), -1), "chi": TestiTavolo._numero(o.get("ActivatingPlayer"), -1),
 			"testo": _cosa_fa(o), "tipo": tipo, "magia": tipo == "magia", "oggetto": id})
 	return righe
 
@@ -2288,18 +2193,18 @@ func _sceglibile_in_pila(riga: Dictionary) -> bool:
 ## Cosa fa un oggetto della pila, senza le note tecniche di Forge tra parentesi quadre.
 ## Per una magia Forge ripete solo il nome: si mostra il tipo della carta. Poi i bersagli.
 func _cosa_fa(o: Dictionary) -> String:
-	var testo := _parola(o.get("Description")).strip_edges()
+	var testo := TestiTavolo._parola(o.get("Description")).strip_edges()
 	var togli := RegEx.create_from_string("\\s*\\[[^\\]]*\\]\\s*$")
 	testo = togli.sub(testo, "").strip_edges()
-	var chiave := _parola(o.get("Key"))
+	var chiave := TestiTavolo._parola(o.get("Key"))
 	var nome_tradotto := chiave.substr(0, chiave.find(" (")) if chiave.find(" (") > 0 else ""
 	if o.get("Ability") != true and (testo == "" or testo == nome_tradotto):
-		testo = CartaVista._tipo_breve(stato.stato_carta(_numero(o.get("SourceCard"), -1)).get("Type"))
+		testo = CartaVista._tipo_breve(stato.stato_carta(TestiTavolo._numero(o.get("SourceCard"), -1)).get("Type"))
 	var bersagli: Array = []
 	for c in (o.get("TargetCards") if o.get("TargetCards") is Array else []):
-		bersagli.append(_parola(stato.stato_carta(int(c)).get("Name"), "una carta coperta"))
+		bersagli.append(TestiTavolo._parola(stato.stato_carta(int(c)).get("Name"), "una carta coperta"))
 	for g in (o.get("TargetPlayers") if o.get("TargetPlayers") is Array else []):
-		bersagli.append("te" if int(g) == stato.io() else _parola(stato.giocatore(int(g)).get("Name"), "un giocatore"))
+		bersagli.append("te" if int(g) == stato.io() else TestiTavolo._parola(stato.giocatore(int(g)).get("Name"), "un giocatore"))
 	if not bersagli.is_empty():
 		testo += ("\n" if testo != "" else "") + "Bersagli: " + ", ".join(bersagli)
 	return testo
@@ -2324,9 +2229,9 @@ func _disegna_pila(righe: Array, vere: bool) -> int:
 		destra = "…e altri %d sotto" % (righe.size() - quante)
 	elif righe.size() >= 2:
 		var chi: int = righe[0]["chi"]
-		var nome := _parola(stato.stato_carta(int(righe[0]["carta"])).get("Name"), "una carta")
+		var nome := TestiTavolo._parola(stato.stato_carta(int(righe[0]["carta"])).get("Name"), "una carta")
 		destra = ("Rispondi con %s" % nome) if chi == stato.io() and not stato.miei.is_empty() \
-				else "%s risponde con %s" % [_parola(stato.giocatore(chi).get("Name"), "?"), nome]
+				else "%s risponde con %s" % [TestiTavolo._parola(stato.giocatore(chi).get("Name"), "?"), nome]
 	if destra != "":
 		var largo_d := Stile.CARATTERE.get_string_size(destra, HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.TESTO_S).x + 4.0
 		largo_d = minf(largo_d, r.size.x - 90.0)
@@ -2377,7 +2282,7 @@ func _oggetto_pila_3d(r: Dictionary, i: int, dove: Rect2, vera: bool) -> void:
 		_livello.add_child(mini)
 	var chi: int = r["chi"]
 	var etichetta: String = {"lancio": "in pagamento"}.get(String(r["tipo"]), "")
-	var aspetta := vera and stato.scelta_sul_tavolo() and c == _numero(stato.prompt.get("carta"), -1)
+	var aspetta := vera and stato.scelta_sul_tavolo() and c == TestiTavolo._numero(stato.prompt.get("carta"), -1)
 	if aspetta:
 		etichetta = "tocca a te" if chi == stato.io() else "aspetta la tua scelta"
 	var ordine := ("1 · in cima" if i == 0 else str(i + 1)) + ((" · " + etichetta) if etichetta != "" else "")
@@ -2396,7 +2301,7 @@ func _oggetto_pila_3d(r: Dictionary, i: int, dove: Rect2, vera: bool) -> void:
 	t_ordine.size = Vector2(w, 14)
 	fondo.add_child(t_ordine)
 	var tipo: String = {"innescata": " (innescata)", "attivata": " (attivata)"}.get(String(r["tipo"]), "")
-	var t_nome := _testo(_parola(stato.stato_carta(c).get("Name"), "Carta coperta") + tipo, Stile.TESTO_M,
+	var t_nome := _testo(TestiTavolo._parola(stato.stato_carta(c).get("Name"), "Carta coperta") + tipo, Stile.TESTO_M,
 			Stile.TAVOLO_TESTO_FORTE)
 	t_nome.add_theme_font_override("font", Stile.CARATTERE_FORTE)
 	t_nome.clip_text = true
@@ -2404,7 +2309,7 @@ func _oggetto_pila_3d(r: Dictionary, i: int, dove: Rect2, vera: bool) -> void:
 	t_nome.position = Vector2(x, 20)
 	t_nome.size = Vector2(w, 20)
 	fondo.add_child(t_nome)
-	var di_chi := "tua" if chi == stato.io() else "di " + _parola(stato.giocatore(chi).get("Name"), "?")
+	var di_chi := "tua" if chi == stato.io() else "di " + TestiTavolo._parola(stato.giocatore(chi).get("Name"), "?")
 	var cosa := String(r["testo"]).replace("\n", " · ")
 	var t_dett := _testo(di_chi + (" · " + cosa if cosa != "" else ""), Stile.TESTO_XS, Stile.PILA_DETTAGLIO)
 	t_dett.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2444,14 +2349,14 @@ func _annuncia_fine() -> void:
 	# Il fondo si allarga con il riquadro
 	var riquadro := Panel.new()
 	riquadro.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	var fondo_f := _fondo_finestra(Rect2())
+	var fondo_f := finestre._fondo_finestra(Rect2())
 	fondo_f.set_anchors_preset(Control.PRESET_FULL_RECT)
 	riquadro.add_child(fondo_f)
 	riquadro.position = Vector2(420, 380)
 	riquadro.size = Vector2(600, 100)
 	riquadro.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_livello.add_child(riquadro)
-	var t := _scrivi(testo, Vector2(0, 400), 48, _c_accento())
+	var t := _scrivi(testo, Vector2(0, 400), 48, finestre._c_accento())
 	t.add_theme_font_override("font", Stile.TITOLO_NERO)  # Alegreya, come i nomi e «Passa»
 	t.size = Vector2(LARGHEZZA, 60)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2463,7 +2368,7 @@ func _annuncia_fine() -> void:
 		torna.add_theme_font_size_override("font_size", 18)
 		torna.position = Vector2(620, 496)
 		torna.size = Vector2(200, 48)
-		_stile_finestra_3d(torna, true)
+		finestre._stile_finestra_3d(torna, true)
 		torna.pressed.connect(func() -> void: get_tree().reload_current_scene())
 		_livello.add_child(torna)
 
@@ -2540,7 +2445,7 @@ func _bloccanti_davanti(posti: Array, solo_di := -1) -> void:
 		var a: Array = posti[indice[attaccanti[0]]]
 		var bloccanti := _bloccanti_di(gruppo)
 		for k in bloccanti.size():
-			if solo_di >= 0 and _numero(stato.carta(bloccanti[k]).get("Controller"), -1) != solo_di:
+			if solo_di >= 0 and TestiTavolo._numero(stato.carta(bloccanti[k]).get("Controller"), -1) != solo_di:
 				continue
 			if indice.has(bloccanti[k]):
 				var p: Array = posti[indice[bloccanti[k]]]
@@ -2671,7 +2576,7 @@ func _numero_volante(id: int, differenza: int) -> void:
 
 ## Danno che arriverà al giocatore dagli attaccanti non bloccati, mentre si dichiarano attacchi e blocchi.
 func _danno_in_arrivo(id: int) -> int:
-	var fase := _parola(stato.partita().get("Phase"))
+	var fase := TestiTavolo._parola(stato.partita().get("Phase"))
 	if fase not in ["COMBAT_DECLARE_ATTACKERS", "COMBAT_DECLARE_BLOCKERS"]:
 		return 0
 	var totale := 0
@@ -2682,7 +2587,7 @@ func _danno_in_arrivo(id: int) -> int:
 		if not _bloccanti_di(gruppo).is_empty():
 			continue
 		for a in _ids(gruppo.get("attaccanti")):
-			totale += max(0, _numero(stato.stato_carta(a).get("Power")))
+			totale += max(0, TestiTavolo._numero(stato.stato_carta(a).get("Power")))
 	return totale
 
 
@@ -2742,7 +2647,7 @@ func _riassunto_combattimento_3d() -> Array:
 		if att.is_empty():
 			continue
 		var d: Variant = gruppo.get("difensore")
-		if _numero(stato.carta(att[0]).get("Controller"), -1) == io:
+		if TestiTavolo._numero(stato.carta(att[0]).get("Controller"), -1) == io:
 			miei.append(gruppo)
 		elif d is Dictionary and String(d.get("rif", "")) == "giocatore" and int(d.get("id", -1)) == io:
 			contro_me.append(gruppo)
@@ -2760,29 +2665,29 @@ func _riassunto_combattimento_3d() -> Array:
 		if not miei.is_empty():
 			if d is Dictionary:
 				var did := int(d.get("id", -1))
-				chi[_parola(stato.giocatore(did).get("Name"), "?") if String(d.get("rif", "")) == "giocatore"
-						else _parola(stato.stato_carta(did).get("Name"), "?")] = true
+				chi[TestiTavolo._parola(stato.giocatore(did).get("Name"), "?") if String(d.get("rif", "")) == "giocatore"
+						else TestiTavolo._parola(stato.stato_carta(did).get("Name"), "?")] = true
 		else:
-			chi[_parola(stato.giocatore(_numero(stato.carta(att[0]).get("Controller"), -1)).get("Name"), "?")] = true
+			chi[TestiTavolo._parola(stato.giocatore(TestiTavolo._numero(stato.carta(att[0]).get("Controller"), -1)).get("Name"), "?")] = true
 		for a in att:
 			quante += 1
 			if bloccato:
 				bloccate += 1
 			else:
-				danni += maxi(0, _numero(stato.stato_carta(a).get("Power")))
+				danni += maxi(0, TestiTavolo._numero(stato.stato_carta(a).get("Power")))
 	var creature := func(n: int) -> String: return "%d creatura" % n if n == 1 else "%d creature" % n
 	var nomi := ", ".join(chi.keys())
 	if not miei.is_empty():
 		if bloccate > 0:
 			return ["%s blocca %s" % [nomi, creature.call(bloccate)] if chi.size() == 1 else "Bloccate %s" % creature.call(bloccate),
-					"%s: %s." % ["Ne passa 1" if quante - bloccate == 1 else "Ne passano %d" % (quante - bloccate), testo_danno(danni)] if quante > bloccate else "Nessuna passa."]
+					"%s: %s." % ["Ne passa 1" if quante - bloccate == 1 else "Ne passano %d" % (quante - bloccate), TestiTavolo.testo_danno(danni)] if quante > bloccate else "Nessuna passa."]
 		return ["Attacchi %s con %s" % [nomi, creature.call(quante)] if chi.size() == 1 else "Attacchi con %s" % creature.call(quante),
-				"%s se non blocca nessuno." % testo_danno(danni)]
+				"%s se non blocca nessuno." % TestiTavolo.testo_danno(danni)]
 	if bloccate > 0:
 		return ["Blocchi %s" % creature.call(bloccate),
 				"Ti arriva 1 danno." if danni == 1 else "Ti arrivano %d danni." % danni if quante > bloccate else "Le hai bloccate tutte."]
 	return ["%s ti attacca con %s" % [nomi, creature.call(quante)] if chi.size() == 1 else "Ti attaccano %s" % creature.call(quante),
-			"%s se non blocchi." % testo_danno(danni)]
+			"%s se non blocchi." % TestiTavolo.testo_danno(danni)]
 
 
 ## L'attaccante è bloccato da qualcuno?
@@ -2922,7 +2827,7 @@ func _ordina_combattimento_3d(posti: Array) -> void:
 		# Si scambiano solo carte dello stesso giocatore e della stessa misura (la stessa fila o colonna)
 		var insieme := {}
 		for c in bersagli:
-			var chiave := "%d|%s" % [_numero(stato.carta(c).get("Controller"), -1), str(posti[indice[c]][2])]
+			var chiave := "%d|%s" % [TestiTavolo._numero(stato.carta(c).get("Controller"), -1), str(posti[indice[c]][2])]
 			if not insieme.has(chiave):
 				insieme[chiave] = []
 			insieme[chiave].append(c)
@@ -2979,144 +2884,13 @@ func _etichette_combattimento_3d(posti: Array) -> void:
 ## Prima del primo turno (chi inizia, mulligan, carte da mettere in fondo): la mano è grande al centro,
 ## sopra il tavolo oscurato, con i pulsanti di Forge («Tieni», «Mulligan»...). Mockup «Finestre di scelta», 3.
 func _in_mano_iniziale() -> bool:
-	return stato.tocca_a_me() and stato.richiesta.is_empty() and _numero(stato.partita().get("Turn"), 0) == 0
-
-
-func _mano_iniziale(io: int) -> void:
-	var velo := ColorRect.new()
-	velo.color = Color(Stile.OMBRA, 0.6)
-	velo.set_anchors_preset(Control.PRESET_FULL_RECT)
-	velo.mouse_filter = Control.MOUSE_FILTER_STOP
-	_livello.add_child(velo)
-	# Chi inizia la partita (a più di due giocatori, se vinci il lancio della moneta): Forge chiede di toccare
-	# un ritratto, ma i ritratti stanno sotto questa finestra. Prova del 09/12/2026: partita bloccata all'avvio.
-	# I giocatori diventano pulsanti dentro la finestra.
-	var chi_inizia := _giocatori_da_scegliere()
-	var parole := testo_inizio(testo_forge(_parola(stato.prompt.get("testo"))),
-			_parola(stato.giocatore(io).get("Name")), stato.giocatori().size())
-	if not chi_inizia.is_empty():
-		parole = parole.replace("(Clicca sul ritratto)", "Scegli qui sotto, poi premi OK.")
-	var carte := stato.zona(io, "Hand")
-	# La finestra è grande quanto serve (prima sempre 1140×520, anche per la sola domanda della moneta):
-	# larga per la mano, stretta per una domanda; alta quanto testo, carte o giocatori e pulsanti.
-	var largo := 1140.0 if not carte.is_empty() else maxf(FINESTRA_INIZIO_MIN, chi_inizia.size() * 236.0 + 40.0)
-	var testo := _testo(parole, 16, _c_testo())
-	testo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var font := testo.get_theme_font("font")
-	var alto_testo := clampf(font.get_multiline_string_size(parole, HORIZONTAL_ALIGNMENT_LEFT, largo - 56.0, 16).y, 24.0, 140.0)
-	var alto := 20.0 + alto_testo + 24.0
-	var y_contenuto := alto
-	if not carte.is_empty():
-		alto += MANO_GRANDE.y + 28.0 + 24.0  # 28: la carta scelta per il fondo si abbassa
-	elif not chi_inizia.is_empty():
-		alto += 64.0 + 24.0
-	alto += 50.0 + 26.0
-	# Il fondo si allarga con il riquadro
-	var riquadro := Panel.new()
-	riquadro.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	var fondo_f := _fondo_finestra(Rect2())
-	fondo_f.set_anchors_preset(Control.PRESET_FULL_RECT)
-	riquadro.add_child(fondo_f)
-	riquadro.size = Vector2(largo, alto)
-	riquadro.position = (Vector2(LARGHEZZA / 2.0, CENTRO_INIZIO_Y) - riquadro.size / 2.0).round()
-	riquadro.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_livello.add_child(riquadro)
-	_finestra_inizio = Rect2(riquadro.position, riquadro.size)
-	testo.position = riquadro.position + Vector2(28, 20)
-	testo.size = Vector2(largo - 56.0, alto_testo)
-	testo.clip_text = true
-	_livello.add_child(testo)
-	y_contenuto += riquadro.position.y
-	if not chi_inizia.is_empty():
-		_pulsanti_chi_inizia(chi_inizia, io, y_contenuto)
-	# La mano: grande; le carte scelte (da mettere in fondo) si abbassano e hanno il contorno verde
-	var passo: float = min(MANO_GRANDE.x + 12.0, (riquadro.size.x - 80.0 - MANO_GRANDE.x) / max(1, carte.size() - 1))
-	var totale: float = passo * max(0, carte.size() - 1) + MANO_GRANDE.x
-	var x: float = (LARGHEZZA - totale) / 2.0
-	for c in carte:
-		var abbassata := stato.in_selezione("scelte", c)
-		_metti_carta(c, Vector2(x, y_contenuto + (28 if abbassata else 0)), MANO_GRANDE, true)
-		x += passo
-	var ok: Dictionary = stato.pulsanti.get("ok", {})
-	var annulla: Dictionary = stato.pulsanti.get("annulla", {})
-	var y := riquadro.position.y + riquadro.size.y - 76
-	if _parola(annulla.get("testo")) != "":
-		_pulsante(_parola(annulla.get("testo")), Vector2(LARGHEZZA / 2 - 250, y), Vector2(230, 50), 17,
-				bool(annulla.get("attivo", false)), false, _premi.bind("annulla"))
-	if _parola(ok.get("testo")) != "":
-		_pulsante(_parola(ok.get("testo")), Vector2(LARGHEZZA / 2 + 20, y), Vector2(230, 50), 17,
-				bool(ok.get("attivo", false)), true, _premi.bind("ok"))
-	if _prova:
-		_mano_iniziale_disegnata += 1
-
-
-## Nomi italiani dei segnalini più comuni (Forge manda il nome inglese del tipo, per esempio «P1P1», «GOLD»).
-const NOMI_SEGNALINI := {"P1P1": "+1/+1", "M1M1": "−1/−1", "LOYALTY": "Fedeltà", "DEFENSE": "Difesa",
-	"GOLD": "Oro", "CHARGE": "Carica", "LORE": "Sapere", "TIME": "Tempo", "OIL": "Olio", "SHIELD": "Scudo",
-	"STUN": "Stordimento", "FLYING": "Volare", "LEVEL": "Livello", "FADE": "Svanire", "AGE": "Età",
-	"STORAGE": "Deposito", "QUEST": "Missione", "DIVINITY": "Divinità", "BLOOD": "Sangue", "INFECTION": "Infezione",
-	"VERSE": "Verso", "FLOOD": "Inondazione", "ICE": "Ghiaccio", "FUNGUS": "Fungo", "KI": "Ki", "LUCK": "Fortuna",
-	"FINALITY": "Finalità", "BRIBERY": "Corruzione", "COIN": "Moneta", "ENERGY": "Energia", "EXPERIENCE": "Esperienza",
-	"POISON": "Veleno", "INCARNATION": "Incarnazione", "VELOCITY": "Velocità", "DOOM": "Fato", "EGG": "Uovo"}
-
-
-## Il tipo di un segnalino come testo. Quasi sempre è già un testo («P1P1»), ma i segnalini-abilità
-## (Rule 122.1b: «Vigilanza», «Volare»…) arrivano come oggetto con la parola chiave dentro: si cerca
-## il primo testo utile («original», «name», «keyword»). Un valore senza testo si salta, senza errori.
-static func tipo_segnalino(x: Variant) -> String:
-	if x is String or x is StringName:
-		return str(x)
-	if x is Dictionary:
-		for chiave in ["original", "name", "keyword", "type"]:
-			if (x as Dictionary).has(chiave):
-				var t := tipo_segnalino((x as Dictionary)[chiave])
-				if t != "":
-					return t
-		for v in (x as Dictionary).values():
-			var t := tipo_segnalino(v)
-			if t != "":
-				return t
-	return ""
-
-
-## «Oro 2», «+3/+3»: i segnalini su una carta, dal nome del tipo che manda Forge.
-## Forge tiene i segnalini in un Multiset: il ponte lo manda come elenco con un elemento per segnalino
-## (["P1P1", "P1P1", "GOLD"]); si accetta anche un dizionario tipo → quanti.
-static func testi_segnalini(segnalini: Variant) -> Array:
-	var r: Array = []
-	if segnalini is Array:
-		var conti := {}
-		for x in segnalini:
-			var t := tipo_segnalino(x)
-			if t != "":
-				conti[t] = int(conti.get(t, 0)) + 1
-		segnalini = conti
-	if not segnalini is Dictionary:
-		return r
-	var tipi: Array = (segnalini as Dictionary).keys()
-	tipi.sort()
-	# Deciso con il responsabile il 13/12/2026: «+1/+1 1» confondeva (il secondo numero era il conteggio).
-	# I +1/+1 e i −1/−1 si sommano nella scritta («+2/+2», «−1/−1»), senza conteggio; gli altri nome e numero.
-	var forza := int(segnalini.get("P1P1", 0)) - int(segnalini.get("M1M1", 0))
-	var forza_scritta := false
-	for tipo in tipi:
-		if str(tipo) in ["P1P1", "M1M1"]:
-			if not forza_scritta and forza != 0:
-				r.append(("+%d/+%d" if forza > 0 else "−%d/−%d") % [absi(forza), absi(forza)])
-			forza_scritta = true
-			continue
-		var quanti := int(segnalini[tipo])
-		if quanti <= 0:
-			continue
-		var nome: String = NOMI_SEGNALINI.get(str(tipo), str(tipo).capitalize())
-		r.append("%s %d" % [nome, quanti])
-	return r
+	return stato.tocca_a_me() and stato.richiesta.is_empty() and TestiTavolo._numero(stato.partita().get("Turn"), 0) == 0
 
 
 ## Prova del 09/12/2026 («i segnalini non vengono visualizzati», Dragon's Hoard): una pillola per tipo di
 ## segnalino in alto a sinistra sull'illustrazione. È figlia della carta, quindi ruota con lei se è tappata.
 func _segnalini(vista: Control, id: int, misura: Vector2) -> void:
-	var testi := testi_segnalini(stato.carta(id).get("Counters"))
+	var testi := TestiTavolo.testi_segnalini(stato.carta(id).get("Counters"))
 	if testi.is_empty():
 		return
 	var scala := misura.x / CartaVista.GRANDE.x
@@ -3146,40 +2920,23 @@ var _danno_visto: Dictionary = {}  # id carta → danno all'ultimo disegno
 var _danni_disegnati := 0  # prova: pillole del danno disegnate
 
 
-static func testo_danno(danno: int) -> String:
-	return "1 danno" if danno == 1 else "%d danni" % danno
-
-
-## La carta ha la parola chiave di Forge (per esempio «INDESTRUCTIBLE»), anche data da un'altra carta.
-## Il ponte manda «Keywords» come elenco di {"keyword", "original", ...}; per sicurezza si accetta anche il testo.
-static func ha_parola_chiave(s: Dictionary, chiave: String) -> bool:
-	var parole: Variant = s.get("Keywords")
-	if parole is Array:
-		for k in parole:
-			if k is Dictionary and String(k.get("keyword", "")) == chiave:
-				return true
-			if k is String and k.to_upper().replace(" ", "").begins_with(chiave):
-				return true
-	return false
-
-
 func _danno_su_carta(vista: Control, id: int, misura: Vector2) -> void:
-	var danno := _numero(stato.carta(id).get("Damage"))
+	var danno := TestiTavolo._numero(stato.carta(id).get("Damage"))
 	var prima := int(_danno_visto.get(id, 0))
 	_danno_visto[id] = danno
-	if danno <= 0 or _parola(stato.carta(id).get("Zone")) != "Battlefield":
+	if danno <= 0 or TestiTavolo._parola(stato.carta(id).get("Zone")) != "Battlefield":
 		return
 	var scala := misura.x / CartaVista.GRANDE.x
 	var taglia := maxi(9, int(round(13.0 * scala)))
 	# Prova a 4 del 13/12/2026: «−1» si leggeva come un segnalino −1/−1 (Lathliss restava 6/6). È il danno
 	# che la creatura ha già preso in questo turno: si scrive in parole.
-	var l := _testo(testo_danno(danno), taglia, Color.WHITE)
+	var l := _testo(TestiTavolo.testo_danno(danno), taglia, Color.WHITE)
 	l.tooltip_text = "Danno subito in questo turno: %d. Se arriva alla costituzione la creatura muore; Forge lo toglie a fine turno." % danno
 	# Prova a 4 del 13/12/2026: Capricious Sliver con 3 danni e costituzione 3 restava in campo. Era giusto
 	# (Sliver Hivelord dà indistruttibile a tutti i Sliver), ma il tavolo non lo diceva.
 	var s := stato.stato_carta(id)
-	if danno >= _numero(s.get("Toughness"), 999) and ha_parola_chiave(s, "INDESTRUCTIBLE"):
-		l.text = "%s · indistruttibile" % testo_danno(danno)
+	if danno >= TestiTavolo._numero(s.get("Toughness"), 999) and TestiTavolo.ha_parola_chiave(s, "INDESTRUCTIBLE"):
+		l.text = "%s · indistruttibile" % TestiTavolo.testo_danno(danno)
 		l.tooltip_text = "Danno subito in questo turno: %d, quanto la costituzione, ma la creatura è indistruttibile (anche se glielo dà un'altra carta): non muore per i danni." % danno
 	var st := StyleBoxFlat.new()
 	st.bg_color = ROSSO
@@ -3209,36 +2966,16 @@ func _giocatori_da_scegliere() -> Array:
 	return r
 
 
-## Un pulsante per giocatore, in fila al centro della finestra iniziale; quello scelto ha il bordo verde.
-func _pulsanti_chi_inizia(giocatori: Array, io: int, y: float) -> void:
-	var largo := 220.0
-	var totale := giocatori.size() * (largo + 16.0) - 16.0
-	var x := (LARGHEZZA - totale) / 2.0
-	for g in giocatori:
-		var nome := "Tu" if g == io and not stato.miei.is_empty() else _parola(stato.giocatore(g).get("Name"), "?")
-		var scelto := stato.giocatore_in_selezione("scelte", g)
-		var b := _pulsante(nome, Vector2(x, y), Vector2(largo, 64), 20, true, scelto, _clic_giocatore.bind(g))
-		if scelto:
-			var st := b.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
-			if st != null:
-				st.border_color = Stile.ROSA
-				st.set_border_width_all(4)
-				b.add_theme_stylebox_override("normal", st)
-		b.set_meta("giocatore", g)
-		_pulsanti_giocatori_iniziali.append(b)
-		x += largo + 16.0
-
-
 ## Fase 5, bersagli: durante una scelta sul tavolo le carte in campo che non puoi scegliere
 ## hanno la cornice velata (le terre no, come nel mockup). Le scelte valide brillano in azzurro.
 func _spenta(id: int, s: Dictionary) -> bool:
 	# A più giocatori, mentre blocchi: gli attaccanti che vanno verso un altro giocatore non si possono bloccare
 	if _a_piu and stato.carta(id).get("Attacking") == true and _in_dichiarazione_blocchi() \
-			and _numero(stato.carta(id).get("Controller"), -1) != stato.io() and not (id in _attaccanti()):
+			and TestiTavolo._numero(stato.carta(id).get("Controller"), -1) != stato.io() and not (id in _attaccanti()):
 		return true
 	if not stato.scelta_sul_tavolo() or CartaVista.e_terra(s):
 		return false
-	if _parola(stato.carta(id).get("Zone")) != "Battlefield":
+	if TestiTavolo._parola(stato.carta(id).get("Zone")) != "Battlefield":
 		return false
 	return not (stato.in_selezione("carte", id) or stato.in_selezione("bersagli", id) or stato.in_selezione("scelte", id))
 
@@ -3262,7 +2999,7 @@ func _aggiorna_mira() -> void:
 
 ## La scelta valida sotto il punto, con dove parte e dove arriva la freccia; vuoto se non c'è.
 func _mira_su(punto: Vector2) -> Dictionary:
-	var sorgente := _numero(stato.prompt.get("carta"), -1)
+	var sorgente := TestiTavolo._numero(stato.prompt.get("carta"), -1)
 	var a := Vector2.INF
 	for x in stato.selezione.get("carte", []):
 		var c := int(x)
@@ -3294,78 +3031,6 @@ func _disegnata(id: int) -> bool:
 		if id in _membri[primo]:
 			return _dove.has(id)
 	return false
-
-
-## Le carte sceglibili (o già scelte) che il tavolo non mostra.
-func _carte_fuori() -> Array:
-	var r: Array = []
-	# Con una finestra di richiesta aperta la scelta è lì, non sul tavolo
-	if not stato.scelta_sul_tavolo() or not stato.richiesta.is_empty():
-		return r
-	for chiave in ["carte", "scelte"]:
-		for x in stato.selezione.get(chiave, []):
-			var id := -1
-			if typeof(x) == TYPE_DICTIONARY:
-				if String(x.get("rif", "")) == "carta":
-					id = int(x.get("id", -1))
-			else:
-				id = int(x)
-			if id >= 0 and not r.has(id) and not _disegnata(id) and id != _numero(stato.prompt.get("carta"), -1):
-				r.append(id)
-	return r
-
-
-## Finestra al centro con le carte da scegliere che non sono sul tavolo: un clic le sceglie come
-## sul tavolo (contorno verde quando sono scelte), poi OK.
-func _finestra_carte_fuori() -> void:
-	_in_finestra.clear()
-	var carte := _carte_fuori()
-	if carte.is_empty():
-		return
-	# Il tavolo si scurisce sotto la finestra ma resta cliccabile (una scelta può mescolare carte del tavolo
-	# e carte fuori); descrizione e pulsanti si disegnano dopo, sopra il velo.
-	var velo := ColorRect.new()
-	velo.color = Color(Stile.NERO, 0.45)
-	velo.set_anchors_preset(Control.PRESET_FULL_RECT)
-	velo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_livello.add_child(velo)
-	# A più giocatori al massimo 5 per fila: la finestra resta fra il tuo lato e la descrizione a destra (x 1040)
-	var per_riga := mini(carte.size(), 5)
-	var righe := ceili(carte.size() / float(per_riga))
-	var misura := CartaVista.GRANDE
-	var largo := per_riga * (misura.x + 12.0) - 12.0 + 48.0
-	var alto := righe * (misura.y + 12.0) - 12.0 + 72.0
-	var centro := Vector2(735, 470)
-	var dove := centro - Vector2(largo, alto) / 2.0
-	var fondo := Panel.new()
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(Stile.TAVOLO_PANNELLO, 0.97)
-	st.border_color = Stile.OTTONE_SCURO
-	st.set_border_width_all(2)
-	st.set_corner_radius_all(14)
-	fondo.add_theme_stylebox_override("panel", st)
-	fondo.position = dove
-	fondo.size = Vector2(largo, alto)
-	fondo.mouse_filter = Control.MOUSE_FILTER_STOP
-	_livello.add_child(fondo)
-	var zone := {}
-	for c in carte:
-		zone[_nome_zona(_parola(stato.carta(c).get("Zone")))] = true
-	var titolo := "Scegli fra queste carte" + (" (%s)" % ", ".join(PackedStringArray(zone.keys())) if not zone.is_empty() else "")
-	var t_fuori := _scrivi(titolo, dove + Vector2(24, 16), 15, Stile.OTTONE_CHIARO)
-	t_fuori.add_theme_font_override("font", Stile.TITOLO)
-	for i in carte.size():
-		var riga := i / per_riga
-		var col := i % per_riga
-		_metti_carta(carte[i], dove + Vector2(24 + col * (misura.x + 12.0), 48 + riga * (misura.y + 12.0)), misura)
-		_in_finestra[carte[i]] = true
-	if _prova:
-		_finestre_carte_fuori += 1
-
-
-func _nome_zona(zona: String) -> String:
-	return {"Library": "dal grimorio", "Graveyard": "dal cimitero", "Exile": "dall'esilio", "Hand": "dalla mano",
-		"Command": "dalla zona di comando", "Stack": "dalla pila"}.get(zona, "")
 
 
 ## Il rettangolo occupato da una carta disegnata (una carta tappata è girata attorno al centro).
@@ -3417,7 +3082,7 @@ func _movimenti_di_zona(giocatori: Array, transito: Array) -> void:
 	if not transito.is_empty():
 		adesso = adesso.duplicate()
 	for c in transito:
-		adesso[c] = {"zona": "Pila", "chi": _numero(stato.carta(c).get("Controller"), _numero(_zona_prima[c]["chi"]))}
+		adesso[c] = {"zona": "Pila", "chi": TestiTavolo._numero(stato.carta(c).get("Controller"), TestiTavolo._numero(_zona_prima[c]["chi"]))}
 	var primo := _zona_prima.is_empty()
 	_zone_mostrate = adesso
 	for c in adesso:
@@ -3455,7 +3120,7 @@ func _in_transito(giocatori: Array) -> Array:
 	var nelle_zone := _carte_nelle_zone(giocatori)
 	# Mentre paghi, Forge ha già tolto la carta dalla mano ma la segna sulla pila solo a
 	# pagamento finito: la carta di cui parla la richiesta in corso è già in lancio.
-	var in_lancio := _numero(stato.prompt.get("carta"), -1)
+	var in_lancio := TestiTavolo._numero(stato.prompt.get("carta"), -1)
 	# Prova a 4 del 13/12/2026: «The Wise Mothman, IA 1 — in pagamento» restava nella pila per sempre, anche
 	# dopo l'eliminazione di IA 1. Forge aveva tolto la carta dal gioco senza cambiarne più la zona, che restava
 	# «Stack». Un lancio dura al massimo una fase: una carta ferma «in lancio» da una fase precedente, o di un
@@ -3468,10 +3133,10 @@ func _in_transito(giocatori: Array) -> Array:
 	for c in _zona_prima:
 		if nelle_zone.has(c) or String(_zona_prima[c]["zona"]) not in ["Hand", "Pila", "Command"]:
 			continue
-		if _parola(stato.carta(c).get("Zone")) != "Stack" and c != in_lancio:
+		if TestiTavolo._parola(stato.carta(c).get("Zone")) != "Stack" and c != in_lancio:
 			continue
-		var chi := _numero(stato.carta(c).get("Controller"), _numero(_zona_prima[c]["chi"], -1))
-		if stato.eliminato(chi) or stato.eliminato(_numero(stato.carta(c).get("Owner"), chi)):
+		var chi := TestiTavolo._numero(stato.carta(c).get("Controller"), TestiTavolo._numero(_zona_prima[c]["chi"], -1))
+		if stato.eliminato(chi) or stato.eliminato(TestiTavolo._numero(stato.carta(c).get("Owner"), chi)):
 			continue
 		if not _transito_dal.has(c):
 			_transito_dal[c] = fase
@@ -3893,8 +3558,8 @@ func _puoi_preparare_blocco(id: int) -> bool:
 ## Priorità nella dichiarazione degli attacchi di un avversario, con attaccanti contro di te e la pila vuota.
 func _attacco_contro_di_me_aperto() -> bool:
 	return stato.tocca_a_me() and stato.richiesta.is_empty() \
-			and _parola(stato.partita().get("Phase")) == "COMBAT_DECLARE_ATTACKERS" \
-			and _numero(stato.partita().get("PlayerTurn"), -1) != stato.io() \
+			and TestiTavolo._parola(stato.partita().get("Phase")) == "COMBAT_DECLARE_ATTACKERS" \
+			and TestiTavolo._numero(stato.partita().get("PlayerTurn"), -1) != stato.io() \
 			and stato.pila().is_empty() and not _attaccanti().is_empty()
 
 
@@ -3903,9 +3568,9 @@ func _attacco_contro_di_me_aperto() -> bool:
 ## sull'attaccante). Fuori dal combattimento di un avversario si dimenticano. Le scelte a metà dei blocchi
 ## valgono solo mentre Forge aspetta i bloccanti.
 func _aggiorna_scelte_di_blocco() -> void:
-	var fase := _parola(stato.partita().get("Phase"))
+	var fase := TestiTavolo._parola(stato.partita().get("Phase"))
 	if fase not in ["COMBAT_DECLARE_ATTACKERS", "COMBAT_DECLARE_BLOCKERS"] \
-			or _numero(stato.partita().get("PlayerTurn"), -1) == stato.io():
+			or TestiTavolo._numero(stato.partita().get("PlayerTurn"), -1) == stato.io():
 		_bloccanti_preparati.clear()
 	if not _bloccanti_preparati.is_empty() and _in_dichiarazione_blocchi() and stato.richiesta.is_empty():
 		var pronti: Array = _bloccanti_preparati.filter(func(c): return c in stato.zona(stato.io(), "Battlefield") \
@@ -3938,23 +3603,23 @@ func _miei_attaccanti() -> Array:
 
 ## Il motore aspetta i tuoi bloccanti.
 func _in_dichiarazione_blocchi() -> bool:
-	if _parola(stato.partita().get("Phase")) != "COMBAT_DECLARE_BLOCKERS" or not stato.tocca_a_me():
+	if TestiTavolo._parola(stato.partita().get("Phase")) != "COMBAT_DECLARE_BLOCKERS" or not stato.tocca_a_me():
 		return false
 	return not _attaccanti().is_empty()
 
 
 ## Stai dichiarando gli attacchi: è il tuo turno, la sottofase giusta, e Forge ti indica creature in campo.
 func _in_dichiarazione_attacchi() -> bool:
-	if stato.miei.is_empty() or _parola(stato.partita().get("Phase")) != "COMBAT_DECLARE_ATTACKERS" \
-			or _numero(stato.partita().get("PlayerTurn"), -1) != stato.io() or not stato.tocca_a_me():
+	if stato.miei.is_empty() or TestiTavolo._parola(stato.partita().get("Phase")) != "COMBAT_DECLARE_ATTACKERS" \
+			or TestiTavolo._numero(stato.partita().get("PlayerTurn"), -1) != stato.io() or not stato.tocca_a_me():
 		return false
 	# Seconda prova del 10/12/2026: con tutte le creature già all'attacco Forge non ne indica più, ma la
 	# dichiarazione è ancora aperta; lo dice il suo testo («Seleziona le creature con cui attaccare...»)
-	if _parola(stato.prompt.get("testo")).contains("creature con cui attaccare"):
+	if TestiTavolo._parola(stato.prompt.get("testo")).contains("creature con cui attaccare"):
 		return true
 	for c in stato.selezione.get("agibili", []):
 		var carta := stato.carta(int(c))
-		if carta.get("Zone") == "Battlefield" and _numero(carta.get("Controller"), -1) == stato.io():
+		if carta.get("Zone") == "Battlefield" and TestiTavolo._numero(carta.get("Controller"), -1) == stato.io():
 			return true
 	return false
 
@@ -3967,7 +3632,7 @@ func _contro_di_me(gruppo: Dictionary) -> bool:
 	var id := int(d.get("id", -1))
 	if String(d.get("rif", "")) == "giocatore":
 		return id == stato.io()
-	return _numero(stato.carta(id).get("Controller"), -1) == stato.io()
+	return TestiTavolo._numero(stato.carta(id).get("Controller"), -1) == stato.io()
 
 
 ## Gli attaccanti che puoi bloccare: quelli che attaccano te o un tuo planeswalker.
@@ -4026,7 +3691,7 @@ func _difensori_possibili() -> Array:
 			continue
 		r.append({"rif": "giocatore", "id": g})
 		for c in stato.zona(g, "Battlefield"):
-			var tipo := _parola(stato.stato_carta(c).get("Type"))
+			var tipo := TestiTavolo._parola(stato.stato_carta(c).get("Type"))
 			if tipo.contains("Planeswalker") or tipo.contains("Battle"):
 				r.append({"rif": "carta", "id": int(c)})
 	return r
@@ -4035,8 +3700,8 @@ func _difensori_possibili() -> Array:
 ## La sottofase della dichiarazione dei tuoi attacchi, anche nei momenti in cui Forge non aspetta te
 ## (fra un clic e la sua conferma).
 func _fase_dei_miei_attacchi() -> bool:
-	return _a_piu and _parola(stato.partita().get("Phase")) == "COMBAT_DECLARE_ATTACKERS" \
-			and _numero(stato.partita().get("PlayerTurn"), -1) == stato.io()
+	return _a_piu and TestiTavolo._parola(stato.partita().get("Phase")) == "COMBAT_DECLARE_ATTACKERS" \
+			and TestiTavolo._numero(stato.partita().get("PlayerTurn"), -1) == stato.io()
 
 
 ## A più giocatori, con più di un possibile difensore, l'attacco si dichiara in due clic.
@@ -4060,7 +3725,7 @@ func _comandi_ritiro(creatura: int) -> Array:
 func _nomi_carte(ids: Array) -> String:
 	var nomi: Array = []
 	for c in ids:
-		nomi.append(_parola(stato.stato_carta(int(c)).get("Name"), "la creatura scelta"))
+		nomi.append(TestiTavolo._parola(stato.stato_carta(int(c)).get("Name"), "la creatura scelta"))
 	if nomi.size() <= 1:
 		return "" if nomi.is_empty() else String(nomi[0])
 	return ", ".join(PackedStringArray(nomi.slice(0, -1))) + " e " + String(nomi[-1])
@@ -4082,8 +3747,8 @@ func _unhandled_input(evento: InputEvent) -> void:
 	if evento is InputEventKey and evento.pressed and not evento.echo and evento.keycode == KEY_ESCAPE:
 		# Esc fa una cosa sola, nell'ordine: chiude la cronistoria grande, poi l'ingrandimento di una carta;
 		# solo se non c'è niente da chiudere apre il menu di pausa
-		if _cronistoria_grande != null:
-			_chiudi_cronistoria()
+		if storia._cronistoria_grande != null:
+			storia._chiudi_cronistoria()
 		elif _dettaglio_id >= 0:
 			_togli_dettaglio()
 		elif _pausa_possibile():
@@ -4096,7 +3761,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 	if evento is InputEventKey and evento.pressed and not evento.echo \
 			and evento.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
 		# Con un'abilità che adesso non farebbe nulla il pulsante principale è «Lascia stare» (prova del 16/12/2026)
-		_premi("annulla" if _condizione_pagamento() != "" else "ok")
+		_premi("annulla" if storia._condizione_pagamento() != "" else "ok")
 		get_viewport().set_input_as_handled()
 
 
@@ -4126,50 +3791,50 @@ func _pannello_azioni() -> void:
 	elif _attacco_in_due_clic() and stato.richiesta.is_empty():
 		titolo = "Attacco"
 		testo = "Clicca le creature con cui attaccare, poi l'avversario. Un altro clic le toglie. %s" % \
-				frase_conferma(etichette["ok"])
+				TestiTavolo.frase_conferma(etichette["ok"])
 	elif _in_dichiarazione_blocchi() and _attaccanti().size() > 1 and stato.richiesta.is_empty():
 		titolo = "Blocco"
 		testo = "Clicca le tue creature, poi l'attaccante da bloccare%s. Un altro clic le toglie. %s" % \
-				[anche_sopra, frase_conferma(etichette["ok"])]
+				[anche_sopra, TestiTavolo.frase_conferma(etichette["ok"])]
 	elif _in_dichiarazione_attacchi() and stato.richiesta.is_empty():
 		# 1 contro 1 (un solo avversario): mai il testo grezzo di Forge (seconda prova del 10/12/2026)
 		titolo = "Attacco"
 		testo = "Clicca le creature con cui attaccare. Un altro clic le toglie. %s" % \
-				frase_conferma(etichette["ok"])
+				TestiTavolo.frase_conferma(etichette["ok"])
 	elif _in_dichiarazione_blocchi() and stato.richiesta.is_empty() \
-			and (_parola(stato.prompt.get("testo")).contains("da bloccare") or _parola(stato.prompt.get("testo")).contains("dichiarare i difensori")):
+			and (TestiTavolo._parola(stato.prompt.get("testo")).contains("da bloccare") or TestiTavolo._parola(stato.prompt.get("testo")).contains("dichiarare i difensori")):
 		titolo = "Blocco"
 		testo = "Clicca le tue creature che bloccano. Un altro clic le toglie. %s" % \
-				frase_conferma(etichette["ok"])
+				TestiTavolo.frase_conferma(etichette["ok"])
 	elif not stato.richiesta.is_empty():
 		titolo = "Tocca a te"
 		testo = "Rispondi nella finestra al centro."
 	elif stato.tocca_a_me():
-		var d := descrizione_forge(_parola(stato.prompt.get("testo")), stato.pila().size(),
+		var d := TestiTavolo.descrizione_forge(TestiTavolo._parola(stato.prompt.get("testo")), stato.pila().size(),
 				etichette["ok"])
 		titolo = d["titolo"]
 		testo = d["corpo"]
 		if titolo == "":
-			var carta := _numero(stato.prompt.get("carta"), -1)
-			titolo = _parola(stato.stato_carta(carta).get("Name")) if carta >= 0 else ""
+			var carta := TestiTavolo._numero(stato.prompt.get("carta"), -1)
+			titolo = TestiTavolo._parola(stato.stato_carta(carta).get("Name")) if carta >= 0 else ""
 		if titolo == "":
 			titolo = "Tocca a te"
 		# Prova sulla 0.7.0-alpha.18: con l'attacco di un'IA appena dichiarato, «Tocca a te» generico faceva credere
 		# che non si potesse bloccare. In Forge i bloccanti si scelgono nel passo dopo: lo si dice chiaro.
-		var attacco := attacco_contro_di_me(_parola(stato.partita().get("Phase")),
-				_numero(stato.partita().get("PlayerTurn"), -1) != stato.io(), stato.pila().size(), _attaccanti().size(),
+		var attacco := TestiTavolo.attacco_contro_di_me(TestiTavolo._parola(stato.partita().get("Phase")),
+				TestiTavolo._numero(stato.partita().get("PlayerTurn"), -1) != stato.io(), stato.pila().size(), _attaccanti().size(),
 				_chi_agisce(), etichette["ok"])
 		if not attacco.is_empty():
 			titolo = attacco["titolo"]
 			testo = attacco["corpo"]
 		if stato.scelta_sul_tavolo():
 			testo += "\nLe scelte valide hanno il contorno rosa."
-		if senza_pagamento_automatico(stato.pulsanti):
-			testo += "\n" + avviso_senza_mana(etichette["ok"], etichette["annulla"])
-		var condizione := _condizione_pagamento()
+		if TestiTavolo.senza_pagamento_automatico(stato.pulsanti):
+			testo += "\n" + TestiTavolo.avviso_senza_mana(etichette["ok"], etichette["annulla"])
+		var condizione := storia._condizione_pagamento()
 		if condizione != "":
 			titolo = "Adesso non farà nulla"
-			testo = avviso_condizione(condizione, etichette["annulla"])
+			testo = TestiTavolo.avviso_condizione(condizione, etichette["annulla"])
 			lampeggia = true
 	elif not stato.e_finita():
 		titolo = "Attendi"
@@ -4183,7 +3848,7 @@ func _pannello_azioni() -> void:
 	var ok: Dictionary = stato.pulsanti.get("ok", {})
 	var annulla: Dictionary = stato.pulsanti.get("annulla", {})
 	var evidenziato := String(stato.pulsanti.get("evidenziato", "ok"))
-	if _condizione_pagamento() != "":
+	if storia._condizione_pagamento() != "":
 		evidenziato = "annulla"  # giallo su «Lascia stare»: pagando non succederebbe nulla
 	_pulsanti_3d(etichette, ok, annulla, evidenziato)
 
@@ -4250,7 +3915,7 @@ func _rifai_richiesta_3d(titolo: String, testo: String, lampeggia: bool, combatt
 ## «Vai ai blocchi», «Fine turno»…); con la pila dice «Risolvi» e sotto, in piccolo, la carta in cima. Il secondo, scuro con la
 ## scritta d'ottone. Il giallo di Forge («evidenziato») resta: il pulsante evidenziato è quello arancione.
 func _pulsanti_3d(etichette: Dictionary, ok: Dictionary, annulla: Dictionary, evidenziato: String) -> void:
-	_pezzo("pulsanti", [etichette.hash(), ok.hash(), annulla.hash(), evidenziato, _parola(stato.stato_carta(_cima_pila()).get("Name"))],
+	_pezzo("pulsanti", [etichette.hash(), ok.hash(), annulla.hash(), evidenziato, TestiTavolo._parola(stato.stato_carta(_cima_pila()).get("Name"))],
 			_rifai_pulsanti_3d.bind(etichette, ok, annulla, evidenziato))
 
 
@@ -4260,13 +3925,13 @@ func _rifai_pulsanti_3d(etichette: Dictionary, ok: Dictionary, annulla: Dictiona
 	# quando l'evidenziato è «Annulla» il grande resta scuro e il piccolo prende il bordo arancione.
 	for chiave in ["ok", "annulla"]:
 		var dati: Dictionary = ok if chiave == "ok" else annulla
-		if _parola(dati.get("testo")) == "" or String(etichette[chiave]) == "":
+		if TestiTavolo._parola(dati.get("testo")) == "" or String(etichette[chiave]) == "":
 			continue
 		var grande: bool = chiave == "ok"
 		var testo: String = etichette[chiave]
 		var sotto := ""
 		if grande and testo == "Risolvi":
-			sotto = _parola(stato.stato_carta(_cima_pila()).get("Name"))
+			sotto = TestiTavolo._parola(stato.stato_carta(_cima_pila()).get("Name"))
 		var r := PASSA_3D if grande else PASSA_3D_SECONDO
 		var acceso: bool = chiave == evidenziato
 		if grande:
@@ -4306,7 +3971,7 @@ const PASSA_3D_SECONDO := Rect2(1166, 850, 254, 34)
 ## La carta in cima alla pila (-1 se la pila è vuota).
 func _cima_pila() -> int:
 	var pila := stato.pila()
-	return _numero(pila[0].get("SourceCard"), -1) if not pila.is_empty() else -1
+	return TestiTavolo._numero(pila[0].get("SourceCard"), -1) if not pila.is_empty() else -1
 
 
 ## «grande»: il pulsante principale in basso a destra; «acceso»: quello che Forge evidenzia (arancione).
@@ -4361,7 +4026,7 @@ func _pulsante(testo: String, dove: Vector2, misura: Vector2, taglia: int, attiv
 	b.disabled = not attivo
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", taglia)
-	_stile_finestra_3d(b, principale)
+	finestre._stile_finestra_3d(b, principale)
 	b.pressed.connect(azione)
 	_livello.add_child(b)
 	return b
@@ -4369,539 +4034,12 @@ func _pulsante(testo: String, dove: Vector2, misura: Vector2, taglia: int, attiv
 
 # ---------------------------------------------------------------- finestre del tavolo 3D (Issue #114, blocco 5a)
 
-# Finestre, riquadri e avvisi sono pannelli scuri con il filo d'ottone, come i pannelli del mockup sopra il tavolo;
-# il pulsante da premere è arancione come «Passa».
-
-## Il fondo di una finestra o di un riquadro.
-func _fondo_finestra(r: Rect2) -> Control:
-	return Piano3D.pannello_scuro(r, Stile.OTTONE_SCURO, 0.97)
-
-
-## Un riquadro dentro una finestra (il testo di una carta, la cronistoria): più chiaro e con il filo.
-func _foglietto(r: Rect2) -> Control:
-	var f := Piano3D.pannello_scuro(r, Stile.TAVOLO_FILO, 1.0, Stile.RAGGIO, false)
-	(f.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Stile.TAVOLO_FOGLIETTO
-	return f
-
-
-## Colori delle scritte nelle finestre, quelli del mockup (crema, crema tenue, ottone).
-func _c_testo() -> Color:
-	return Stile.TAVOLO_TESTO
-
-
-func _c_tenue() -> Color:
-	return Stile.TAVOLO_TESTO_TENUE
-
-
-func _c_accento() -> Color:
-	return Stile.OTTONE_CHIARO
-
-
-func _c_rosso() -> Color:
-	return Stile.TAVOLO_DANNO
-
-
-func _c_scelta() -> Color:
-	return Stile.ROSA
-
-
 ## Il colore del posto di un giocatore sul tavolo 3D (tu verde, gli avversari blu, crema, rosso).
 func _colore_giocatore(id: int) -> Color:
 	return _colori_posti.get(id, Stile.GIOCATORE_TU)
 
 
-## Una carta piccola fuori dal tavolo (righe delle finestre, riquadri, fila degli attaccanti): come le
-## carte del piano (bordo del colore, illustrazione, fascia del nome).
-func _faccia(s: Dictionary, misura: Vector2) -> Control:
-	return CartaVista.sul_tavolo(s, false, misura)
-
-
-## Il pulsante di una finestra: il principale arancione come «Passa», gli altri scuri con il filo
-## d'ottone spento (come «Concludi il turno»). Spento resta leggibile ma tenue.
-func _stile_finestra_3d(b: Button, principale: bool) -> void:
-	var st := StyleBoxFlat.new()
-	var scritta := Stile.OTTONE_CHIARO
-	if principale:
-		st.bg_color = Stile.PASSA
-		st.border_color = Stile.PASSA_BORDO
-		scritta = Stile.PASSA_TESTO
-	else:
-		st.bg_color = Color(Stile.TAVOLO_INCHIOSTRO, 0.85)
-		st.border_color = Stile.OTTONE_SPENTO
-	st.set_border_width_all(1)
-	st.set_corner_radius_all(Stile.RAGGIO)
-	st.content_margin_left = 10
-	st.content_margin_right = 10
-	var sopra := st.duplicate() as StyleBoxFlat
-	sopra.bg_color = Stile.PASSA_SOPRA if principale else st.bg_color.lightened(0.12)
-	sopra.border_color = Stile.PASSA_BORDO if principale else Stile.OTTONE
-	var spento := st.duplicate() as StyleBoxFlat
-	spento.bg_color = Color(st.bg_color.darkened(0.45), 0.7)
-	spento.border_color = Stile.OTTONE_SPENTO
-	b.add_theme_stylebox_override("normal", st)
-	b.add_theme_stylebox_override("hover", sopra)
-	b.add_theme_stylebox_override("pressed", sopra)
-	b.add_theme_stylebox_override("hover_pressed", sopra)
-	b.add_theme_stylebox_override("disabled", spento)
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	for n in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(n, scritta)
-	b.add_theme_color_override("font_disabled_color", Color(Stile.TAVOLO_TESTO_TENUE, 0.55))
-	# I simboli (− + ▲ ▼) nel carattere dei testi: in Alegreya i triangoli vengono minuscoli
-	b.add_theme_font_override("font", Stile.TITOLO if principale and b.text.length() > 1 else Stile.CARATTERE_FORTE)
-
-
 # ---------------------------------------------------------------- cronistoria e riquadri (15/12/2026)
-
-## Chi ha fatto un'azione, in breve: «Tu» o il nome del giocatore; niente per gli avvisi.
-func _chi_breve(chi: int) -> String:
-	if chi < 0:
-		return ""
-	if chi == stato.io() and not stato.miei.is_empty():
-		return "Tu"
-	return _parola(stato.giocatore(chi).get("Name"), "?")
-
-
-## Il testo di una voce visto da te: «Tu lancia» diventa «Tu lanci», «te» resta com'è.
-static func testo_voce(voce: Dictionary, mio: bool) -> String:
-	var t := String(voce.get("testo", ""))
-	if not mio:
-		return t
-	for verbo in [["lancia ", "lanci "], ["attiva ", "attivi "], ["innesca ", "inneschi "], ["gioca ", "giochi "],
-			["crea ", "crei "], ["scarta ", "scarti "], ["attacca ", "attacchi "], ["mette ", "metti "]]:
-		if t.begins_with(verbo[0]):
-			return verbo[1] + t.substr(verbo[0].length())
-	return t
-
-
-## «Ultime azioni» in basso a sinistra: le ultime righe della cronistoria; un clic la apre grande.
-func _ultime_azioni() -> void:
-	var r: Rect2 = ULTIME_3D
-	var quante := int((r.size.y - 22.0) / 20.0)
-	var voci: Array = _cronistoria.voci.slice(maxi(0, _cronistoria.voci.size() - quante))
-	const X0 := 12.0
-	_pezzo("ultime_azioni", [voci.is_empty()], _rifai_ultime_azioni.bind(r, X0, voci.is_empty()))
-	# Ogni riga è un pezzo: quando ne arriva una nuova le altre salgono soltanto
-	for i in voci.size():
-		var voce: Dictionary = voci[i]
-		var carta := int(voce.get("carta", -1))
-		var chi := _chi_breve(int(voce.get("chi", -1)))
-		var nome := "azione_%d" % (_cronistoria.voci.size() - voci.size() + i)
-		var chiave: Array = [voce.hash(), chi, _colori_posti.get(int(voce.get("chi", -1))), stato.miei.hash(),
-				carta >= 0 and not stato.stato_carta(carta).is_empty()]
-		_pezzo(nome, chiave, func() -> void: _livello.add_child(_riga_cronistoria(voce, r.size.x - X0 - 4.0)))
-		(_livello.get_child(-1) as Control).position = r.position + Vector2(X0, 22 + i * 20)
-
-
-func _rifai_ultime_azioni(r: Rect2, x0: float, vuote: bool) -> void:
-	# Un pannello scuro come i cartellini dei ritratti (il mockup non ha la cronistoria: stesse
-	# forme e stessi colori degli altri pannelli sopra il tavolo)
-	var fondo: Control = Piano3D.pannello_scuro(r, Stile.TAVOLO_FILO, 0.78, 6, false)
-	fondo.mouse_filter = Control.MOUSE_FILTER_STOP
-	fondo.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	fondo.tooltip_text = "Clic: tutta la cronistoria della partita"
-	fondo.gui_input.connect(_su_clic.bind(_apri_cronistoria))
-	_livello.add_child(fondo)
-	_fisso(fondo)
-	var titolo := _testo("Ultime azioni", Stile.TESTO_M, Stile.OTTONE_CHIARO)
-	titolo.add_theme_font_override("font", Stile.TITOLO)
-	titolo.position = r.position + Vector2(x0, 1)
-	_livello.add_child(titolo)
-	var aiuto := _testo("clic per ingrandire", Stile.TESTO_XS, Stile.TAVOLO_TESTO_TENUE)
-	aiuto.position = r.position + Vector2(r.size.x - 10 - aiuto.get_minimum_size().x, 3)
-	_livello.add_child(aiuto)
-	if vuote:
-		var vuoto := _testo("Ancora niente.", Stile.TESTO_S, Stile.TAVOLO_TESTO_TENUE)
-		vuoto.position = r.position + Vector2(x0, 22)
-		_livello.add_child(vuoto)
-
-
-## Una riga della cronistoria: chi (in grassetto) e cosa; il mouse sopra apre la carta.
-func _riga_cronistoria(voce: Dictionary, largo: float) -> Control:
-	var riga := Panel.new()
-	riga.size = Vector2(largo, 20)
-	riga.custom_minimum_size = riga.size
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color.TRANSPARENT
-	riga.add_theme_stylebox_override("panel", st)
-	riga.mouse_filter = Control.MOUSE_FILTER_PASS
-	var chi := int(voce.get("chi", -1))
-	var avviso: bool = voce.get("avviso", false)
-	# Il testo chiaro sul pannello scuro, il nome nel colore del posto di chi agisce
-	var colore := Stile.TAVOLO_DANNO if avviso else Stile.TAVOLO_TESTO
-	var colore_nome: Color = colore if avviso else _colori_posti.get(chi, Stile.OTTONE_CHIARO)
-	var nome := _testo(_chi_breve(chi), Stile.TESTO_S, colore_nome)
-	nome.add_theme_font_override("font", Stile.CARATTERE_FORTE)
-	# (prima clip_text, poi la misura: un'etichetta non diventa più stretta del suo testo intero, e un avviso lungo
-	# usciva dal pannello delle ultime azioni)
-	nome.clip_text = true
-	nome.position = Vector2(0, 0)
-	nome.size = Vector2(40, 20)
-	nome.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	riga.add_child(nome)
-	var cosa := _testo(testo_voce(voce, chi == stato.io() and not stato.miei.is_empty()), Stile.TESTO_S, colore)
-	var x := 0.0 if avviso else 44.0
-	cosa.clip_text = true
-	cosa.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	cosa.position = Vector2(x, 0)
-	cosa.size = Vector2(largo - x, 20)
-	cosa.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	riga.add_child(cosa)
-	riga.tooltip_text = cosa.text if cosa.text.length() > 40 else ""
-	var carta := int(voce.get("carta", -1))
-	if carta >= 0 and not stato.stato_carta(carta).is_empty():
-		_zoom_su(riga, carta)
-		var sopra := Color(Stile.OTTONE, 0.22)
-		riga.mouse_entered.connect(func() -> void: st.bg_color = sopra)
-		riga.mouse_exited.connect(func() -> void: st.bg_color = Color.TRANSPARENT)
-	return riga
-
-
-## Riga della cronistoria grande: come quella piccola, ma il testo lungo va a capo invece di finire con i puntini.
-func _riga_grande(voce: Dictionary, largo: float) -> Control:
-	var riga := PanelContainer.new()
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color.TRANSPARENT
-	st.content_margin_top = 1
-	st.content_margin_bottom = 1
-	riga.add_theme_stylebox_override("panel", st)
-	riga.custom_minimum_size = Vector2(largo, 20)
-	riga.mouse_filter = Control.MOUSE_FILTER_PASS
-	var fila := HBoxContainer.new()
-	fila.add_theme_constant_override("separation", 4)
-	fila.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	riga.add_child(fila)
-	var chi := int(voce.get("chi", -1))
-	var avviso: bool = voce.get("avviso", false)
-	var colore := _c_rosso() if avviso else _c_testo()
-	if not avviso:
-		# Sul tavolo 3D il nome nel colore del posto, come nelle «Ultime azioni»
-		var nome := _testo(_chi_breve(chi), Stile.TESTO_S, _colore_giocatore(chi))
-		nome.add_theme_font_override("font", Stile.CARATTERE_FORTE)
-		nome.custom_minimum_size = Vector2(40, 0)
-		fila.add_child(nome)
-	var cosa := _testo(testo_voce(voce, chi == stato.io() and not stato.miei.is_empty()), Stile.TESTO_S, colore)
-	cosa.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	cosa.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cosa.custom_minimum_size = Vector2(largo - (0.0 if avviso else 44.0), 0)
-	fila.add_child(cosa)
-	var carta := int(voce.get("carta", -1))
-	if carta >= 0 and not stato.stato_carta(carta).is_empty():
-		_zoom_su(riga, carta)
-		var sopra := Color(Stile.OTTONE, 0.22)
-		riga.mouse_entered.connect(func() -> void: st.bg_color = sopra)
-		riga.mouse_exited.connect(func() -> void: st.bg_color = Color.TRANSPARENT)
-	return riga
-
-
-## Cronistoria grande: tutta la partita, divisa per giri, con la barra per scorrere. Resta aperta finché non
-## la chiudi; non sta sul livello del tavolo, così non riparte dall'inizio a ogni ridisegno.
-func _rettangolo_cronistoria() -> Rect2:
-	return Rect2(504, 90, 432, 660)
-
-
-func _apri_cronistoria() -> void:
-	if _cronistoria_grande != null:
-		return
-	var r := _rettangolo_cronistoria()
-	_cronistoria_grande = Control.new()
-	_cronistoria_grande.position = r.position
-	_cronistoria_grande.size = r.size
-	_cronistoria_grande.mouse_filter = Control.MOUSE_FILTER_STOP
-	var fondo := Piano3D.pannello_scuro(Rect2(Vector2.ZERO, r.size), Stile.OTTONE_SCURO, 0.97)
-	_cronistoria_grande.add_child(fondo)
-	var titolo := _testo("Cronistoria della partita", Stile.TESTO_L, Stile.OTTONE_CHIARO)
-	titolo.add_theme_font_override("font", Stile.TITOLO)
-	titolo.position = Vector2(26, 6)
-	_cronistoria_grande.add_child(titolo)
-	var chiudi := Button.new()
-	chiudi.text = "Chiudi ×"
-	chiudi.flat = true
-	chiudi.focus_mode = Control.FOCUS_NONE
-	chiudi.position = Vector2(r.size.x - 96, 6)
-	chiudi.size = Vector2(86, 26)
-	chiudi.add_theme_color_override("font_color", Stile.TAVOLO_TESTO_TENUE)
-	chiudi.add_theme_color_override("font_hover_color", Stile.OTTONE_CHIARO)
-	chiudi.pressed.connect(_chiudi_cronistoria)
-	_cronistoria_grande.add_child(chiudi)
-	_scorri_grande = ScrollContainer.new()
-	_scorri_grande.position = Vector2(22, 40)
-	_scorri_grande.size = r.size - Vector2(30, 50)
-	_scorri_grande.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scorri_grande.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
-	_cronistoria_grande.add_child(_scorri_grande)
-	_righe_grandi = VBoxContainer.new()
-	_righe_grandi.add_theme_constant_override("separation", 2)
-	_righe_grandi.custom_minimum_size = Vector2(r.size.x - 64, 0)
-	_scorri_grande.add_child(_righe_grandi)
-	_voci_grandi = 0
-	_giro_grande = -1
-	_sopra.add_child(_cronistoria_grande)
-	_cronistoria_aperta_vista = true
-	_aggiorna_cronistoria_grande()
-
-
-func _chiudi_cronistoria() -> void:
-	if _cronistoria_grande != null:
-		_cronistoria_grande.queue_free()
-	_cronistoria_grande = null
-	_righe_grandi = null
-	_scorri_grande = null
-
-
-## Aggiunge le voci nuove; se eri in fondo all'elenco, resta in fondo.
-func _aggiorna_cronistoria_grande() -> void:
-	if _cronistoria_grande == null or _righe_grandi == null:
-		return
-	var voci := _cronistoria.voci
-	if _voci_grandi > voci.size():
-		for f in _righe_grandi.get_children():
-			f.queue_free()
-		_voci_grandi = 0
-		_giro_grande = -1
-	if _voci_grandi == voci.size():
-		return
-	var barra := _scorri_grande.get_v_scroll_bar()
-	var in_fondo := _voci_grandi == 0 or barra.value + barra.page >= barra.max_value - 4.0
-	var largo := _righe_grandi.custom_minimum_size.x
-	for i in range(_voci_grandi, voci.size()):
-		var voce: Dictionary = voci[i]
-		if int(voce.get("giro", 0)) != _giro_grande:
-			_giro_grande = int(voce.get("giro", 0))
-			var giro := _testo("Giro %d" % _giro_grande, Stile.TESTO_L,
-					Stile.OTTONE)
-			giro.add_theme_font_override("font", Stile.TITOLO)
-			giro.custom_minimum_size = Vector2(largo, 26)
-			_righe_grandi.add_child(giro)
-		_righe_grandi.add_child(_riga_grande(voce, largo))
-	_voci_grandi = voci.size()
-	if in_fondo:
-		_scorri_in_fondo.call_deferred()
-
-
-func _scorri_in_fondo() -> void:
-	await get_tree().process_frame
-	if _scorri_grande != null:
-		_scorri_grande.scroll_vertical = int(_scorri_grande.get_v_scroll_bar().max_value)
-
-
-## Il combattimento del tuo turno è saltato perché nessuna creatura poteva attaccare: lo si dice per qualche
-## secondo su un pannello al centro del tavolo (resta anche nella cronistoria).
-const DURATA_AVVISO_COMBATTIMENTO_MS := 8000
-
-
-## Da quanti millisecondi c'è l'ultimo avviso; oltre la durata se non ce n'è nessuno.
-func _eta_avviso_combattimento() -> int:
-	var voce := _cronistoria.ultimo_avviso()
-	return DURATA_AVVISO_COMBATTIMENTO_MS + 1 if voce.is_empty() else Time.get_ticks_msec() - int(voce.get("ms", 0))
-
-
-func _avviso_combattimento() -> void:
-	if _eta_avviso_combattimento() > DURATA_AVVISO_COMBATTIMENTO_MS:
-		return
-	var voce := _cronistoria.ultimo_avviso()
-	var r := Rect2(485, 248, 470, 22)
-	var scritte_prima := _scritte.size()
-	var fondo := Piano3D.pannello_scuro(r, Stile.TAVOLO_FILO, 0.94, Stile.RAGGIO, false)
-	_livello.add_child(fondo)
-	_fisso(fondo)
-	var t := _riquadro(String(voce.get("testo", "")), r.position + Vector2(12, 2), r.size - Vector2(16, 4), Stile.TESTO_S, _c_testo())
-	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_avvisi_combattimento_disegnati += 1
-	_scritte.resize(scritte_prima)
-	_ridisegna_tra(DURATA_AVVISO_COMBATTIMENTO_MS + 100)
-
-
-## Riquadro al centro: una magia o un'abilità di un avversario ha preso di mira te o una tua carta. Non ferma
-## il gioco: resta finché premi OK. Se Forge ti chiede di scegliere qualcosa sul tavolo (bersagli, attacchi,
-## blocchi) si toglie da solo per non coprire le scelte; se c'è una finestra di scelta aspetta che finisca.
-func _rettangolo_riquadro() -> Rect2:
-	return Rect2(420, 250, 600, 372)
-
-
-func _riquadro_bersaglio() -> void:
-	_riquadro_area = Rect2()
-	if stato.miei.is_empty():
-		return
-	if stato.scelta_sul_tavolo() or _in_dichiarazione_attacchi() or _in_dichiarazione_blocchi():
-		_cronistoria.chiudi_tutti()
-		return
-	if not stato.richiesta.is_empty():
-		return
-	var r := _cronistoria.riquadro_attuale()
-	if r.is_empty():
-		return
-	var area := _rettangolo_riquadro()
-	# Il riquadro sta sopra le carte di proposito: le sue scritte non vanno nel controllo «scritta sopra una carta»
-	var scritte_prima := _scritte.size()
-	_riquadro_area = area
-	_livello.add_child(_fondo_finestra(area))
-	var bordo := Panel.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color.TRANSPARENT
-	sb.border_color = Stile.ROSA
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(Stile.RAGGIO_FINESTRA_3D)
-	bordo.add_theme_stylebox_override("panel", sb)
-	bordo.position = area.position
-	bordo.size = area.size
-	bordo.mouse_filter = Control.MOUSE_FILTER_STOP  # i clic sul riquadro non arrivano alle carte sotto
-	_livello.add_child(bordo)
-	_fisso(bordo)
-	var chi := _parola(stato.giocatore(int(r["chi"])).get("Name"), "Un avversario")
-	var carte: Array = r.get("carte", [])
-	var cosa := "una tua carta" if carte.size() == 1 else "%d tue carte" % carte.size()
-	if r.get("te", false):
-		cosa = "te" if carte.is_empty() else "te e " + cosa
-	var titolo := _testo("%s ha preso di mira %s" % [chi, cosa], Stile.TESTO_L, Stile.TAVOLO_TESTO_FORTE)
-	titolo.add_theme_font_override("font", Stile.TITOLO)
-	titolo.position = area.position + Vector2(26, 16)
-	_livello.add_child(titolo)
-	_fisso(titolo)
-	if _cronistoria.riquadri.size() > 1:
-		var conta := _testo("1 di %d" % _cronistoria.riquadri.size(), Stile.TESTO_S, _c_tenue())
-		conta.position = area.position + Vector2(area.size.x - 76, 19)
-		_livello.add_child(conta)
-	var misura := Vector2(150, 210)
-	var y := area.position.y + 54
-	var fonte := int(r["fonte"])
-	var s := stato.stato_carta(fonte)
-	var vista_fonte := CartaVista.dorso(misura) if s.is_empty() else _faccia(s, misura)
-	vista_fonte.position = Vector2(area.position.x + 26, y)
-	if not s.is_empty():
-		_zoom_su(vista_fonte, fonte)
-	_livello.add_child(vista_fonte)
-	# Freccia rosa dalla carta dell'IA al bersaglio
-	var freccia := Polygon2D.new()
-	var x0 := area.position.x + 26 + misura.x + 8
-	var ym := y + misura.y / 2
-	freccia.polygon = PackedVector2Array([Vector2(x0, ym - 3), Vector2(x0 + 18, ym - 3), Vector2(x0 + 18, ym - 10),
-			Vector2(x0 + 30, ym), Vector2(x0 + 18, ym + 10), Vector2(x0 + 18, ym + 3), Vector2(x0, ym + 3)])
-	freccia.color = Stile.ROSA
-	_livello.add_child(freccia)
-	var x_bersaglio := x0 + 38
-	if not carte.is_empty():
-		var b := int(carte[0])
-		var sb2 := stato.stato_carta(b)
-		var vista_b := CartaVista.dorso(misura) if sb2.is_empty() else _faccia(sb2, misura)
-		vista_b.position = Vector2(x_bersaglio, y)
-		if not sb2.is_empty():
-			_zoom_su(vista_b, b)
-		_livello.add_child(vista_b)
-		var dove := String(stato.carta(b).get("Zone", ""))
-		if dove != String(r["zone"].get(b, "")) and Cronistoria.DOVE.has(dove):
-			var striscia := _riquadro("ora " + String(Cronistoria.DOVE[dove]).trim_prefix("finita ").trim_prefix("tornata "),
-					Vector2(x_bersaglio + 6, y + misura.y - 34), Vector2(misura.x - 12, 24), Stile.TESTO_S,
-					Stile.TAVOLO_TESTO)
-			var st_s := StyleBoxFlat.new()
-			st_s.bg_color = Color(Stile.TAVOLO_INCHIOSTRO, 0.9)
-			st_s.set_corner_radius_all(Stile.RAGGIO_CARTA)
-			striscia.add_theme_stylebox_override("normal", st_s)
-			striscia.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			striscia.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	else:
-		var te := _foglietto(Rect2(Vector2(x_bersaglio, y), misura))
-		_livello.add_child(te)
-		var scritta := _riquadro("Te\n\nvita %d" % _numero(stato.giocatore(stato.io()).get("Life")),
-				Vector2(x_bersaglio + 20, y + 40), misura - Vector2(30, 60), Stile.TESTO_L, _c_testo())
-		scritta.add_theme_font_override("font", Stile.TITOLO)
-	# Il foglio: cosa fa, a chi, com'è finita
-	var foglio_r := Rect2(Vector2(x_bersaglio + misura.x + 16, y), Vector2(area.end.x - (x_bersaglio + misura.x + 16) - 26, misura.y))
-	_livello.add_child(_foglietto(foglio_r))
-	var nome_fonte := _parola(s.get("Name"), "Una carta coperta")
-	var come: String = {"lancia": "lanciata da %s", "attiva": "abilità attivata da %s", "innesca": "abilità innescata di %s"} \
-			.get(String(r.get("verbo", "lancia")), "di %s") % chi
-	var bersagli: Array = []
-	for c in carte:
-		bersagli.append(_parola(stato.stato_carta(int(c)).get("Name"), "una tua carta"))
-	if r.get("te", false):
-		bersagli.append("te")
-	var nome_l := _testo(nome_fonte, Stile.TESTO_S, Stile.OTTONE_CHIARO)
-	nome_l.add_theme_font_override("font", Stile.CARATTERE_FORTE)
-	nome_l.position = foglio_r.position + Vector2(18, 8)
-	nome_l.size = Vector2(foglio_r.size.x - 26, 20)
-	nome_l.clip_text = true
-	nome_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_livello.add_child(nome_l)
-	var corpo := _riquadro("%s\n\nBersaglio: %s" % [come, ", ".join(bersagli)], foglio_r.position + Vector2(18, 28),
-			Vector2(foglio_r.size.x - 26, 100), Stile.TESTO_S, _c_testo())
-	corpo.add_theme_constant_override("line_spacing", int(20.0 - Stile.CARATTERE.get_height(Stile.TESTO_S)))
-	var esito := _riquadro(Cronistoria.esito_riquadro(r, stato), foglio_r.position + Vector2(18, 142),
-			Vector2(foglio_r.size.x - 26, 66), Stile.TESTO_S, _c_rosso())
-	esito.add_theme_constant_override("line_spacing", int(20.0 - Stile.CARATTERE.get_height(Stile.TESTO_S)))
-	var nota := _riquadro("Il gioco va avanti mentre leggi.\nSe Forge ti chiede di scegliere sul tavolo, questo riquadro si toglie.",
-			Vector2(area.position.x + 26, area.end.y - 66), Vector2(360, 44), Stile.TESTO_S, _c_tenue())
-	nota.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_pulsante("OK", Vector2(area.end.x - 176, area.end.y - 66), Vector2(150, 44), Stile.TESTO_L, true, true, _chiudi_riquadro)
-	_scritte.resize(scritte_prima)
-	_riquadri_disegnati += 1
-
-
-## Testo dell'abilità che si sta pagando se la sua condizione adesso non è soddisfatta (il ponte lo manda nel
-## prompt come pagamento.condizione), altrimenti "".
-func _condizione_pagamento(anche_fuori_turno := false) -> String:
-	if not (anche_fuori_turno or stato.tocca_a_me()) or not (stato.prompt.get("pagamento") is Dictionary):
-		return ""
-	return _parola(stato.prompt.get("pagamento", {}).get("condizione"))
-
-
-## Prova del 16/12/2026: Spinerock Knoll attivata due volte senza i 7 danni. L'avviso c'era solo nel foglietto a
-## destra e non si notava: adesso compare anche al centro, nel riquadro rosa (come «ti ha preso di mira»), con
-## «Lascia stare» in giallo. Non blocca: puoi comunque pagare toccando le terre o con «Paga lo stesso».
-## Rettangolo più basso del riquadro del bersaglio, nello stesso punto (quello resta sopra il tavolo già oggi).
-func _rettangolo_avviso_condizione() -> Rect2:
-	var r := _rettangolo_riquadro()
-	return Rect2(r.position, Vector2(r.size.x, 236))
-
-
-## «prova»: disegna anche se non tocca a te (la prova lo chiama a partita finita).
-func _avviso_condizione_al_centro(prova := false) -> void:
-	var condizione := _condizione_pagamento(prova)
-	if condizione == "" or not stato.richiesta.is_empty() or _riquadro_area.has_area():
-		return
-	var etichette := _etichette()
-	var area := _rettangolo_avviso_condizione()
-	var scritte_prima := _scritte.size()
-	_livello.add_child(_fondo_finestra(area))
-	var bordo := Panel.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color.TRANSPARENT
-	sb.border_color = Stile.ROSA
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(Stile.RAGGIO_FINESTRA_3D)
-	bordo.add_theme_stylebox_override("panel", sb)
-	bordo.position = area.position
-	bordo.size = area.size
-	bordo.mouse_filter = Control.MOUSE_FILTER_STOP
-	_livello.add_child(bordo)
-	_fisso(bordo)
-	var titolo := _testo("Adesso non farà nulla", Stile.TESTO_L, Stile.TAVOLO_TESTO_FORTE)
-	titolo.add_theme_font_override("font", Stile.TITOLO)
-	titolo.position = area.position + Vector2(26, 16)
-	_livello.add_child(titolo)
-	_fisso(titolo)
-	var foglio_r := Rect2(area.position + Vector2(26, 54), Vector2(area.size.x - 52, 110))
-	_livello.add_child(_foglietto(foglio_r))
-	var corpo := _riquadro("La condizione di questa abilità adesso non è soddisfatta: se paghi spendi il mana e non succede niente.\n«%s»" % condizione,
-			foglio_r.position + Vector2(18, 4), foglio_r.size - Vector2(24, 8), Stile.TESTO_S, _c_rosso())
-	corpo.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	var annulla: Dictionary = stato.pulsanti.get("annulla", {})
-	var ok: Dictionary = stato.pulsanti.get("ok", {})
-	var y := area.end.y - 58
-	if _parola(annulla.get("testo")) != "":
-		_pulsante(etichette["annulla"], Vector2(area.end.x - 196, y), Vector2(170, 44), Stile.TESTO_L,
-				bool(annulla.get("attivo", false)), true, _premi.bind("annulla"))
-	if _parola(ok.get("testo")) != "":
-		_pulsante("Paga lo stesso", Vector2(area.end.x - 376, y + 6), Vector2(164, 34), 13,
-				bool(ok.get("attivo", false)), false, _premi.bind("ok"))
-	_scritte.resize(scritte_prima)
-	_avvisi_condizione_disegnati += 1
-
-
-func _chiudi_riquadro() -> void:
-	_cronistoria.chiudi_riquadro()
-	_da_ridisegnare = true
-
 
 ## Mana nella riserva, accanto al ritratto: un clic lo usa per pagare.
 func _riserva_mana(id: int) -> void:
@@ -4917,163 +4055,14 @@ func _riserva_mana(id: int) -> void:
 		b.add_child(icona)
 
 
-## Dove sta l'avviso di Forge: nel centro vuoto del tavolo, al posto della pila oppure subito sopra se la pila c'è.
-## Cresce verso l'alto, così non copre mai le creature (prova a 4 del 23/12/2026).
-static func rettangolo_avviso(alto: float, con_pila: bool) -> Rect2:
-	var fondo := PILA_3D.position.y - 8.0 if con_pila else PILA_3D.end.y
-	return Rect2(460, fondo - alto - 16.0, 520, alto + 16.0)
-
-
-## Messaggio informativo di Forge, al centro per qualche secondo.
-func _avviso() -> void:
-	if Time.get_ticks_msec() > _avviso_fino or _ultimo_avviso == "":
-		return
-	# Centrato, su un fondo scuro e alto quanto serve: il 23/12/2026 il responsabile non ha visto perché Forge
-	# rifiutava il suo blocco (una riga piccola, tagliata, senza fondo)
-	var largo := rettangolo_avviso(0, false).size.x - 32.0
-	# 8 in più: la Label aggiunge qualche punto fra le righe, e senza spazio taglia l'ultima
-	var alto := minf(Stile.CARATTERE.get_multiline_string_size(_ultimo_avviso, HORIZONTAL_ALIGNMENT_CENTER, largo,
-			Stile.TESTO_M).y + 8.0, AVVISO_ALTO_MAX)
-	# Mentre si blocca la pila non è disegnata e _pila_mostrata è null (23/12/2026: il rifiuto del blocco non compariva)
-	var area := rettangolo_avviso(alto, _pila_mostrata is Array and not _pila_mostrata.is_empty())
-	_livello.add_child(Piano3D.pannello_scuro(area, Stile.TAVOLO_DANNO))
-	var riga := _riquadro(_ultimo_avviso, area.position + Vector2(16, 8), Vector2(largo, alto), Stile.TESTO_M, Stile.TAVOLO_TESTO_FORTE)
-	riga.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	riga.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	riga.tooltip_text = _ultimo_avviso
-	if _prova and alto < AVVISO_ALTO_MAX and riga.get_visible_line_count() < riga.get_line_count():
-		_scritte_sbagliate["avviso"] = "l'avviso di Forge è tagliato: «%s»" % _ultimo_avviso
-	riga.mouse_filter = Control.MOUSE_FILTER_STOP
-
-
-## Riquadro per le richieste bloccanti: scelte da un elenco, sì/no, divisione del danno.
-func _finestra_richiesta() -> void:
-	var r := stato.richiesta
-	var numero := int(r.get("richiesta", -1))
-	if numero != _richiesta_corrente:
-		_richiesta_corrente = numero
-		_filtro_richiesta = ""
-		_cerca_attiva = false
-		_scelte_richiesta = []
-		for i in r.get("predefinite", []):
-			_scelte_richiesta.append(int(i))
-		_danni = []
-		for x in r.get("proposta", []):
-			_danni.append(int(x))
-		_testo_scritto = _parola(r.get("iniziale"))
-		_scrivi_attivo = true
-		_numero_libero = -1
-
-	var velo := ColorRect.new()
-	velo.color = Color(Stile.OMBRA, 0.6)
-	velo.set_anchors_preset(Control.PRESET_FULL_RECT)
-	velo.mouse_filter = Control.MOUSE_FILTER_STOP # il tavolo non si tocca finché non si risponde
-	_livello.add_child(velo)
-	# Fase 5 (mockup «Finestre di scelta»): finestra grande al centro, salvo la divisione del danno
-	var grande := String(r.get("tipo")) != "assegnaDanno"
-
-	# Il fondo si allarga con il riquadro
-	var riquadro := Panel.new()
-	riquadro.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	var fondo_f := _fondo_finestra(Rect2())
-	fondo_f.set_anchors_preset(Control.PRESET_FULL_RECT)
-	riquadro.add_child(fondo_f)
-	# Numeri e domande sì/no occupano meno posto: finestra più bassa, sempre centrata
-	var bassa := grande and String(r.get("tipo")) == "richiesta" and _forma_richiesta(r) in ["numero", "domanda", "scrivi"]
-	riquadro.position = Vector2(340, 270) if bassa else (Vector2(340, 160) if grande else Vector2(440, 210))
-	riquadro.size = Vector2(760, 360) if bassa else (Vector2(760, 580) if grande else Vector2(560, 440))
-	# Scelta di X con il mana che puoi pagare (ManaPerX del ponte): due righe e «Il massimo» in più
-	if bassa and _forma_richiesta(r) == "numero" and r.get("mana") is Dictionary:
-		riquadro.size.y += 70.0
-		riquadro.position.y -= 35.0
-	# Carte solo da vedere («Ho visto»): finestra grande quanto il contenuto, con le carte più grandi
-	# (prova del 09/12/2026: finestra enorme e vuota con le carte piccole in un angolo)
-	if grande and String(r.get("tipo")) == "richiesta" and _forma_richiesta(r) == "rivela" \
-			and r.get("opzioni", []).size() <= CARTE_DA_VEDERE_IN_FILA:
-		riquadro.size = _misura_rivela(r)
-		riquadro.position = (Vector2(LARGHEZZA, 900) - riquadro.size) / 2.0
-	# Divisioni (mana, danni, segnalini): finestra alta quanto le righe, non 580 quasi vuota (prova del 10/12/2026)
-	if String(r.get("tipo")) == "dividi":
-		var solo_mana := _divisione_di_mana(r)
-		riquadro.size = Vector2(560 if solo_mana else 760, (26 if r.get("carta") != null else 0) + 36 + 34 + _altezza_righe_dividi(r) + 30 + 8 + 52)
-		riquadro.position = (Vector2(LARGHEZZA, ALTEZZA) - riquadro.size) / 2.0
-	# Divisione del danno fra i bloccanti: alta quanto le righe, non 440 mezza vuota (foto del 22/12/2026)
-	if String(r.get("tipo")) == "assegnaDanno":
-		riquadro.size.y = _altezza_danno(r)
-		riquadro.position.y = (ALTEZZA - riquadro.size.y) / 2.0
-	# Scelte a testo (modalità di una carta, opzioni di Forge): alta quanto il contenuto, non 580 quasi vuota
-	# (seconda prova del 10/12/2026)
-	if grande and String(r.get("tipo")) == "richiesta" and _forma_richiesta(r) == "testi":
-		var dentro := riquadro.size.x - 48.0
-		var alta := 36.0 + 21.0 + _altezza_testo(testo_forge(_parola(r.get("testo"))), 16, dentro) + 8.0 \
-				+ minf(_altezza_elenco_testi(r.get("opzioni", []), dentro), ALTEZZA_ELENCO_TESTI) + 8.0 + 44.0 + 8.0
-		riquadro.size.y = clampf(alta, 220.0, 580.0)
-		riquadro.position.y = (ALTEZZA - riquadro.size.y) / 2.0
-	_carta_che_chiede(r, riquadro)
-	_livello.add_child(riquadro)
-
-	var colonna := VBoxContainer.new()
-	colonna.position = Vector2(24, 18)
-	colonna.size = riquadro.size - Vector2(48, 36)
-	colonna.add_theme_constant_override("separation", 8)
-	riquadro.add_child(colonna)
-
-	var titolo := testo_forge(_parola(r.get("titolo")))
-	if r.get("carta") != null:
-		var nome := _parola(stato.stato_carta(int(r.get("carta"))).get("Name"))
-		if nome != "":
-			titolo = nome if titolo == "" else "%s · %s" % [titolo, nome]
-	if titolo != "":
-		colonna.add_child(_testo(titolo, 13, Stile.OTTONE))
-	match String(r.get("tipo")):
-		"assegnaDanno":
-			_contenuto_danno(r, colonna)
-		"dividi":
-			_contenuto_dividi(r, colonna)
-		_:
-			_contenuto_scelta(r, colonna)
-
-
-## Prova del 10/12/2026 («come Arena»): la carta che sta causando la scelta, grande (quella dell'ingrandimento)
-## a sinistra della finestra, con tutto il testo leggibile. È la carta della richiesta («carta») o, se manca,
-## quella che Forge sta risolvendo («fonte», dal ponte). Finestra e carta insieme restano centrate.
-const STACCO_CARTA_CHE_CHIEDE := 20.0
-var _carta_che_chiede_vista := -1  # prova: l'ultima carta mostrata accanto a una finestra
-
-
-func _carta_che_chiede(r: Dictionary, riquadro: Control) -> void:
-	var id := _numero(r.get("carta"), -1)
-	if id < 0 or stato.stato_carta(id).is_empty():
-		id = _carta_comune_ordine(r) if String(r.get("tipo")) == "richiesta" else -1
-	if id < 0 or stato.stato_carta(id).is_empty():
-		id = _numero(r.get("fonte"), -1)
-	if id < 0 or stato.stato_carta(id).is_empty():
-		id = _carta_in_lancio()  # scelte mentre lanci (modalità, valore di X…): la carta che stai lanciando
-	var s := stato.stato_carta(id) if id >= 0 else {}
-	if s.is_empty():
-		return
-	var misura := CartaVista.DETTAGLIO
-	var largo := misura.x + STACCO_CARTA_CHE_CHIEDE + riquadro.size.x
-	if largo > LARGHEZZA - 16.0:
-		return  # non c'è posto (non succede con le finestre di oggi): meglio la finestra intera
-	var x := (LARGHEZZA - largo) / 2.0
-	riquadro.position.x = x + misura.x + STACCO_CARTA_CHE_CHIEDE
-	var y := clampf(riquadro.position.y + (riquadro.size.y - misura.y) / 2.0, 8.0, ALTEZZA - misura.y - 8.0)
-	var vista := CartaVista.dettaglio(s)
-	vista.position = Vector2(x, y)
-	vista.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_livello.add_child(vista)
-	_carta_che_chiede_vista = id
-
-
 ## La tua carta che sta passando sulla pila: Forge l'ha già tolta dalla mano ma la mette nella pila solo a
 ## lancio finito (scelte di modalità, X, costi aggiuntivi). -1 se non c'è.
 func _carta_in_lancio() -> int:
 	var sulla_pila := {}
 	for o in stato.pila():
-		sulla_pila[_numero(o.get("SourceCard"), -1)] = true
+		sulla_pila[TestiTavolo._numero(o.get("SourceCard"), -1)] = true
 	for c in _in_transito(stato.giocatori()):
-		if not sulla_pila.has(c) and _numero(stato.carta(c).get("Controller"), -1) == stato.io() \
+		if not sulla_pila.has(c) and TestiTavolo._numero(stato.carta(c).get("Controller"), -1) == stato.io() \
 				and not stato.stato_carta(c).is_empty():
 			return int(c)
 	return -1
@@ -5089,9 +4078,9 @@ var _carte_scelta_mostrate := 0  # prova: ridisegni con la carta grande durante 
 func _carta_della_scelta_sul_tavolo() -> void:
 	if stato.miei.is_empty() or not stato.tocca_a_me():
 		return
-	if not stato.scelta_sul_tavolo() and _carte_fuori().is_empty():
+	if not stato.scelta_sul_tavolo() and finestre._carte_fuori().is_empty():
 		return
-	var id := _numero(stato.prompt.get("carta"), -1)
+	var id := TestiTavolo._numero(stato.prompt.get("carta"), -1)
 	var s := stato.stato_carta(id) if id >= 0 else {}
 	if s.is_empty():
 		return
@@ -5101,290 +4090,6 @@ func _carta_della_scelta_sul_tavolo() -> void:
 	vista.position = Vector2(16, 150)
 	_livello.add_child(vista)
 	_carte_scelta_mostrate += 1
-
-
-## La misura della finestra compatta delle carte da vedere: le carte in una fila, il testo sopra, «Ho visto» sotto.
-func _misura_rivela(r: Dictionary) -> Vector2:
-	var n := maxi(1, r.get("opzioni", []).size())
-	var largo := maxf(n * (MANO_GRANDE.x + 20.0) - 10.0, 420.0)
-	var testo := testo_forge(_parola(r.get("testo")))
-	var alto := 36.0 + 8.0 + (MANO_GRANDE.y + 10.0) + 8.0 + 44.0
-	if testo != "":
-		alto += ThemeDB.fallback_font.get_multiline_string_size(testo, HORIZONTAL_ALIGNMENT_LEFT, largo, 16).y + 14.0
-	if _parola(r.get("titolo")) != "" or r.get("carta") != null:
-		alto += 26.0
-	return Vector2(largo + 48.0, alto)
-
-
-## Una richiesta di Forge nella finestra al centro (mockup «Finestre di scelta», 08/12/2026).
-## Forma decisa dalle opzioni: carte (con l'illustrazione, cercabili se sono tante), numero (− e +),
-## testi lunghi (modalità), domande sì/no (si risponde con un clic). Carte solo da vedere: «Ho visto».
-func _contenuto_scelta(r: Dictionary, colonna: VBoxContainer) -> void:
-	var larghezza := colonna.size.x
-	var domanda := _testo(testo_forge(_parola(r.get("testo"))), 16, _c_testo())
-	domanda.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	domanda.custom_minimum_size = Vector2(larghezza, 0)
-	colonna.add_child(domanda)
-	var minimo := int(r.get("min", 1))
-	var massimo := int(r.get("max", 1))
-	var opzioni: Array = r.get("opzioni", [])
-	var forma := _forma_richiesta(r)
-	_forma_vista = forma
-	match forma:
-		"domanda":
-			_contenuto_domanda(r, colonna)
-			return
-		"numero":
-			_contenuto_numero(r, colonna)
-			return
-		"ordina":
-			_contenuto_ordine(r, colonna)
-			return
-		"sottoinsieme":
-			_contenuto_sottoinsieme(r, colonna)
-			return
-		"scrivi":
-			_contenuto_scrivi(r, colonna)
-			return
-	if forma in ["carte", "rivela"]:
-		_contenuto_carte(r, colonna, forma == "rivela")
-	else:
-		_contenuto_testi(opzioni, colonna, massimo)
-	if forma == "rivela":
-		colonna.add_child(_pulsante_finestra("Ho visto", true, func() -> void: _rispondi([])))
-		return
-	var pronte := _scelte_richiesta.size() >= minimo and _scelte_richiesta.size() <= massimo
-	var conta := "%d di %d" % [_scelte_richiesta.size(), massimo] if minimo == massimo \
-			else "%d (da %d a %d)" % [_scelte_richiesta.size(), minimo, massimo]
-	colonna.add_child(_pulsante_finestra("Conferma · " + conta, pronte, func() -> void: _rispondi(_scelte_richiesta.duplicate())))
-
-
-## «domanda»: sì/no e scelte di Forge che si chiudono con un clic; «numero»: un valore da un intervallo;
-## «rivela»: carte da guardare (niente da scegliere); «carte»: carte o giocatori; «testi»: tutto il resto.
-## Fase 6: «sottoinsieme» (alcune voci di un elenco, in ordine), «scrivi» (testo o numero senza elenco).
-func _forma_richiesta(r: Dictionary) -> String:
-	var opzioni: Array = r.get("opzioni", [])
-	if String(r.get("metodo")) == "order":
-		var tutte := int(r.get("min", 0)) == opzioni.size() and int(r.get("max", 0)) == opzioni.size()
-		return "ordina" if tutte else "sottoinsieme"
-	if String(r.get("metodo")) == "showInputDialog" and opzioni.is_empty():
-		return "scrivi"
-	if String(r.get("metodo")) in ["confirm", "confirmWithCards", "showConfirmDialog", "showOptionDialog", "getAbilityToPlay"]:
-		return "domanda"
-	if int(r.get("max", 1)) == 0:
-		return "rivela"
-	if _numeri_opzioni(opzioni).size() >= 2:
-		return "numero"
-	var con_rif := 0
-	for o in opzioni:
-		if o.get("rif") is Dictionary:
-			con_rif += 1
-	return "carte" if con_rif > 0 and con_rif == opzioni.size() else "testi"
-
-
-## Indici delle opzioni che sono numeri. Forge chiede un numero come elenco di numeri,
-## a volte con una voce finale «Altro numero»: quella si ignora (i numeri arrivano già fino a 100).
-func _numeri_opzioni(opzioni: Array) -> Array:
-	var r: Array = []
-	for i in opzioni.size():
-		if _parola(opzioni[i].get("testo")).strip_edges().is_valid_int():
-			r.append(i)
-		elif i != opzioni.size() - 1:
-			return []
-	return r
-
-
-func _contenuto_domanda(r: Dictionary, colonna: VBoxContainer) -> void:
-	var coinvolte: Array = r.get("coinvolte", [])
-	if not coinvolte.is_empty():
-		var fila := HBoxContainer.new()
-		fila.add_theme_constant_override("separation", 8)
-		for c in coinvolte.slice(0, 7):
-			fila.add_child(_cella_carta({"rif": {"rif": "carta", "id": int(c)}}, -1, false, false))
-		colonna.add_child(fila)
-	var opzioni: Array = r.get("opzioni", [])
-	for i in opzioni.size():
-		colonna.add_child(_tessera(_parola(opzioni[i].get("testo"), "?"), i in _scelte_richiesta, colonna.size.x,
-				_rispondi.bind([i])))
-	if int(r.get("min", 1)) == 0:
-		# Prova a 4 del 13/12/2026 (War Room): «Che cosa vuoi fare con questa carta?» non si poteva chiudere.
-		# Con «una o nessuna» Forge accetta la risposta vuota: l'abilità non si attiva e torni alla priorità.
-		var pulsanti := HBoxContainer.new()
-		pulsanti.alignment = BoxContainer.ALIGNMENT_END
-		pulsanti.custom_minimum_size = Vector2(colonna.size.x, 0)
-		pulsanti.add_child(_pulsante_secondario("Annulla", func() -> void: _rispondi([])))
-		colonna.add_child(pulsanti)
-
-
-func _contenuto_numero(r: Dictionary, colonna: VBoxContainer) -> void:
-	var opzioni: Array = r.get("opzioni", [])
-	var numeri := _numeri_opzioni(opzioni)
-	# Fase 6: con «altroNumero» l'ultima voce è «Altro…» di Forge e il numero può superare l'elenco
-	var altro := bool(r.get("altroNumero", false))
-	if _numero_libero < 0 and (_scelte_richiesta.is_empty() or not int(_scelte_richiesta[0]) in numeri):
-		_scelte_richiesta = [numeri[0]]
-	var posto := numeri.find(int(_scelte_richiesta[0]))
-	var valore := _valore_numero()
-	var fila := HBoxContainer.new()
-	fila.alignment = BoxContainer.ALIGNMENT_CENTER
-	fila.add_theme_constant_override("separation", 24)
-	fila.custom_minimum_size = Vector2(colonna.size.x, 120)
-	var meno := _pulsante_finestra("−", posto > 0 or _numero_libero >= 0, func() -> void: _sposta_numero(-1))
-	meno.custom_minimum_size = Vector2(64, 64)
-	meno.add_theme_font_size_override("font_size", 30)
-	meno.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	fila.add_child(meno)
-	if altro:
-		# Si può anche scrivere il numero con la tastiera
-		var campo := _campo_numero(str(valore))
-		campo.text_changed.connect(func(t: String) -> void:
-			if t.strip_edges().is_valid_int() and not t.strip_edges().begins_with("-") and not t.strip_edges().begins_with("+"):
-				_imposta_numero(clampi(int(t.strip_edges()), _valore_opzione(numeri[0]), NUMERO_MASSIMO))
-				if is_instance_valid(_conferma_scritta):
-					_conferma_scritta.text = "Conferma · %d" % _valore_numero()
-					_conferma_scritta.disabled = not numero_pagabile(r.get("mana"), _valore_numero())
-				if is_instance_valid(_riga_mana) and r.get("mana") is Dictionary:
-					var righe := righe_mana(r.get("mana"), _valore_numero())
-					_riga_mana.text = righe["scelta"]
-					_riga_mana.add_theme_color_override("font_color", Stile.PENNA_ROSSA_CHIARA if righe["troppo"] else _c_tenue()))
-		fila.add_child(campo)
-	else:
-		var cifra := _testo(str(valore), 56, _c_testo())
-		cifra.custom_minimum_size = Vector2(140, 80)
-		cifra.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cifra.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		fila.add_child(cifra)
-	var piu := _pulsante_finestra("+", posto < numeri.size() - 1 or (altro and valore < NUMERO_MASSIMO),
-			func() -> void: _sposta_numero(1))
-	piu.custom_minimum_size = Vector2(64, 64)
-	piu.add_theme_font_size_override("font_size", 30)
-	piu.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	fila.add_child(piu)
-	colonna.add_child(fila)
-	var limiti := _testo("da %s in su: scrivi il numero o usa − e +" % _parola(opzioni[numeri[0]].get("testo")) if altro \
-			else "da %s a %s" % [_parola(opzioni[numeri[0]].get("testo")), _parola(opzioni[numeri[-1]].get("testo"))],
-			13, _c_tenue())
-	limiti.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	limiti.custom_minimum_size = Vector2(colonna.size.x, 0)
-	colonna.add_child(limiti)
-	var mana: Dictionary = r.get("mana") if r.get("mana") is Dictionary else {}
-	if not mana.is_empty():
-		var righe := righe_mana(mana, valore)
-		var disponibile := _testo(righe["disponibile"], 15, _c_testo())
-		disponibile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		disponibile.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		disponibile.custom_minimum_size = Vector2(colonna.size.x, 0)
-		colonna.add_child(disponibile)
-		_riga_mana = _testo(righe["scelta"], 14, Stile.PENNA_ROSSA_CHIARA if righe["troppo"] else _c_tenue())
-		_riga_mana.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_riga_mana.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_riga_mana.custom_minimum_size = Vector2(colonna.size.x, 0)
-		colonna.add_child(_riga_mana)
-	var pulsanti := HBoxContainer.new()
-	pulsanti.alignment = BoxContainer.ALIGNMENT_END
-	pulsanti.add_theme_constant_override("separation", 12)
-	pulsanti.custom_minimum_size = Vector2(colonna.size.x, 0)
-	if not mana.is_empty() and _numero(mana.get("puoi")) > 0 and _numero(mana.get("puoi")) != valore:
-		var massimo := _numero(mana.get("puoi"))
-		pulsanti.add_child(_pulsante_secondario("Il massimo · %d" % massimo, func() -> void:
-			_imposta_numero(massimo)
-			_da_ridisegnare = true))
-	if int(r.get("min", 1)) == 0:
-		# «Uno o nessuno» di Forge: senza numero la magia o l'abilità si annulla
-		pulsanti.add_child(_pulsante_secondario("Annulla", func() -> void: _rispondi([])))
-	# Prova sulla 0.7.0-alpha.18 (Magmaquake): un X che non si può pagare non si conferma
-	_conferma_scritta = _pulsante_finestra("Conferma · %d" % valore, numero_pagabile(mana, valore), _conferma_numero)
-	pulsanti.add_child(_conferma_scritta)
-	colonna.add_child(pulsanti)
-
-
-const NUMERO_MASSIMO := 999
-const NOMI_COLORI := {"W": "bianco", "U": "blu", "B": "nero", "R": "rosso", "G": "verde", "C": "incolore"}
-## Prova a 4 del 13/12/2026 (Leyline Tyrant): Forge accende «Auto» solo se il mana che hai basta a pagare il costo.
-## Spento voleva dire «non hai abbastanza mana», ma non lo diceva nessuno.
-## «Auto» spento (Forge lo accende solo se il mana basta), con le scritte vere dei pulsanti.
-static func avviso_senza_mana(ok: String, annulla: String) -> String:
-	return "«%s» è spento: con il mana che hai adesso il costo non si può pagare. Se non hai altro modo, premi «%s»." % [ok, annulla]
-
-
-## Prova sulla 0.7.0-alpha.20: Spinerock Knoll attivata senza i 7 danni. Attivarla è legale (Forge controlla la
-## condizione solo quando l'abilità si risolve), ma adesso pagando non succederebbe nulla: lo si dice prima.
-static func avviso_condizione(abilita: String, annulla: String) -> String:
-	return "Attenzione: la condizione di questa abilità adesso non è soddisfatta, quindi pagando non succederà nulla.\n«%s»\nPer non attivarla premi «%s»." % [abilita, annulla]
-
-
-## Prova sulla 0.7.0-alpha.20 (15/12/2026): «OK» e «Annulla» di Forge non dicono che cosa fanno («Annulla» per
-## non pagare un costo facoltativo, «OK» per non bloccare). Qui si sceglie la scritta che dice l'azione vera;
-## il pulsante fa sempre la stessa cosa (al ponte va comunque «ok» o «annulla»).
-## «c»: pagamento (dal prompt: tipo, condizione), priorita, pila, attacco_contro, attacco, miei_attaccanti,
-## blocchi, miei_bloccanti.
-static func etichette_pulsanti(ok: String, annulla: String, c: Dictionary) -> Dictionary:
-	var r := {"ok": ok, "annulla": annulla}
-	var pagamento: Dictionary = c.get("pagamento", {}) if c.get("pagamento") is Dictionary else {}
-	if ok == "Auto":
-		r["ok"] = "Paga in automatico"
-		if annulla == "Annulla":
-			match String(pagamento.get("tipo", "")):
-				"effetto":
-					r["annulla"] = "Non pagare"
-				"magia":
-					r["annulla"] = "Annulla il lancio"
-				"abilita":
-					r["annulla"] = "Lascia stare" if String(pagamento.get("condizione", "")) != "" else "Annulla l'attivazione"
-		return r
-	if c.get("attacco", false):
-		if ok == "OK":
-			r["ok"] = "Attacca" if int(c.get("miei_attaccanti", 0)) > 0 else "Non attaccare"
-		if annulla == "Alpha Strike":
-			r["annulla"] = "Attacca con tutte"
-		elif annulla == "Ritira":
-			r["annulla"] = "Ritira tutte"
-		return r
-	if c.get("blocchi", false):
-		if ok == "OK":
-			r["ok"] = "Blocca" if int(c.get("miei_bloccanti", 0)) > 0 else "Non bloccare"
-		return r
-	if c.get("priorita", false) and ok == "OK":
-		if c.get("attacco_contro", false):
-			r["ok"] = "Vai ai blocchi"
-		elif int(c.get("pila", 0)) > 0:
-			r["ok"] = "Risolvi"
-		else:
-			r["ok"] = String(c.get("prossimo", "Avanti"))
-			# Nell'ultima fase i due pulsanti direbbero la stessa cosa: ne resta uno
-			if r["ok"] == FINE_TURNO and annulla == "Concludi il turno":
-				r["annulla"] = ""
-		return r
-	if annulla == "Annulla":
-		match String(c.get("annullare", "")):
-			"effetto":
-				# Un effetto facoltativo che si sta risolvendo (Hazoret's Monument: «puoi scartare una carta»)
-				r["annulla"] = "Salta"
-				for parola in RINUNCE:
-					if String(c.get("testo", "")).contains(parola):
-						r["annulla"] = RINUNCE[parola]
-			"magia":
-				r["annulla"] = "Annulla il lancio"
-	return r
-
-
-const FINE_TURNO := "Fine turno"
-## Come si dice no a un effetto facoltativo, secondo che cosa chiede Forge.
-const RINUNCE := {"scarta": "Non scartare", "acrifica": "Non sacrificare", "esilia": "Non esiliare"}
-
-
-## Il nome del passo in cui si va con il pulsante principale, quando la pila è vuota (prova del responsabile del
-## 23/12/2026: «Passa, vai avanti» non diceva niente). «attacco_possibile»: hai creature che possono attaccare.
-static func prossimo_passo(fase: String, mio_turno: bool, attacco_possibile: bool, attaccanti: bool) -> String:
-	if fase == "COMBAT_DECLARE_ATTACKERS" and attaccanti:
-		return "Vai ai blocchi"
-	if fase == "COMBAT_DECLARE_BLOCKERS" and attaccanti:
-		return "Vai ai danni"
-	if mio_turno and fase in ["MAIN1", "COMBAT_BEGIN"] and attacco_possibile:
-		return "Vai all'attacco"
-	if mio_turno and fase == "MAIN2":
-		return FINE_TURNO
-	return "Avanti"
 
 
 ## Hai in campo almeno una creatura che può attaccare in questo turno.
@@ -5406,26 +4111,16 @@ func _qualcuno_attacca() -> bool:
 	return false
 
 
-## L'ultima frase delle istruzioni di attacco e blocco, secondo la scritta del pulsante principale.
-static func frase_conferma(ok: String) -> String:
-	match ok:
-		"Non bloccare":
-			return "Se non vuoi bloccare premi «Non bloccare»."
-		"Non attaccare":
-			return "Se non vuoi attaccare premi «Non attaccare»."
-	return "Poi premi «%s»." % ok
-
-
 ## Le scritte dei due pulsanti in questo momento (etichette_pulsanti con lo stato della partita).
 func _etichette() -> Dictionary:
-	var priorita := _parola(stato.prompt.get("testo")).begins_with("Priorità:")
-	var fase := _parola(stato.partita().get("Phase"))
+	var priorita := TestiTavolo._parola(stato.prompt.get("testo")).begins_with("Priorità:")
+	var fase := TestiTavolo._parola(stato.partita().get("Phase"))
 	var c := {
 		"pagamento": stato.prompt.get("pagamento", {}),
-		"annullare": _parola(stato.prompt.get("annullare")),
-		"testo": _parola(stato.prompt.get("testo")),
+		"annullare": TestiTavolo._parola(stato.prompt.get("annullare")),
+		"testo": TestiTavolo._parola(stato.prompt.get("testo")),
 		"priorita": priorita,
-		"prossimo": prossimo_passo(fase, _numero(stato.partita().get("PlayerTurn"), -1) == stato.io(),
+		"prossimo": TestiTavolo.prossimo_passo(fase, TestiTavolo._numero(stato.partita().get("PlayerTurn"), -1) == stato.io(),
 				_posso_attaccare(), _qualcuno_attacca()),
 		"pila": stato.pila().size(),
 		"attacco_contro": _attacco_contro_di_me_aperto(),
@@ -5434,941 +4129,8 @@ func _etichette() -> Dictionary:
 		"blocchi": _in_dichiarazione_blocchi() and not priorita,
 		"miei_bloccanti": _miei_bloccanti().size(),
 	}
-	return etichette_pulsanti(_parola(stato.pulsanti.get("ok", {}).get("testo")),
-			_parola(stato.pulsanti.get("annulla", {}).get("testo")), c)
-
-
-## Il pagamento è aperto («Auto» fra i pulsanti) ma Forge non trova il mana per pagarlo da solo.
-static func senza_pagamento_automatico(pulsanti: Dictionary) -> bool:
-	var ok: Dictionary = pulsanti.get("ok", {}) if pulsanti.get("ok") is Dictionary else {}
-	return _parola(ok.get("testo")) == "Auto" and ok.get("attivo") != true
-
-
-## Il numero scelto si può pagare con il mana che hai (sempre vero senza il calcolo del ponte).
-static func numero_pagabile(mana: Variant, valore: int) -> bool:
-	return not (mana is Dictionary) or (mana as Dictionary).is_empty() or valore <= _numero(mana.get("puoi"))
-
-
-## Le righe sul mana di una scelta di X (dal ponte, ManaPerX): quanto puoi ancora pagare, quanto paghi e che cosa
-## ottieni. Prova a 4 del 13/12/2026: con Leyline Tyrant Forge proponeva numeri che non potevi pagare.
-static func righe_mana(mana: Dictionary, valore: int) -> Dictionary:
-	var colore := _parola(mana.get("colore"))
-	var nome := ("mana " + String(NOMI_COLORI.get(colore, ""))).strip_edges() if colore != "" else "mana"
-	var puoi := _numero(mana.get("puoi"))
-	var riserva := _numero(mana.get("riserva"))
-	var troppo := valore > puoi
-	# X di una magia che stai lanciando (prova sulla 0.7.0-alpha.18, Magmaquake {X}{R}{R}): il ponte manda il
-	# massimo di X già tolta la parte fissa del costo e il mana che per questa magia non vale
-	if mana.has("fisso"):
-		var fisso := _parola(mana.get("fisso"))
-		var oltre := (" (paghi anche %s)" % fisso) if fisso != "" else ""
-		var riga_x := "Con il mana che hai X può valere al massimo %d%s." % [puoi, oltre]
-		var scelta_x := ""
-		if troppo:
-			scelta_x = "Con X = %d non riusciresti a pagare: il massimo è %d." % [valore, puoi]
-		else:
-			scelta_x = ("Paghi X = %d" % valore) + ((" più %s." % fisso) if fisso != "" else ".")
-		return {"disponibile": riga_x, "scelta": scelta_x, "troppo": troppo, "massimo": puoi}
-	var disponibile := "Puoi pagare ancora al massimo %d %s" % [puoi, nome]
-	if riserva > 0:
-		disponibile += " (%d già nella tua riserva)" % riserva
-	disponibile += "."
-	var scelta := ""
-	if troppo:
-		scelta = "Con %d non riuscirai a pagare: il massimo è %d." % [valore, puoi]
-	elif valore == 0:
-		scelta = "Con 0 non paghi niente: X vale 0."
-	else:
-		scelta = "Paghi %d %s" % [valore, nome]
-		var effetto := _parola(mana.get("effetto"))
-		scelta += (": X = %d per «%s»" % [valore, effetto]) if effetto != "" else "."
-	return {"disponibile": disponibile, "scelta": scelta, "troppo": troppo, "massimo": puoi}
-
-
-func _valore_opzione(i: int) -> int:
-	return int(_parola(stato.richiesta.get("opzioni", [])[i].get("testo")))
-
-
-## Il numero scelto: quello oltre l'elenco («Altro…») o quello dell'opzione scelta.
-func _valore_numero() -> int:
-	if _numero_libero >= 0:
-		return _numero_libero
-	return _valore_opzione(int(_scelte_richiesta[0]))
-
-
-## Sceglie un valore: un'opzione dell'elenco se c'è, altrimenti «Altro…» con il numero (solo con «altroNumero»).
-func _imposta_numero(v: int) -> void:
-	var numeri := _numeri_opzioni(stato.richiesta.get("opzioni", []))
-	for i in numeri:
-		if _valore_opzione(i) == v:
-			_scelte_richiesta = [i]
-			_numero_libero = -1
-			return
-	if bool(stato.richiesta.get("altroNumero", false)) and v > _valore_opzione(numeri[-1]):
-		_scelte_richiesta = [(stato.richiesta.get("opzioni", []) as Array).size() - 1]
-		_numero_libero = v
-
-
-func _sposta_numero(passo: int) -> void:
-	var numeri := _numeri_opzioni(stato.richiesta.get("opzioni", []))
-	if bool(stato.richiesta.get("altroNumero", false)):
-		_imposta_numero(clampi(_valore_numero() + passo, _valore_opzione(numeri[0]), NUMERO_MASSIMO))
-	else:
-		var posto := clampi(numeri.find(int(_scelte_richiesta[0])) + passo, 0, numeri.size() - 1)
-		_scelte_richiesta = [numeri[posto]]
-	_da_ridisegnare = true
-
-
-func _conferma_numero() -> void:
-	if _numero_libero >= 0:
-		_rispondi_con({"scelte": [(stato.richiesta.get("opzioni", []) as Array).size() - 1], "numero": _numero_libero})
-	else:
-		_rispondi(_scelte_richiesta.duplicate())
-
-
-## Campo per scrivere un numero, grande e centrato; resta attivo anche quando la finestra si ridisegna.
-func _campo_numero(testo: String) -> LineEdit:
-	var campo := LineEdit.new()
-	campo.text = testo
-	campo.custom_minimum_size = Vector2(160, 80)
-	campo.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	campo.add_theme_font_size_override("font_size", 44)
-	campo.max_length = 3
-	campo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	campo.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
-	_tieni_attivo(campo)
-	return campo
-
-
-## Il campo da scrivere riprende il cursore dopo ogni ridisegno della finestra (se era attivo).
-func _tieni_attivo(campo: LineEdit) -> void:
-	if _scrivi_attivo:
-		var prendi := func() -> void:
-			if is_instance_valid(campo) and campo.is_inside_tree():
-				campo.grab_focus()
-				campo.caret_column = campo.text.length()
-		prendi.call_deferred()
-	campo.focus_entered.connect(func() -> void: _scrivi_attivo = true)
-	campo.focus_exited.connect(func() -> void: _scrivi_attivo = false)
-
-
-func _pulsante_secondario(testo: String, azione: Callable) -> Button:
-	var b := _pulsante_finestra(testo, true, azione)
-	_rendi_secondario(b)
-	return b
-
-
-func _rendi_secondario(b: Button) -> void:
-	_stile_finestra_3d(b, false)
-
-
-## Fase 6 (Issue #36): testo o numero da scrivere senza elenco. In partita è il numero che Forge chiede dopo
-## «Altro…», quando il ponte non lo conosce già (per esempio perché il primo era troppo grande).
-func _contenuto_scrivi(r: Dictionary, colonna: VBoxContainer) -> void:
-	var numerico := bool(r.get("numerico", false))
-	var fila := HBoxContainer.new()
-	fila.alignment = BoxContainer.ALIGNMENT_CENTER
-	fila.add_theme_constant_override("separation", 24)
-	fila.custom_minimum_size = Vector2(colonna.size.x, 110)
-	var campo: LineEdit
-	if numerico:
-		var meno := _pulsante_finestra("−", _scritto_valido() and int(_testo_scritto) > 0, func() -> void: _sposta_scritto(-1))
-		meno.custom_minimum_size = Vector2(64, 64)
-		meno.add_theme_font_size_override("font_size", 30)
-		meno.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		fila.add_child(meno)
-		campo = _campo_numero(_testo_scritto)
-		campo.max_length = 9
-		campo.custom_minimum_size = Vector2(220, 80)
-	else:
-		campo = LineEdit.new()
-		campo.text = _testo_scritto
-		campo.custom_minimum_size = Vector2(colonna.size.x - 40, 48)
-		campo.add_theme_font_size_override("font_size", 18)
-		_tieni_attivo(campo)
-	campo.text_changed.connect(func(t: String) -> void:
-		_testo_scritto = t
-		if is_instance_valid(_conferma_scritta):
-			_conferma_scritta.disabled = not _scritto_valido())
-	campo.text_submitted.connect(func(_t: String) -> void:
-		if _scritto_valido():
-			_rispondi_testo(_testo_scritto.strip_edges()))
-	fila.add_child(campo)
-	if numerico:
-		var piu := _pulsante_finestra("+", true, func() -> void: _sposta_scritto(1))
-		piu.custom_minimum_size = Vector2(64, 64)
-		piu.add_theme_font_size_override("font_size", 30)
-		piu.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		fila.add_child(piu)
-	colonna.add_child(fila)
-	var pulsanti := HBoxContainer.new()
-	pulsanti.alignment = BoxContainer.ALIGNMENT_END
-	pulsanti.add_theme_constant_override("separation", 12)
-	pulsanti.custom_minimum_size = Vector2(colonna.size.x, 0)
-	pulsanti.add_child(_pulsante_secondario("Annulla", func() -> void: _rispondi_testo(null)))
-	_conferma_scritta = _pulsante_finestra("Conferma", _scritto_valido(), func() -> void:
-		_rispondi_testo(_testo_scritto.strip_edges()))
-	pulsanti.add_child(_conferma_scritta)
-	colonna.add_child(pulsanti)
-
-
-## Un numero da scrivere vale solo se è fatto di cifre; un testo libero vale sempre.
-func _scritto_valido() -> bool:
-	if not bool(stato.richiesta.get("numerico", false)):
-		return true
-	var t := _testo_scritto.strip_edges()
-	return t.is_valid_int() and not t.begins_with("-") and not t.begins_with("+")
-
-
-func _sposta_scritto(passo: int) -> void:
-	var v := int(_testo_scritto.strip_edges()) if _scritto_valido() else 0
-	_testo_scritto = str(maxi(0, v + passo))
-	_da_ridisegnare = true
-
-
-## Carte (o giocatori) in una griglia che scorre; con più di 12 carte si cercano per nome.
-func _contenuto_carte(r: Dictionary, colonna: VBoxContainer, solo_vedere: bool) -> void:
-	var opzioni: Array = r.get("opzioni", [])
-	var massimo := int(r.get("max", 1))
-	if opzioni.size() > 12:
-		var cerca := LineEdit.new()
-		cerca.placeholder_text = "Cerca per nome…"
-		cerca.text = _filtro_richiesta
-		cerca.custom_minimum_size = Vector2(320, 34)
-		cerca.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		colonna.add_child(cerca)
-		cerca.text_changed.connect(func(t: String) -> void:
-			_filtro_richiesta = t
-			_filtra_carte())
-		if _cerca_attiva:
-			cerca.grab_focus.call_deferred()
-			cerca.caret_column = cerca.text.length()
-		cerca.focus_entered.connect(func() -> void: _cerca_attiva = true)
-		cerca.focus_exited.connect(func() -> void: _cerca_attiva = false)
-	var in_fila := solo_vedere and opzioni.size() <= CARTE_DA_VEDERE_IN_FILA
-	var scorri := ScrollContainer.new()
-	scorri.custom_minimum_size = Vector2(colonna.size.x, MANO_GRANDE.y + 10.0 if in_fila else 318.0)
-	scorri.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	colonna.add_child(scorri)
-	_griglia_richiesta = GridContainer.new()
-	_griglia_richiesta.columns = maxi(1, opzioni.size()) if in_fila else 6
-	_griglia_richiesta.add_theme_constant_override("h_separation", 10)
-	_griglia_richiesta.add_theme_constant_override("v_separation", 10)
-	scorri.add_child(_griglia_richiesta)
-	for i in opzioni.size():
-		_griglia_richiesta.add_child(_cella_carta(opzioni[i], i, i in _scelte_richiesta, not solo_vedere, massimo,
-				MANO_GRANDE if in_fila else CartaVista.GRANDE))
-	_filtra_carte()
-	if opzioni.size() > 12:
-		colonna.add_child(_testo("%d carte: scorri per vederle tutte." % opzioni.size(), 12, _c_tenue()))
-
-
-## Una carta della finestra: con l'illustrazione, contorno verde e ✓ se scelta, ingrandita al passaggio del mouse.
-func _cella_carta(opzione: Dictionary, i: int, scelta: bool, cliccabile: bool, massimo: int = 1,
-		misura := CartaVista.GRANDE) -> Control:
-	var cella := Control.new()
-	cella.custom_minimum_size = misura + Vector2(10, 10)
-	cella.set_meta("indice", i)
-	var rif: Dictionary = opzione.get("rif", {})
-	var id := int(rif.get("id", -1))
-	var vista: Control
-	if String(rif.get("rif", "")) == "giocatore":
-		vista = _tessera_giocatore(id)
-		cella.set_meta("nome", _parola(stato.giocatore(id).get("Name")))
-	else:
-		var s := stato.stato_carta(id)
-		# Nelle finestre di scelta (mano iniziale, carte da guardare o da scegliere) la carta intera, come in mano
-		vista = CartaVista.dorso(misura) if s.is_empty() else CartaVista.intera(s, misura)
-		cella.set_meta("nome", _parola(s.get("Name"), _parola(opzione.get("testo"))))
-		if not s.is_empty():
-			_zoom_su(cella, id)
-	vista.position = Vector2(5, 5)
-	vista.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cella.add_child(vista)
-	if scelta:
-		var bordo := Panel.new()
-		var st := StyleBoxFlat.new()
-		st.bg_color = Color.TRANSPARENT
-		st.border_color = _c_scelta()
-		st.set_border_width_all(4)
-		st.set_corner_radius_all(9)
-		bordo.add_theme_stylebox_override("panel", st)
-		bordo.position = Vector2(2, 2)
-		bordo.size = CartaVista.GRANDE + Vector2(6, 6)
-		bordo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cella.add_child(bordo)
-		var segno := _testo("✓", 18, Stile.INCHIOSTRO)
-		var ss := StyleBoxFlat.new()
-		ss.bg_color = _c_scelta()
-		ss.set_corner_radius_all(12)
-		segno.add_theme_stylebox_override("normal", ss)
-		segno.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		segno.position = Vector2(76, 104)
-		segno.size = Vector2(24, 24)
-		cella.add_child(segno)
-	if cliccabile:
-		cella.mouse_filter = Control.MOUSE_FILTER_STOP
-		cella.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		cella.gui_input.connect(_su_clic.bind(_scegli_opzione.bind(i, false, massimo)))
-	else:
-		cella.mouse_filter = Control.MOUSE_FILTER_PASS
-	return cella
-
-
-func _tessera_giocatore(id: int) -> Control:
-	var p := Panel.new()
-	var st := StyleBoxFlat.new()
-	st.bg_color = Stile.RITRATTO_TUO if id == stato.io() else Stile.RITRATTO_AVVERSARIO
-	st.border_color = Stile.TESTO_CHIARO
-	st.bg_color = _colore_giocatore(id).darkened(0.64)
-	st.border_color = Stile.OTTONE
-	st.set_border_width_all(3)
-	st.set_corner_radius_all(10)
-	p.add_theme_stylebox_override("panel", st)
-	p.size = CartaVista.GRANDE
-	var nome := _testo(_parola(stato.giocatore(id).get("Name"), "Giocatore"), 15, _c_testo())
-	nome.add_theme_font_override("font", Stile.TITOLO)
-	nome.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	nome.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	nome.size = CartaVista.GRANDE
-	p.add_child(nome)
-	return p
-
-
-## Mostra solo le carte il cui nome contiene il testo cercato (senza ridisegnare: la ricerca resta attiva).
-func _filtra_carte() -> void:
-	if _griglia_richiesta == null or not is_instance_valid(_griglia_richiesta):
-		return
-	var cerca := _filtro_richiesta.strip_edges().to_lower()
-	for cella in _griglia_richiesta.get_children():
-		(cella as Control).visible = cerca == "" or String(cella.get_meta("nome", "")).to_lower().contains(cerca)
-
-
-## Testi lunghi (modalità di una carta, voci di Forge): riquadri grandi con il testo intero.
-const ALTEZZA_ELENCO_TESTI := 340.0
-
-
-## Altezza stimata di un testo che va a capo entro «largo» punti.
-static func _altezza_testo(t: String, taglia: int, largo: float) -> float:
-	if t.strip_edges() == "":
-		return 0.0
-	var righe := 0
-	for pezzo in t.split("\n"):
-		righe += maxi(1, ceili(Pezzi.larghezza(pezzo, taglia) / maxf(largo, 1.0)))
-	return righe * taglia * 1.45
-
-
-## Altezza dell'elenco delle tessere di testo (con lo spazio fra l'una e l'altra).
-func _altezza_elenco_testi(opzioni: Array, larghezza: float) -> float:
-	var h := 0.0
-	for o in opzioni:
-		h += maxf(48.0, _altezza_testo(_parola(o.get("testo"), "?"), 15, larghezza - 16.0 - 28.0) + 22.0) + 8.0
-	return h
-
-
-func _contenuto_testi(opzioni: Array, colonna: VBoxContainer, massimo: int) -> void:
-	var scorri := ScrollContainer.new()
-	scorri.custom_minimum_size = Vector2(colonna.size.x, minf(_altezza_elenco_testi(opzioni, colonna.size.x), ALTEZZA_ELENCO_TESTI))
-	scorri.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	colonna.add_child(scorri)
-	var elenco := VBoxContainer.new()
-	elenco.add_theme_constant_override("separation", 8)
-	scorri.add_child(elenco)
-	for i in opzioni.size():
-		elenco.add_child(_tessera(_parola(opzioni[i].get("testo"), "?"), i in _scelte_richiesta, colonna.size.x - 16,
-				_scegli_opzione.bind(i, false, massimo)))
-
-
-## Riquadro con un testo che va a capo: verde con ✓ se scelto.
-func _tessera(testo: String, scelta: bool, larghezza: float, azione: Callable) -> Button:
-	var b := Button.new()
-	b.text = ("✓  " if scelta else "") + testo
-	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	b.custom_minimum_size = Vector2(larghezza, 48)
-	b.focus_mode = Control.FOCUS_NONE
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.add_theme_font_size_override("font_size", Stile.TESTO_M)
-	var st := StyleBoxFlat.new()
-	# Righe scure con il filo; la scelta ha il contorno rosa, come le scelte sul tavolo
-	st.bg_color = Stile.TAVOLO_FOGLIETTO
-	st.border_color = Stile.ROSA if scelta else Stile.TAVOLO_FILO
-	st.set_border_width_all(3 if scelta else 1)
-	st.set_corner_radius_all(Stile.RAGGIO)
-	st.content_margin_left = 14
-	st.content_margin_right = 14
-	st.content_margin_top = 10
-	st.content_margin_bottom = 10
-	b.add_theme_stylebox_override("normal", st)
-	var sopra := st.duplicate()
-	sopra.bg_color = st.bg_color.lightened(0.08)
-	b.add_theme_stylebox_override("hover", sopra)
-	b.add_theme_stylebox_override("pressed", sopra)
-	var inchiostro := Stile.TAVOLO_TESTO_FORTE if scelta else Stile.TAVOLO_TESTO
-	sopra.border_color = Stile.ROSA if scelta else Stile.OTTONE
-	for n in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
-		b.add_theme_color_override(n, inchiostro)
-	b.pressed.connect(azione)
-	return b
-
-
-## Fase 6 (Issue #36): scegliere alcune voci di un elenco, in ordine. Carte da mettere in fondo dopo
-## «Profetizza», attaccanti da stremare... Due file: quelle che restano e quelle scelte (con il nome che
-## Forge dà al gruppo); un clic sposta la carta, il numero è l'ordine in cui la si è scelta.
-func _contenuto_sottoinsieme(r: Dictionary, colonna: VBoxContainer) -> void:
-	var opzioni: Array = r.get("opzioni", [])
-	var minimo := int(r.get("min", 0))
-	var massimo := int(r.get("max", opzioni.size()))
-	var carte := true
-	for o in opzioni:
-		if not (o.get("rif") is Dictionary) and o.get("carta") == null:
-			carte = false
-	var restano: Array = []
-	for i in opzioni.size():
-		if not i in _scelte_richiesta:
-			restano.append(i)
-	var gruppo := testo_forge(_parola(r.get("gruppo")))
-	for parte in [["Restano", restano, false], [gruppo if gruppo != "" else "Scelte", _scelte_richiesta, true]]:
-		colonna.add_child(_testo(String(parte[0]), 12, _c_accento() if parte[2] else _c_tenue()))
-		var scorri := ScrollContainer.new()
-		scorri.custom_minimum_size = Vector2(colonna.size.x, 150 if carte else 96)
-		scorri.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		colonna.add_child(scorri)
-		var fila := HBoxContainer.new()
-		fila.add_theme_constant_override("separation", 8)
-		scorri.add_child(fila)
-		var posto := 0
-		for i in parte[1]:
-			posto += 1
-			var i_opzione := int(i)
-			if carte:
-				var o: Dictionary = opzioni[i_opzione]
-				if not (o.get("rif") is Dictionary):
-					o = {"testo": o.get("testo"), "rif": {"rif": "carta", "id": int(o.get("carta"))}}
-				var cella := _cella_carta(o, i_opzione, false, true, massimo)
-				if parte[2]:
-					cella.add_child(_bollino(str(posto)))
-				fila.add_child(cella)
-			else:
-				var testo := ("%d.  " % posto if parte[2] else "") + _parola(opzioni[i_opzione].get("testo"), "?")
-				fila.add_child(_tessera(testo, parte[2], 220, _scegli_opzione.bind(i_opzione, false, massimo)))
-		if (parte[1] as Array).is_empty():
-			fila.add_child(_testo("nessuna", 12, _c_tenue()))
-	colonna.add_child(_testo("Un clic sposta una carta da una fila all'altra; il numero è l'ordine in cui la scegli.", 12,
-			_c_tenue()))
-	var pronte := _scelte_richiesta.size() >= minimo and _scelte_richiesta.size() <= massimo
-	var conta := "%d" % _scelte_richiesta.size() if minimo == 0 and massimo == opzioni.size() \
-			else ("%d di %d" % [_scelte_richiesta.size(), massimo] if minimo == massimo \
-			else "%d (da %d a %d)" % [_scelte_richiesta.size(), minimo, massimo])
-	colonna.add_child(_pulsante_finestra("Conferma · " + conta, pronte, func() -> void: _rispondi(_scelte_richiesta.duplicate())))
-
-
-## Il numero d'ordine in un cerchio oro, in alto a sinistra di una carta della finestra.
-func _bollino(testo: String) -> Label:
-	var n := _testo(testo, 13, Stile.INCHIOSTRO)
-	var st := StyleBoxFlat.new()
-	st.bg_color = _c_accento()
-	st.set_corner_radius_all(11)
-	n.add_theme_stylebox_override("normal", st)
-	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	n.position = Vector2(78, 108)
-	n.size = Vector2(22, 22)
-	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return n
-
-
-## Ordinare (abilità innescate insieme, carte da rimettere nel grimorio): trascina le carte, oppure
-## usa ◀ e ▶. La prima a sinistra è quella che Forge chiama «in cima» (per le abilità: si risolve prima).
-func _contenuto_ordine(r: Dictionary, colonna: VBoxContainer) -> void:
-	var opzioni: Array = r.get("opzioni", [])
-	if _scelte_richiesta.size() != opzioni.size():
-		_scelte_richiesta = range(opzioni.size())
-	# Prova del 10/12/2026: prima una fila di carte uguali con il testo tagliato («Whenever Flagello del…»).
-	# Ora una riga per abilità, dall'alto (si risolve per prima) in giù, con il testo intero; la carta, se è
-	# la stessa per tutte, è una volta sola, grande, accanto alla finestra (_carta_che_chiede).
-	var comune := _carta_comune_ordine(r)
-	# Seconda prova del 10/12/2026: stesso testo ripetuto con numeri interni («(154)»). Il testo comune va
-	# sopra una volta sola; ogni riga dice solo cosa cambia (per il Monarca: chi lo diventa, con quale creatura)
-	var testi := testi_ordine(opzioni.map(func(o): return _parola(o.get("testo"), "?")), _nome_controllore_di)
-	if String(testi["comune"]) != "":
-		var sopra := _testo(String(testi["comune"]), 15, _c_testo())
-		sopra.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		sopra.custom_minimum_size = Vector2(colonna.size.x, 0)
-		colonna.add_child(sopra)
-	var scorri := ScrollContainer.new()
-	scorri.custom_minimum_size = Vector2(colonna.size.x, ALTEZZA_ELENCO_ORDINE)
-	scorri.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	colonna.add_child(scorri)
-	var elenco := VBoxContainer.new()
-	elenco.add_theme_constant_override("separation", 8)
-	elenco.custom_minimum_size = Vector2(colonna.size.x - 16, 0)
-	scorri.add_child(elenco)
-	for posto in _scelte_richiesta.size():
-		var quale := int(_scelte_richiesta[posto])
-		elenco.add_child(_riga_ordine(opzioni[quale], posto, _scelte_richiesta.size(),
-				comune < 0, colonna.size.x - 16, String(testi["righe"][quale])))
-	var nota := _testo("La prima in alto si risolve per prima. Trascina una riga su un'altra per scambiarle, oppure usa ▲ e ▼.",
-			12, _c_tenue())
-	nota.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	nota.custom_minimum_size = Vector2(colonna.size.x, 0)
-	colonna.add_child(nota)
-	var pulsanti := HBoxContainer.new()
-	pulsanti.alignment = BoxContainer.ALIGNMENT_END
-	pulsanti.add_theme_constant_override("separation", 12)
-	pulsanti.custom_minimum_size = Vector2(colonna.size.x, 0)
-	var predefinito := _pulsante_finestra("Ordine predefinito", true, func() -> void:
-		_scelte_richiesta = []
-		for i in stato.richiesta.get("predefinite", []):
-			_scelte_richiesta.append(int(i))
-		_da_ridisegnare = true)
-	_rendi_secondario(predefinito)
-	pulsanti.add_child(predefinito)
-	pulsanti.add_child(_pulsante_finestra("Conferma l'ordine", true, func() -> void: _rispondi(_scelte_richiesta.duplicate())))
-	colonna.add_child(pulsanti)
-
-
-const ALTEZZA_ELENCO_ORDINE := 380.0
-
-
-## La carta delle voci da ordinare, se è la stessa per tutte (le abilità di un drago che attacca), altrimenti -1.
-func _carta_comune_ordine(r: Dictionary) -> int:
-	if _forma_richiesta(r) != "ordina":
-		return -1
-	var comune := -2
-	for o in r.get("opzioni", []):
-		var c := _carta_di_opzione(o)
-		if c < 0 or (comune != -2 and c != comune):
-			return -1
-		comune = c
-	return comune if comune >= 0 and not stato.stato_carta(comune).is_empty() else -1
-
-
-func _carta_di_opzione(opzione: Dictionary) -> int:
-	var rif: Dictionary = opzione.get("rif", {}) if opzione.get("rif") is Dictionary else {}
-	if String(rif.get("rif", "")) == "carta":
-		return int(rif.get("id", -1))
-	if opzione.get("carta") != null:
-		return int(opzione.get("carta"))
-	return -1
-
-
-## Una riga da ordinare: numero del posto, la carta piccola (solo se le voci vengono da carte diverse),
-## il testo intero, ▲ ▼. Si può trascinare su un'altra riga per scambiarle.
-## Testi delle righe dell'ordine: senza i numeri interni delle carte; se tutte le righe hanno lo stesso testo
-## con fra parentesi quadre solo i dettagli diversi, il testo va sopra una volta sola («comune») e ogni riga
-## mostra i dettagli. Per il Monarca ogni riga dice chi lo diventa. «controllore» dà il nome del controllore
-## di una carta dal suo numero.
-static func testi_ordine(testi: Array, controllore: Callable) -> Dictionary:
-	var numeri := RegEx.create_from_string(" \\((\\d+)\\)")
-	var dettagli := RegEx.create_from_string("^(.*?)\\s*\\[(.*)\\]\\s*$")
-	var righe: Array = []
-	var comune := ""
-	var tutte_uguali := testi.size() > 1
-	var parti: Array = []
-	for t in testi:
-		var m := dettagli.search(String(t))
-		parti.append(m)
-		if m == null or (comune != "" and m.get_string(1) != comune):
-			tutte_uguali = false
-		elif comune == "":
-			comune = m.get_string(1)
-	if not tutte_uguali:
-		for t in testi:
-			righe.append(numeri.sub(String(t), "", true))
-		return {"comune": "", "righe": righe}
-	var monarca := comune.contains("becomes the monarch")
-	for m in parti:
-		var d: String = m.get_string(2)
-		var fonte := RegEx.create_from_string("Fonte del danno: (.*?) \\((\\d+)\\)").search(d)
-		var quanti := RegEx.create_from_string("Quantità: (\\d+)").search(d)
-		if monarca and fonte != null:
-			var chi := String(controllore.call(int(fonte.get_string(2))))
-			righe.append("%s diventa il Monarca: %s ti ha inflitto %s danni" % [chi if chi != "" else "Il suo controllore",
-					fonte.get_string(1), quanti.get_string(1) if quanti != null else "?"])
-		else:
-			righe.append(numeri.sub(d, "", true).replace(", ", " · "))
-	if monarca:
-		comune = "Quando una creatura ti infligge danno da combattimento, il suo controllore diventa il Monarca."
-	return {"comune": numeri.sub(comune, "", true), "righe": righe}
-
-
-func _nome_controllore_di(carta: int) -> String:
-	var g := _numero(stato.carta(carta).get("Controller"), -1)
-	if g < 0:
-		return ""
-	return "Tu" if g == stato.io() else _parola(stato.giocatore(g).get("Name"))
-
-
-func _riga_ordine(opzione: Dictionary, posto: int, quante: int, con_carta: bool, larghezza: float, testo_riga := "") -> Control:
-	var riga := PanelContainer.new()
-	var sr := StyleBoxFlat.new()
-	sr.bg_color = Stile.TAVOLO_FOGLIETTO
-	sr.border_color = _c_accento() if posto == 0 else (Stile.TAVOLO_FILO)
-	sr.set_border_width_all(2)
-	sr.set_corner_radius_all(10)
-	sr.content_margin_left = 10
-	sr.content_margin_right = 10
-	sr.content_margin_top = 8
-	sr.content_margin_bottom = 8
-	riga.add_theme_stylebox_override("panel", sr)
-	riga.custom_minimum_size = Vector2(larghezza, 0)
-	riga.mouse_filter = Control.MOUSE_FILTER_STOP
-	riga.mouse_default_cursor_shape = Control.CURSOR_DRAG
-	var dentro := HBoxContainer.new()
-	dentro.add_theme_constant_override("separation", 12)
-	riga.add_child(dentro)
-	var numero := _testo(str(posto + 1), 15, Stile.INCHIOSTRO)
-	var sn := StyleBoxFlat.new()
-	sn.bg_color = _c_accento() if posto == 0 else (Stile.TAVOLO_TESTO_TENUE)
-	sn.set_corner_radius_all(14)
-	numero.add_theme_stylebox_override("normal", sn)
-	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	numero.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	numero.custom_minimum_size = Vector2(28, 28)
-	numero.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	dentro.add_child(numero)
-	var carta := _carta_di_opzione(opzione)
-	var s := stato.stato_carta(carta)
-	var larga_carta := 0.0
-	if con_carta and carta >= 0:
-		var figura := Control.new()
-		figura.custom_minimum_size = CartaVista.PICCOLA
-		figura.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var vista := CartaVista.dorso(CartaVista.PICCOLA) if s.is_empty() else _faccia(s, CartaVista.PICCOLA)
-		vista.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		figura.add_child(vista)
-		if not s.is_empty():
-			figura.mouse_filter = Control.MOUSE_FILTER_PASS
-			_zoom_su(figura, carta)
-		dentro.add_child(figura)
-		larga_carta = CartaVista.PICCOLA.x + 12.0
-	var testo := _testo(testo_riga if testo_riga != "" else _parola(opzione.get("testo"), "?"), 15, _c_testo())
-	testo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	testo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	testo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	testo.custom_minimum_size = Vector2(larghezza - 20 - 40 - larga_carta - 2 * 50 - 3 * 12, 0)
-	dentro.add_child(testo)
-	var su := _pulsante_finestra("▲", posto > 0, _sposta_ordine.bind(posto, -1))
-	var giu := _pulsante_finestra("▼", posto < quante - 1, _sposta_ordine.bind(posto, 1))
-	for b in [su, giu]:
-		b.custom_minimum_size = Vector2(44, 36)
-		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		b.add_theme_font_size_override("font_size", Stile.TESTO_XL)  # i triangoli di Alegreya sono piccoli
-		dentro.add_child(b)
-	# Trascinare: si prende una riga e si lascia su un'altra
-	riga.set_drag_forwarding(
-		func(_punto: Vector2) -> Variant:
-			var anteprima := _testo("%d · %s" % [posto + 1, _parola(opzione.get("testo"), "?").left(40)], 13, _c_testo())
-			riga.set_drag_preview(anteprima)
-			return {"posto_ordine": posto},
-		func(_punto: Vector2, dati: Variant) -> bool:
-			return dati is Dictionary and dati.has("posto_ordine"),
-		func(_punto: Vector2, dati: Variant) -> void:
-			_scambia_ordine(int(dati["posto_ordine"]), posto))
-	return riga
-
-
-func _sposta_ordine(posto: int, passo: int) -> void:
-	_scambia_ordine(posto, clampi(posto + passo, 0, _scelte_richiesta.size() - 1))
-
-
-func _scambia_ordine(da: int, a: int) -> void:
-	if da == a or da < 0 or a < 0 or da >= _scelte_richiesta.size() or a >= _scelte_richiesta.size():
-		return
-	var x = _scelte_richiesta[da]
-	_scelte_richiesta[da] = _scelte_richiesta[a]
-	_scelte_richiesta[a] = x
-	_da_ridisegnare = true
-
-
-func _scegli_opzione(i: int, subito: bool, massimo: int) -> void:
-	if subito:
-		_rispondi([i])
-		return
-	if _scelte_richiesta.has(i):
-		_scelte_richiesta.erase(i)
-	elif massimo == 1:
-		_scelte_richiesta = [i]
-	elif _scelte_richiesta.size() < massimo:
-		_scelte_richiesta.append(i)
-	_da_ridisegnare = true
-
-
-const DOMANDA_DANNO := "%s infligge %d danni. Dividili tra le creature che la bloccano."
-
-
-## Altezza della finestra della divisione del danno: margini, domanda, regola dell'ordine, una riga per creatura
-## (e per il giocatore attaccato), «Da assegnare» e «Conferma».
-func _altezza_danno(r: Dictionary) -> float:
-	var attaccante := _parola(stato.stato_carta(int(r.get("attaccante", -1))).get("Name"), "La creatura")
-	var alta := 36.0 + _altezza_testo(DOMANDA_DANNO % [attaccante, int(r.get("danno", 0))], 15, 512.0) + 8.0
-	if testo_forge(_parola(r.get("titolo"))) != "" or r.get("carta") != null:
-		alta += 28.0
-	if not bool(r.get("ordineLibero", false)):
-		alta += 26.0
-	return minf(alta + _danni.size() * 38.0 + 28.0 + 48.0, ALTEZZA - 40.0)
-
-
-func _contenuto_danno(r: Dictionary, colonna: VBoxContainer) -> void:
-	var danno := int(r.get("danno", 0))
-	var attaccante := _parola(stato.stato_carta(int(r.get("attaccante", -1))).get("Name"), "La creatura")
-	var assegnato := 0
-	for x in _danni:
-		assegnato += int(x)
-	var domanda := _testo(DOMANDA_DANNO % [attaccante, danno], 15, _c_testo())
-	domanda.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	domanda.custom_minimum_size = Vector2(520, 0)
-	colonna.add_child(domanda)
-	if not bool(r.get("ordineLibero", false)):
-		colonna.add_child(_testo("In ordine: una creatura riceve danno solo dopo che quelle prima hanno danno letale.", 12, _c_tenue()))
-	var bloccanti: Array = r.get("bloccanti", [])
-	for i in bloccanti.size():
-		var b: Dictionary = bloccanti[i]
-		var nome := _parola(stato.stato_carta(int(b.get("carta", -1))).get("Name"), "Creatura")
-		colonna.add_child(_riga_danno("%s (letale %d)" % [nome, int(b.get("letale", 0))], i, danno - assegnato))
-	if r.get("difensore") != null and _danni.size() > bloccanti.size():
-		var dif: Dictionary = r.get("difensore")
-		var nome_dif := _parola(stato.giocatore(int(dif.get("id", -1))).get("Name"), "Difensore")
-		colonna.add_child(_riga_danno(nome_dif, bloccanti.size(), danno - assegnato))
-	colonna.add_child(_testo("Da assegnare: %d" % (danno - assegnato), 13, _c_accento() if danno != assegnato else _c_tenue()))
-	colonna.add_child(_pulsante_finestra("Conferma", assegnato == danno, func() -> void: _rispondi_danno(_danni.duplicate())))
-
-
-func _riga_danno(nome: String, i: int, resto: int) -> HBoxContainer:
-	var riga := HBoxContainer.new()
-	riga.add_theme_constant_override("separation", 10)
-	var etichetta := _testo(nome, 14, _c_testo())
-	etichetta.custom_minimum_size = Vector2(320, 30)
-	etichetta.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	riga.add_child(etichetta)
-	var meno := Button.new()
-	meno.text = "−"
-	meno.custom_minimum_size = Vector2(36, 30)
-	meno.disabled = int(_danni[i]) <= 0
-	meno.pressed.connect(_cambia_danno.bind(i, -1))
-	riga.add_child(meno)
-	var valore := _testo(str(_danni[i]), 18, _c_testo())
-	valore.custom_minimum_size = Vector2(40, 30)
-	valore.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	valore.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	riga.add_child(valore)
-	var piu := Button.new()
-	piu.text = "+"
-	piu.custom_minimum_size = Vector2(36, 30)
-	piu.disabled = resto <= 0
-	piu.pressed.connect(_cambia_danno.bind(i, 1))
-	riga.add_child(piu)
-	return riga
-
-
-func _cambia_danno(i: int, quanto: int) -> void:
-	_danni[i] = max(0, int(_danni[i]) + quanto)
-	_da_ridisegnare = true
-
-
-## Fase 6 (Issue #36): dividere una quantità tra più voci (danni o segnalini «divisi come preferisci»,
-## scudi di prevenzione, mana di più colori). Una riga per voce con − e +; il pulsante si accende quando
-## non resta niente da assegnare. Con il danno, «letale» quando una creatura ne riceve abbastanza.
-func _contenuto_dividi(r: Dictionary, colonna: VBoxContainer) -> void:
-	var quantita := int(r.get("quantita", 0))
-	var voci: Array = r.get("voci", [])
-	var almeno := bool(r.get("almenoUno", false))
-	var assegnato := 0
-	for x in _danni:
-		assegnato += int(x)
-	var cosa := _parola(r.get("etichetta"))
-	if bool(r.get("danno", false)):
-		cosa = "danni"
-	elif cosa.to_lower() == "shield":
-		cosa = "danni da prevenire" # etichetta di Forge non tradotta
-	var domanda := _testo("Dividi %d %s come preferisci.%s" % [quantita, cosa,
-			" Ogni bersaglio ne riceve almeno 1." if almeno else ""], 16, _c_testo())
-	domanda.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	domanda.custom_minimum_size = Vector2(colonna.size.x, 0)
-	colonna.add_child(domanda)
-	# Mana di più colori (prova del 10/12/2026): righe basse con l'icona del colore, tutte visibili senza
-	# scorrere. Le altre divisioni (carte, giocatori) restano in un elenco che scorre se è lungo.
-	var solo_mana := _divisione_di_mana(r)
-	var scorri := ScrollContainer.new()
-	scorri.custom_minimum_size = Vector2(colonna.size.x, _altezza_righe_dividi(r))
-	scorri.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	if solo_mana:
-		scorri.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	colonna.add_child(scorri)
-	var elenco := VBoxContainer.new()
-	elenco.add_theme_constant_override("separation", 8)
-	scorri.add_child(elenco)
-	for i in mini(voci.size(), _danni.size()):
-		elenco.add_child(_riga_dividi(voci[i], i, quantita - assegnato, almeno, bool(r.get("danno", false)), colonna.size.x - 16))
-	var resto := _testo("%d da assegnare, su %d" % [quantita - assegnato, quantita], 15,
-			Stile.VERDE_TESTO if assegnato == quantita else _c_accento())
-	resto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	resto.custom_minimum_size = Vector2(colonna.size.x, 0)
-	colonna.add_child(resto)
-	colonna.add_child(_pulsante_finestra("Conferma", _divisione_pronta(r), func() -> void: _rispondi_con({"quantita": _danni.duplicate()})))
-
-
-const ALTEZZA_RIGA_MANA := 52
-const ALTEZZA_RIGA_DIVIDI := 84
-
-
-## Tutte le voci sono colori del mana.
-func _divisione_di_mana(r: Dictionary) -> bool:
-	var voci: Array = r.get("voci", [])
-	for v in voci:
-		if not (v is Dictionary and v.has("mana")):
-			return false
-	return not voci.is_empty()
-
-
-## Quanto è alto l'elenco delle voci: il mana sempre intero, le altre fino a 330 (poi si scorre).
-func _altezza_righe_dividi(r: Dictionary) -> int:
-	var n: int = r.get("voci", []).size()
-	if _divisione_di_mana(r):
-		return n * (ALTEZZA_RIGA_MANA + 8)
-	return mini(n * (ALTEZZA_RIGA_DIVIDI + 8), 330)
-
-
-func _divisione_pronta(r: Dictionary) -> bool:
-	var voci: Array = r.get("voci", [])
-	if _danni.size() != voci.size():
-		return false
-	var somma := 0
-	for i in _danni.size():
-		var x := int(_danni[i])
-		if x < (1 if bool(r.get("almenoUno", false)) else 0) or x > int(voci[i].get("massimo", r.get("quantita", 0))):
-			return false
-		somma += x
-	return somma == int(r.get("quantita", 0))
-
-
-## Una voce da dividere: la carta piccola (o il ritratto del giocatore), il nome, chi la controlla, − valore +.
-func _riga_dividi(voce: Dictionary, i: int, resto: int, almeno: bool, danno: bool, larghezza: float) -> Control:
-	var riga := HBoxContainer.new()
-	riga.add_theme_constant_override("separation", 12)
-	riga.custom_minimum_size = Vector2(larghezza, ALTEZZA_RIGA_DIVIDI)
-	var rif: Dictionary = voce.get("rif", {}) if voce.get("rif") is Dictionary else {}
-	var id := int(rif.get("id", -1))
-	var nome := _parola(voce.get("testo"), "?")
-	var sotto := ""
-	var figura: Control
-	if String(rif.get("rif", "")) == "giocatore":
-		var g := stato.giocatore(id)
-		nome = _parola(g.get("Name"), nome)
-		sotto = "giocatore · vita %d" % _numero(g.get("Life"))
-		figura = Panel.new()
-		var st := StyleBoxFlat.new()
-		st.bg_color = _colore_giocatore(id).darkened(0.64)
-		st.border_color = Stile.OTTONE
-		st.set_border_width_all(3)
-		st.set_corner_radius_all(28)
-		figura.add_theme_stylebox_override("panel", st)
-		figura.custom_minimum_size = Vector2(56, 56)
-		figura.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var iniziali := _testo(nome.left(2).to_upper() if not nome.begins_with("IA ") else "I" + nome.substr(3, 1), 16, _c_testo())
-		iniziali.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		iniziali.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		iniziali.size = Vector2(56, 56)
-		figura.add_child(iniziali)
-	elif String(rif.get("rif", "")) == "carta":
-		var s := stato.stato_carta(id)
-		nome = _parola(s.get("Name"), nome)
-		var chi := _parola(stato.giocatore(_numero(stato.carta(id).get("Controller"), -1)).get("Name"))
-		sotto = ("di %s" % chi) if chi != "" else ""
-		if CartaVista.ha_forza(s):
-			sotto += (" · " if sotto != "" else "") + "%d/%d" % [_numero(s.get("Power")), _numero(s.get("Toughness"))]
-		figura = Control.new()
-		figura.custom_minimum_size = CartaVista.PICCOLA
-		var vista := CartaVista.dorso(CartaVista.PICCOLA) if s.is_empty() else _faccia(s, CartaVista.PICCOLA)
-		vista.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		figura.add_child(vista)
-		if not s.is_empty():
-			figura.mouse_filter = Control.MOUSE_FILTER_STOP
-			_zoom_su(figura, id)
-	elif voce.has("mana"):
-		# Un colore del mana: la nostra icona, accanto al nome del colore
-		riga.custom_minimum_size = Vector2(larghezza, ALTEZZA_RIGA_MANA)
-		figura = Mana.icone("{%s}" % _parola(voce.get("mana"), "C"), 40)
-		figura.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	else:
-		figura = Control.new()
-		figura.custom_minimum_size = Vector2(56, 56)
-	riga.add_child(figura)
-	var nomi := VBoxContainer.new()
-	nomi.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	nomi.alignment = BoxContainer.ALIGNMENT_CENTER
-	var titolo := HBoxContainer.new()
-	titolo.add_theme_constant_override("separation", 8)
-	titolo.add_child(_testo(nome, 15, _c_testo()))
-	var letale := int(voce.get("letale", 0))
-	if danno and letale > 0 and int(_danni[i]) >= letale:
-		var tag := _testo("letale", 11, Color.WHITE)
-		var st_tag := StyleBoxFlat.new()
-		st_tag.bg_color = ROSSO
-		st_tag.set_corner_radius_all(8)
-		st_tag.content_margin_left = 6
-		st_tag.content_margin_right = 6
-		tag.add_theme_stylebox_override("normal", st_tag)
-		titolo.add_child(tag)
-	nomi.add_child(titolo)
-	if sotto != "":
-		nomi.add_child(_testo(sotto, 12, _c_tenue()))
-	riga.add_child(nomi)
-	var massimo := int(voce.get("massimo", 999))
-	var meno := _pulsante_finestra("−", int(_danni[i]) > (1 if almeno else 0), _cambia_danno.bind(i, -1))
-	var piu := _pulsante_finestra("+", resto > 0 and int(_danni[i]) < massimo, _cambia_danno.bind(i, 1))
-	for b in [meno, piu]:
-		b.custom_minimum_size = Vector2(44, 44)
-		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		b.add_theme_font_size_override("font_size", 22)
-	riga.add_child(meno)
-	var valore := _testo(str(_danni[i]), 28, _c_testo())
-	valore.custom_minimum_size = Vector2(48, 0)
-	valore.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	valore.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	riga.add_child(valore)
-	riga.add_child(piu)
-	return riga
-
-
-func _pulsante_finestra(testo: String, attivo: bool, azione: Callable) -> Button:
-	var b := Button.new()
-	b.text = testo
-	b.disabled = not attivo
-	b.custom_minimum_size = Vector2(200, 44)
-	b.size_flags_horizontal = Control.SIZE_SHRINK_END
-	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", Stile.TESTO_M)
-	_stile_finestra_3d(b, true)
-	b.pressed.connect(azione)
-	return b
-
-
-func _rispondi(scelte: Array) -> void:
-	if _connessione.invia("risposta", {"richiesta": int(stato.richiesta.get("richiesta", -1)), "scelte": scelte}):
-		stato.richiesta_risposta()
-		_da_ridisegnare = true
-
-
-## Risposta con dati diversi dagli indici: «numero» con «Altro…», «quantita» per «dividi».
-func _rispondi_con(dati: Dictionary) -> void:
-	var d := dati.duplicate()
-	d["richiesta"] = int(stato.richiesta.get("richiesta", -1))
-	if _connessione.invia("risposta", d):
-		stato.richiesta_risposta()
-		_da_ridisegnare = true
-
-
-## Risposta a un testo o numero da scrivere; null vuol dire Annulla.
-func _rispondi_testo(testo: Variant) -> void:
-	_rispondi_con({"testo": testo})
-
-
-func _rispondi_danno(danni: Array) -> void:
-	if _connessione.invia("risposta", {"richiesta": int(stato.richiesta.get("richiesta", -1)), "danni": danni}):
-		stato.richiesta_risposta()
-		_da_ridisegnare = true
+	return TestiTavolo.etichette_pulsanti(TestiTavolo._parola(stato.pulsanti.get("ok", {}).get("testo")),
+			TestiTavolo._parola(stato.pulsanti.get("annulla", {}).get("testo")), c)
 
 
 # ---------------------------------------------------------------- dettaglio al passaggio del mouse
@@ -6543,10 +4305,10 @@ func _ostacoli_dettaglio(id: int) -> Array:
 	if _dove.has(id):
 		ostacoli.append(_rettangolo(id))
 	# Lo zoom aperto dalla cronistoria grande o dal riquadro «ti ha preso di mira» va accanto, non sopra
-	if _cronistoria_grande != null:
-		ostacoli.append(_rettangolo_cronistoria())
-	if _riquadro_area.has_area():
-		ostacoli.append(_riquadro_area)
+	if storia._cronistoria_grande != null:
+		ostacoli.append(storia._rettangolo_cronistoria())
+	if storia._riquadro_area.has_area():
+		ostacoli.append(storia._riquadro_area)
 	return ostacoli
 
 
@@ -6572,15 +4334,15 @@ static func posto_libero(posti: Array, ostacoli: Array, misura: Vector2) -> Vect
 ## segnalini radiazione ha il suo giocatore.
 func _per_dettaglio(id: int) -> Dictionary:
 	var s := stato.stato_carta(id)
-	if s.is_empty() or descrizione_effetto(s).get("tipo") != "radiazioni":
+	if s.is_empty() or TestiTavolo.descrizione_effetto(s).get("tipo") != "radiazioni":
 		return s
 	var d := s.duplicate()
-	var chi := _numero(stato.carta(id).get("Owner"), _numero(stato.carta(id).get("Controller"), -1))
-	var quanti := conta_segnalini(stato.giocatore(chi).get("Counters"), "RAD")
+	var chi := TestiTavolo._numero(stato.carta(id).get("Owner"), TestiTavolo._numero(stato.carta(id).get("Controller"), -1))
+	var quanti := TestiTavolo.conta_segnalini(stato.giocatore(chi).get("Counters"), "RAD")
 	d["Type"] = "Effetto"
 	var di_chi := "I tuoi segnalini radiazione" if chi == stato.io() and not stato.miei.is_empty() \
 			else "Segnalini radiazione di %s" % _nome_breve(chi)
-	d["OracleText"] = REGOLA_RADIAZIONI + "\n\n%s: %d" % [di_chi, quanti]
+	d["OracleText"] = TestiTavolo.REGOLA_RADIAZIONI + "\n\n%s: %d" % [di_chi, quanti]
 	return d
 
 
@@ -6614,15 +4376,6 @@ func _togli_dettaglio() -> void:
 
 
 # ---------------------------------------------------------------- aiuti
-
-## I valori del JSON possono essere null: queste due funzioni danno sempre un numero o un testo.
-static func _numero(v: Variant, predefinito: int = 0) -> int:
-	return predefinito if v == null else int(v)
-
-
-static func _parola(v: Variant, predefinita: String = "") -> String:
-	return predefinita if v == null else str(v)
-
 
 func _testo(t: String, taglia: int, colore: Color) -> Label:
 	var l := Label.new()
@@ -7015,75 +4768,8 @@ func _apri_nuova_partita(dati: Dictionary) -> void:
 func _chi_agisce() -> String:
 	for g in stato.giocatori():
 		if int(g) != stato.io() and stato.giocatore(int(g)).get("HasPriority") == true:
-			return _parola(stato.giocatore(int(g)).get("Name"), "un avversario")
-	var di_turno := _numero(stato.partita().get("PlayerTurn"), -1)
+			return TestiTavolo._parola(stato.giocatore(int(g)).get("Name"), "un avversario")
+	var di_turno := TestiTavolo._numero(stato.partita().get("PlayerTurn"), -1)
 	if di_turno >= 0 and di_turno != stato.io():
-		return _parola(stato.giocatore(di_turno).get("Name"), "un avversario")
+		return TestiTavolo._parola(stato.giocatore(di_turno).get("Name"), "un avversario")
 	return "un avversario"
-
-
-## Il riquadro della descrizione quando un avversario ti ha appena attaccato e Forge ti dà la priorità nella sua
-## dichiarazione degli attaccanti (pila vuota): i bloccanti si scelgono dopo «OK». Vuoto negli altri casi.
-static func attacco_contro_di_me(fase: String, turno_altrui: bool, in_pila: int, attaccanti: int, chi: String,
-		pulsante_ok: String) -> Dictionary:
-	if fase != "COMBAT_DECLARE_ATTACKERS" or not turno_altrui or in_pila > 0 or attaccanti <= 0:
-		return {}
-	var quante := "una creatura" if attaccanti == 1 else "%d creature" % attaccanti
-	return {"titolo": "%s ti attacca" % chi,
-		"corpo": "%s ti attacca con %s. Clicca le tue creature che bloccheranno, poi premi «%s». Prima puoi giocare un istantaneo o un'abilità." % [chi, quante, pulsante_ok]}
-
-
-## Il testo di una richiesta di Forge diviso in titolo e corpo, per il riquadro della descrizione.
-## Toglie i numeri interni delle carte («Poggio Spina Rocciosa (85)») e le righe con il solo trattino;
-## il riepilogo tecnico della priorità («Priorità: … Turno: … Fase: … Pila: …») diventa una frase.
-static func descrizione_forge(t: String, in_pila: int, pulsante_ok: String) -> Dictionary:
-	if t.begins_with("Priorità:"):
-		if in_pila > 0:
-			return {"titolo": "Puoi rispondere",
-				"corpo": "Gioca un istantaneo o un'abilità, oppure premi «%s»." % pulsante_ok}
-		return {"titolo": "Tocca a te", "corpo": "Gioca una carta o un'abilità, oppure premi «%s»." % pulsante_ok}
-	var senza_numeri := RegEx.create_from_string(" \\(\\d+\\)")
-	# Domanda del Commander che Forge scrive solo in inglese (seconda prova di Dani della Fase 7)
-	var zona_comando := t.find(": If a commander is in a graveyard or in exile")
-	if zona_comando > 0:
-		return {"titolo": senza_numeri.sub(t.substr(0, zona_comando), "", true),
-			"corpo": "Il tuo comandante è finito nel cimitero o in esilio. Vuoi rimetterlo nella zona di comando? Da lì potrai lanciarlo di nuovo, pagando 2 in più per ogni volta che l'hai già lanciato."}
-	var righe: PackedStringArray = []
-	for riga in senza_numeri.sub(testo_forge(t), "", true).split("\n"):
-		var r := riga.strip_edges()
-		if r.begins_with("- "):
-			r = r.substr(2).strip_edges()
-		if r != "" and r != "-":
-			righe.append(r)
-	var titolo := ""
-	# «Nome della carta» da solo sulla prima riga, o «Nome - richiesta»: il nome diventa il titolo
-	if righe.size() > 1 and not righe[0].ends_with(".") and not righe[0].ends_with(":") and righe[0].length() <= 40:
-		titolo = righe[0]
-		righe.remove_at(0)
-	elif righe.size() >= 1 and righe[0].contains(" - "):
-		var pezzi := righe[0].split(" - ", true, 1)
-		if pezzi[0].length() <= 40:
-			titolo = pezzi[0]
-			righe[0] = pezzi[1]
-	return {"titolo": titolo, "corpo": "\n".join(righe)}
-
-
-## Piccole correzioni ai testi italiani di Forge, che non accorda il numero: «Poni 1 carte» → «Poni 1 carta»
-## (prova del 08/12/2026).
-static func testo_forge(t: String) -> String:
-	var r := RegEx.create_from_string("(?<![0-9])1 carte\\b")
-	return r.sub(t, "1 carta", true)
-
-
-## La domanda della mano iniziale con solo l'essenziale: niente il tuo nome davanti, e a due giocatori niente
-## «giochi per 2º», che ripete «IA comincia».
-static func testo_inizio(t: String, mio_nome: String, quanti: int) -> String:
-	var righe: PackedStringArray = []
-	for riga in t.split("\n"):
-		if mio_nome != "" and riga.begins_with(mio_nome + ", "):
-			riga = riga.substr(mio_nome.length() + 2)
-			if riga.begins_with("giochi per") and quanti <= 2:
-				continue
-			riga = riga.left(1).to_upper() + riga.substr(1)
-		righe.append(riga)
-	return "\n".join(righe)

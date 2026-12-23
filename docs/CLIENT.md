@@ -21,6 +21,9 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 | `script/illustrazioni.gd` | Scarica le illustrazioni da Scryfall e le tiene sul PC |
 | `script/suoni.gd` e `suoni/` | I sei suoni base e il loro volume; fonti e licenze in `suoni/FONTI.md` |
 | `script/tavolo.gd` | Il tavolo: riquadri dei giocatori sul piano, ritratti, pila, mano e pulsanti sopra, carta ingrandita al passaggio del mouse; dalla Fase 4 i clic, i pulsanti e i riquadri delle richieste |
+| `script/finestre_tavolo.gd`, `script/numeri_tavolo.gd` | Le finestre con cui Forge ti chiede qualcosa: mano iniziale, scelta di carte o testi, ordine; nel secondo file numeri, testi da scrivere, danno e mana da dividere |
+| `script/storia_tavolo.gd` | La cronistoria disegnata sul tavolo: ultime azioni, elenco grande, riquadri «ti ha preso di mira», avvisi al centro |
+| `script/testi_tavolo.gd` | Le frasi che non dipendono dal disegno: pulsanti, messaggi di Forge, segnalini, costo in mana. Solo funzioni statiche |
 | `script/prova_tavolo.gd`, `script/verifiche_tavolo.gd`, `script/verifiche_finestre.gd`, `script/prova_menu.gd` | La prova automatica (solo con `--prova`), fuori da `tavolo.gd` dal 23/12/2026: guida il pilota e tiene il conto di ciò che si è visto; i controlli di fine partita (`_verifica_…`); quelli sulle finestre delle richieste; i clic veri nel menu e nell'editor |
 | `script/piano_3d.gd` | Il piano del tavolo in prospettiva (vedi «Il tavolo 3D»): la scena 3D, il passaggio dei clic dallo schermo al piano, i riquadri dei giocatori |
 | `script/online.gd` | Schermata «Online»: il tuo nome, le carte «Ospita» ed «Entra», la finestra in cui si incolla l'invito (Issue #138) |
