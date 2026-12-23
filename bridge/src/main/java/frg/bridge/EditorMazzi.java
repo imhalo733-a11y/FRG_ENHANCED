@@ -685,6 +685,21 @@ final class EditorMazzi {
         return ColorSet.fromMask(colori);
     }
 
+    /** Quello che di un mazzo si vede al tavolo prima di giocare (Fase 9): il comandante e i colori, non le carte. */
+    static JsonObject vetrina(final Deck d) {
+        final JsonObject r = new JsonObject();
+        final JsonArray nomi = new JsonArray();
+        for (final Map.Entry<PaperCard, Integer> e : d.get(DeckSection.Commander)) {
+            nomi.add(e.getKey().getName());
+            if (!r.has("comandante")) {
+                r.add("comandante", MazziPrecostruiti.carta(e.getKey()));
+            }
+        }
+        r.add("comandanti", nomi);
+        r.addProperty("colori", identita(d).toString());
+        return r;
+    }
+
     /** Il problema di legalità Commander secondo Forge, in italiano; null se il mazzo è legale. */
     static String problema(final Deck d) {
         final String p = FORMATO.getDeckConformanceProblem(d);

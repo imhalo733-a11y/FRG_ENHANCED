@@ -23,6 +23,8 @@ import forge.util.CardTranslation;
 import forge.util.MyRandom;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -120,6 +122,19 @@ public final class Ponte {
 
     static File forgeDir() {
         return new File(System.getProperty("frg.forge.dir", "../forge")).getAbsoluteFile();
+    }
+
+    /**
+     * La versione del gioco (Fase 9: chi entra a un tavolo deve avere la stessa di chi ospita). Il file VERSION sta
+     * accanto alla cartella di Forge, nello zip come nel repository.
+     */
+    static String versione() {
+        try {
+            return Files.readString(new File(forgeDir().getParentFile(), "VERSION").toPath()).strip();
+        } catch (final IOException e) {
+            System.err.println("[ponte] File VERSION illeggibile: " + e);
+            return "";
+        }
     }
 
     /** Prepara Forge una volta sola per processo. */
@@ -296,40 +311,64 @@ public final class Ponte {
                 return new Esito(false, null, 0, 0, 0);
             }
             MyRandom.setRandom(new Random(seme));
-            final String mazzi = String.join(" contro ", deiGiocatori.stream().map(Deck::getName).toList())
-                    + (commander ? " (Commander)" : "");
-            System.out.println("[ponte] Mazzi: " + mazzi + ", " + umani + " persone e " + ia + " IA");
-            final Telemetria registro = Telemetria.apri(seme, umani + " persone: " + mazzi);
-            Esito esito = null;
-            try {
-                esito = partitaFraPersone(server, registro, durataMax, umani, deiGiocatori, commander);
-                return esito;
-            } finally {
-                registro.chiudi(esito, esito == null ? "interrotta da un errore del ponte"
-                        : esito.finita() ? null : "durata massima superata, partita non finita");
+            final List<TavoloOnline.Seduto> seduti = new ArrayList<>();
+            for (int i = 0; i < deiGiocatori.size(); i++) {
+                seduti.add(i < umani ? new TavoloOnline.Seduto("Giocatore " + (i + 1), deiGiocatori.get(i), i)
+                        : new TavoloOnline.Seduto(ia == 1 ? "IA" : "IA " + (i - umani + 1), deiGiocatori.get(i), -1));
             }
+            return partitaRegistrata(server, seme, durataMax, seduti, commander);
         } finally {
             server.stop(1000);
         }
     }
 
-    private static Esito partitaFraPersone(final ServerProtocollo server, final Telemetria registro, final long durataMax,
-                                           final int umani, final List<Deck> mazzi, final boolean commander)
+    /**
+     * Fase 9: la partita con gli amici seduti al tavolo di chi ospita ({@link TavoloOnline}). Alla fine il tavolo si
+     * chiude; per giocare ancora se ne apre un altro, con un invito nuovo.
+     */
+    private static Esito partitaOnline(final TavoloOnline tavolo, final long seme, final long durataMax) throws Exception {
+        try {
+            return partitaRegistrata(tavolo, seme, durataMax, tavolo.seduti(new Random(seme)), true);
+        } finally {
+            tavolo.close();
+        }
+    }
+
+    private static Esito partitaRegistrata(final Posti posti, final long seme, final long durataMax,
+                                           final List<TavoloOnline.Seduto> seduti, final boolean commander) throws Exception {
+        MyRandom.setRandom(new Random(seme));
+        final long umani = seduti.stream().filter(s -> s.posto() >= 0).count();
+        final String mazzi = String.join(" contro ", seduti.stream().map(s -> s.mazzo().getName()).toList())
+                + (commander ? " (Commander)" : "");
+        System.out.println("[ponte] Mazzi: " + mazzi + ", " + umani + " persone e " + (seduti.size() - umani) + " IA");
+        final Telemetria registro = Telemetria.apri(seme, umani + " persone: " + mazzi);
+        Esito esito = null;
+        try {
+            esito = partitaFraPersone(posti, registro, durataMax, seduti, commander);
+            return esito;
+        } finally {
+            registro.chiudi(esito, esito == null ? "interrotta da un errore del ponte"
+                    : esito.finita() ? null : "durata massima superata, partita non finita");
+        }
+    }
+
+    private static Esito partitaFraPersone(final Posti posti, final Telemetria registro, final long durataMax,
+                                           final List<TavoloOnline.Seduto> seduti, final boolean commander)
             throws Exception {
         final HostedMatch match = new HostedMatch();
         final List<Persona> persone = new ArrayList<>();
         final List<RegisteredPlayer> giocatori = new ArrayList<>();
         final Map<RegisteredPlayer, IGuiGame> interfacce = new LinkedHashMap<>();
-        for (int i = 0; i < mazzi.size(); i++) {
-            final RegisteredPlayer g = commander ? RegisteredPlayer.forCommander(mazzi.get(i)) : new RegisteredPlayer(mazzi.get(i));
-            if (i < umani) {
-                final Persona p = new Persona(i, mazzi.get(i), server, match, registro);
+        for (final TavoloOnline.Seduto s : seduti) {
+            final RegisteredPlayer g = commander ? RegisteredPlayer.forCommander(s.mazzo()) : new RegisteredPlayer(s.mazzo());
+            if (s.posto() >= 0) {
+                final Persona p = new Persona(s.posto(), s.nome(), s.mazzo(), posti, match, registro);
                 persone.add(p);
                 interfacce.put(g.setPlayer(new LobbyPlayerHuman(p.nome())), p.gui());
                 // Solo le sue carte: l'elenco di quelle degli altri («precaricaAvversari») fra persone non si manda
                 p.remote().invia("precarica", ImmaginiScryfall.delMazzo(p.mazzo()));
             } else {
-                g.setPlayer(GamePlayerUtil.createAiPlayer(mazzi.size() - umani == 1 ? "IA" : "IA " + (i - umani + 1)));
+                g.setPlayer(GamePlayerUtil.createAiPlayer(s.nome()));
             }
             giocatori.add(g);
         }
@@ -346,6 +385,16 @@ public final class Ponte {
             if (Persona.tutteUscite(persone)) {
                 System.out.println("[ponte] Non è rimasta nessuna persona: la partita si chiude");
                 partita.setGameOver(GameEndReason.Draw);
+            } else if (posti instanceof TavoloOnline tavolo && persone.get(0).uscita()) {
+                // La partita è sul PC di chi ospita: se va via lui finisce per tutti. Se restava un solo avversario ha
+                // già vinto: Forge ha qualche istante per dirlo
+                Thread.sleep(1000);
+                if (!partita.isGameOver()) {
+                    System.out.println("[ponte] Chi ospita se n'è andato: la partita si chiude per tutti");
+                    tavolo.congeda();
+                    partita.setGameOver(GameEndReason.Draw);
+                    persone.forEach(Persona::lascia);
+                }
             }
             persone.forEach(Persona::liberaMotore);
             Thread.sleep(200);
@@ -442,6 +491,9 @@ public final class Ponte {
             final SceltaMazzi.Scelta s = SceltaMazzi.chiedi(server, remote, forgeDir(), durataMax);
             if (s == null) {
                 return null;
+            }
+            if (s.tavolo() != null) {
+                return partitaOnline(s.tavolo(), seme, durataMax);
             }
             mazzoTu = s.tu();
             mazziAvversari.clear();

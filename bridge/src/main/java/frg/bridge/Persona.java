@@ -11,7 +11,7 @@ import java.security.SecureRandom;
 import java.util.List;
 
 /**
- * Una persona seduta a una partita fra più persone (Fase 9): il suo posto sul server, la sua copia dell'interfaccia
+ * Una persona seduta a una partita fra più persone (Fase 9): il suo posto, la sua copia dell'interfaccia
  * di Forge e il suo filtro delle informazioni nascoste. È la stessa struttura del gioco in rete di Forge, che per
  * ogni giocatore lontano crea un suo RemoteClientGuiGame (estensione di ProtocolGuiGame, come {@link GuiPonte}).
  *
@@ -23,25 +23,25 @@ final class Persona {
     private final int posto;
     private final String nome;
     private final Deck mazzo;
-    private final ServerProtocollo server;
+    private final Posti posti;
     private final JsonRemote remote;
     private final GuiPonte gui;
     private final HostedMatch match;
     private volatile boolean uscita;
 
-    Persona(final int posto, final Deck mazzo, final ServerProtocollo server, final HostedMatch match,
+    Persona(final int posto, final String nome, final Deck mazzo, final Posti posti, final HostedMatch match,
             final Telemetria registro) {
         this.posto = posto;
-        this.nome = "Giocatore " + (posto + 1);
+        this.nome = nome;
         this.mazzo = mazzo;
-        this.server = server;
+        this.posti = posti;
         this.match = match;
-        this.remote = new JsonRemote(testo -> server.invia(posto, testo), new NumeriCarte(new SecureRandom()));
+        this.remote = new JsonRemote(testo -> posti.invia(posto, testo), new NumeriCarte(new SecureRandom()));
         this.gui = new GuiPonte(remote, match::getGame);
         final Telemetria.Canale canale = registro.canale(" " + (posto + 1));
         remote.collegaTelemetria(canale);
         final ComandiClient comandi = new ComandiClient(gui, remote.getRichieste(), this::esci);
-        server.suMessaggio(posto, testo -> {
+        posti.suMessaggio(posto, testo -> {
             final String m = remote.inArrivo(testo);
             if (!canale.ricevuto(m) && !uscita) {
                 comandi.ricevi(m);
@@ -75,8 +75,8 @@ final class Persona {
      * client arrivato e l'apertura della partita passano alcuni secondi.
      */
     void seguiCollegamento() {
-        server.suChiusura(posto, this::scollegata);
-        if (!server.presente(posto)) {
+        posti.suChiusura(posto, this::scollegata);
+        if (!posti.presente(posto)) {
             scollegata();
         }
     }
@@ -100,6 +100,12 @@ final class Persona {
         liberaMotore();
         // Per chi esce la partita finisce qui: il suo client può tornare al menu senza aspettare gli altri
         remote.inviaFine();
+    }
+
+    /** A partita chiusa per tutti: non c'è niente da arrendere, solo domande che nessuno guarda più. */
+    void lascia() {
+        uscita = true;
+        remote.getRichieste().chiudi();
     }
 
     /**
