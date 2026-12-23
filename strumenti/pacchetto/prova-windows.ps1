@@ -96,7 +96,8 @@ if (-not (Test-Path $avvio)) { $errori += 'manca registri\ponte-avvio.log' }
 else {
   $console = Get-Content $avvio -Raw -Encoding utf8
   if ($console -notmatch 'Java 17\.') { $errori += 'il ponte non è partito con il Java 17 del pacchetto' }
-  if ($console -notmatch 'archived files') { $errori += 'Forge non ha letto le carte da cardsfolder.zip' }
+  # Due letture da zip: le carte e le pedine
+  if ([regex]::Matches($console, '[1-9]\d* archived files').Count -lt 2) { $errori += 'Forge non ha letto carte e pedine dai due cardsfolder.zip' }
   ($console -split "`n") | Select-Object -First 8 | ForEach-Object { Write-Host "  ponte-avvio.log: $_" }
 }
 
