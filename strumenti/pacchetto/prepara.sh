@@ -82,7 +82,6 @@ cp forge/LICENSE "$L/Forge-LICENSE.txt"
 cp client/caratteri/OFL-Alegreya.txt client/caratteri/OFL-AlegreyaSans.txt "$L/"
 cp client/caratteri/FONTI.md "$L/caratteri-FONTI.md"
 cp client/suoni/FONTI.md "$L/suoni-FONTI.md"
-cp client/trame/FONTI.md "$L/trame-FONTI.md"
 for f in LICENSE.txt COPYRIGHT.txt; do
   curl -sSfL --retry 4 -o "$L/Godot-$f" "https://raw.githubusercontent.com/godotengine/godot/$GODOT_VERSIONE/$f"
 done

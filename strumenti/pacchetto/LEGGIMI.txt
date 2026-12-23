@@ -19,7 +19,7 @@ COME SI GIOCA
    «Ulteriori informazioni» e poi su «Esegui comunque».
 
 3. Aspetta il menu. La prima volta il gioco prepara tutte le carte e può volerci
-   un minuto: al centro dello schermo vedi «Preparo il tavolo...». Poi è più veloce.
+   un minuto: al centro dello schermo vedi «Preparo il gioco...». Poi è più veloce.
 
 4. «Gioca»: scegli il tuo mazzo e quanti avversari vuoi (da 1 a 3), e si parte.
    In «Mazzi» puoi copiare un mazzo precostruito, cambiarlo o farne uno nuovo.

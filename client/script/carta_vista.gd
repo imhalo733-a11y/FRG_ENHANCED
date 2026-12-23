@@ -91,6 +91,8 @@ static func fronte(stato: Dictionary, tappata: bool, misura: Vector2 = GRANDE, s
 		icone.position = Vector2(BASE.x - 4 - icone.size.x, 3 + (11.0 - icone.size.y) / 2.0)
 		p.add_child(icone)
 		spazio_costo = icone.size.x + 3.0
+	else:
+		icone.free()
 	var nome := _etichetta("", 10, true)
 	_adatta(nome, _testo_di(stato.get("Name"), "?"), BASE.x - 10 - spazio_costo, 10, 8)
 	nome.position = Vector2(5, 2)
@@ -399,6 +401,8 @@ static func dettaglio(stato: Dictionary, in_gioco: bool = true) -> Control:
 	if icone.size.x > 0.0:
 		icone.position = Vector2(DETTAGLIO.x - 10 - icone.size.x, 8 + (18.0 - icone.size.y) / 2.0)
 		p.add_child(icone)
+	else:
+		icone.free()
 	# Testo intero (prova del 08/12/2026): Forge separa i paragrafi con righe vuote («\r\n\r\n»), che qui
 	# diventano un solo a capo. Se il testo è lungo, l'illustrazione si accorcia e poi il carattere rimpicciolisce.
 	var regole := testo_regole(stato)

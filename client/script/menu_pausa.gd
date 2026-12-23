@@ -46,13 +46,10 @@ func costruisci(in_partita: bool, con_menu: bool, regolazioni: Array) -> void:
 	var largo := (riquadro.size.x - 48.0 - 8.0 * (regolazioni.size() - 1)) / regolazioni.size()
 	var xr := riquadro.position.x + 24.0
 	for r in regolazioni:
-		var b := Ui.pillola(String(r[0]), "", Stile.TESTO_XS, 32.0)
-		_stile_voce(b, "")
+		var b := Pezzi.pulsante(String(r[0]), Vector2(xr, y - 14.0), Vector2(largo, 32.0))
+		b.add_theme_font_size_override("font_size", Stile.TESTO_XS)
 		b.name = "regolazione_%d" % regolazioni.find(r)
 		b.clip_text = true
-		b.position = Vector2(xr, y - 14.0)
-		# La misura quando il pulsante è sullo schermo: fuori dall'albero resta largo quanto la scritta e tocca l'altro
-		b.ready.connect(func() -> void: b.size = Vector2(largo, 32.0))
 		var azione: Callable = r[1]
 		b.pressed.connect(func() -> void: b.text = String(azione.call()))
 		add_child(b)
@@ -61,26 +58,27 @@ func costruisci(in_partita: bool, con_menu: bool, regolazioni: Array) -> void:
 	y += 40.0
 	if con_menu:
 		_voce("Menu principale", "", Vector2(x, y), menu_principale)
-		var nota := Ui.paragrafo("Abbandoni la partita: conta come sconfitta." if in_partita
+		var nota := Pezzi.paragrafo("Abbandoni la partita: conta come sconfitta." if in_partita
 				else "La partita è finita.", Stile.TESTO_S, Stile.TAVOLO_TESTO_TENUE,
-				Rect2(x, y + 58.0, LARGO, 20.0))
+				Vector2(x, y + 58.0), LARGO)
 		nota.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		add_child(nota)
 		y += 108.0
 	_voce("Esci dal gioco", "rosso", Vector2(x, y), esci)
-	var piede := Ui.paragrafo("Esc: torna a giocare." + ("\nIl gioco non si ferma: le IA continuano a giocare." if in_partita else ""),
+	var piede := Pezzi.paragrafo("Esc: torna a giocare." + ("\nIl gioco non si ferma: le IA continuano a giocare." if in_partita else ""),
 			Stile.TESTO_S, Stile.TAVOLO_TESTO_TENUE,
-			Rect2(riquadro.position.x + 24.0, riquadro.end.y - 62.0, riquadro.size.x - 48.0, 44.0))
+			Vector2(riquadro.position.x + 24.0, riquadro.end.y - 62.0), riquadro.size.x - 48.0)
 	piede.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(piede)
 
 
 func _voce(testo: String, tipo: String, dove: Vector2, segnale: Signal) -> void:
-	var b := Ui.pillola(testo, tipo, Stile.TESTO_L, 52.0)
-	_stile_voce(b, tipo)
+	var misura := Vector2(LARGO, 52.0)
+	var b := Pezzi.principale(testo, dove, misura, Stile.TAVOLO_SIGLA) if tipo == "oro" else Pezzi.pulsante(testo, dove, misura, tipo == "rosso")
+	b.focus_mode = Control.FOCUS_NONE
+	if tipo != "oro":
+		b.add_theme_font_size_override("font_size", Stile.TESTO_L)
 	b.name = testo
-	b.position = dove
-	b.size = Vector2(LARGO, 52.0)
 	b.pressed.connect(func() -> void: segnale.emit())
 	add_child(b)
 	_voci[testo] = b
@@ -89,33 +87,3 @@ func _voce(testo: String, tipo: String, dove: Vector2, segnale: Signal) -> void:
 ## Per la prova automatica: il pulsante di una voce (null se non c'è).
 func voce(testo: String) -> Button:
 	return _voci.get(testo) as Button
-
-
-## Lo stile del mockup del tavolo 3D: «oro» (la voce principale) è il pulsante arancione come «Passa», «rosso»
-## (Esci) ha il filo e la scritta rosa chiaro, le altre sono scure con il filo d'ottone.
-func _stile_voce(b: Button, tipo: String) -> void:
-	var st := StyleBoxFlat.new()
-	var testo := Stile.OTTONE_CHIARO
-	if tipo == "oro":
-		st.bg_color = Stile.PASSA
-		st.border_color = Stile.PASSA_BORDO
-		st.set_border_width_all(2)
-		testo = Stile.PASSA_TESTO
-		b.add_theme_font_override("font", Stile.TITOLO)
-	else:
-		st.bg_color = Color(Stile.TAVOLO_INCHIOSTRO, 0.85)
-		st.border_color = Stile.TAVOLO_DANNO if tipo == "rosso" else Stile.OTTONE_SPENTO
-		st.set_border_width_all(1)
-		if tipo == "rosso":
-			testo = Stile.TAVOLO_DANNO
-	st.set_corner_radius_all(int(b.size.y / 2.0))
-	st.content_margin_left = 10
-	st.content_margin_right = 10
-	var sopra := st.duplicate() as StyleBoxFlat
-	sopra.bg_color = Stile.PASSA_SOPRA if tipo == "oro" else st.bg_color.lightened(0.12)
-	for n in ["normal", "focus"]:
-		b.add_theme_stylebox_override(n, st)
-	b.add_theme_stylebox_override("hover", sopra)
-	b.add_theme_stylebox_override("pressed", sopra)
-	for n in ["font_color", "font_hover_color", "font_pressed_color"]:
-		b.add_theme_color_override(n, testo)
