@@ -88,6 +88,7 @@ class ManaPerXPartitaTest {
         final AtomicReference<JsonObject> qualunque = new AtomicReference<>();
         final AtomicReference<SpellAbility> annuncio = new AtomicReference<>();
         final AtomicReference<JsonObject> magmaquake = new AtomicReference<>();
+        final CountDownLatch calcolati = new CountDownLatch(1);
         game.getAction().invoke(() -> {
             // Via le terre e gli artefatti già in campo: contano solo quelli messi qui
             for (final Card c : io.getCardsIn(ZoneType.Battlefield)) {
@@ -121,11 +122,10 @@ class ManaPerXPartitaTest {
                 magmaquake.set(ManaPerX.calcolaMagia(io, magia));
             }
             game.getAction().exile(inLancio, null, null);
+            calcolati.countDown();
         });
-        final long fine = System.currentTimeMillis() + 30_000;
-        while (qualunque.get() == null && System.currentTimeMillis() < fine) {
-            Thread.sleep(100);
-        }
+        // Tutti i calcoli, non solo i primi: su un computer carico il controllo su Magmaquake arrivava prima del suo calcolo
+        assertTrue(calcolati.await(30, TimeUnit.SECONDS), "i calcoli nel filo di gioco non sono finiti");
         assertNotNull(annuncio.get(), "l'abilità di Leyline Tyrant che chiede X non è stata riconosciuta");
         assertNull(ManaPerX.abilitaConX(annuncio.get(), "X"), "un altro annuncio non è questa abilità");
         assertNotNull(rosso.get());

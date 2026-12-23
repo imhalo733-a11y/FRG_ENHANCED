@@ -326,6 +326,8 @@ func _ready() -> void:
 			_prova_editor = true
 		elif a.begins_with("--prova-giocatori="):
 			_giocatori_attesi = clampi(int(a.trim_prefix("--prova-giocatori=")), 2, 4)
+		elif a.begins_with("--prova-pilota=caso"):
+			_pilota = PilotaACaso.new(int(a.get_slice(":", 1)))
 		elif a.begins_with("--priorita="):
 			priorita_automatica = a.trim_prefix("--priorita=") != "completa"
 	# Nelle prove della CI niente download, salvo per le foto della revisione grafica
@@ -792,6 +794,9 @@ const PASSO_COLONNE_3D := 8.0
 ## (mockup: x 470, larga 660 su 1600 punti; qui 9/10 in larghezza, l'altezza uguale)
 const PILA_3D := Rect2(423, 372, 594, 124)
 const PILA_OGGETTO_3D := 74.0
+## Mentre scegli un bersaglio nella pila si vedono più oggetti, stretti fino alla sola carta: quello che cerchi non deve
+## restare fra «gli altri sotto» (Issue #139).
+const RIGHE_PILA_SCELTA := 10
 const AVVISO_ALTO_MAX := 66.0  ## tre righe
 const FILA_ATTACCANTI_3D := Rect2(530, 270, 380, 224)
 ## (la richiesta di Forge: larga come il riquadro del combattimento del mockup, finisce sopra la fase e cresce in su)
@@ -1471,8 +1476,7 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 	var r_vita := Rect2(dove + Vector2(d + fuori_x - dv, d + fuori_y - dv), Vector2(dv, dv))
 	var disco := Piano3D.tondo(r_vita.get_center(), dv, Stile.TAVOLO_INCHIOSTRO, Stile.OTTONE, 3 if grande else 2)
 	_livello.add_child(disco)
-	_cambio_vita(id, vita_ora, disco, disco.get_theme_stylebox("panel") as StyleBoxFlat)
-	var scossa := Time.get_ticks_msec() < int(_scossa_fino.get(id, 0))
+	var scossa := _cambio_vita(id, vita_ora, disco, disco.get_theme_stylebox("panel") as StyleBoxFlat)
 	var numero := _testo("—" if fuori else str(vita_ora),
 			Stile.TAVOLO_VITA_MIA if grande else (Stile.TESTO_L if piccolo else Stile.TAVOLO_SIGLA),
 			Stile.TAVOLO_DANNO if scossa else Stile.TAVOLO_TESTO_FORTE)
@@ -1512,7 +1516,9 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 	# In basso a sinistra sull'anello, accanto al disco della vita («40» e «→ −2» si leggono insieme): sopra
 	# l'anello copriva il nome del ritratto di fronte (sul bordo alto) e il pulsante «Menu».
 	_segno_danno_in_arrivo(id, dove + Vector2(-8.0, d - 22.0))
-	if Time.get_ticks_msec() >= int(_scossa_fino.get(id, 0)):
+	# Non si riguarda l'orologio: se la scossa finisse proprio mentre si disegna, il ritratto rosso resterebbe da parte
+	# e la vita rimarrebbe rossa fino al prossimo cambiamento (Issue #143)
+	if not scossa:
 		var nuovo := _riuso.tieni(nome_pezzo, chiave, _livello, da)
 		nuovo["area"] = area
 		nuovo["tutto"] = tutto
@@ -1994,19 +2000,24 @@ func _segno_danno_in_arrivo(id: int, dove: Vector2) -> void:
 
 const MISURA_MUCCHIO := Vector2(56, 78)
 const NOMI_MUCCHI := {"Library": "Grimorio", "Graveyard": "Cimitero", "Exile": "Esilio"}
+const MASSIME_IN_FILA := 16
 
 
 ## Prova (Fase 7): con almeno due carte nel tuo cimitero la fila si apre, mostra le carte e si richiude.
+## Le carte si contano adesso, non all'inizio: nel frattempo il comandante può essere tornato nella zona di comando
+## (partite automatiche del 23/12/2026: «1 carte disegnate su 1», e il tavolo aveva ragione).
 func _prova_fila(io: int) -> void:
 	_apri_fila(io, "Graveyard")
 	await get_tree().create_timer(0.25).timeout
+	_ridisegna()
 	var viste := 0
 	for f in _livello.get_children():
 		if f is Panel and f.get_child_count() > 1 and f.get_child(0) is Label \
 				and String((f.get_child(0) as Label).text).begins_with("Cimitero tuo"):
-			viste = f.get_child_count() - 1
-	if viste < 2:
-		_errori_menu.append("fila del cimitero: %d carte disegnate su %d" % [viste, stato.zona(io, "Graveyard").size()])
+			viste = f.get_children().filter(func(n: Node) -> bool: return not n is Label).size()
+	var attese := mini(stato.zona(io, "Graveyard").size(), MASSIME_IN_FILA)
+	if viste != attese:
+		_errori_menu.append("fila del cimitero: %d carte disegnate su %d" % [viste, attese])
 	if _cartella_foto != "":
 		await _scatta("cimitero-fila.png")
 	_fila_aperta = {}
@@ -2042,11 +2053,10 @@ func _disegna_fila() -> void:
 		return
 	carte.reverse()
 	var misura := CartaVista.PICCOLA
-	var massime := 16
-	var quante := mini(carte.size(), massime)
+	var quante := mini(carte.size(), MASSIME_IN_FILA)
 	var di := "tuo" if id == _basso and not stato.miei.is_empty() else "di " + _parola(stato.giocatore(id).get("Name"), "?")
 	var intestazione := "%s %s · %d carte, dalla più recente" % [NOMI_MUCCHI[zona], di, carte.size()]
-	var larga := maxf(24.0 + quante * (misura.x + 6.0) + (90.0 if carte.size() > massime else 0.0),
+	var larga := maxf(24.0 + quante * (misura.x + 6.0) + (90.0 if carte.size() > MASSIME_IN_FILA else 0.0),
 		Pezzi.larghezza(intestazione, 12) + 28.0)
 	var alta := misura.y + 48.0
 	var pila := _posto_mucchio(id, zona)
@@ -2074,8 +2084,8 @@ func _disegna_fila() -> void:
 		v.mouse_filter = Control.MOUSE_FILTER_STOP
 		_zoom_su(v, c)
 		fondo.add_child(v)
-	if carte.size() > massime:
-		var altre := _testo("… altre %d" % (carte.size() - massime), 12, Stile.TAVOLO_TESTO_TENUE)
+	if carte.size() > MASSIME_IN_FILA:
+		var altre := _testo("… altre %d" % (carte.size() - MASSIME_IN_FILA), 12, Stile.TAVOLO_TESTO_TENUE)
 		altre.position = Vector2(20 + quante * (misura.x + 6.0), 34 + misura.y / 2.0 - 8)
 		fondo.add_child(altre)
 
@@ -2439,13 +2449,20 @@ func _righe_pila(transito: Array) -> Array:
 		if not magie.has(c):
 			righe.append({"carta": c, "chi": _numero(stato.carta(c).get("Controller"), -1),
 				"testo": CartaVista._tipo_breve(stato.stato_carta(c).get("Type")), "tipo": "lancio", "magia": true})
-	for o in oggetti:
+	for id in _ids(stato.partita().get("Stack")):
+		var o := stato.prendi("pila", id)
 		var tipo := "magia"
 		if o.get("Ability") == true:
 			tipo = "innescata" if _numero(o.get("SourceTrigger"), -1) >= 0 else "attivata"
 		righe.append({"carta": _numero(o.get("SourceCard"), -1), "chi": _numero(o.get("ActivatingPlayer"), -1),
-			"testo": _cosa_fa(o), "tipo": tipo, "magia": tipo == "magia"})
+			"testo": _cosa_fa(o), "tipo": tipo, "magia": tipo == "magia", "oggetto": id})
 	return righe
+
+
+## L'oggetto della pila è uno di quelli che Forge ti fa scegliere (contromagie, copie). Due abilità della stessa carta
+## sono oggetti diversi: conta il numero dell'oggetto, non quello della carta.
+func _sceglibile_in_pila(riga: Dictionary) -> bool:
+	return stato.riferimento_in_selezione("bersagli", "pila", int(riga.get("oggetto", -1)))
 
 
 ## Cosa fa un oggetto della pila, senza le note tecniche di Forge tra parentesi quadre.
@@ -2481,7 +2498,7 @@ func _disegna_pila(righe: Array, vere: bool) -> int:
 	_livello.add_child(titolo)
 	if righe.is_empty():
 		return 0
-	var quante: int = mini(righe.size(), RIGHE_PILA)
+	var quante: int = mini(righe.size(), RIGHE_PILA_SCELTA if righe.any(_sceglibile_in_pila) else RIGHE_PILA)
 	var destra := ""
 	if righe.size() > quante:
 		destra = "…e altri %d sotto" % (righe.size() - quante)
@@ -2546,6 +2563,11 @@ func _oggetto_pila_3d(r: Dictionary, i: int, dove: Rect2, vera: bool) -> void:
 	var ordine := ("1 · in cima" if i == 0 else str(i + 1)) + ((" · " + etichetta) if etichetta != "" else "")
 	var x := MINI.x + 14.0
 	var w := dove.size.x - x - 8.0
+	fondo.tooltip_text = String(r["testo"])
+	if _sceglibile_in_pila(r):
+		_tocco_pila(r, dove, st)
+	if w < 40.0:
+		return  # tanti oggetti da scegliere: resta la carta, il testo è nello zoom e nel suggerimento
 	var t_ordine := _testo(ordine.to_upper(), Stile.TESTO_XS,
 			Stile.ROSA if aspetta else (Stile.OTTONE_CHIARO if etichetta != "" else Stile.PILA_ORDINE))
 	t_ordine.clip_text = true
@@ -2571,8 +2593,24 @@ func _oggetto_pila_3d(r: Dictionary, i: int, dove: Rect2, vera: bool) -> void:
 	t_dett.max_lines_visible = 2
 	t_dett.position = Vector2(x, 41)
 	t_dett.size = Vector2(w, dove.size.y - 45.0)
-	fondo.tooltip_text = String(r["testo"])
 	fondo.add_child(t_dett)
+
+
+## Un oggetto della pila da scegliere: bordo rosa come le altre scelte e un clic ovunque, anche sulla carta piccola.
+func _tocco_pila(r: Dictionary, dove: Rect2, bordo: StyleBoxFlat) -> void:
+	var id := int(r["oggetto"])
+	bordo.border_color = Stile.ROSA
+	bordo.set_border_width_all(4 if stato.riferimento_in_selezione("scelte", "pila", id) else 3)
+	var tocco := Control.new()
+	tocco.position = dove.position
+	tocco.size = dove.size
+	tocco.tooltip_text = String(r["testo"])
+	tocco.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	tocco.gui_input.connect(_su_clic.bind(_comando.bind({"azione": "pila", "id": id})))
+	tocco.set_meta("pila", id)
+	if not stato.stato_carta(int(r["carta"])).is_empty():
+		_zoom_su(tocco, int(r["carta"]))
+	_livello.add_child(tocco)
 
 
 func _annuncia_fine() -> void:
@@ -2793,7 +2831,8 @@ func _metti_alone(vista: Control, id: int, misura: Vector2) -> void:
 
 
 ## La vita è cambiata: il numero vola sopra il ritratto e, se è un danno, la vita trema ed è rossa per 0,4 s.
-func _cambio_vita(id: int, vita_ora: int, pannello: Panel, stile: StyleBoxFlat) -> void:
+## Dice se il disco è stato disegnato rosso.
+func _cambio_vita(id: int, vita_ora: int, pannello: Panel, stile: StyleBoxFlat) -> bool:
 	var ora := Time.get_ticks_msec()
 	if _vita_prima.has(id) and int(_vita_prima[id]) != vita_ora:
 		var differenza := vita_ora - int(_vita_prima[id])
@@ -2812,6 +2851,7 @@ func _cambio_vita(id: int, vita_ora: int, pannello: Panel, stile: StyleBoxFlat) 
 			for dx in [-3.0, 3.0, -2.0, 0.0]:
 				t.tween_property(pannello, "position:x", x + dx, 0.04)
 		_ridisegna_tra(fino - ora)
+	return ora < fino
 
 
 func _numero_volante(id: int, differenza: int) -> void:
@@ -7015,8 +7055,8 @@ func _guida_pilota(delta: float) -> void:
 				_comando({"azione": "carta", "id": int(azione["id"])})
 		"ok", "annulla":
 			_premi(String(azione["azione"]))
-		"giocatore":
-			_comando({"azione": "giocatore", "id": int(azione["id"])})
+		"giocatore", "pila":
+			_comando({"azione": String(azione["azione"]), "id": int(azione["id"])})
 		"attaccaConTutti":
 			_comando({"azione": "attaccaConTutti"})
 		"attaccoInDueClic":
@@ -7732,7 +7772,29 @@ func _verifica_pila() -> Array:
 	if _cartella_foto != "":
 		_da_ridisegnare = false
 		await _scatta("pila-piena.png")
+	errori.append_array(await _verifica_scelta_in_pila(righe))
 	_ridisegna()
+	return errori
+
+
+## Issue #139: gli oggetti della pila che Forge fa scegliere si vedono tutti e si toccano, gli altri no.
+func _verifica_scelta_in_pila(righe: Array) -> Array:
+	var errori: Array = []
+	var selezione_vera := stato.selezione
+	for i in righe.size():
+		righe[i]["oggetto"] = 990100 + i
+	stato.selezione = {"bersagli": [{"rif": "pila", "id": 990101}, {"rif": "pila", "id": 990105}]}
+	_ridisegna()
+	_livello.add_child(Piano3D.pannello_scuro(_rettangolo_pila(), Stile.OTTONE_SCURO))
+	_disegna_pila(righe, false)
+	var toccabili := _livello.get_children().filter(func(n: Node) -> bool: return n.has_meta("pila")) \
+			.map(func(n: Node) -> int: return n.get_meta("pila"))
+	if toccabili != [990101, 990105]:
+		errori.append("bersagli nella pila: si toccano gli oggetti %s invece di [990101, 990105]" % str(toccabili))
+	if _cartella_foto != "":
+		_da_ridisegnare = false
+		await _scatta("pila-scelta.png")
+	stato.selezione = selezione_vera
 	return errori
 
 

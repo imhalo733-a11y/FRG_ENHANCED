@@ -118,6 +118,10 @@ final class Telemetria {
             // Wild Endeavor, 150 righe): Forge ripiega da solo sulla variabile della carta e la partita è giusta
             "not found in ability, fallback to Card",
             "' not defined in Card (",
+            // L'IA prova una magia senza bersagli validi, o la stessa abilità troppe volte: Forge la ferma e si va avanti
+            // (partite automatiche del 23/12/2026: Comet Storm, Jean-Luc Picard)
+            "Couldn't add to stack, failed to target",
+            "AI looped too much with",
             ROLLOUT_FALLITO);
 
     /** Il pezzo di rumore noto contenuto nella riga, o null se la riga va contata come errore. */

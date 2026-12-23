@@ -167,7 +167,7 @@ func decidi(stato: StatoPartita) -> Dictionary:
 			if typeof(b) == TYPE_DICTIONARY and not scelte.has(b):
 				conteggi["selezioni"] += 1
 				var rif := String(b.get("rif", ""))
-				return {"azione": "giocatore" if rif == "giocatore" else "carta", "id": int(b.get("id", -1))}
+				return {"azione": rif if rif in ["giocatore", "pila"] else "carta", "id": int(b.get("id", -1))}
 
 	if ok_attivo:
 		if mio_turno and fase == "COMBAT_DECLARE_ATTACKERS":

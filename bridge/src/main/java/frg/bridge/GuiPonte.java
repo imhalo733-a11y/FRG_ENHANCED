@@ -33,11 +33,11 @@ import java.util.function.Supplier;
 public final class GuiPonte extends ProtocolGuiGame {
 
     /**
-     * Forge prevede che lo stato da mandare al client lo raccolga solo il thread di gioco, ma quando un giocatore finisce
-     * di pagare una magia lo fanno insieme quello di gioco e quello dell'interfaccia. A volte uno dei due si interrompeva
-     * con una ConcurrentModificationException prima di svegliare la partita, che restava ferma per sempre (vista il
-     * 23/12/2026 in PartitaFraPersoneTest). Il lucchetto è uno per tutti: le persone alla stessa partita segnano ciò che
-     * hanno già ricevuto sugli stessi oggetti di Forge. Sotto il lucchetto si spedisce soltanto, non si aspetta nessuno.
+     * Forge aggiorna il client da un filo solo, ma qui ce ne sono di più: a fine partita quello di gioco, quello
+     * dell'interfaccia e il ponte che chiude (Issue #111); e quando un giocatore finisce di pagare una magia, dove una
+     * ConcurrentModificationException lasciava la partita ferma per sempre (PartitaFraPersoneTest, 23/12/2026). Un
+     * aggiornamento alla volta. Il lucchetto è uno per tutte le persone: gli oggetti di Forge su cui si segna che cosa
+     * ognuna ha già ricevuto sono gli stessi. Qui dentro non si aspetta mai una risposta, quindi nessuno resta fermo.
      */
     private static final Object STATO = new Object();
 
