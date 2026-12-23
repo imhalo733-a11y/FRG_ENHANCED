@@ -8,8 +8,46 @@ class_name Schermo
 extends RefCounted
 
 const BASE := Vector2(1440, 900)
+const FILE := "user://impostazioni.cfg"
 
 static var largo := BASE.x
+## Schermo intero o finestra massimizzata: la scelta delle Opzioni e di F11, salvata sul PC
+static var pieno := true
+## Spento nelle prove senza grafica e in quelle con le foto, che scelgono da sé la misura della finestra
+static var comanda_finestra := true
+
+
+static func carica() -> void:
+	var cfg := ConfigFile.new()
+	pieno = cfg.load(FILE) != OK or bool(cfg.get_value("tavolo", "schermo_intero", true))
+
+
+## La scelta del giocatore: si vede subito e resta per le prossime volte.
+static func scegli(intero: bool) -> void:
+	pieno = intero
+	var cfg := ConfigFile.new()
+	cfg.load(FILE)
+	cfg.set_value("tavolo", "schermo_intero", pieno)
+	cfg.save(FILE)
+	metti()
+
+
+## Torna alla finestra con la X per chiuderla, senza cambiare la scelta salvata: per i cartelli d'errore, dove non
+## c'è nessun pulsante «Esci».
+static func mostra_la_x() -> void:
+	if pieno:
+		pieno = false
+		metti()
+
+
+## «FULLSCREEN» e non «EXCLUSIVE_FULLSCREEN»: è una finestra senza bordi grande quanto lo schermo, così con Alt+Tab
+## si passa a un altro programma senza che lo schermo diventi nero per un attimo.
+static func metti() -> void:
+	if not comanda_finestra:
+		return
+	var modo := DisplayServer.WINDOW_MODE_FULLSCREEN if pieno else DisplayServer.WINDOW_MODE_MAXIMIZED
+	if DisplayServer.window_get_mode() != modo:
+		DisplayServer.window_set_mode(modo)
 
 
 ## I punti in più rispetto alla larghezza base: di tanto si sposta chi sta sul bordo destro.
