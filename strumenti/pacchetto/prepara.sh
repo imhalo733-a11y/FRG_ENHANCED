@@ -49,8 +49,13 @@ rm -rf "$P"
 mkdir -p "$P/registri" "$P/gioco/ponte" "$P/gioco/forge/forge-gui" "$P/gioco/LICENZE"
 
 echo "== 1. Ponte e librerie"
-(cd bridge && "$MVN" -B -q -DskipTests package dependency:copy-dependencies \
-  -DincludeScope=runtime -DoutputDirectory=target/librerie)
+# Maven Central a volte rifiuta le macchine di GitHub per qualche minuto (errore 429): si riprova, aspettando di più ogni
+# volta. -U perché Maven ricorda i rifiuti e senza non chiederebbe di nuovo
+compila() {
+  (cd bridge && "$MVN" -B -q "$@" -DskipTests package dependency:copy-dependencies \
+    -DincludeScope=runtime -DoutputDirectory=target/librerie)
+}
+compila || { sleep 30; compila -U; } || { sleep 90; compila -U; } || { sleep 240; compila -U; }
 cp "bridge/target/frg-bridge-$VERSIONE.jar" "$P/gioco/ponte/"
 cp bridge/target/librerie/*.jar "$P/gioco/ponte/"
 cp "$QUI/ponte.cfg" VERSION "$P/gioco/"
