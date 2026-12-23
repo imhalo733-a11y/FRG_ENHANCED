@@ -2,6 +2,31 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.55 — 23/12/2026
+
+**Online, chi resta non si blocca più quando un amico abbandona** con carte a faccia in giù sul tavolo: gli arrivavano due finestre insieme e ne vedeva una sola. Ora arrivano una dopo l'altra.
+
+**Il gioco decide da solo quanta memoria usare**, chiesto dal responsabile: niente più file da cambiare a mano.
+
+- A ogni avvio guarda quanta memoria ha il PC e ne lascia al motore delle regole al massimo un quarto: 900 MB su un portatile da 4 GB, fino a 2 GB sui PC più grandi. Prima erano 1200 MB per tutti.
+- Su un PC con poca memoria ne resta di più per Windows e per il disegno del tavolo.
+
+**I nomi lunghi si leggono anche sulle carte piccole**, e la carta giocata da un avversario va dritta nella pila.
+
+- Prima, in una partita a quattro, un nome su tre finiva con i puntini. Ora il nome si rimpicciolisce un poco; se non basta e ha una virgola resta la parte prima: «Lathril, Blade of the Elves» diventa «Lathril». Il nome intero è sempre nell'ingrandimento.
+- La carta che un avversario lancia si gira direttamente al suo posto nella pila. Prima si fermava al centro del tavolo e poi tornava indietro.
+
+**La carta «Online» non è più nel menu**: il responsabile ha messo da parte l'online, mai provato fra due case.
+
+- Il menu torna a quattro carte, Gioca, Mazzi, Opzioni ed Esci, grandi come prima.
+- Il lavoro fatto resta nel gioco, spento, e i controlli automatici continuano a provarlo: si riaccende da un solo punto.
+
+**Il riquadro della richiesta non copre più le carte**, in basso a destra, nemmeno con un testo lungo.
+
+- Se il testo non ci sta si accorcia la descrizione della carta, con i puntini. La domanda e gli avvisi su che cosa premere restano interi; il testo completo compare fermandosi con il mouse sul riquadro.
+- L'ultima riga dei testi lunghi non esce più dal bordo.
+- Via le note tecniche di Forge, come «[Cambio di zona: …]» e «Parent Targeted: […]».
+
 ## 0.7.0-alpha.54 — 23/12/2026
 
 **Le contromagie ora si possono usare**, e altri difetti trovati facendo giocare al computer decine di partite con mazzi sempre diversi.
