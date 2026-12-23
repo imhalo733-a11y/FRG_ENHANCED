@@ -457,7 +457,8 @@ final class Telemetria {
      * @param posto "" con un client solo, altrimenti il numero del posto («→CLIENT 2»)
      */
     Canale canale(final String posto) {
-        return new Canale(posto);
+        // Con un client solo è lo stesso canale di «ricevuto»: se no il confronto con il tavolo si salterebbe sempre
+        return posto.isEmpty() ? unico : new Canale(posto);
     }
 
     /** Vedi {@link #canale}. Lo stato è protetto dallo stesso lucchetto del registro. */

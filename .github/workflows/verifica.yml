@@ -32,8 +32,7 @@ jobs:
   verifica:
     name: Verifica
     runs-on: ubuntu-latest
-    # 45 minuti (prima 30): la partita a 4 IA in sottofondo non ripete i turni con lo stesso seme e a volte arriva
-    # oltre il turno 100 (circa 28 minuti sul runner); con la prova dell'editor (Fase 7) il resto dura di più
+    # 45 minuti: la partita a 4 IA non ripete i turni con lo stesso seme e a volte dura circa 28 minuti
     timeout-minutes: 45
     steps:
       - name: Checkout con submodule di Forge
@@ -49,9 +48,8 @@ jobs:
         env:
           EVENTO: ${{ github.event_name }}
         run: |
-          client=false
-          # ponte=true se la PR cambia qualcosa che non è solo client o documenti (ponte, Forge, CI, versione...):
-          # allora serve anche la lunga partita a 4 IA, che prova soltanto il ponte e non il client Godot
+          # ponte=true se la PR cambia ciò che la lunga partita a 4 IA prova davvero: ponte, protocollo, Forge o questa prova.
+          # Il numero di versione nel pom non conta: cambia a ogni zip e non tocca il ponte
           ponte=false
           if [ "$EVENTO" = "pull_request" ]; then
             git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/modificati.txt"
@@ -64,21 +62,21 @@ jobs:
                 *) modo=completa ;;
               esac
               case "$f" in
-                client/*) client=true ;;
-                docs/*|*.md|LICENSE|COPYING|*.bat|.github/ISSUE_TEMPLATE/*|.github/pull_request_template.md) ;;
-                *) ponte=true ;;
+                bridge/pom.xml)
+                  if git diff -U0 HEAD^1 HEAD -- bridge/pom.xml | grep -E '^[+-] ' | grep -qvE '<version>[0-9.]+-alpha\.[0-9]+</version>'; then
+                    ponte=true
+                  fi ;;
+                bridge/*|protocol/*|forge|.gitmodules|.github/workflows/verifica.yml|strumenti/prova-partite.sh) ponte=true ;;
               esac
             done < "$RUNNER_TEMP/modificati.txt"
           elif [ "$EVENTO" = "push" ]; then
             modo=cache
           else
             modo=completa
-            client=true
             ponte=true
           fi
-          echo "Modo: $modo (client cambiato: $client, ponte o altro cambiato: $ponte)"
+          echo "Modo: $modo (ponte cambiato: $ponte)"
           echo "modo=$modo" >> "$GITHUB_OUTPUT"
-          echo "client=$client" >> "$GITHUB_OUTPUT"
           echo "ponte=$ponte" >> "$GITHUB_OUTPUT"
           echo "forge_sha=$(git rev-parse HEAD:forge)" >> "$GITHUB_OUTPUT"
 
@@ -144,25 +142,6 @@ jobs:
         working-directory: bridge
         run: mvn -B verify
 
-      # Solo se la PR non cambia soltanto il client: la partita usa il ponte e un client di prova in Java,
-      # quindi una PR che cambia solo client/ non può romperla
-      - name: Ponte - partita Commander a 4 IA, in sottofondo mentre gioca il client (Fase 6)
-        if: steps.cosa.outputs.modo == 'completa' && steps.cosa.outputs.ponte == 'true'
-        working-directory: bridge
-        # Dura circa 8 minuti: gira insieme alle partite del client. L'esito si controlla in fondo.
-        run: |
-          (mvn -B -q exec:java -Dexec.args="--spettatore --avversari 3 --veloce --seme 7 --porta 8769 --attesa-client 300 --durata-max 1800" > ../ponte-a4.log 2>&1 &)
-          (
-            for i in $(seq 150); do (echo > /dev/tcp/127.0.0.1/8769) 2>/dev/null && break; sleep 2; done
-            # Con «bash -e» un'uscita diversa da 0 chiuderebbe il sottoprocesso prima di scrivere l'esito:
-            # l'if lo scrive sempre, così in fondo si legge il codice vero e non «file mancante»
-            if mvn -B -q exec:java -Dexec.mainClass=frg.bridge.ClientProva -Dexec.args="ws://127.0.0.1:8769" > ../client-a4.log 2>&1; then
-              echo 0 > ../client-a4.esito
-            else
-              echo $? > ../client-a4.esito
-            fi
-          ) > /dev/null 2>&1 &
-
       - name: Cache di Godot
         if: steps.cosa.outputs.modo != 'leggera'
         uses: actions/cache@v6
@@ -190,117 +169,18 @@ jobs:
         if: steps.cosa.outputs.modo == 'completa'
         run: strumenti/pacchetto/prova-scadenza.sh
 
-      - name: Client - partita IA contro IA seguita da spettatore, animazioni spente (Fase 3)
+      # Tutte insieme, ognuna con la sua porta e le sue cartelle: il passo dura quanto la partita più lunga.
+      # Lo stesso comando si usa in locale prima di inviare la PR. La partita a 4 IA prova solo il ponte e a volte
+      # supera il turno 100 (circa 28 minuti): si gioca solo se il ponte cambia
+      - name: Partite di prova, tutte insieme
         if: steps.cosa.outputs.modo == 'completa'
+        env:
+          PROVE: ${{ runner.temp }}/partite
+          PONTE_CAMBIATO: ${{ steps.cosa.outputs.ponte }}
         run: |
-          (cd bridge && mvn -B -q exec:java -Dexec.args="--seme 7 --spettatore --porta 8765 --veloce --attesa-client 300" > ../ponte.log 2>&1 &)
-          timeout 900 "$GODOT" --headless --path client -- --prova --animazioni=spente 2>&1 | tee godot-prova.log
-          grep -q "PROVA CLIENT OK" godot-prova.log
-          ! grep -E "SCRIPT ERROR|Parse Error" godot-prova.log
-
-      - name: Client - partita Umano contro IA giocata dal pilota automatico, animazioni normali (Fase 4)
-        if: steps.cosa.outputs.modo == 'completa'
-        run: |
-          # Senza mazzi il ponte apre la schermata «Nuova partita»: il pilota sceglie i mazzi semplici
-          (cd bridge && mvn -B -q exec:java -Dexec.args="--seme 7 --porta 8766 --attesa-client 300 --durata-max 900" > ../ponte-umano.log 2>&1 &)
-          timeout 900 "$GODOT" --headless --path client -- --prova --prova-mazzi=semplici --indirizzo=ws://127.0.0.1:8766 > godot-umano.log 2>&1 || true
-          grep -v "^\[client\] comando" godot-umano.log | tail -n 30
-          grep -q "Nuova partita: mazzi semplici" ponte-umano.log
-          grep -q "PROVA CLIENT OK" godot-umano.log
-          ! grep -E "SCRIPT ERROR|Parse Error|Informazione nascosta" godot-umano.log
-
-      - name: Client - due persone nella stessa partita, un client per ognuna (Fase 9)
-        if: steps.cosa.outputs.modo == 'completa'
-        run: |
-          (cd bridge && mvn -B -q exec:java -Dexec.args="--seme 7 --umani 2 --porta 8771 --attesa-client 300 --durata-max 600" > ../ponte-due.log 2>&1 &)
-          for i in 1 2; do
-            timeout 600 "$GODOT" --headless --path client -- --prova --animazioni=spente --indirizzo=ws://127.0.0.1:8771 > "godot-due-$i.log" 2>&1 &
-          done
-          wait
-          grep "\[ponte\] Mazzi\|\[ponte\] Client\|\[ponte\] Esito" ponte-due.log || true
-          grep -q "2 persone e 0 IA" ponte-due.log
-          for i in 1 2; do
-            grep -v "^\[client\] comando" "godot-due-$i.log" | tail -n 12
-            grep -q "PROVA CLIENT OK" "godot-due-$i.log"
-            ! grep -E "SCRIPT ERROR|Parse Error|Informazione nascosta" "godot-due-$i.log" || exit 1
-          done
-
-      - name: Client - partita Commander con due mazzi precostruiti di Forge, giocata dal pilota (Fase 5)
-        if: steps.cosa.outputs.modo == 'completa'
-        run: |
-          # I mazzi si scelgono nella schermata «Nuova partita», come sul PC. Con --prova-editor (Fase 7) il pilota
-          # prima passa da «I miei mazzi»: copia Arm for Battle, prova ricerca, togli/annulla e comandante, la salva
-          # come «Prova FRG» e gioca con quella copia (stesse carte, quindi la stessa partita di prima).
-          # In ogni partita il pilota controlla anche il tavolo 3D (Issue #114): clic, nitidezza e ingrandimento
-          (cd bridge && mvn -B -q exec:java -Dexec.args="--seme 7 --porta 8768 --attesa-client 300 --durata-max 900" > ../ponte-commander.log 2>&1 &)
-          timeout 900 "$GODOT" --headless --path client -- --prova --prova-editor "--prova-mazzi=Arm for Battle [CMR] [2020];Arcane Maelstrom [C20] [2020]" --indirizzo=ws://127.0.0.1:8768 > godot-commander.log 2>&1 || true
-          grep "\[ponte\] Mazzi" ponte-commander.log
-          grep -v "^\[client\] comando" godot-commander.log | tail -n 30
-          grep -q "(Commander)" ponte-commander.log
-          grep -q "Nuova partita: utente:Prova FRG" ponte-commander.log
-          grep -q "prova editor: «Prova FRG» copiato, cambiato, salvato" godot-commander.log
-          grep -q "prova editor: «Prova nuova FRG» fatto con i clic, 100 carte, salvato" godot-commander.log
-          grep -q "prova editor: copia e incolla della lista, comandante per primo" godot-commander.log
-          grep -q "prova editor: versione delle Pianure cambiata in" godot-commander.log
-          grep -q "tavolo 3D: prospettiva della telecamera uguale al calcolo dei clic" godot-commander.log
-          grep -q "tavolo 3D: lettere del piano disegnate alla taglia vera" godot-commander.log
-          grep -q "tavolo 3D: il mouse sopra la carta .* del piano ne apre l'ingrandimento" godot-commander.log
-          grep -q "PROVA CLIENT OK" godot-commander.log
-          ! grep -E "SCRIPT ERROR|Parse Error|Informazione nascosta" godot-commander.log
-
-      - name: Client - partita Commander a 4, tu contro tre IA, giocata dal pilota (Fase 6)
-        if: steps.cosa.outputs.modo == 'completa'
-        run: |
-          # Il seme non ripete una partita a 4 (vedi docs/PONTE.md): i turni cambiano da una volta all'altra
-          # Elven Empire: molte creature economiche, così il pilota attacca in ogni partita (con Arm for Battle a volte mai)
-          # Dalla schermata «Nuova partita»: 3 avversari, IA 1 a caso, IA 2 e IA 3 scelte
-          (cd bridge && mvn -B -q exec:java -Dexec.args="--seme 7 --porta 8770 --attesa-client 300 --durata-max 1500" > ../ponte-tavolo4.log 2>&1 &)
-          timeout 1500 "$GODOT" --headless --path client -- --prova --prova-giocatori=4 "--prova-mazzi=Elven Empire [KHC] [2021];;Draconic Domination [C17] [2017];Planeswalker Party [CMM] [2023]" --indirizzo=ws://127.0.0.1:8770 > godot-tavolo4.log 2>&1 || true
-          grep "\[ponte\] Mazzi\|\[ponte\] Esito\|Nuova partita" ponte-tavolo4.log || true
-          grep -q "(a caso: IA 1)" ponte-tavolo4.log
-          grep -v "^\[client\] comando" godot-tavolo4.log | tail -n 30
-          grep -q "tavolo 3D: prospettiva della telecamera uguale al calcolo dei clic" godot-tavolo4.log
-          grep -q "tavolo 3D: lettere del piano disegnate alla taglia vera" godot-tavolo4.log
-          grep -q "tavolo 3D: il mouse sopra la carta .* del piano ne apre l'ingrandimento" godot-tavolo4.log
-          grep -q "PROVA CLIENT OK" godot-tavolo4.log
-          ! grep -E "SCRIPT ERROR|Parse Error|Informazione nascosta" godot-tavolo4.log
-
-      - name: Registri delle partite di prova (riepiloghi in cima ai file)
-        if: steps.cosa.outputs.modo == 'completa'
-        run: |
-          # Un file per partita in registri/ (Telemetria del ponte, dalla 0.7.0-alpha.16): qui solo i riepiloghi.
-          # Gli avvisi non bloccano ancora la CI; si controlla che il confronto tavolo/Forge sia davvero avvenuto.
-          for f in registri/*.txt; do echo "=== $f"; sed -n '1,/^Come leggere/p' "$f" | head -n 40; done
-          grep -Eq ' [1-9][0-9]* confronti tavolo/Forge' registri/*.txt
-
-      - name: Ponte - esito della partita Commander a 4 IA (Fase 6)
-        if: steps.cosa.outputs.modo == 'completa' && steps.cosa.outputs.ponte == 'true'
-        run: |
-          for i in $(seq 360); do [ -f client-a4.esito ] && break; sleep 5; done
-          grep "\[ponte\] Mazzi\|\[ponte\] Esito" ponte-a4.log || true
-          tail -n 8 client-a4.log
-          [ -f client-a4.esito ] || { echo "Il client di prova a 4 non è terminato entro 30 minuti"; exit 1; }
-          echo "Codice di uscita del client di prova: $(cat client-a4.esito)"
-          test "$(cat client-a4.esito)" = "0"
-          grep -q "giocatori 4" client-a4.log
-          grep -q "Informazioni nascoste ricevute: 0" client-a4.log
-
-      - name: Registri in caso di errore
-        if: failure()
-        run: |
-          tail -n 60 ponte.log || true
-          tail -n 60 godot-prova.log || true
-          tail -n 80 ponte-umano.log || true
-          tail -n 80 godot-umano.log || true
-          tail -n 60 ponte-due.log || true
-          tail -n 60 godot-due-1.log || true
-          tail -n 60 godot-due-2.log || true
-          tail -n 80 ponte-commander.log || true
-          tail -n 80 godot-commander.log || true
-          tail -n 80 ponte-tavolo4.log || true
-          tail -n 80 godot-tavolo4.log || true
-          tail -n 40 ponte-a4.log || true
-          tail -n 40 client-a4.log || true
+          partite="spettatore umano due commander tavolo4"
+          if [ "$PONTE_CAMBIATO" = "true" ]; then partite="$partite quattro-ia"; fi
+          strumenti/prova-partite.sh $partite
 
       - name: Controllo finale che forge/ non contenga modifiche
         run: |

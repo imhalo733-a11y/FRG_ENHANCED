@@ -16,6 +16,8 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Il registro della partita senza partita: file, riepilogo in cima, avvisi contati una volta, pulizia. */
@@ -130,6 +132,18 @@ class TelemetriaTest {
         final Path file = t.chiudi(null, "interrotta");
         assertTrue(file.getFileName().toString().endsWith("_seme8_ok.txt"), file.toString());
         assertTrue(Files.readString(file).contains("AVVISI: nessuno"));
+    }
+
+    /**
+     * Difetto della 0.7.0-alpha.51: con un client solo i messaggi partiti e quelli arrivati si contavano su due canali
+     * diversi e ogni confronto con il tavolo era saltato. Il confronto vero lo pretende strumenti/prova-partite.sh.
+     */
+    @Test
+    void unClientSoloUsaUnCanaleSolo() {
+        final Telemetria t = Telemetria.apri(11, "prova");
+        assertSame(t.canale(""), t.canale(""), "senza posto è sempre il canale di «ricevuto»");
+        assertNotSame(t.canale(" 1"), t.canale(" 2"), "fra più persone ognuna ha il suo");
+        t.chiudi(null, null);
     }
 
     @Test
