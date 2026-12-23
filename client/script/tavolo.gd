@@ -50,6 +50,7 @@ var ritratti := RitrattiTavolo.new(self)
 var mano := ManoTavolo.new(self)
 var campo := CampoTavolo.new(self)
 var zoom := ZoomTavolo.new(self)
+var zone := ZoneTavolo.new(self)
 var azioni := AzioniTavolo.new(self)
 var schermate := SchermateTavolo.new(self)
 var numeri := NumeriTavolo.new(self)
@@ -549,7 +550,6 @@ func _disegna_livelli() -> void:
 		storia._ultime_azioni()
 		storia._avviso_combattimento()
 	storia._avviso()
-	campo._disegna_fila()
 	if stato.richiesta.is_empty() and not iniziale:
 		zoom._carta_della_scelta_sul_tavolo()
 	if not iniziale and not stato.e_finita():
@@ -558,13 +558,15 @@ func _disegna_livelli() -> void:
 	if not stato.richiesta.is_empty() and not stato.e_finita():
 		finestre._finestra_richiesta()
 	storia._aggiorna_cronistoria_grande()
+	zone.aggiorna()
 
 	if _prova:
 		prova._controlla_scritte()
 		prova._controlla_segni_scelta()
-		if not prova._fila_provata and not stato.miei.is_empty() and stato.zona(io, "Graveyard").size() >= 2 and stato.richiesta.is_empty():
-			prova._fila_provata = true
-			prova._prova_fila(io)
+		if not prova._zone_provate and not stato.miei.is_empty() and stato.zona(io, "Graveyard").size() >= 2 and stato.richiesta.is_empty() \
+				and stato.tocca_a_me() and not stato.scelta_sul_tavolo():
+			prova._zone_provate = true
+			prova._prova_zone.call_deferred(io)
 	if stato.e_finita():
 		azioni._annuncia_fine()
 	elif _cartella_foto != "" and not prova._foto_meta_fatta and TestiTavolo._numero(stato.partita().get("Turn")) >= 6 \
@@ -862,9 +864,11 @@ func _unhandled_input(evento: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if evento is InputEventKey and evento.pressed and not evento.echo and evento.keycode == KEY_ESCAPE:
-		# Esc fa una cosa sola, nell'ordine: chiude la cronistoria grande, poi l'ingrandimento di una carta;
-		# solo se non c'è niente da chiudere apre il menu di pausa
-		if storia._cronistoria_grande != null:
+		# Esc fa una cosa sola, nell'ordine: chiude cimitero ed esilio, la cronistoria grande, poi l'ingrandimento
+		# di una carta; solo se non c'è niente da chiudere apre il menu di pausa
+		if zone.aperta():
+			zone.chiudi()
+		elif storia._cronistoria_grande != null:
 			storia._chiudi_cronistoria()
 		elif zoom._dettaglio_id >= 0:
 			zoom._togli_dettaglio()
@@ -877,6 +881,9 @@ func _unhandled_input(evento: InputEvent) -> void:
 	# Barra spaziatrice o Invio: il pulsante principale, come nei client digitali
 	if evento is InputEventKey and evento.pressed and not evento.echo \
 			and evento.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+		if zone.aperta():  # mentre sfogli non si passa il turno per sbaglio
+			get_viewport().set_input_as_handled()
+			return
 		# Con un'abilità che adesso non farebbe nulla il pulsante principale è «Lascia stare» (prova del 16/12/2026)
 		_premi("annulla" if storia._condizione_pagamento() != "" else "ok")
 		get_viewport().set_input_as_handled()

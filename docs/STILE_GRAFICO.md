@@ -183,7 +183,7 @@ Scelta dal responsabile il 10/12/2026 fra tre mondi (I Tavolo di casa, II Astrol
 **Regole del responsabile (19/12/2026):**
 - **Uniformità e coerenza:** le aree dello stesso tipo (zona di comando, casella di grimorio e cimitero, ritratto) hanno la stessa misura e lo stesso posto nel riquadro di ogni giocatore. I riquadri cambiano forma solo dove lo impone la disposizione a croce (ai lati alti e stretti, in alto largo e basso).
 - **Di chi è il turno:** il bordo interno del suo riquadro si accende del suo colore con un alone leggero; si accende anche il ritratto.
-- **Grimorio e cimitero** dentro il riquadro del giocatore, in una casella delimitata che non copre mai carte. **Zona di comando** in un riquadro dorato a parte.
+- **Grimorio e cimitero** dentro il riquadro del giocatore, in una casella delimitata che non copre mai carte. Il cimitero mostra scoperta l'ultima carta con il numero in basso; giallo quando puoi giocarne una carta, come la scritta «Esilio N». **Zona di comando** in un riquadro dorato a parte.
 - **Frecce:** fasci di luce con alone e scie che corrono verso il bersaglio (ferme con «Animazioni spente»), contorno scuro per leggerle su ogni fondo. Il blocco è una freccia arancione e una rossa che si scontrano, con uno scudo e un'esplosione al centro. Le frecce non si incrociano mai: attaccanti libere a sinistra, bloccate a destra nello stesso ordine, dall'alto in basso, delle creature che le bloccano.
 - **Niente marchi Magic**: dorsi di grimorio e cimitero neutri, nessun simbolo di Wizards.
 - **I pulsanti dicono l'azione** (23/12/2026, al posto di «Passa»): «Attacca», «Risolvi», «Vai ai danni», «Non scartare»… Mai «OK»/«Annulla» quando si sa che cosa fanno.
