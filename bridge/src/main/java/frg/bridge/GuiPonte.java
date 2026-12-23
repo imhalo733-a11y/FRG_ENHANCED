@@ -5,14 +5,17 @@ import forge.game.GameView;
 import forge.game.event.GameEvent;
 import forge.game.phase.PhaseType;
 import forge.gamemodes.match.YieldUpdate;
+import forge.gamemodes.match.input.InputLondonMulligan;
 import forge.localinstance.properties.ForgePreferences;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
 import forge.game.card.CardView;
 import forge.game.player.PlayerView;
 import forge.gamemodes.net.ProtocolGuiGame;
+import forge.gui.GuiBase;
 import forge.gui.control.GameEventForwarder;
 import forge.interfaces.IGameController;
+import forge.player.PlayerControllerHuman;
 import forge.trackable.TrackableCollection;
 import forge.util.ThreadUtil;
 
@@ -22,12 +25,14 @@ import java.util.function.Supplier;
 /**
  * L'interfaccia di partita che il ponte dà a Forge.
  *
- * È ProtocolGuiGame di Forge così com'è, con tre aggiunte:
+ * È ProtocolGuiGame di Forge così com'è, con quattro aggiunte:
  * - da spettatori: Forge collega l'inoltro degli eventi solo ai giocatori umani, quindi qui lo
  *   colleghiamo noi quando la partita si apre in modalità spettatore;
  * - con un giocatore umano (Fase 4): ricorda chi è «io» e imposta gli stop di fase predefiniti di
  *   Forge. Con ProtocolGuiGame Forge li legge da una copia che di solito riempie il client di rete;
  *   senza, il giocatore dovrebbe premere OK in ogni singola fase;
+ * - toglie le conferme che non servono: con «Automatica» le proprie magie si risolvono da sole
+ *   ({@link RisoluzioneDaSola}), e «Poni 0 carte in fondo» non si chiede;
  * - un thread per volta legge lo stato della partita ({@link #STATO}).
  */
 public final class GuiPonte extends ProtocolGuiGame {
@@ -44,6 +49,9 @@ public final class GuiPonte extends ProtocolGuiGame {
     private final Supplier<Game> partitaInCorso;
     private volatile IGameController spettatore;
     private volatile PlayerView io;
+    private final RisoluzioneDaSola risoluzione = new RisoluzioneDaSola();
+    /** «Poni 0 carte in fondo»: la domanda a cui il ponte ha già risposto, di cui non si manda nemmeno il testo. */
+    private boolean domandaVuota;
 
     public GuiPonte(final JsonRemote remote, final Supplier<Game> partitaInCorso) {
         super(remote);
@@ -95,6 +103,60 @@ public final class GuiPonte extends ProtocolGuiGame {
     /** Il controllo dello spettatore: OK mette in pausa, Annulla cambia velocità (InputPlaybackControl di Forge). */
     public IGameController getSpettatore() {
         return spettatore;
+    }
+
+    /** Forge aspetta il giocatore: se in cima alla pila c'è una cosa sua, con «Automatica» si risolve da sola. */
+    @Override
+    public void alertUser() {
+        super.alertUser();
+        risolviDaSola();
+    }
+
+    /** Anche quando il giocatore accende «Automatica» con una sua magia già in pila. Sul thread dell'interfaccia. */
+    void risolviDaSola() {
+        if (controllo() instanceof PlayerControllerHuman c) {
+            risoluzione.forse(c);
+        }
+    }
+
+    /** Un OK di adesso era per una magia che si è appena risolta da sola? */
+    boolean appenaRisoltaDaSola() {
+        return risoluzione.appenaFatta();
+    }
+
+    void altroComando() {
+        risoluzione.altroComando();
+    }
+
+    /**
+     * Dopo il primo mulligan, gratuito a Commander, Forge chiede di mettere in fondo 0 carte (registro del beta tester,
+     * 20/12/2026): non c'è niente da scegliere, quindi il ponte risponde e al client non arriva niente. I pulsanti
+     * arrivano prima del testo; OK è acceso senza carte scelte solo quando non ne serve nessuna.
+     */
+    @Override
+    public void updateButtons(final PlayerView owner, final String label1, final String label2, final boolean enable1,
+                              final boolean enable2, final boolean focus1) {
+        if (enable1 && controllo() instanceof PlayerControllerHuman c
+                && c.getInputProxy().getInput() instanceof InputLondonMulligan m && m.getSelectedCards().isEmpty()) {
+            domandaVuota = true;
+            GuiBase.getInterface().invokeInEdtLater(m::selectButtonOK);
+            return;
+        }
+        super.updateButtons(owner, label1, label2, enable1, enable2, focus1);
+    }
+
+    @Override
+    public void showPromptMessage(final PlayerView playerView, final String message, final CardView card) {
+        if (domandaVuota) {
+            domandaVuota = false;
+            return;
+        }
+        super.showPromptMessage(playerView, message, card);
+    }
+
+    private IGameController controllo() {
+        final PlayerView p = io;
+        return p == null ? null : getGameController(p);
     }
 
     // Da spettatore Forge collega anche il suo gestore di eventi locale (FControlGameEventHandler),

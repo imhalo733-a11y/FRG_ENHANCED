@@ -23,6 +23,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -264,7 +265,7 @@ final class RichiesteBloccanti {
         if ((Integer) a[2] != 0 || (Integer) a[3] != 0) {
             return sottoinsieme(a, voci, sorgente.size());
         }
-        if (voci.size() < 2) {
+        if (voci.size() < 2 || pedineUguali(voci)) {
             return new IGuiGame.OrderResult<>(voci, false);
         }
         final List<Integer> predefinite = new ArrayList<>();
@@ -275,6 +276,21 @@ final class RichiesteBloccanti {
         final List<Integer> s = scegli("order", testo, (String) a[0], (CardView) a[6], opzioni(voci, null),
                 voci.size(), voci.size(), predefinite, List.of());
         return new IGuiGame.OrderResult<>(s == null ? voci : scelte(voci, s), false);
+    }
+
+    /**
+     * Pedine che nessuno distingue: ordinarle non cambia niente (registro del beta tester, 20/12/2026: 22 Goblin da
+     * mettere in fila mentre andavano in esilio). Con forza, costituzione o segnalini diversi si chiede ancora.
+     */
+    private static boolean pedineUguali(final List<Object> voci) {
+        if (!(voci.get(0) instanceof CardView prima)) {
+            return false;
+        }
+        return voci.stream().allMatch(v -> v instanceof CardView c && c.isToken()
+                && c.getCurrentState().getName().equals(prima.getCurrentState().getName())
+                && c.getCurrentState().getPower() == prima.getCurrentState().getPower()
+                && c.getCurrentState().getToughness() == prima.getCurrentState().getToughness()
+                && Objects.equals(c.getCounters(), prima.getCounters()));
     }
 
     /**
