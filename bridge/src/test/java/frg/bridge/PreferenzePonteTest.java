@@ -22,6 +22,16 @@ class PreferenzePonteTest {
         assertFalse(FModel.getPreferences().getPrefBoolean(FPref.UI_SELECT_FROM_CARD_DISPLAYS));
     }
 
+    /**
+     * Registro del 23/12/2026 su un portatile lento: scaduto il tempo, Forge segnava giocabili anche carte che non si
+     * potevano pagare. Il tempo è fisso e più lungo di quello che Forge calcola da solo (al massimo 1500 ms).
+     */
+    @Test
+    void tempoPerCercareLeCarteGiocabili() {
+        Ponte.preparaForge();
+        assertEquals("2000", FModel.getPreferences().getPref(FPref.YIELD_AVAILABLE_ACTIONS_BUDGET_MS));
+    }
+
     /** Seconda prova della Fase 7: le carte hanno sempre il nome originale, anche nei messaggi di Forge. */
     @Test
     void nomiDelleCarteInOriginale() {

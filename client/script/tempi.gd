@@ -10,9 +10,12 @@ const LENTO_MS := 50.0  # un fotogramma più lungo si vede come uno scatto
 var _ridisegni := Misura.new()
 var _movimento := Misura.new()  # fotogrammi mentre il piano del tavolo si ridipinge: la parte pesante per la scheda video
 var _scatti := 0
+var _scatti_tavolo := 0  # quelli venuti aggiornando il tavolo: gli altri hanno un'altra causa (immagini, scheda video, Java)
 var _peggiore := 0.0
 var _ultimo_us := 0
 var _prossimo_ms := 0
+var _disegnati := 0  # fotogrammi disegnati all'ultima chiamata
+var _dopo_ridisegno := 0  # chiamate che contengono ancora il costo dell'ultimo aggiornamento del tavolo
 
 
 ## Una serie di tempi in millisecondi, contati a gruppi di 1 ms: una partita lunga non riempie la memoria.
@@ -51,18 +54,27 @@ func fotogramma(in_partita: bool, piano_sveglio: bool) -> void:
 	var ora := Time.get_ticks_usec()
 	var ms := (ora - _ultimo_us) / 1000.0
 	var valido := _ultimo_us > 0
+	# Con low_processor_mode il ciclo gira circa 120 volte al secondo anche quando non c'è niente da disegnare: quei giri a
+	# vuoto non sono fotogrammi (registro del 23/12/2026: 121094 «misure» da 8 ms nascondevano la velocità vera)
+	var disegnati := Engine.get_frames_drawn()
+	var disegnato := disegnati != _disegnati
+	_disegnati = disegnati
+	var del_tavolo := _dopo_ridisegno > 0
+	_dopo_ridisegno = maxi(0, _dopo_ridisegno - 1)
 	_ultimo_us = ora if in_partita else 0
 	if not in_partita or not valido:
 		return
-	if piano_sveglio:
+	if piano_sveglio and disegnato:
 		_movimento.aggiungi(ms)
 	if ms > LENTO_MS:
 		_scatti += 1
+		_scatti_tavolo += 1 if del_tavolo else 0
 		_peggiore = maxf(_peggiore, ms)
 
 
 func ridisegno(inizio_us: int) -> void:
 	_ridisegni.aggiungi((Time.get_ticks_usec() - inizio_us) / 1000.0)
+	_dopo_ridisegno = 2  # il fotogramma in corso, e quello dopo che disegna i pezzi nuovi
 
 
 ## È ora di mandare i tempi al ponte?
@@ -74,6 +86,7 @@ func da_mandare() -> bool:
 func messaggio(finestra: Vector2i) -> Dictionary:
 	_prossimo_ms = Time.get_ticks_msec() + OGNI_MS
 	return {"ridisegni": _ridisegni.dati(), "movimento": _movimento.dati(), "scatti": _scatti,
+			"scattiTavolo": _scatti_tavolo,
 			"peggiore": snappedf(_peggiore, 0.1), "finestra": [finestra.x, finestra.y],
 			"processore": OS.get_processor_name().strip_edges(), "core": OS.get_processor_count(),
 			"scheda": RenderingServer.get_video_adapter_name(),
