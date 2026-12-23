@@ -2,6 +2,26 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.56 — 23/12/2026
+
+**Cimitero ed esilio di tutti i giocatori si sfogliano in grande**, chiesto dal responsabile dopo la prova della alpha.54.
+
+- Un clic su un cimitero, anche vuoto, apre una finestra con le carte intere. In alto si passa da un giocatore all'altro e dal cimitero all'esilio. Prima si apriva una fila di carte piccole, al massimo 16.
+- Sul tavolo il cimitero mostra scoperta l'ultima carta arrivata, con il numero sotto.
+- **Le carte che si possono giocare dal cimitero o dall'esilio ora si giocano**: Flashback, Outpost Siege e simili. Prima il gioco non dava modo di cliccarle. Quando ce n'è una, il cimitero o la scritta «Esilio» si accendono di giallo.
+- Le carte esiliate coperte che non puoi guardare restano coperte.
+
+**Sui PC lenti si accendono solo le carte che puoi giocare davvero**, dal registro della partita del responsabile con la alpha.54.
+
+- Forge smetteva di cercare dopo mezzo secondo e dava per giocabili le carte non ancora guardate, anche senza il mana per pagarle. Adesso ha fino a 2 secondi; su un PC normale non cambia niente.
+- Registro: l'IA che finisce il tempo per pensare non è più un errore, ma una riga «PC lento» in cima. I fotogrammi si contano solo quando il gioco disegna davvero, e si sa quanti scatti vengono dall'aggiornamento del tavolo.
+
+**Il gioco riempie lo schermo e le scritte si leggono meglio**, dalla prova del responsabile sul portatile.
+
+- Via le bande nere ai lati: il tavolo si allarga con la finestra, con più posto per le carte in campo. Nei menu lo sfondo riempie lo schermo e il contenuto resta al centro.
+- Le parole non si attaccano più («Tocca a te», non «Toccaa te») e lo zero non sembra più una «o».
+- «Ultime azioni» ha scritte molto più grandi e mostra le ultime tre (il clic apre tutta la cronistoria). Più grandi e chiari anche «Comandante», «Tassa» e i cartellini dei giocatori: se il nome del comandante è lungo si accorcia lui, non la tassa.
+
 ## 0.7.0-alpha.55 — 23/12/2026
 
 **Online, chi resta non si blocca più quando un amico abbandona** con carte a faccia in giù sul tavolo: gli arrivavano due finestre insieme e ne vedeva una sola. Ora arrivano una dopo l'altra.
