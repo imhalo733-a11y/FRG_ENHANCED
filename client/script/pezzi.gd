@@ -1,7 +1,7 @@
 ## Pezzi comuni delle schermate fuori dalla partita nello stile del tavolo 3D (Issue #124, mockup
 ## docs/mockup/menu.dc.html): sfondo, scritte, pulsanti, gruppi di scelte e finestre. Una forma sola per ogni
 ## cosa: il pulsante arancione è quello principale, come «Passa»; gli altri sono scuri con il filo d'ottone.
-## Prende il posto di Ui e Casa, che restano alle schermate non ancora rifatte.
+## Le usano anche il menu di pausa e il cartello che aspetta il ponte.
 class_name Pezzi
 extends RefCounted
 
@@ -73,6 +73,11 @@ static func paragrafo(t: String, taglia: int, colore: Color, dove: Vector2, larg
 	l.size = Vector2(largo, 0)
 	l.text = t
 	return l
+
+
+## Quanto è larga una scritta nel carattere del gioco, anche prima che sia sullo schermo.
+static func larghezza(t: String, taglia: int) -> float:
+	return Stile.CARATTERE.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, taglia).x
 
 
 static func stile(fondo: Color, bordo: Color, raggio: int, spessore := 1) -> StyleBoxFlat:
@@ -248,10 +253,28 @@ static func _bottone(t: String, dove: Vector2, misura: Vector2, taglia: int, car
 	b.add_theme_stylebox_override("pressed", sopra)
 	b.add_theme_stylebox_override("hover_pressed", sopra)
 	b.add_theme_stylebox_override("focus", fuoco)
+	var spento := st.duplicate() as StyleBoxFlat
+	spento.border_color = Color(st.border_color, 0.4)
+	b.add_theme_stylebox_override("disabled", spento)
+	b.add_theme_color_override("font_disabled_color", Color(colore, 0.4))
 	b.position = dove
 	b.size = misura
 	# Fuori dalla schermata un pulsante si misura con il carattere di ripiego e può restare più largo
 	b.ready.connect(func() -> void: b.size = misura, CONNECT_ONE_SHOT)
+	return b
+
+
+## Pulsantino tondo «+» o «−». Il segno è disegnato: scritto, il pulsante diventerebbe più alto della sua riga.
+static func tondo(piu: bool, dove: Vector2, lato := 26.0) -> Button:
+	var b := pulsante("", dove, Vector2.ONE * lato)
+	b.focus_mode = Control.FOCUS_NONE
+	b.tooltip_text = "Aggiungi" if piu else "Togli"
+	b.draw.connect(func() -> void:
+		var c := Vector2.ONE * lato / 2.0
+		var mezzo := roundf(lato * 0.2)
+		b.draw_line(c - Vector2(mezzo, 0), c + Vector2(mezzo, 0), Stile.OTTONE_CHIARO, 2.0)
+		if piu:
+			b.draw_line(c - Vector2(0, mezzo), c + Vector2(0, mezzo), Stile.OTTONE_CHIARO, 2.0))
 	return b
 
 
@@ -413,13 +436,11 @@ static func togli(n: Node) -> void:
 	n.queue_free()
 
 
-## La curva di mana: otto barre (costo da 0 a 7 o più) con quante carte sopra e il costo sotto. «scelto» accende una
-## barra e spegne le altre (l'editor la usa come filtro); −1 = nessuna.
+## La curva di mana: otto barre (costo da 0 a 7 o più) con quante carte sopra e il costo sotto.
 class Curva:
 	extends Control
 
 	var valori: Array = []
-	var scelto := -1
 
 	func _draw() -> void:
 		if valori.is_empty():
@@ -434,7 +455,7 @@ class Curva:
 			var h := maxf(2.0, roundf(alto * quante / massimo))
 			var barra := Rect2(k * passo + 2.5, size.y - 22.0 - h, passo - 5.0, h)
 			var st := StyleBoxFlat.new()
-			st.bg_color = Stile.OTTONE if scelto < 0 else (Stile.OTTONE_CHIARO if scelto == k else Stile.OTTONE_SPENTO)
+			st.bg_color = Stile.OTTONE
 			st.corner_radius_top_left = Stile.RAGGIO_CARTELLINO
 			st.corner_radius_top_right = Stile.RAGGIO_CARTELLINO
 			draw_style_box(st, barra)

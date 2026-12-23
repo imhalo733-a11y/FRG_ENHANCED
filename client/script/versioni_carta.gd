@@ -1,6 +1,6 @@
-## Finestra «Versione di …» dell'editor dei mazzi (richiesta del responsabile del 16/12/2026, mockup approvato):
-## le versioni grafiche di una carta, cioè le sue stampe che Forge conosce, dalla più recente. Un clic sceglie,
-## «Usa questa versione» (o il doppio clic) la mette nel mazzo per tutte le copie di quella carta.
+## Finestra delle versioni grafiche di una carta, aperta dall'editor dei mazzi (Issue #124, mockup docs/mockup/menu.dc.html):
+## le stampe che Forge conosce, dalla più recente. Un clic sceglie, «Usa» (o il doppio clic) la mette nel mazzo per
+## tutte le copie di quella carta.
 ## Le immagini si chiedono solo per le carte che si vedono: Forge conosce centinaia di stampe delle terre base.
 class_name VersioniCarta
 extends Control
@@ -9,13 +9,13 @@ extends Control
 signal scelta(stampa: Dictionary)
 signal chiusa
 
-const FINESTRA := Rect2(120, 60, 1200, 780)
+const MISURA := Vector2(1080, 830)
 const MARGINE := 32.0
-const COLONNE := 8
-const SPAZIO := Vector2(14, 18)
-## Otto carte per riga nella larghezza della finestra, nelle proporzioni di una carta vera (63 × 88 mm)
-const CARTA := Vector2(128, 179)
-const SOTTO := 40.0
+const COLONNE := 6
+const SPAZIO := Vector2(16, 16)
+## Sei carte per riga nella larghezza della finestra, nelle proporzioni di una carta vera (63 × 88 mm)
+const CARTA := Vector2(152, 212)
+const SOTTO := 50.0
 
 var nome := ""
 var in_uso := {}                # {"set", "numero"}: la versione che ha ora il mazzo
@@ -25,47 +25,28 @@ var _filtro := ""
 var _caricate := false
 var _griglia: GridContainer
 var _scorri: ScrollContainer
-var _sotto: Label
 var _usa: Button
-var _attesa: Label
+var _avviso: Label
 var _campo: LineEdit
-var _conto: Label
 
 
 func _ready() -> void:
 	position = Vector2.ZERO
-	size = Vector2(1440, 900)
+	size = Pezzi.SCHERMO
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	z_index = 20
-	var velo := ColorRect.new()
-	velo.color = Color(Stile.NERO, 0.55)
-	velo.size = size
-	velo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(velo)
-	var f := Ui.pannello(FINESTRA, Ui.PANNELLO, Ui.ORO, 22)
-	f.add_theme_stylebox_override("panel", Ui.stile(Ui.PANNELLO, Ui.ORO, 22, 2))
+	var f := Pezzi.finestra(nome, MISURA)
 	add_child(f)
-	var titolo := Ui.testo("Versione di " + nome, 26, Ui.TESTO, true)
-	titolo.position = FINESTRA.position + Vector2(MARGINE, 22)
-	add_child(titolo)
-	_conto = Ui.testo("", 14, Ui.TESTO_SPENTO)
-	_conto.position = titolo.position + Vector2(titolo.get_minimum_size().x + 16, 12)
-	add_child(_conto)
-	var l := Ui.testo("Cerca un set", 14, Ui.TESTO_SPENTO)
-	l.position = FINESTRA.position + Vector2(MARGINE, 80)
-	add_child(l)
-	_campo = Ui.campo("per esempio Commander 2021 o C21", Rect2(FINESTRA.position + Vector2(MARGINE + 100, 72), Vector2(340, 38)), 15)
+	var p := Pezzi.pannello(f)
+	_campo = Pezzi.campo("Cerca un set", Rect2(MARGINE, Pezzi.CONTENUTO, MISURA.x - 2.0 * MARGINE, 44))
 	_campo.name = "cerca_set"
 	_campo.text_changed.connect(filtra)
-	add_child(_campo)
+	p.add_child(_campo)
 
 	_scorri = ScrollContainer.new()
 	_scorri.name = "stampe"
-	_scorri.position = FINESTRA.position + Vector2(MARGINE - 6, 124)
-	_scorri.size = Vector2(FINESTRA.size.x - 2 * MARGINE + 12, FINESTRA.size.y - 124 - 84)
-	_scorri.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	Pezzi.fai_scorrevole(_scorri, Rect2(MARGINE - 6, 142, MISURA.x - 2.0 * MARGINE + 22.0, 586))
 	_scorri.get_v_scroll_bar().value_changed.connect(func(_v: float) -> void: _carica_visibili())
-	add_child(_scorri)
+	p.add_child(_scorri)
 	_griglia = GridContainer.new()
 	_griglia.columns = COLONNE
 	_griglia.add_theme_constant_override("h_separation", int(SPAZIO.x))
@@ -75,27 +56,19 @@ func _ready() -> void:
 		bordo.add_theme_constant_override("margin_" + lato, 6)
 	bordo.add_child(_griglia)
 	_scorri.add_child(bordo)
-	_attesa = Ui.testo("Carico le versioni che Forge conosce…", 16, Ui.TESTO_SPENTO)
-	_attesa.position = _scorri.position + Vector2(6, 10)
-	add_child(_attesa)
+	_avviso = Pezzi.testo("", Stile.MENU_RIGA, Stile.TAVOLO_TESTO)
+	_avviso.position = Vector2(MARGINE, 156)
+	p.add_child(_avviso)
 
-	var y := FINESTRA.end.y - 66
-	_sotto = Ui.testo("", 16, Ui.ORO, true)
-	_sotto.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_sotto.position = Vector2(FINESTRA.position.x + MARGINE, y + 14)
-	_sotto.size = Vector2(760, 22)
-	add_child(_sotto)
-	_usa = Ui.pillola("Usa questa versione", "oro", 16, 46)
-	_usa.name = "usa"
-	_usa.position = Vector2(FINESTRA.end.x - MARGINE - _usa.size.x, y)
-	_usa.disabled = true
-	_usa.pressed.connect(usa)
-	add_child(_usa)
-	var annulla := Ui.pillola("Annulla", "", 16, 46)
+	var y := MISURA.y - 78.0
+	var annulla := Pezzi.pulsante("Annulla", Vector2(MISURA.x / 2.0 - 187.0, y), Vector2(180, 50))
 	annulla.name = "annulla"
-	annulla.position = Vector2(_usa.position.x - 12 - annulla.size.x, y)
 	annulla.pressed.connect(chiudi)
-	add_child(annulla)
+	p.add_child(annulla)
+	_usa = Pezzi.principale("Usa", Vector2(MISURA.x / 2.0 + 7.0, y), Vector2(180, 50), Stile.TAVOLO_SIGLA)
+	_usa.name = "usa"
+	_usa.pressed.connect(usa)
+	p.add_child(_usa)
 
 
 ## Le stampe arrivate dal ponte (messaggio «versioni»).
@@ -106,7 +79,6 @@ func mostra(stampe: Array) -> void:
 	for i in _stampe.size():
 		if _e_in_uso(_stampe[i]):
 			_scelta = i
-	_conto.text = "%d %s che Forge conosce · dalla più recente" % [_stampe.size(), "stampa" if _stampe.size() == 1 else "stampe"]
 	_costruisci_griglia()
 
 
@@ -194,9 +166,7 @@ func _costruisci_griglia() -> void:
 			continue
 		_griglia.add_child(_cella(i, s))
 		mostrate += 1
-	_attesa.visible = mostrate == 0
-	_attesa.text = "Carico le versioni che Forge conosce…" if not _caricate else \
-		("Nessun set con «%s»." % _filtro if _filtro != "" else "Forge non conosce altre versioni di questa carta.")
+	_avviso.text = "Nessun set trovato." if mostrate == 0 and _caricate else ""
 	_scorri.scroll_vertical = 0
 	_aggiorna_scelta()
 	_carica_dopo_la_disposizione()
@@ -214,41 +184,19 @@ func _cella(i: int, s: Dictionary) -> Control:
 	contorno.name = "contorno"
 	contorno.position = Vector2(-4, -4)
 	contorno.size = CARTA + Vector2(8, 8)
-	contorno.add_theme_stylebox_override("panel", Ui.stile(Color.TRANSPARENT, Ui.ORO, 10, 3))
+	contorno.add_theme_stylebox_override("panel", Pezzi.stile(Color.TRANSPARENT, Stile.OTTONE_CHIARO, Stile.RAGGIO + 4, 4))
 	contorno.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	contorno.visible = false
 	c.add_child(contorno)
 	# Finché non si vede, un segnaposto: l'immagine si chiede solo quando la cella entra nella finestra
-	var posto := Ui.pannello(Rect2(Vector2.ZERO, CARTA), Ui.PANNELLO_CHIARO, Ui.BORDO, 7)
+	var posto := Panel.new()
+	posto.add_theme_stylebox_override("panel", Pezzi.stile(Stile.GRIMORIO_3D, Stile.RIGA_BORDO, Stile.RAGGIO))
+	posto.size = CARTA
+	posto.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	posto.name = "carta"
-	var sigla := Ui.testo(String(s.get("set", "")), 14, Ui.TESTO_SPENTO, true)
-	sigla.position = Vector2(10, 10)
-	posto.add_child(sigla)
 	c.add_child(posto)
-	var n := Ui.testo(String(s.get("nomeSet", "")), 13, Ui.TESTO, true)
-	# Prima il taglio, poi la misura: con la scritta intera la misura minima è più larga e la misura non scende
-	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	n.clip_text = true
-	n.position = Vector2(0, CARTA.y + 5)
-	n.size = Vector2(CARTA.x, 18)
-	c.add_child(n)
-	var anno := String(s.get("anno", ""))
-	var d := Ui.testo("%s #%s%s" % [String(s.get("set", "")), String(s.get("numero", "")), " · " + anno if anno != "" else ""], 12, Ui.TESTO_SPENTO)
-	d.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	d.clip_text = true
-	d.position = Vector2(0, CARTA.y + 22)
-	d.size = Vector2(CARTA.x, 16)
-	c.add_child(d)
-	if _e_in_uso(s):
-		var p := Ui.pannello(Rect2(6, 6, 52, 20), Ui.ORO, Color.TRANSPARENT, 10)
-		p.name = "in_uso"
-		var t := Ui.testo("in uso", 12, Ui.INCHIOSTRO, true)
-		t.size = p.size
-		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		p.add_child(t)
-		p.z_index = 1
-		c.add_child(p)
+	c.add_child(Pezzi.riga(String(s.get("nomeSet", "")), Stile.MENU_TESTO, Stile.TAVOLO_TESTO, Rect2(0, CARTA.y + 8, CARTA.x, 20), Stile.CARATTERE_FORTE))
+	c.add_child(Pezzi.riga(String(s.get("anno", "")), Stile.TESTO_M, Stile.TAVOLO_TESTO_TENUE, Rect2(0, CARTA.y + 28, CARTA.x, 20)))
 	c.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
 			scegli(i)
@@ -288,13 +236,6 @@ func _aggiorna_scelta() -> void:
 		return
 	for c in _griglia.get_children():
 		(c.get_node("contorno") as Control).visible = int(c.get_meta("indice")) == _scelta
-	_usa.disabled = _scelta < 0
-	if _scelta < 0:
-		_sotto.text = ""
-		return
-	var s: Dictionary = _stampe[_scelta]
-	_sotto.text = ("In uso: %s (%s #%s)" if _e_in_uso(s) else "Scelta: %s (%s #%s), per tutte le copie nel mazzo") % [
-		String(s.get("nomeSet", "")), String(s.get("set", "")), String(s.get("numero", ""))]
 
 
 func _unhandled_key_input(e: InputEvent) -> void:

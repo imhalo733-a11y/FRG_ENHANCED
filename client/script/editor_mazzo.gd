@@ -1,34 +1,34 @@
-## Editor di un mazzo Commander (Fase 7, Issue #22), come il mockup approvato il 09/12/2026 (canvas, tavola «Editor»).
-## È solo la veste grafica: la ricerca è quella dell'editor di Forge, la legalità la decide Forge (messaggio
-## «verificaMazzo»), il salvataggio scrive nella cartella dei mazzi Commander di Forge. Qui si tengono solo
-## nomi di carte e quantità.
+## Editor di un mazzo Commander nello stile del tavolo 3D (Issue #124, mockup docs/mockup/menu.dc.html): a sinistra il
+## catalogo, a destra il mazzo. È solo la veste grafica: la ricerca è quella dell'editor di Forge, la legalità la
+## decide Forge (messaggio «verificaMazzo»), il salvataggio scrive nella cartella dei mazzi Commander di Forge.
+## Qui si tengono solo nomi di carte e quantità.
 class_name EditorMazzo
 extends Control
 
 signal richiesta(tipo: String, dati: Dictionary)
-## Torna a «I miei mazzi»; «salvato» è il nome con cui il mazzo è stato salvato ("" se mai salvato).
+## Torna a «Mazzi»; «salvato» è il nome con cui il mazzo è stato salvato ("" se mai salvato).
 signal indietro(salvato: String)
 
-const SINISTRA := Rect2(40, 144, 912, 728)
-const DESTRA := Rect2(980, 144, 420, 728)
-const COLONNE := 8
-const CELLA := Vector2(96, 134)
-const SPAZIO := Vector2(14, 14)
-const TIPI := [["Tutte", ""], ["Creature", "Creature"], ["Istantanei", "Instant"], ["Stregonerie", "Sorcery"],
-	["Artefatti", "Artifact"], ["Incantesimi", "Enchantment"], ["Planeswalker", "Planeswalker"], ["Terre", "Land"]]
-## Gruppi della lista del mazzo, nell'ordine del mockup; una carta va nel primo gruppo che le corrisponde.
+const CATALOGO := Rect2(28, 200, 960, 560)
+const PIEDE := Rect2(32, 772, 944, 100)
+const DESTRA := Rect2(1000, 96, 412, 638)
+const COLONNE := 7
+const CELLA := Vector2(124, 174)
+const SPAZIO := Vector2(12, 12)
+const PER_PAGINA := 60
+const TIPI := [["", "Tutte"], ["Creature", "Creature"], ["Instant", "Istantanei"], ["Sorcery", "Stregonerie"],
+	["Artifact", "Artefatti"], ["Enchantment", "Incantesimi"], ["Planeswalker", "Planeswalker"], ["Land", "Terre"]]
+## Gruppi della lista del mazzo, una carta va nel primo gruppo che le corrisponde.
 const GRUPPI := [["Creature", "Creature"], ["Planeswalker", "Planeswalker"], ["Istantanei", "Instant"],
 	["Stregonerie", "Sorcery"], ["Artefatti", "Artifact"], ["Incantesimi", "Enchantment"], ["Battaglie", "Battle"],
 	["Terre", "Land"]]
-const NOMI_TIPI := {"Creature": "creature", "Planeswalker": "planeswalker", "Instant": "istantanei",
-	"Sorcery": "stregonerie", "Artifact": "artefatti", "Enchantment": "incantesimi", "Battle": "battaglie", "Land": "terre"}
 const BASE := ["Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes",
 	"Snow-Covered Plains", "Snow-Covered Island", "Snow-Covered Swamp", "Snow-Covered Mountain", "Snow-Covered Forest"]
 const TIENI_MS := 450
-## La regola della lista incollata (decisa dal responsabile il 16/12/2026), scritta accanto a «Incolla lista».
-const NOTA_INCOLLA := "La prima carta della lista è il comandante."
-## Da «Copia lista» in poi la banda della legalità lascia questo spazio a destra per i due pulsanti e la nota.
-const SPAZIO_LISTA := 300.0
+## La regola della lista incollata (decisa dal responsabile il 16/12/2026), scritta dove serve: su «Incolla lista».
+const AIUTO_INCOLLA := "Prima copia la lista del mazzo: una carta per riga, il comandante per primo."
+## Comandi del mouse, nella finestra che si apre da «?».
+const COMANDI := [["Clic", "Aggiungi"], ["Tasto destro", "Togli"], ["Tieni premuto", "Ingrandisci"], ["Maiusc e clic", "10 terre base"]]
 
 ## Gli appunti quando il gioco gira senza finestra (prove della CI): lì Godot non ha appunti veri.
 static var _appunti_finti := ""
@@ -41,9 +41,11 @@ var _origine := ""
 var _comandanti: Array = []     # [{carta, set, numero}]
 var _carte := {}                # nome → {carta, set, numero, quantita}: set e numero sono la versione grafica
 var _iniziale := {}             # il mazzo come è arrivato dal ponte, per «Annulla modifiche»
-var _modificato := false
+var _modificato := false        # c'è qualcosa da salvare
+var _da_annullare := false      # c'è qualcosa di cambiato da quando il mazzo è stato aperto o salvato
 var _verifica := {}             # ultima risposta «verifica»
 var _da_verificare := false
+var _destra_da_rifare := false
 var _attesa_verifica := 0.0
 var _scegli_comandante := false
 var _testo := ""
@@ -61,22 +63,28 @@ var _ultimo_incolla := {}       # ultima risposta «mazzoImportato» (per la pro
 
 var _campo_cerca: LineEdit
 var _campo_nome: LineEdit
-var _barra: Control
-var _banda: Control
-var _sinistra: Control
+var _scritta_avviso: Label
+var _copia: Button
+var _copiata := false
+var _tipi: Control
 var _griglia: Control
 var _scorri_griglia: ScrollContainer
+var _barre: Array[Button] = []
+var _pagine: Control
 var _destra: Control
+var _azioni: Control
 var _zoom: Control
 var _zoom_carta := {}
-var _premuta := {}              # carta premuta: {"nome", "ms", "carta", "set"}
+var _premuta := {}              # carta premuta: {"nome", "ms", "carta", "maiusc"}
 var _scorri_mazzo := 0
-var _versioni: VersioniCarta     # finestra «Versione di …» aperta
+var _versioni: VersioniCarta     # finestra delle versioni aperta
+var _finestra: Control
+var _testo_finestra := ""
 
 
 func _ready() -> void:
 	position = Vector2.ZERO
-	size = Vector2(1440, 900)
+	size = Pezzi.SCHERMO
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	if illustrazioni != null:
 		illustrazioni.pronta.connect(_illustrazione_pronta)
@@ -94,12 +102,12 @@ func apri(nome: String, origine: String) -> void:
 		_iniziale = {}
 		_aperto = true
 		_scegli_comandante = true
-		_costruisci()
+		_aggiorna()
 		_cerca_subito()
 	else:
 		_nome = nome
 		_aperto = false
-		_costruisci()
+		_aggiorna()
 		richiesta.emit("apriMazzo", {"nome": nome, "origine": origine})
 
 
@@ -116,17 +124,17 @@ func ricevi(m: Dictionary) -> void:
 			_modificato = _vecchio == ""   # una copia di un precostruito non è ancora salvata
 			_verifica = d
 			_scegli_comandante = _comandanti.is_empty()
-			_costruisci()
+			_aggiorna()
 			_cerca_subito()
 		"verifica":
 			_verifica = d
 			_aggiorna_destra()
-			_aggiorna_banda()
+			_aggiorna_azioni()
 		"carte":
 			_risultati = d.get("carte", [])
 			_totale_risultati = int(d.get("totale", 0))
 			_pagina = int(d.get("pagina", 0))
-			_aggiorna_sinistra()
+			_aggiorna_catalogo()
 		"mazzoSalvato":
 			_salvataggio_in_corso = false
 			_vecchio = String(d.get("nome", ""))
@@ -135,8 +143,9 @@ func ricevi(m: Dictionary) -> void:
 			_iniziale = d
 			_verifica = d
 			_modificato = false
-			_avviso = "Salvato nella cartella dei mazzi di Forge."
-			_costruisci()
+			_da_annullare = false
+			_avviso = ""
+			_aggiorna()
 		"versioni":
 			if _versioni != null and is_instance_valid(_versioni) and String(d.get("nome", "")) == _versioni.nome:
 				_versioni.mostra(d.get("stampe", []))
@@ -149,22 +158,25 @@ func ricevi(m: Dictionary) -> void:
 			_carica(d)
 			_verifica = d
 			_modificato = true
+			_da_annullare = true
+			_copiata = false
 			_scegli_comandante = _comandanti.is_empty()
-			_avviso = "Lista incollata: %d carte. Controlla e salva." % int(d.get("totale", 0))
-			_costruisci()
+			_avviso = ""
+			_aggiorna()
 			_cerca_subito()
 			_mostra_esito_incolla(d)
 		"messaggio":
 			_salvataggio_in_corso = false
 			if _incolla_in_corso:
 				_incolla_in_corso = false
-				_finestra("Incolla lista", String(d.get("testo", "")))
+				_avvisa_in_finestra("Incolla lista", String(d.get("testo", "")))
 				return
 			if bool(d.get("esiste", false)):
 				_chiedi_sovrascrivi()
 			else:
 				_avviso = String(d.get("testo", ""))
-				_aggiorna_barra()
+				_aggiorna_testata()
+				_aggiorna_azioni()
 
 
 # ---------------------------------------------------------------- comandi (anche per il pilota della prova)
@@ -187,7 +199,7 @@ func scegli_costo(costo: int) -> void:
 
 
 func pagina(p: int) -> void:
-	if p < 0 or p * 60 >= maxi(_totale_risultati, 1):
+	if p < 0 or p * PER_PAGINA >= maxi(_totale_risultati, 1):
 		return
 	_pagina = p
 	_ricerca(p)
@@ -205,9 +217,15 @@ func aggiungi(carta: Dictionary, quante := 1) -> void:
 		else:
 			_comandanti[0] = nuovo
 		_scegli_comandante = false
+		_senza_filtri()
 		_cambiato()
 		_cerca_subito()
 		return
+	_metti(carta, quante)
+
+
+func _metti(carta: Dictionary, quante: int) -> void:
+	var nome := String(carta.get("Name", ""))
 	if _carte.has(nome):
 		_carte[nome]["quantita"] = int(_carte[nome]["quantita"]) + quante
 	else:
@@ -228,8 +246,17 @@ func togli(nome: String, quante := 1) -> void:
 
 func cambia_comandante() -> void:
 	_scegli_comandante = not _scegli_comandante or _comandanti.is_empty()
+	_senza_filtri()
 	_cerca_subito()
 	_aggiorna_destra()
+
+
+## Quando si passa dalle carte ai comandanti (e viceversa) i filtri di prima nasconderebbero quasi tutto.
+func _senza_filtri() -> void:
+	_testo = ""
+	_tipo = ""
+	_costo = -1
+	_campo_cerca.text = ""
 
 
 ## Apre la finestra delle versioni grafiche di una carta del mazzo (anche di un comandante) e le chiede al ponte.
@@ -257,7 +284,6 @@ func usa_versione(nome: String, stampa: Dictionary) -> void:
 	voce["carta"] = stampa
 	voce["set"] = String(stampa.get("set", ""))
 	voce["numero"] = String(stampa.get("numero", ""))
-	_avviso = "%s: versione %s #%s." % [nome, voce["set"], voce["numero"]]
 	_cambiato()
 
 
@@ -276,12 +302,18 @@ func pulsante_versione(nome: String) -> Button:
 	for c in _comandanti.size():
 		if String(_comandanti[c]["carta"].get("Name", "")) == nome:
 			return _destra.get_node_or_null("versione_comandante_%d" % c) as Button
+	var r := _riga_di(nome)
+	return r.get_node_or_null("versione") as Button if r != null else null
+
+
+## La riga di questa carta nella lista del mazzo, o null.
+func _riga_di(nome: String) -> Control:
 	var lista := _destra.get_node_or_null("lista") if _destra != null else null
 	if lista == null or lista.get_child_count() == 0:
 		return null
 	for r in lista.get_child(0).get_children():
 		if String(r.get_meta("nome", "")) == nome:
-			return r.get_node_or_null("versione") as Button
+			return r
 	return null
 
 
@@ -299,11 +331,14 @@ func rinomina(nome: String) -> void:
 	if _campo_nome != null and _campo_nome.text != nome:
 		_campo_nome.text = nome
 	_modificato = true
-	_aggiorna_barra()
+	_da_annullare = true
+	_avviso = ""
+	_aggiorna_testata()
+	_aggiorna_azioni()
 
 
 func salva(sovrascrivi := false) -> void:
-	if _salvataggio_in_corso:
+	if _salvataggio_in_corso or not _aperto:
 		return
 	_salvataggio_in_corso = true
 	var d := _da_inviare()
@@ -311,8 +346,9 @@ func salva(sovrascrivi := false) -> void:
 		d["vecchioNome"] = _vecchio
 	if sovrascrivi:
 		d["sovrascrivi"] = true
-	_avviso = "Salvo…"
-	_aggiorna_barra()
+	_avviso = ""
+	_aggiorna_testata()
+	_aggiorna_azioni()
 	richiesta.emit("salvaMazzo", d)
 
 
@@ -322,8 +358,8 @@ func copia_lista() -> void:
 	if _comandanti.is_empty() and _carte.is_empty():
 		return
 	scrivi_appunti(testo_lista())
-	_avviso = "Lista copiata negli appunti (%d carte, comandante per primo)." % totale()
-	_aggiorna_barra()
+	_copiata = true
+	_aggiorna_testata()
 
 
 ## «Incolla lista»: legge gli appunti (o «testo», per le prove) e chiede al ponte di riconoscere le carte.
@@ -333,11 +369,9 @@ func incolla_lista(testo := "") -> void:
 	if testo == "":
 		testo = leggi_appunti()
 	if testo.strip_edges() == "":
-		_finestra("Incolla lista", "Gli appunti sono vuoti. Copia la lista del mazzo (una carta per riga, per esempio «1 Sol Ring»), poi premi di nuovo «Incolla lista».\n\n" + NOTA_INCOLLA)
+		_avvisa_in_finestra("Incolla lista", AIUTO_INCOLLA)
 		return
 	_incolla_in_corso = true
-	_avviso = "Leggo la lista…"
-	_aggiorna_barra()
 	richiesta.emit("importaLista", {"testo": testo})
 
 
@@ -380,9 +414,12 @@ func annulla_modifiche() -> void:
 		_carica(_iniziale)
 		_scegli_comandante = _comandanti.is_empty()
 	_modificato = _vecchio == "" and not _iniziale.is_empty()
+	_da_annullare = false
+	_da_verificare = false
 	_verifica = _iniziale
 	_avviso = ""
-	_costruisci()
+	_copiata = false
+	_aggiorna()
 	_cerca_subito()
 
 
@@ -390,14 +427,8 @@ func esci() -> void:
 	if not _modificato:
 		indietro.emit(_vecchio)
 		return
-	var c := ConfirmationDialog.new()
-	c.title = "Modifiche non salvate"
-	c.dialog_text = "Esci senza salvare? Le modifiche a «%s» si perdono." % _nome
-	c.ok_button_text = "Esci senza salvare"
-	c.cancel_button_text = "Resta"
-	c.confirmed.connect(func() -> void: indietro.emit(_vecchio))
-	add_child(c)
-	c.popup_centered()
+	_apri_finestra(Pezzi.domanda("Esci senza salvare?", "", "Resta", "Esci", true, chiudi_finestra,
+			func() -> void: indietro.emit(_vecchio)))
 
 
 # ---------------------------------------------------------------- domande dei test e del tavolo
@@ -471,9 +502,14 @@ func ultimo_incolla() -> Dictionary:
 	return _ultimo_incolla
 
 
-## La finestra con l'esito dell'incolla (o un avviso) è aperta.
-func finestra_aperta() -> AcceptDialog:
-	return get_node_or_null("finestra_lista") as AcceptDialog
+## La finestra aperta sopra l'editor (domanda, comandi o esito dell'incolla), o null.
+func finestra_aperta() -> Control:
+	return _finestra
+
+
+## Che cosa dice la finestra aperta.
+func testo_finestra() -> String:
+	return _testo_finestra
 
 
 ## La cella del catalogo con questa carta, se è nella pagina (per i clic veri della prova).
@@ -487,13 +523,8 @@ func cella_catalogo(nome: String) -> Control:
 
 ## Il pulsante «+» o «−» della riga di questa carta nella lista del mazzo (per i clic veri della prova).
 func pulsante_riga(nome: String, piu: bool) -> Button:
-	var lista := _destra.get_node_or_null("lista") if _destra != null else null
-	if lista == null or lista.get_child_count() == 0:
-		return null
-	for r in lista.get_child(0).get_children():
-		if String(r.get_meta("nome", "")) == nome:
-			return r.get_node_or_null("piu" if piu else "meno")
-	return null
+	var r := _riga_di(nome)
+	return r.get_node_or_null("piu" if piu else "meno") as Button if r != null else null
 
 
 # ---------------------------------------------------------------- dati
@@ -510,17 +541,6 @@ static func da_inviare(mazzo: Dictionary, nome: String) -> Dictionary:
 		carte.append({"nome": String(v.get("carta", {}).get("Name", "")), "set": String(v.get("set", "")),
 			"numero": String(v.get("numero", "")), "quantita": int(v.get("quantita", 1))})
 	return {"nome": nome, "comandanti": comandanti, "carte": carte}
-
-
-## «36 terre · 28 creature · …», dai numeri delle statistiche del ponte.
-static func riassunto_tipi(tipi: Dictionary) -> String:
-	var parti: Array = []
-	var ordine := ["Land", "Creature", "Artifact", "Instant", "Sorcery", "Enchantment", "Planeswalker", "Battle"]
-	for t in ordine:
-		var n := int(tipi.get(t, 0))
-		if n > 0:
-			parti.append("%d %s" % [n, NOMI_TIPI[t]])
-	return " · ".join(PackedStringArray(parti))
 
 
 func _da_inviare() -> Dictionary:
@@ -544,14 +564,22 @@ func _carica(d: Dictionary) -> void:
 
 func _cambiato() -> void:
 	_modificato = true
+	_da_annullare = true
 	_da_verificare = true
 	_attesa_verifica = 0.35
+	_avviso = ""
+	_copiata = false
+	_aggiorna_testata()
 	_aggiorna_destra()
-	_aggiorna_barra()
+	_aggiorna_azioni()
 	_aggiorna_quantita_catalogo()
 
 
 func _process(delta: float) -> void:
+	# Mai a metà di un clic: «+» e «−» sparirebbero da sotto il mouse
+	if _destra_da_rifare and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_destra_da_rifare = false
+		_aggiorna_destra()
 	if _da_verificare:
 		_attesa_verifica -= delta
 		if _attesa_verifica <= 0.0:
@@ -588,313 +616,249 @@ func _ricerca(p: int) -> void:
 
 # ---------------------------------------------------------------- disegno
 
+## Le parti che non cambiano mai; quelle che cambiano le rifà _aggiorna() (o le sue parti).
 func _costruisci() -> void:
-	for f in get_children():
-		f.queue_free()
-	_zoom = null
-	_versioni = null
-	var sfondo := ColorRect.new()
-	sfondo.color = Ui.SFONDO
-	sfondo.size = size
-	add_child(sfondo)
-	# Fase 8: il legno del tavolo di casa, come sotto la partita
-	var legno := Casa.legno()
-	legno.size = size
-	add_child(legno)
-	_barra = Control.new()
-	add_child(_barra)
-	_banda = Control.new()
-	add_child(_banda)
-	_sinistra = Control.new()
-	_sinistra.position = SINISTRA.position
-	_sinistra.size = SINISTRA.size
-	add_child(_sinistra)
+	add_child(Pezzi.sfondo())
+	var torna := Pezzi.pulsante("‹ Mazzi", Vector2(32, 28), Vector2(82, 44))
+	torna.name = "torna_ai_mazzi"
+	torna.pressed.connect(esci)
+	add_child(torna)
+	_campo_nome = Pezzi.campo("Nome del mazzo", Rect2(130, 28, 380, 44))
+	_campo_nome.name = "nome_mazzo"
+	_campo_nome.clear_button_enabled = false
+	_campo_nome.add_theme_font_override("font", Stile.TITOLO)
+	_campo_nome.add_theme_font_size_override("font_size", Stile.TESTO_XL)
+	_campo_nome.max_length = 60
+	_campo_nome.text_changed.connect(rinomina)
+	add_child(_campo_nome)
+	_scritta_avviso = Pezzi.paragrafo("", Stile.MENU_TESTO, Stile.MENU_AVVISO, Vector2(530, 28), 560.0)
+	_scritta_avviso.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_scritta_avviso.max_lines_visible = 2
+	add_child(_scritta_avviso)
+	_copia = Pezzi.pulsante("Copia lista", Vector2(1118, 28), Vector2(120, 44))
+	_copia.name = "copia_lista"
+	_copia.pressed.connect(copia_lista)
+	add_child(_copia)
+	var incolla := Pezzi.pulsante("Incolla lista", Vector2(1248, 28), Vector2(110, 44))
+	incolla.name = "incolla_lista"
+	incolla.tooltip_text = AIUTO_INCOLLA
+	incolla.pressed.connect(func() -> void: incolla_lista())
+	add_child(incolla)
+	var aiuto := Pezzi.pulsante("?", Vector2(1368, 28), Vector2(44, 44))
+	aiuto.name = "comandi"
+	aiuto.tooltip_text = "Comandi"
+	aiuto.pressed.connect(apri_comandi)
+	add_child(aiuto)
+
+	_campo_cerca = Pezzi.campo("Cerca", Rect2(32, 96, 944, 44))
+	_campo_cerca.name = "cerca_carte"
+	_campo_cerca.text_changed.connect(func(t: String) -> void:
+		_testo = t
+		_attesa_ricerca = 0.35)
+	_campo_cerca.text_submitted.connect(func(_t: String) -> void: _cerca_subito())
+	add_child(_campo_cerca)
+	_scorri_griglia = ScrollContainer.new()
+	Pezzi.fai_scorrevole(_scorri_griglia, CATALOGO)
+	add_child(_scorri_griglia)
+	_griglia = Control.new()
+	_scorri_griglia.add_child(_griglia)
+
+	add_child(Pezzi.riquadro(PIEDE, Stile.TAVOLO_FILO))
+	var curva := Pezzi.testo("Curva di mana", Stile.MENU_TESTO, Stile.OTTONE_CHIARO)
+	curva.position = Vector2(48, 811)
+	add_child(curva)
+	for k in 8:
+		var b := _barra(k)
+		b.position = Vector2(167 + k * 42, 781)
+		add_child(b)
+		_barre.append(b)
+	_pagine = Control.new()
+	add_child(_pagine)
+
+	add_child(Pezzi.riquadro(DESTRA, Stile.TAVOLO_FILO))
 	_destra = Control.new()
 	_destra.position = DESTRA.position
-	_destra.size = DESTRA.size
+	_destra.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_destra)
-	_aggiorna_barra()
-	_aggiorna_banda()
-	_costruisci_sinistra()
+	_azioni = Control.new()
+	_azioni.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_azioni)
+	_aggiorna()
+
+
+func _aggiorna() -> void:
+	if _destra == null:
+		return
+	_aggiorna_testata()
+	_aggiorna_catalogo()
 	_aggiorna_destra()
+	_aggiorna_azioni()
 
 
-func _aggiorna_barra() -> void:
-	if _barra == null:
-		return
-	for f in _barra.get_children():
-		f.queue_free()
-	var torna := Ui.pillola("‹ I miei mazzi")
-	torna.name = "torna_ai_mazzi"
-	torna.position = Vector2(40, 28)
-	torna.pressed.connect(esci)
-	_barra.add_child(torna)
-	var etichetta := Ui.testo("Nome", 13, Ui.TESTO_SPENTO)
-	etichetta.position = Vector2(torna.position.x + torna.size.x + 16, 40)
-	_barra.add_child(etichetta)
-	_campo_nome = Ui.campo("Nome del mazzo", Rect2(etichetta.position.x + 46, 30, 320, 40), 20)
-	_campo_nome.name = "nome_mazzo"
-	_campo_nome.max_length = 60
-	_campo_nome.text = _nome
+func _aggiorna_testata() -> void:
+	if _campo_nome.text != _nome:
+		_campo_nome.text = _nome
 	_campo_nome.editable = _aperto
-	_campo_nome.text_changed.connect(rinomina)
-	_barra.add_child(_campo_nome)
-
-	var salva_b := Ui.pillola("Salva", "oro")
-	salva_b.name = "salva"
-	salva_b.position = Vector2(1400 - salva_b.size.x, 28)
-	salva_b.disabled = not _aperto or _salvataggio_in_corso or (not _modificato and _vecchio != "")
-	salva_b.pressed.connect(func() -> void: salva())
-	_barra.add_child(salva_b)
-	var annulla := Ui.pillola("Annulla modifiche")
-	annulla.name = "annulla_modifiche"
-	annulla.position = Vector2(salva_b.position.x - 10 - annulla.size.x, 28)
-	annulla.disabled = not _modificato or not _aperto
-	annulla.pressed.connect(annulla_modifiche)
-	_barra.add_child(annulla)
-	var stato := "Modifiche non salvate" if _modificato else ("Salvato" if _vecchio != "" else "")
-	if _avviso != "" and not (_modificato and _avviso.begins_with("Salvato")):
-		stato = _avviso
-	var s := Ui.testo(stato, 13, Ui.AMBRA_TESTO if _avviso != "" and not _avviso.begins_with("Salv") else Ui.TESTO_CHIARO)
-	var spazio := annulla.position.x - 16 - (_campo_nome.position.x + _campo_nome.size.x + 16)
-	s.position = Vector2(_campo_nome.position.x + _campo_nome.size.x + 16, 30)
-	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	s.size = Vector2(spazio, 40)
-	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	s.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	s.max_lines_visible = 2
-	_barra.add_child(s)
-	s.size = Vector2(spazio, 40)
+	_scritta_avviso.text = _avviso
+	_scritta_avviso.size = Vector2(560, 44)
+	_copia.text = "Lista copiata" if _copiata else "Copia lista"
+	_copia.disabled = _comandanti.is_empty() and _carte.is_empty()
 
 
-func _aggiorna_banda() -> void:
-	if _banda == null:
-		return
-	for f in _banda.get_children():
-		f.queue_free()
-	if not _aperto:
-		var l := Ui.testo("Apro «%s»…" % _nome, 15, Ui.TESTO_CHIARO)
-		l.position = Vector2(40, 92)
-		_banda.add_child(l)
-		return
-	_metti_pulsanti_lista()
-	if _verifica.is_empty() and _comandanti.is_empty() and _carte.is_empty():
-		var vuoto := Ui.pannello(Rect2(40, 84, 1360 - SPAZIO_LISTA, 44), Ui.PANNELLO_CHIARO, Ui.BORDO, 10)
-		_banda.add_child(vuoto)
-		var l := Ui.testo("Mazzo nuovo: scegli il comandante dal catalogo e aggiungi le altre 99 carte, oppure incolla una lista.", 14, Ui.TESTO_CHIARO)
-		l.position = Vector2(56, 96)
-		_banda.add_child(l)
-		return
-	var problema := problema()
-	var ok := problema == "" and not _verifica.is_empty()
-	var p := Ui.pannello(Rect2(40, 84, 1360 - SPAZIO_LISTA, 44), Ui.VERDE_FONDO if ok else Ui.AMBRA_FONDO,
-		Stile.VERDE_BORDO if ok else Ui.AMBRA_BORDO, 10)
-	p.name = "legalita"
-	_banda.add_child(p)
-	var testo := "Pronto per giocare: Forge accetta il mazzo in Commander."
-	if not ok:
-		var righe := problema.split("\n")
-		testo = righe[0]
-		if righe.size() > 1:
-			testo += " " + ", ".join(PackedStringArray(Array(righe.slice(1, 4)).map(func(r: String) -> String: return r.trim_prefix("– "))))
-			if righe.size() > 4:
-				testo += " e altre %d" % (righe.size() - 4)
-		testo += "  Si salva lo stesso, come in Forge."
-	var l := Ui.testo(testo, 14, Ui.VERDE_TESTO if ok else Stile.AMBRA_TESTO_CHIARO, true)
-	l.position = Vector2(56, 84)
-	l.size = Vector2(1330 - SPAZIO_LISTA, 44)
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_banda.add_child(l)
+## Una barra della curva di mana: quante carte del mazzo hanno quel costo. Un clic mostra nel catalogo solo quel costo.
+func _barra(costo: int) -> Button:
+	const MISURA := Vector2(38, 82)
+	var b := Button.new()
+	b.name = "costo_%d" % costo
+	b.size = MISURA
+	b.focus_mode = Control.FOCUS_NONE
+	for n in ["normal", "hover", "pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(n, StyleBoxEmpty.new())
+	b.pressed.connect(func() -> void: scegli_costo(costo))
+	b.draw.connect(func() -> void:
+		var acceso := _costo == costo
+		var fondo := Pezzi.stile(Stile.OTTONE_CHIARO if acceso else (Stile.PULSANTE_LUCE if b.is_hovered() else Color(Stile.NERO, 0.35)),
+				Color.TRANSPARENT, Stile.RAGGIO_PILA_3D, 0)
+		b.draw_style_box(fondo, Rect2(Vector2.ZERO, MISURA))
+		var valori: Array = _verifica.get("statistiche", {}).get("curva", [])
+		if costo < valori.size():
+			var massimo := 1.0
+			for v in valori:
+				massimo = maxf(massimo, float(v))
+			var alta := maxf(2.0, roundf(54.0 * float(valori[costo]) / massimo))
+			b.draw_rect(Rect2(5, MISURA.y - 21.0 - alta, MISURA.x - 10.0, alta), Stile.PASSA if acceso else Stile.OTTONE)
+		var t := "7+" if costo == 7 else str(costo)
+		b.draw_string(Stile.CARATTERE_FORTE, Vector2(0, MISURA.y - 5.0), t, HORIZONTAL_ALIGNMENT_CENTER, MISURA.x,
+				Stile.MENU_TESTO, Stile.TAVOLO_INCHIOSTRO if acceso else Stile.TAVOLO_TESTO))
+	return b
 
 
-## «Copia lista» e «Incolla lista» a destra della banda, con la regola del comandante scritta sotto (Issue #97).
-func _metti_pulsanti_lista() -> void:
-	var incolla := Ui.pillola("Incolla lista", "", 13, 30)
-	incolla.name = "incolla_lista"
-	incolla.position = Vector2(1400 - incolla.size.x, 84)
-	incolla.disabled = not _aperto or _incolla_in_corso
-	incolla.tooltip_text = "Crea il mazzo da una lista copiata (Moxfield, Archidekt, Forge…). " + NOTA_INCOLLA
-	incolla.pressed.connect(func() -> void: incolla_lista())
-	_banda.add_child(incolla)
-	var copia := Ui.pillola("Copia lista", "", 13, 30)
-	copia.name = "copia_lista"
-	copia.position = Vector2(incolla.position.x - 8 - copia.size.x, 84)
-	copia.disabled = not _aperto or (_comandanti.is_empty() and _carte.is_empty())
-	copia.tooltip_text = "Copia il mazzo negli appunti, una carta per riga, comandante per primo."
-	copia.pressed.connect(copia_lista)
-	_banda.add_child(copia)
-	var nota := Ui.testo(NOTA_INCOLLA, 12, Ui.TESTO_CHIARO)
-	nota.name = "nota_incolla"
-	# Allineata a destra a mano: la misura di una Label fuori dall'albero resta quella del testo
-	nota.position = Vector2(1400 - Ui.larghezza(NOTA_INCOLLA, 12), 116)
-	_banda.add_child(nota)
+func _aggiorna_curva() -> void:
+	var valori: Array = _verifica.get("statistiche", {}).get("curva", [])
+	for k in _barre.size():
+		var quante := int(valori[k]) if k < valori.size() else 0
+		_barre[k].tooltip_text = "1 carta" if quante == 1 else "%d carte" % quante
+		_barre[k].queue_redraw()
 
 
 ## Dopo l'incolla: le righe che Forge non riconosce e le carte lasciate fuori, per nome (mai scartate in silenzio).
 func _mostra_esito_incolla(d: Dictionary) -> void:
 	var nr: Array = d.get("nonRiconosciute", [])
 	var fuori: Array = d.get("fuori", [])
-	var da := String(d.get("comandanteDa", "prima"))
-	if nr.is_empty() and fuori.is_empty() and da != "ultima":
-		return
 	var parti: Array = []
-	if da == "ultima":
-		parti.append("La prima carta della lista non può essere un comandante: ho preso l'ultima, «%s». Se non è lui, premi «Cambia»." % ", ".join(PackedStringArray(comandanti())))
+	if String(d.get("comandanteDa", "prima")) == "ultima":
+		parti.append("Comandante: «%s», l'ultima carta della lista." % ", ".join(PackedStringArray(comandanti())))
 	if not nr.is_empty():
-		parti.append("Forge non riconosce %s, quindi non %s nel mazzo:\n%s" % [
-			"questa riga" if nr.size() == 1 else "queste %d righe" % nr.size(), "è" if nr.size() == 1 else "sono", _elenco(nr)])
+		parti.append(("1 carta non riconosciuta: " if nr.size() == 1 else "%d carte non riconosciute: " % nr.size()) + _elenco(nr))
 	if not fuori.is_empty():
-		parti.append("Queste carte erano nella riserva (Sideboard o simili), che in Commander non si usa, e restano fuori dal mazzo:\n" + _elenco(fuori))
-	_finestra("Lista incollata", "\n\n".join(PackedStringArray(parti)))
+		parti.append("Riserva lasciata fuori: " + _elenco(fuori))
+	if not parti.is_empty():
+		_avvisa_in_finestra("Lista incollata", "\n\n".join(PackedStringArray(parti)))
 
 
 static func _elenco(nomi: Array) -> String:
-	var righe: Array = []
-	for n in nomi.slice(0, 15):
-		righe.append("– " + String(n))
-	if nomi.size() > 15:
-		righe.append("…e altre %d" % (nomi.size() - 15))
-	return "\n".join(PackedStringArray(righe))
+	return ", ".join(PackedStringArray(nomi.slice(0, 15))) + (" e altre %d" % (nomi.size() - 15) if nomi.size() > 15 else "")
 
 
-func _finestra(titolo: String, testo: String) -> void:
-	var vecchia := get_node_or_null("finestra_lista")
-	if vecchia != null:
-		remove_child(vecchia)
-		vecchia.queue_free()
-	var f := AcceptDialog.new()
-	f.name = "finestra_lista"
-	f.title = titolo
-	f.dialog_text = testo
-	f.ok_button_text = "Ho capito"
-	f.dialog_autowrap = true
-	f.min_size = Vector2i(560, 0)
+# ---------------------------------------------------------------- finestre
+
+func _apri_finestra(f: Control, testo := "") -> void:
+	chiudi_finestra()
+	_premuta = {}
+	_togli_zoom()
+	_finestra = f
+	_testo_finestra = testo
+	f.name = "finestra"
 	add_child(f)
-	f.popup_centered()
 
 
-func _costruisci_sinistra() -> void:
-	for f in _sinistra.get_children():
-		f.queue_free()
-	_campo_cerca = Ui.campo("Cerca nel nome, nel tipo o nel testo (come in Forge: and, or, not)", Rect2(0, 0, 470, 40), 14)
-	_campo_cerca.name = "cerca_carte"
-	_campo_cerca.text = _testo
-	_campo_cerca.text_changed.connect(func(t: String) -> void:
-		_testo = t
-		_attesa_ricerca = 0.35)
-	_campo_cerca.text_submitted.connect(func(_t: String) -> void: _cerca_subito())
-	_sinistra.add_child(_campo_cerca)
-	var conta := Ui.testo("", 13, Ui.TESTO_SPENTO)
-	conta.name = "conta"
-	conta.position = Vector2(0, SINISTRA.size.y - 56)
-	conta.size = Vector2(SINISTRA.size.x - 220, 18)
-	conta.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_sinistra.add_child(conta)
-	var filtri := Control.new()
-	filtri.name = "filtri"
-	filtri.position = Vector2(0, 50)
-	_sinistra.add_child(filtri)
-	_scorri_griglia = ScrollContainer.new()
-	_scorri_griglia.position = Vector2(0, 100)
-	_scorri_griglia.size = Vector2(SINISTRA.size.x, SINISTRA.size.y - 162)
-	_scorri_griglia.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_sinistra.add_child(_scorri_griglia)
-	_griglia = Control.new()
-	_scorri_griglia.add_child(_griglia)
-	var piede := Control.new()
-	piede.name = "piede"
-	piede.position = Vector2(0, SINISTRA.size.y - 32)
-	_sinistra.add_child(piede)
-	_aggiorna_sinistra()
+func chiudi_finestra() -> void:
+	Pezzi.togli(_finestra)
+	_finestra = null
+	_testo_finestra = ""
 
 
-func _aggiorna_sinistra() -> void:
-	if _sinistra == null or _griglia == null:
+func _avvisa_in_finestra(titolo: String, testo: String) -> void:
+	var t := Pezzi.paragrafo(testo, Stile.TESTO_L, Stile.TAVOLO_TESTO, Vector2(32, Pezzi.CONTENUTO), 576.0)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var f := Pezzi.finestra(titolo, Vector2(640, Pezzi.CONTENUTO + t.get_minimum_size().y + 104.0), chiudi_finestra)
+	Pezzi.pannello(f).add_child(t)
+	_apri_finestra(f, testo)
+
+
+func apri_comandi() -> void:
+	var f := Pezzi.finestra("Comandi", Vector2(520, Pezzi.CONTENUTO + COMANDI.size() * 36.0 + 96.0), chiudi_finestra)
+	var p := Pezzi.pannello(f)
+	for k in COMANDI.size():
+		for c in 2:
+			var t := Pezzi.testo(String(COMANDI[k][c]), Stile.TESTO_L, Stile.TAVOLO_TESTO, Stile.CARATTERE_FORTE if c == 0 else null)
+			t.position = Vector2(110 + c * 170, Pezzi.CONTENUTO + k * 36.0)
+			p.add_child(t)
+	_apri_finestra(f)
+
+
+func _chiedi_sovrascrivi() -> void:
+	_aggiorna_azioni()
+	_apri_finestra(Pezzi.domanda("Nome già usato", "Sostituisci il mazzo «%s»?" % _nome, "Cambia nome", "Sostituisci", true,
+			func() -> void:
+				chiudi_finestra()
+				_campo_nome.grab_focus()
+				_campo_nome.select_all(),
+			func() -> void:
+				chiudi_finestra()
+				salva(true)))
+
+
+# ---------------------------------------------------------------- catalogo
+
+func _aggiorna_catalogo() -> void:
+	if _griglia == null:
 		return
-	var conta: Label = _sinistra.get_node("conta")
-	var filtri: Control = _sinistra.get_node("filtri")
-	var piede: Control = _sinistra.get_node("piede")
-	for f in filtri.get_children() + piede.get_children() + _griglia.get_children():
-		f.queue_free()
-	var dove := ""
-	if _scegli_comandante:
-		dove = "solo chi può essere comandante"
-	elif not _comandanti.is_empty():
-		dove = "solo i colori di " + String(_comandanti[0]["carta"].get("Name", "")).split(",")[0]
-	conta.text = ("%d carte" % _totale_risultati if _totale_risultati >= 0 else "Cerco…") + (" · " + dove if dove != "" else "")
-
-	var costi := Control.new()
-	costi.position = Vector2(486, -50)
-	filtri.add_child(costi)
-	var x := 0.0
-	for t in TIPI:
-		var b := Ui.pillola(String(t[0]), "acceso" if _tipo == String(t[1]) else "", 13, 32)
-		b.position = Vector2(x, 0)
-		var tipo := String(t[1])
-		b.pressed.connect(func() -> void: scegli_tipo(tipo))
-		filtri.add_child(b)
-		x += b.size.x + 6
-	var cl := Ui.testo("Costo", 13, Ui.TESTO_SPENTO)
-	cl.position = Vector2(0, 11)
-	costi.add_child(cl)
-	x = 46.0
-	for k in 8:
-		var b := Ui.tondo("7+" if k == 7 else str(k), 40)
-		if _costo == k:
-			var acceso := Ui.pillola("", "acceso", 14, 40)
-			for n in ["normal", "hover", "pressed"]:
-				var st := (acceso.get_theme_stylebox(n) as StyleBoxFlat).duplicate()
-				st.content_margin_left = 0
-				st.content_margin_right = 0
-				b.add_theme_stylebox_override(n, st)
-			for n in ["font_color", "font_hover_color", "font_pressed_color"]:
-				b.add_theme_color_override(n, Ui.INCHIOSTRO)
-			acceso.free()
-		b.position = Vector2(x, 0)
-		var costo := k
-		b.pressed.connect(func() -> void: scegli_costo(costo))
-		costi.add_child(b)
-		x += 44
+	Pezzi.togli(_tipi)
+	_tipi = Pezzi.scelte(TIPI, _tipo, Vector2.ZERO, scegli_tipo)
+	_tipi.position = Vector2(32, 150)
+	add_child(_tipi)
+	# Sotto le finestre e la carta ingrandita, che si aggiungono dopo
+	move_child(_tipi, _campo_cerca.get_index())
+	_campo_cerca.placeholder_text = "Cerca un comandante" if _scegli_comandante else "Cerca"
+	_aggiorna_curva()
 
 	if illustrazioni != null:
 		illustrazioni.svuota_coda()
-	var k := 0
-	for c in _risultati:
-		var cella := _cella(c)
-		cella.position = Vector2((k % COLONNE) * (CELLA.x + SPAZIO.x), (k / COLONNE) * (CELLA.y + SPAZIO.y) + 6)
+	for f in _griglia.get_children():
+		_griglia.remove_child(f)
+		f.queue_free()
+	for k in _risultati.size():
+		var cella := _cella(_risultati[k])
+		cella.position = Vector2(4, 4) + Vector2(k % COLONNE, k / COLONNE) * (CELLA + SPAZIO)
 		_griglia.add_child(cella)
-		k += 1
-	var righe := int(ceil(float(k) / COLONNE))
-	_griglia.custom_minimum_size = Vector2(SINISTRA.size.x - 14, righe * (CELLA.y + SPAZIO.y) + 6)
+	var righe := int(ceil(float(_risultati.size()) / COLONNE))
+	_griglia.custom_minimum_size = Vector2(CATALOGO.size.x - 12.0, righe * (CELLA.y + SPAZIO.y))
 	_scorri_griglia.scroll_vertical = 0
 	if _risultati.is_empty() and _totale_risultati == 0:
-		var l := Ui.testo("Nessuna carta: prova con meno parole o togli un filtro.", 14, Ui.TESTO_CHIARO)
-		l.position = Vector2(0, 10)
+		var l := Pezzi.testo("Nessuna carta trovata.", Stile.MENU_RIGA, Stile.TAVOLO_TESTO)
+		l.position = Vector2(6, 8)
 		_griglia.add_child(l)
 
-	var aiuto := "Clic: scegli il comandante" if _scegli_comandante else "Clic: aggiungi · Maiusc+clic: 10 terre base · tasto destro: togli"
-	var a := Ui.testo(aiuto + " · tieni premuto: ingrandisci", 12, Ui.TESTO_SPENTO)
-	a.position = Vector2(0, 8)
-	piede.add_child(a)
-	var pagine := maxi(1, int(ceil(float(maxi(_totale_risultati, 0)) / 60.0)))
-	var prima := Ui.pillola("‹", "", 13, 28)
-	prima.position = Vector2(SINISTRA.size.x - 200, 2)
-	prima.disabled = _pagina <= 0
-	prima.pressed.connect(func() -> void: pagina(_pagina - 1))
-	piede.add_child(prima)
-	var pl := Ui.testo("pagina %d di %d" % [_pagina + 1, pagine], 12, Ui.TESTO_SPENTO)
-	pl.position = Vector2(SINISTRA.size.x - 160, 2)
-	pl.size = Vector2(120, 28)
-	pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	piede.add_child(pl)
-	var dopo := Ui.pillola("›", "", 13, 28)
-	dopo.name = "pagina_dopo"
-	dopo.position = Vector2(SINISTRA.size.x - 36, 2)
-	dopo.disabled = _pagina + 1 >= pagine
-	dopo.pressed.connect(func() -> void: pagina(_pagina + 1))
-	piede.add_child(dopo)
+	for f in _pagine.get_children():
+		_pagine.remove_child(f)
+		f.queue_free()
+	var pagine := maxi(1, int(ceil(float(maxi(_totale_risultati, 0)) / PER_PAGINA)))
+	if pagine == 1:
+		return
+	var dove := Pezzi.testo("%d di %d" % [_pagina + 1, pagine], Stile.MENU_TESTO, Stile.TAVOLO_TESTO)
+	dove.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dove.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	dove.position = Vector2(823, 804)
+	dove.size = Vector2(100, 36)
+	_pagine.add_child(dove)
+	for v in [["‹", "pagina_prima", 787.0, -1], ["›", "pagina_dopo", 923.0, 1]]:
+		var b := Pezzi.pulsante(String(v[0]), Vector2(float(v[2]), 804), Vector2(36, 36))
+		var verso := int(v[3])
+		b.name = String(v[1])
+		b.disabled = _pagina + verso < 0 or _pagina + verso >= pagine
+		b.pressed.connect(func() -> void: pagina(_pagina + verso))
+		_pagine.add_child(b)
 
 
 func _cella(c: Dictionary) -> Control:
@@ -904,8 +868,18 @@ func _cella(c: Dictionary) -> Control:
 	b.mouse_filter = Control.MOUSE_FILTER_STOP
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.set_meta("nome", nome)
-	b.set_meta("percorso", String(c.get("Scryfall", "")))
 	b.add_child(_vista(c))
+	# Sotto il mouse il contorno d'ottone, come una carta che si può giocare
+	var contorno := Panel.new()
+	var st := Pezzi.stile(Color.TRANSPARENT, Stile.OTTONE_CHIARO, Stile.RAGGIO, 3)
+	st.draw_center = false
+	st.set_expand_margin_all(3)
+	contorno.add_theme_stylebox_override("panel", st)
+	contorno.size = CELLA
+	contorno.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	contorno.visible = false
+	b.add_child(contorno)
+	b.mouse_entered.connect(func() -> void: contorno.visible = true)
 	b.tooltip_text = nome
 	_metti_quantita(b)
 	b.gui_input.connect(func(e: InputEvent) -> void:
@@ -925,6 +899,7 @@ func _cella(c: Dictionary) -> Control:
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
 			togli(nome))
 	b.mouse_exited.connect(func() -> void:
+		contorno.visible = false
 		if not _premuta.is_empty() and String(_premuta["nome"]) == nome:
 			_premuta = {}
 			_togli_zoom())
@@ -940,7 +915,7 @@ func _vista(c: Dictionary) -> Control:
 	return v
 
 
-## Il numero dorato: quante copie di questa carta ci sono già nel mazzo.
+## Il disco con il numero: quante copie di questa carta ci sono già nel mazzo.
 func _metti_quantita(cella: Control) -> void:
 	var vecchio := cella.get_node_or_null("quantita")
 	if vecchio != null:
@@ -952,9 +927,14 @@ func _metti_quantita(cella: Control) -> void:
 			q = maxi(q, 1)
 	if q <= 0:
 		return
-	var p := Ui.pannello(Rect2(CELLA.x - 32, 62, 26, 24), Ui.ORO, Ui.INCHIOSTRO, 12)
+	const LATO := 34.0
+	var p := Panel.new()
+	p.add_theme_stylebox_override("panel", Pezzi.stile(Stile.TAVOLO_INCHIOSTRO, Stile.OTTONE_CHIARO, int(LATO / 2.0), 2))
+	p.position = CELLA - Vector2.ONE * (LATO - 5.0)
+	p.size = Vector2.ONE * LATO
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.name = "quantita"
-	var l := Ui.testo(str(q), 13, Ui.INCHIOSTRO, true)
+	var l := Pezzi.testo(str(q), Stile.TAVOLO_NOME, Stile.TAVOLO_TESTO_FORTE, Stile.TITOLO)
 	l.size = p.size
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -973,33 +953,21 @@ func _aggiorna_quantita_catalogo() -> void:
 func _illustrazione_pronta(arrivata: String) -> void:
 	if _griglia == null:
 		return
-	# Ritaglio o carta intera: le celle ricordano il percorso del ritaglio
+	# Le carte del catalogo cambiano da sole la cornice con l'immagine (CartaVista.intera); qui il resto
 	var percorso := arrivata.replace("version=normal", "version=art_crop")
 	if _zoom != null and is_instance_valid(_zoom) and not _zoom.has_meta("intera") \
 			and String(_zoom_carta.get("Scryfall", "")) == percorso:
 		_mostra_zoom(_zoom_carta)
-	for cella in _griglia.get_children():
-		if cella.has_meta("percorso") and String(cella.get_meta("percorso")) == percorso:
-			for figlio in cella.get_children():
-				if figlio.name != "quantita":
-					figlio.queue_free()
-			var carta := {}
-			for c in _risultati:
-				if String(c.get("Scryfall", "")) == percorso:
-					carta = c
-			var vista := _vista(carta)
-			cella.add_child(vista)
-			cella.move_child(vista, 0)
 	for c in _comandanti:
 		if String(c["carta"].get("Scryfall", "")) == percorso:
-			_aggiorna_destra()
+			_destra_da_rifare = true
 
 
 func _mostra_zoom(c: Dictionary) -> void:
 	_togli_zoom()
 	_zoom_carta = c
 	_zoom = CartaVista.dettaglio(c, false)
-	_zoom.position = Vector2(SINISTRA.position.x + SINISTRA.size.x / 2.0 - CartaVista.DETTAGLIO.x / 2.0, 250)
+	_zoom.position = Vector2(DESTRA.get_center().x - CartaVista.DETTAGLIO.x / 2.0, 150)
 	_zoom.z_index = 10
 	add_child(_zoom)
 
@@ -1009,6 +977,8 @@ func _togli_zoom() -> void:
 		_zoom.queue_free()
 		_zoom = null
 
+
+# ---------------------------------------------------------------- il mazzo
 
 func _aggiorna_destra() -> void:
 	if _destra == null:
@@ -1021,197 +991,205 @@ func _aggiorna_destra() -> void:
 	for f in _destra.get_children():
 		_destra.remove_child(f)
 		f.queue_free()
-	_destra.add_child(Ui.pannello(Rect2(Vector2.ZERO, DESTRA.size)))
-	var l := Ui.testo("Il mazzo", 13, Ui.TESTO_CHIARO, true)
-	l.position = Vector2(16, 14)
-	_destra.add_child(l)
-	var n := totale()
-	var conto := Ui.testo("%d / 100" % n, 20, Ui.VERDE_TESTO if n == 100 and problema() == "" else Ui.AMBRA_TESTO, true)
-	conto.name = "conto"
-	conto.position = Vector2(DESTRA.size.x - 16 - 120, 8)
-	conto.size = Vector2(120, 28)
-	conto.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_destra.add_child(conto)
-
-	# Comandante, in evidenza come nel mockup
-	var y := 44.0
-	var riquadri: Array = _comandanti if not _comandanti.is_empty() else [{}]
-	for k in riquadri.size():
-		var c: Dictionary = riquadri[k].get("carta", {})
-		var r := Ui.pannello(Rect2(16, y, DESTRA.size.x - 32, 64), Ui.PANNELLO_CHIARO, Ui.ORO if _scegli_comandante else Ui.ORO_SCURO, 10)
-		r.add_theme_stylebox_override("panel", Ui.stile(Ui.PANNELLO_CHIARO, Ui.ORO if _scegli_comandante else Ui.ORO_SCURO, 10, 2))
-		_destra.add_child(r)
-		var arte := Ui.pannello(Rect2(26, y + 8, 64, 48), CartaVista.colore_di(c).darkened(0.5), Color.TRANSPARENT, 5)
-		arte.clip_contents = true
-		_destra.add_child(arte)
-		var t: Texture2D = illustrazioni.trama(String(c.get("Scryfall", ""))) if illustrazioni != null and not c.is_empty() else null
-		if t != null:
-			var tr := TextureRect.new()
-			tr.texture = t
-			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-			tr.size = arte.size
-			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			arte.add_child(tr)
-		var et := Ui.testo("Comandante" if riquadri.size() == 1 else "Comandante %d" % (k + 1), 11, Ui.ORO, true)
-		et.position = Vector2(102, y + 8)
-		_destra.add_child(et)
-		var nome := Ui.testo(String(c.get("Name", "Scegli dal catalogo a sinistra")), 14, Ui.TESTO if not c.is_empty() else Ui.TESTO_GRIGIO, true)
-		nome.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		nome.position = Vector2(102, y + 24)
-		nome.size = Vector2(DESTRA.size.x - 210, 20)
-		_destra.add_child(nome)
-		if not c.is_empty():
-			var colori := String(_verifica.get("colori", "")) if not _verifica.is_empty() else ""
-			var icone := Mana.icone(c.get("ManaCost"), 13.0)
-			icone.position = Vector2(102, y + 44)
-			_destra.add_child(icone)
-			var sotto := Ui.testo("identità " + Ui.nomi_colori(colori), 12, Ui.TESTO_SPENTO)
-			sotto.position = Vector2(102 + icone.size.x + (6 if icone.size.x > 0 else 0), y + 42)
-			_destra.add_child(sotto)
-		if not c.is_empty():
-			var tag := _sigla(riquadri[k])
-			tag.name = "versione_comandante_%d" % k
-			tag.position = Vector2(DESTRA.size.x - 26 - tag.size.x, y + 40)
-			_destra.add_child(tag)
-		if k == 0:
-			var cambia := Ui.pillola("Annulla" if _scegli_comandante and not _comandanti.is_empty() else "Cambia", "", 12, 30)
-			cambia.name = "cambia_comandante"
-			cambia.position = Vector2(DESTRA.size.x - 26 - cambia.size.x, y + 6)
-			cambia.disabled = _comandanti.is_empty()
-			cambia.pressed.connect(cambia_comandante)
-			_destra.add_child(cambia)
-		y += 72
+	if not _aperto:
+		return
+	_aggiorna_curva()
+	var y := 13.0
+	for k in maxi(1, _comandanti.size()):
+		_riquadro_comandante(k, y)
+		y += 94.0
 
 	var scorri := ScrollContainer.new()
 	scorri.name = "lista"
-	scorri.position = Vector2(8, y + 4)
-	scorri.size = Vector2(DESTRA.size.x - 16, DESTRA.size.y - y - 4 - 96)
-	scorri.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	Pezzi.fai_scorrevole(scorri, Rect2(13, y, DESTRA.size.x - 19.0, DESTRA.size.y - y - 10.0 - _alto_avviso()))
 	_destra.add_child(scorri)
 	var lista := VBoxContainer.new()
-	lista.custom_minimum_size.x = scorri.size.x - 12
+	lista.custom_minimum_size.x = scorri.size.x - 14.0
 	lista.add_theme_constant_override("separation", 0)
 	scorri.add_child(lista)
 	var fuori := _colpevoli()
-	var gruppi := _gruppi()
-	for g in gruppi:
-		var voci: Array = g[1]
+	for g in _gruppi():
 		var quante := 0
-		for v in voci:
+		for v in g[1]:
 			quante += int(v["quantita"])
-		var titolo := Ui.testo("%s (%d)" % [g[0], quante], 12, Ui.TESTO_SPENTO, true)
-		titolo.custom_minimum_size = Vector2(0, 26)
+		var titolo := Pezzi.testo("%s (%d)" % [g[0], quante], Stile.MENU_TESTO, Stile.OTTONE_CHIARO, Stile.CARATTERE_FORTE)
+		titolo.custom_minimum_size = Vector2(0, 32)
 		titolo.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		lista.add_child(titolo)
-		for v in voci:
+		for v in g[1]:
 			lista.add_child(_riga(v, fuori.has(String(v["carta"].get("Name", "")))))
-	if gruppi.is_empty():
-		var vuoto := Ui.testo("Ancora nessuna carta oltre al comandante.", 13, Ui.TESTO_GRIGIO)
-		vuoto.custom_minimum_size = Vector2(0, 30)
-		lista.add_child(vuoto)
 	scorri.set_deferred("scroll_vertical", _scorri_mazzo)
 
-	var stat: Dictionary = _verifica.get("statistiche", {})
-	var linea := ColorRect.new()
-	linea.color = Ui.BORDO
-	linea.position = Vector2(16, DESTRA.size.y - 90)
-	linea.size = Vector2(DESTRA.size.x - 32, 1)
-	_destra.add_child(linea)
-	var curva := Ui.Curva.new()
-	curva.colore = Ui.PALLINI.get(String(_verifica.get("colori", "")), Ui.ORO) if String(_verifica.get("colori", "")).length() == 1 else Ui.ORO
-	curva.valori = stat.get("curva", [])
-	curva.position = Vector2(13, DESTRA.size.y - 80)
-	curva.size = Vector2(DESTRA.size.x - 26, 52)
-	curva.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_destra.add_child(curva)
-	var cl := Ui.testo("Curva di mana 0 → 7+", 12, Ui.TESTO_SPENTO)
-	cl.position = Vector2(16, DESTRA.size.y - 24)
-	_destra.add_child(cl)
-	var medio := _costo_medio(stat.get("curva", []))
-	if medio != "":
-		var ml := Ui.testo("costo medio " + medio, 12, Ui.TESTO_SPENTO)
-		ml.position = Vector2(DESTRA.size.x - 16 - 140, DESTRA.size.y - 24)
-		ml.size = Vector2(140, 18)
-		ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		_destra.add_child(ml)
+
+## Il comandante nella cornice d'oro, come sul tavolo. Finché manca la cornice è tratteggiata; mentre si sceglie,
+## il catalogo mostra solo chi può essere comandante e la cornice si illumina.
+func _riquadro_comandante(k: int, y: float) -> void:
+	var c: Dictionary = _comandanti[k].get("carta", {}) if k < _comandanti.size() else {}
+	var manca := c.is_empty()
+	var r := Panel.new()
+	var st := Pezzi.stile(Stile.TAVOLO_PANNELLO.lerp(Stile.OTTONE_CHIARO, 0.09), Color.TRANSPARENT if manca else Stile.OTTONE_CHIARO, Stile.RAGGIO_ZONA, 3)
+	if _scegli_comandante and k == 0:
+		st.shadow_color = Color(Stile.OTTONE_CHIARO, 0.35)
+		st.shadow_size = 12
+	r.add_theme_stylebox_override("panel", st)
+	r.position = Vector2(13, y)
+	r.size = Vector2(386, 86)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_destra.add_child(r)
+	if manca:
+		r.draw.connect(func() -> void: Pezzi.tratteggio(r, Rect2(Vector2.ZERO, r.size).grow(-1.5), Stile.RAGGIO_ZONA, Stile.OTTONE_CHIARO, 3.0))
+		r.add_child(Pezzi.riga("Comandante", Stile.TESTO_M, Stile.OTTONE_CHIARO, Rect2(22, 16, 200, 20)))
+		r.add_child(Pezzi.riga("Scegli una carta", Stile.MENU_VOCE, Stile.TAVOLO_TESTO_FORTE, Rect2(22, 38, 300, 28), Stile.TITOLO))
+		return
+	var trama: Texture2D = illustrazioni.trama(String(c.get("Scryfall", ""))) if illustrazioni != null else null
+	if trama != null:
+		r.add_child(Pezzi.arte(trama, Rect2(11, 11, 86, 64), Color.TRANSPARENT, 0))
+	r.add_child(Pezzi.riga("Comandante", Stile.TESTO_M, Stile.OTTONE_CHIARO, Rect2(109, 9, 180, 20)))
+	r.add_child(Pezzi.riga(String(c.get("Name", "")), Stile.MENU_VOCE, Stile.TAVOLO_TESTO_FORTE, Rect2(109, 29, 186, 26), Stile.TITOLO))
+	var costo := Mana.icone(c.get("ManaCost"), 17.0, 180.0)
+	costo.position = Vector2(109, 57)
+	r.add_child(costo)
+	var versione_b := _sigla(_comandanti[k], Vector2(1314 - DESTRA.position.x, y + 46.0), Vector2(74, 30))
+	versione_b.name = "versione_comandante_%d" % k
+	_destra.add_child(versione_b)
+	if k == 0:
+		var cambia := Pezzi.pulsante("Annulla" if _scegli_comandante else "Cambia", Vector2(1314 - DESTRA.position.x, y + 11.0), Vector2(74, 30))
+		cambia.name = "cambia_comandante"
+		cambia.pressed.connect(cambia_comandante)
+		_destra.add_child(cambia)
 
 
+## Una carta del mazzo. La sigla del set compare solo con il mouse sulla riga, il numero solo se le copie sono più d'una.
 func _riga(v: Dictionary, fuori: bool) -> Control:
+	const ALTA := 30.0
 	var carta: Dictionary = v["carta"]
 	var nome := String(carta.get("Name", ""))
-	var r := Control.new()
-	r.custom_minimum_size = Vector2(0, 26)
+	var r := Panel.new()
+	r.custom_minimum_size = Vector2(0, ALTA)
 	r.mouse_filter = Control.MOUSE_FILTER_PASS
 	r.tooltip_text = nome
 	r.set_meta("nome", nome)
-	var colore := Ui.ROSSO_TESTO if fuori else Ui.TESTO
-	var q := Ui.testo(str(v["quantita"]), 13, Ui.ORO if not fuori else Ui.ROSSO_TESTO, true)
-	q.position = Vector2(6, 3)
-	q.size = Vector2(26, 20)
-	q.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	r.add_child(q)
-	var n := Ui.testo(nome + ("  · fuori dai colori" if fuori else ""), 13, colore)
-	# Prima il taglio, poi la misura: al contrario la misura resta quella del nome intero e i nomi lunghi finivano
-	# sotto la sigla del set
-	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	n.position = Vector2(40, 3)
-	n.size = Vector2(170, 20)
-	r.add_child(n)
-	# La sigla del set della versione in uso: un clic apre la scelta della versione grafica
-	var tag := _sigla(v)
-	tag.name = "versione"
-	tag.position = Vector2(214, 3)
-	r.add_child(tag)
-	var costo := Mana.icone(carta.get("ManaCost"), 14.0, 52.0)
-	costo.position = Vector2(322 - costo.size.x, 6 + (14.0 - costo.size.y) / 2.0)
+	var vuoto := StyleBoxEmpty.new()
+	var luce := Pezzi.stile(Color(Stile.PULSANTE_LUCE, 0.6), Color.TRANSPARENT, Stile.RAGGIO_CARTA, 0)
+	r.add_theme_stylebox_override("panel", vuoto)
+	if int(v["quantita"]) > 1:
+		var q := Pezzi.testo(str(v["quantita"]), Stile.MENU_TESTO, Stile.OTTONE_CHIARO, Stile.CARATTERE_FORTE)
+		q.position = Vector2(0, 0)
+		q.size = Vector2(20, ALTA)
+		q.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		r.add_child(q)
+	var costo := Mana.icone(carta.get("ManaCost"), 16.0, 100.0)
+	costo.position = Vector2(250.0 - costo.size.x, (ALTA - costo.size.y) / 2.0)
 	r.add_child(costo)
-	var meno := Ui.tondo("−", 22)
+	r.add_child(Pezzi.riga(nome, Stile.MENU_TESTO, Stile.TAVOLO_DANNO if fuori else Stile.TAVOLO_TESTO,
+			Rect2(26, 0, costo.position.x - 32.0, ALTA)))
+	var versione_b := _sigla(v, Vector2(256, 3), Vector2(52, 24))
+	versione_b.name = "versione"
+	versione_b.modulate.a = 0.0
+	r.add_child(versione_b)
+	r.mouse_entered.connect(func() -> void:
+		versione_b.modulate.a = 1.0
+		r.add_theme_stylebox_override("panel", luce))
+	r.mouse_exited.connect(func() -> void:
+		versione_b.modulate.a = 0.0
+		r.add_theme_stylebox_override("panel", vuoto))
+	var meno := Pezzi.tondo(false, Vector2(314, 2))
 	meno.name = "meno"
-	meno.position = Vector2(330, 2)
-	meno.tooltip_text = "Togli"
 	meno.pressed.connect(func() -> void: togli(nome))
 	r.add_child(meno)
-	var piu := Ui.tondo("+", 22)
+	var piu := Pezzi.tondo(true, Vector2(346, 2))
 	piu.name = "piu"
-	piu.position = Vector2(358, 2)
-	piu.tooltip_text = "Aggiungi"
-	piu.pressed.connect(func() -> void: aggiungi(carta))
+	piu.pressed.connect(func() -> void: _metti(carta, 1))
 	r.add_child(piu)
 	return r
 
 
-## Pulsantino con la sigla del set («C21 ▾»): apre la finestra delle versioni di quella carta.
-## La scritta è un'etichetta dentro il pulsante: scritta nel pulsante, con i caratteri del progetto, lo faceva alto
-## più di 30 pixel e usciva dalle righe del mazzo, alte 26 (come i «−» e «+», vedi Ui.tondo).
-func _sigla(voce: Dictionary) -> Button:
+## Pulsantino con la sigla del set («C21»): apre la finestra delle versioni di quella carta.
+func _sigla(voce: Dictionary, dove: Vector2, misura: Vector2) -> Button:
 	var nome := String(voce.get("carta", {}).get("Name", ""))
-	var s := String(voce.get("set", ""))
-	var t := (s if s != "" else "Versione") + " ▾"
-	var b := Ui.pillola("", "", 11, 20)
-	for st in ["normal", "hover", "pressed", "disabled"]:
-		var x := (b.get_theme_stylebox(st) as StyleBoxFlat).duplicate()
-		x.content_margin_left = 0
-		x.content_margin_right = 0
-		x.content_margin_top = 0
-		x.content_margin_bottom = 0
-		b.add_theme_stylebox_override(st, x)
-	var lato := Vector2(minf(Ui.larghezza(t, 11) + 14.0, 58.0), 20)
-	var l := Ui.testo(t, 11, Ui.TESTO, true)
-	l.name = "sigla"
-	l.size = lato
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.clip_text = true
-	b.add_child(l)
-	b.size = lato
-	b.ready.connect(func() -> void: b.size = lato, CONNECT_ONE_SHOT)
-	b.tooltip_text = "Cambia la versione di " + nome
+	var sigla := String(voce.get("set", ""))
+	var b := Pezzi.pulsante(sigla if sigla != "" else "Set", dove, misura)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", Stile.TESTO_M if misura.y > 26.0 else Stile.TESTO_S)
+	b.tooltip_text = "Cambia la versione"
 	b.pressed.connect(func() -> void: versioni(nome))
 	return b
 
 
-## Le carte nominate nel problema di Forge (righe «– Nome»): si colorano di rosso nella lista.
+# ---------------------------------------------------------------- numero di carte e «Salva»
+
+## Il problema che Forge vede e che nella schermata non si vede già (quante carte sono, se manca il comandante).
+func _avviso_legalita() -> String:
+	if not _aperto or _comandanti.is_empty() or totale() != 100 or problema() == "":
+		return ""
+	var righe := Array(problema().split("\n", false))
+	var nomi := righe.slice(1).map(func(x: String) -> String: return x.trim_prefix("– ").strip_edges())
+	return String(righe[0]) + (" " + ", ".join(PackedStringArray(nomi.slice(0, 3))) if not nomi.is_empty() else "") \
+			+ (" e altre %d" % (nomi.size() - 3) if nomi.size() > 3 else "")
+
+
+func _alto_avviso() -> float:
+	return 74.0 if _avviso_legalita() != "" else 0.0
+
+
+func _aggiorna_azioni() -> void:
+	if _azioni == null:
+		return
+	for f in _azioni.get_children():
+		_azioni.remove_child(f)
+		f.queue_free()
+	var avviso := _avviso_legalita()
+	if avviso != "":
+		var a := Pezzi.riquadro(Rect2(DESTRA.position.x + 13.0, DESTRA.end.y - 76.0, DESTRA.size.x - 26.0, 64), Stile.COMBATTIMENTO)
+		a.name = "legalita"
+		var t := Pezzi.paragrafo("", Stile.TESTO_M, Stile.MENU_AVVISO, Vector2(12, 0), a.size.x - 24.0)
+		t.max_lines_visible = 3
+		t.add_theme_constant_override("line_spacing", -2)
+		t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		t.text = avviso
+		a.add_child(t)
+		t.size = Vector2(a.size.x - 24.0, a.size.y)
+		_azioni.add_child(a)
+	if _aperto:
+		_azioni.add_child(_disco())
+	var salva_b := Pezzi.principale("Salva", Vector2(1112, 750), Vector2(300, 66), Stile.TAVOLO_PASSA,
+			not _aperto or _salvataggio_in_corso or totale() == 0 or (not _modificato and _vecchio != ""))
+	salva_b.name = "salva"
+	salva_b.pressed.connect(func() -> void: salva())
+	_azioni.add_child(salva_b)
+	if _da_annullare:
+		var annulla := Pezzi.pulsante("Annulla modifiche", Vector2(1112, 826), Vector2(300, 44))
+		annulla.name = "annulla_modifiche"
+		annulla.pressed.connect(annulla_modifiche)
+		_azioni.add_child(annulla)
+
+
+## Quante carte ha il mazzo: verde quando è pronto per giocare, arancio finché manca qualcosa.
+func _disco() -> Panel:
+	const LATO := 84.0
+	var n := totale()
+	var pronto := n == 100 and problema() == "" and not _comandanti.is_empty()
+	var d := Panel.new()
+	d.name = "conto"
+	d.add_theme_stylebox_override("panel", Pezzi.stile(Stile.TAVOLO_INCHIOSTRO, Stile.GIOCATORE_TU if pronto else Stile.COMBATTIMENTO, int(LATO / 2.0), 4))
+	d.position = Vector2(1000, 744)
+	d.size = Vector2.ONE * LATO
+	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for r in [[str(n), Stile.MENU_CARTA, Stile.TITOLO_NERO, 10.0, 44.0], ["di 100", Stile.TESTO_M, null, 47.0, 22.0]]:
+		var t := Pezzi.testo(String(r[0]), int(r[1]), Stile.TAVOLO_TESTO_FORTE, r[2])
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		t.position = Vector2(0, float(r[3]))
+		t.size = Vector2(LATO, float(r[4]))
+		d.add_child(t)
+	return d
+
+
+# ---------------------------------------------------------------- aiuti
+
+## Le carte nominate nel problema di Forge (righe «– Nome»): si colorano nella lista.
 func _colpevoli() -> Dictionary:
 	var r := {}
 	for riga in problema().split("\n"):
@@ -1243,36 +1221,15 @@ func _gruppi() -> Array:
 	return r
 
 
-func _costo_medio(curva: Array) -> String:
-	var n := 0
-	var somma := 0
-	for k in curva.size():
-		n += int(curva[k])
-		somma += int(curva[k]) * k
-	if n == 0:
-		return ""
-	return ("%.1f" % (float(somma) / n)).replace(".", ",")
-
-
-func _chiedi_sovrascrivi() -> void:
-	var c := ConfirmationDialog.new()
-	c.title = "Nome già usato"
-	c.dialog_text = "Hai già un mazzo «%s». Lo sostituisci con questo?" % _nome
-	c.ok_button_text = "Sostituisci"
-	c.cancel_button_text = "Cambio nome"
-	c.confirmed.connect(func() -> void: salva(true))
-	c.canceled.connect(func() -> void:
-		_avviso = "Scegli un altro nome e salva di nuovo."
-		_aggiorna_barra())
-	add_child(c)
-	c.popup_centered()
-
-
 func _unhandled_key_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_ESCAPE:
-			esci()
+			if _finestra != null:
+				chiudi_finestra()
+			else:
+				esci()
 			get_viewport().set_input_as_handled()
 		elif e.keycode == KEY_S and e.ctrl_pressed:
-			salva()
+			if _finestra == null and (_modificato or _vecchio == "") and totale() > 0:
+				salva()
 			get_viewport().set_input_as_handled()

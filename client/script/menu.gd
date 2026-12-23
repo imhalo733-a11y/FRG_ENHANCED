@@ -12,7 +12,7 @@
 ##
 ## Paternità (16/12/2026, LICENZE.md): sotto il titolo «di Daniele Diciolla»; in alto a destra «Riconoscimenti»
 ## (tasto R) apre l'autore del client, le licenze e i crediti dovuti: Forge (GPL-3.0), Scryfall e Wizards of the
-## Coast, suoni Kenney, trame, caratteri, Godot.
+## Coast, suoni Kenney, caratteri, Godot.
 class_name Menu
 extends Control
 
@@ -30,7 +30,6 @@ const RICONOSCIMENTI := [
 	["Motore delle regole", "Forge, del team di Forge (github.com/Card-Forge/forge), licenza GPL-3.0. Anche la parte che collega Forge al gioco è GPL-3.0: il codice è su github.com/imhalo733-a11y/FRG_ENHANCED."],
 	["Illustrazioni", "Scaricate da Scryfall (scryfall.com) mentre giochi. Magic: The Gathering, nomi, testi e illustrazioni delle carte appartengono a Wizards of the Coast."],
 	["Suoni", "Kenney Vleugels (kenney.nl), licenza CC0."],
-	["Trame", "ambientCG e Poly Haven, licenza CC0."],
 	["Caratteri", "Alegreya e Alegreya Sans (Huerta Tipográfica), SIL Open Font License 1.1."],
 	["Motore grafico", "Godot Engine (godotengine.org), licenza MIT."],
 ]
@@ -361,7 +360,7 @@ func _nome_opzione(p: Panel, nome: String, sotto: String, dove: Vector2) -> Labe
 
 ## «Riconoscimenti»: chi ha fatto il gioco e i crediti dovuti (LICENZE.md). Si chiude con Chiudi, Esc, R o un clic fuori.
 func _costruisci_riconoscimenti() -> void:
-	const MISURA := Vector2(900, 552)
+	const MISURA := Vector2(900, 514)
 	_apri_finestra("riconoscimenti", Pezzi.finestra("Riconoscimenti", MISURA, _chiudi_finestra))
 	var p := Pezzi.pannello(_finestra)
 	var y := Pezzi.CONTENUTO

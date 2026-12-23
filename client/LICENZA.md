@@ -24,7 +24,6 @@ Questi file restano sotto la loro licenza originale, che questa licenza non camb
 
 - `caratteri/`: Alegreya e Alegreya Sans, SIL Open Font License 1.1 (`caratteri/FONTI.md`).
 - `suoni/`: suoni di Kenney Vleugels, CC0 1.0 (`suoni/FONTI.md`).
-- `trame/`: trame di ambientCG e Poly Haven, CC0 1.0 (`trame/FONTI.md`).
 
 Il motore Godot, che nel pacchetto è `GIOCA.exe` (il programma ufficiale di Godot), ha licenza MIT (Godot Engine contributors).
 
