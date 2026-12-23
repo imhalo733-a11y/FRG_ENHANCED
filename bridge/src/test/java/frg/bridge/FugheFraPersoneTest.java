@@ -150,7 +150,7 @@ class FugheFraPersoneTest {
     /**
      * I casi in cui Forge sa una cosa e la scrive in un posto dove la vedrebbero tutti: una carta manifestata dal
      * grimorio, una esiliata a faccia in giù da un effetto che se la ricorda, una creatura scoperta che viene girata,
-     * una carta del campo che torna in mano.
+     * una carta del campo che torna in mano, scoperta o a faccia in giù.
      */
     @Test
     @Timeout(value = 4, unit = TimeUnit.MINUTES)
@@ -185,9 +185,20 @@ class FugheFraPersoneTest {
             girata.updateStateForView();
             final Card tornata = metti(pb, "Serra Angel");
             partita.getAction().moveToHand(tornata, null);
-            fatte.set(new Card[] {manifestata, nascosta, girata});
+            final Card daRiprendere = pb.getZone(ZoneType.Library).getCards().stream()
+                    .filter(c -> a.spia.segreta(c.getName())).findFirst().orElseThrow().manifest(pb, null, AbilityKey.newMap());
+            fatte.set(new Card[] {manifestata, nascosta, girata, daRiprendere});
         });
         attendi("le carte coperte", 20, () -> fatte.get() != null);
+        // Una carta coperta che lascia il campo si rivela a tutti (regola 708.9): segreta fino a quel momento, poi non più
+        final Card ripresa = fatte.get()[3];
+        final String nomeRipresa = ripresa.getPaperCard().getName();
+        assertTrue(a.spia.segreta(nomeRipresa), "finché è coperta sul campo è un segreto: " + nomeRipresa);
+        final int richieste = richieste(a);
+        partita.getAction().invoke(() -> partita.getAction().moveToHand(ripresa, null));
+        attendi("Forge che mostra la carta ripresa", 20, () -> richieste(a) > richieste);
+        assertFalse(a.spia.segreta(nomeRipresa), "uscita dal campo l'hanno vista tutti: " + nomeRipresa);
+        assertTrue(a.spia.segreta(fatte.get()[1].getPaperCard().getName()), "quella coperta in esilio resta un segreto");
         posti.forEach(p -> p.pilota.riprendi());
         final int turno = partita.getPhaseHandler().getTurn();
         attendi("altri due turni", 90, () -> partita.getPhaseHandler().getTurn() >= turno + 2 || partita.isGameOver());
@@ -227,6 +238,12 @@ class FugheFraPersoneTest {
         chiudi(posti, b, partita);
         fatte.get()[1].turnFaceDown(true); // com'era mentre Forge la mostrava: subito dopo la gira
         assertEquals(List.of(), fughe(match, a, mazzoA, mazzoB, rivelata), "a partita finita la vedono tutti");
+    }
+
+    private static int richieste(final Posto p) {
+        synchronized (p.pilota) {
+            return p.pilota.perTipo.getOrDefault("richiesta", 0);
+        }
     }
 
     /** Che cosa direbbe la spia se a questa persona arrivasse adesso quel messaggio. */
