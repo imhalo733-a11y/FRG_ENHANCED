@@ -5,18 +5,49 @@
 class_name Pezzi
 extends RefCounted
 
-const SCHERMO := Vector2(1440, 900)
+const SCHERMO := Schermo.BASE  ## le schermate dei menu, al centro della finestra (al_centro)
+## Quanto escono dai lati sfondo e veli delle schermate al centro: basta anche allo schermo più largo
+const FUORI := 2000.0
 ## La luce dietro il lato alto dello schermo: centro e raggi del mockup («ellipse at 50% 18%»)
 const LUCE_CENTRO := Vector2(720, 162)
 const LUCE_RAGGI := Vector2(1018, 1044)
 
 
+## Mette «c», grande 1440×900, al centro della finestra, e ce lo tiene quando la finestra cambia forma.
+static func al_centro(c: Control) -> void:
+	c.anchor_left = 0.5
+	c.anchor_right = 0.5
+	c.anchor_top = 0.0
+	c.anchor_bottom = 0.0
+	c.offset_left = -SCHERMO.x / 2.0
+	c.offset_right = SCHERMO.x / 2.0
+	c.offset_top = 0.0
+	c.offset_bottom = SCHERMO.y
+
+
+## Il velo scuro dietro una finestra: copre anche i lati fuori dalla schermata al centro. I clic passano al controllo
+## che lo contiene, come se fosse largo quanto lo schermo.
+static func velo(alfa: float) -> ColorRect:
+	var v := ColorRect.new()
+	v.color = Color(Stile.OMBRA, alfa)
+	v.position = Vector2(-FUORI, 0)
+	v.size = SCHERMO + Vector2(FUORI * 2.0, 0)
+	v.mouse_filter = Control.MOUSE_FILTER_PASS
+	return v
+
+
 ## Lo sfondo dei menu: la stanza del tavolo 3D senza il tavolo (decisione del responsabile del 22/12/2026).
 static func sfondo() -> Control:
 	var c := Control.new()
-	c.size = SCHERMO
+	c.position = Vector2(-FUORI, 0)
+	c.size = SCHERMO + Vector2(FUORI * 2.0, 0)
 	c.clip_contents = true
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bordi := ColorRect.new()  # oltre la luce, sugli schermi molto larghi
+	bordi.color = Stile.TAVOLO_SFONDO
+	bordi.size = c.size
+	bordi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(bordi)
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
 	g.colors = PackedColorArray([Stile.TAVOLO_SFONDO_CENTRO, Stile.SFONDO_MEZZO, Stile.TAVOLO_SFONDO])
@@ -31,7 +62,7 @@ static func sfondo() -> Control:
 	r.texture = luce
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_SCALE
-	r.position = LUCE_CENTRO - LUCE_RAGGI
+	r.position = LUCE_CENTRO - LUCE_RAGGI - c.position
 	r.size = LUCE_RAGGI * 2.0
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.add_child(r)
@@ -324,14 +355,10 @@ const CONTENUTO := 84.0
 
 static func finestra(titolo: String, misura: Vector2, chiudi := Callable()) -> Control:
 	var f := Control.new()
-	f.size = SCHERMO
+	al_centro(f)
 	f.mouse_filter = Control.MOUSE_FILTER_STOP
 	f.z_index = 20  # sopra le carte del menu, che girandosi stanno sopra le vicine
-	var velo := ColorRect.new()
-	velo.color = Color(Stile.OMBRA, 0.72)
-	velo.size = SCHERMO
-	velo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	f.add_child(velo)
+	f.add_child(velo(0.72))
 	var p := Panel.new()
 	p.name = "pannello"
 	var st := stile(Color(Stile.TAVOLO_PANNELLO, 0.97), Stile.OTTONE_SCURO, Stile.RAGGIO_FINESTRA_3D)

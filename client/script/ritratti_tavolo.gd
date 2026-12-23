@@ -12,11 +12,18 @@ var _segni_effetti_visti := 0  # prova: segnalini di monarca, effetti ed emblemi
 ## te; quello di fronte in scala 0,82, sul bordo alto sopra il suo riquadro. L'avversario a destra è allineato al
 ## bordo destro: dove comincia dipende da quanto è largo il suo cartellino.
 const RITRATTO_SX_3D := Vector2(22, 30)
-const RITRATTO_SU_3D := Vector2(558, 4)
-const RITRATTO_DX_FINE_3D := 1418.0
+static var RITRATTO_SU_3D: Vector2:
+	get:
+		return Vector2(Schermo.lato() + 558.0, 4)
+static var RITRATTO_DX_FINE_3D: float:
+	get:
+		return 1418.0 + Schermo.extra()
 ## L'anello dell'avversario a destra non comincia prima di qui: più a sinistra c'è la casella delle sue pile (il
 ## nostro tavolo è più stretto di quello del mockup); un cartellino più largo si accorcia con i puntini.
-const RITRATTO_DX_INIZIO_MIN_3D := 1192.0
+static var RITRATTO_DX_INIZIO_MIN_3D: float:
+	get:
+		# (il riquadro è lontano, quindi si sposta meno del bordo dello schermo: 0,87 di quanto si allarga)
+		return 1192.0 + floorf(Schermo.extra() * 0.87)
 const SCALA_SU_3D := 0.82
 const ANELLO_3D := 72.0
 const VITA_3D := 44.0
@@ -53,7 +60,7 @@ func _avversario_3d(id: int, lato: String) -> void:
 			info.x += coperte.x + 10.0
 		else:
 			info.y += coperte.y + 8.0
-	var largo := 1150.0 - info.x if su else r.size.x
+	var largo := Schermo.lato() + 1150.0 - info.x if su else r.size.x
 	if lato == "sx":
 		largo = minf(largo, _bordo_riquadro_3d("sx", info.y + 50.0) - 8.0 - info.x)
 	elif lato == "dx":
@@ -137,6 +144,16 @@ func _pannello_mio_3d(io: int) -> Rect2:
 	return r
 
 
+## «Nome · Tassa N» in «largo» punti: se non ci sta si accorcia il nome, mai la tassa.
+static func _con_tassa(nome: String, tassa: String, largo: float, taglia: int) -> String:
+	var corto := nome
+	var testo := nome + tassa
+	while corto.length() > 3 and Stile.CARATTERE.get_string_size(testo, HORIZONTAL_ALIGNMENT_LEFT, -1, taglia).x + 1.0 > largo:
+		corto = corto.left(-1).strip_edges()
+		testo = corto + "…" + tassa
+	return testo
+
+
 ## Ritratto del tavolo 3D, con le misure del mockup: un anello con l'illustrazione del comandante (o le iniziali
 ## su un fondo del colore del posto), il disco della vita sull'angolo e accanto un cartellino scuro largo quanto le
 ## sue righe: nome, comandante e tassa, mano ed esilio (per te: comandante e tassa, l'esilio se c'è), i danni da
@@ -154,9 +171,10 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 	var piccolo := scala < 1.0
 	# Le righe del cartellino
 	var taglia_nome := Stile.TAVOLO_NOME_MIO if grande else (Stile.TESTO_M if piccolo else Stile.TAVOLO_NOME)
-	var taglia_riga := Stile.TESTO_XS if piccolo else Stile.TESTO_S
+	var taglia_riga := Stile.TESTO_S if piccolo else Stile.TESTO_M
 	var nome_testo := "Tu" if sono_io else TestiTavolo._parola(tavolo.stato.giocatore(id).get("Name"), "Giocatore %d" % id)
 	var righe: Array = []
+	var riga_comandante := PackedStringArray()
 	if fuori:
 		righe.append(["Hai perso" if sono_io else "Eliminato", Stile.TAVOLO_TESTO_TENUE])
 	else:
@@ -164,7 +182,8 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 		if not comandanti.is_empty():
 			var c0 := int(comandanti[0])
 			var nome_c := TestiTavolo._parola(tavolo.stato.stato_carta(c0).get("Name"), "Comandante").get_slice(",", 0)
-			righe.append(["%s · Tassa %d" % [nome_c, tavolo.stato.tassa_comandante(id, c0)], Stile.TAVOLO_TESTO_TENUE])
+			riga_comandante = [nome_c, " · Tassa %d" % tavolo.stato.tassa_comandante(id, c0)]
+			righe.append(["".join(riga_comandante), Stile.TAVOLO_TESTO_TENUE])
 		# L'esilio sta qui e non nella casella delle pile (mockup): se c'è qualcosa la scritta è d'ottone e con un
 		# clic si apre la fila delle carte esiliate. Per te solo quando c'è qualcosa: la tua mano la vedi già.
 		var esilio := tavolo.stato.zona(id, "Exile").size()
@@ -186,7 +205,7 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 	var alto_nome := Stile.TITOLO.get_height(taglia_nome)
 	var alto_riga := Stile.CARATTERE.get_height(taglia_riga)
 	var stacco := 3.0 if grande else 2.0
-	var cart_misura := Vector2(pad_sx + ceilf(largo_testo) + pad,
+	var cart_misura := Vector2(pad_sx + ceilf(largo_testo) + 2.0 + pad,
 			6.0 * scala * 2.0 + alto_nome + righe.size() * (alto_riga + stacco))
 	var x_cart_dopo_anello := d + (22.0 * scala if grande else 0.0)
 	if fine_destra > 0.0:
@@ -200,6 +219,9 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 	var r_cart := Rect2(Vector2(dove.x + x_cart_dopo_anello, centro.y - cart_misura.y / 2.0), cart_misura)
 	if r_cart.end.x > limite:
 		r_cart.size.x = maxf(limite - r_cart.position.x, pad_sx + 40.0)
+	# Se il cartellino è stretto si accorcia il nome del comandante: la tassa si legge sempre
+	if not riga_comandante.is_empty():
+		righe[0][0] = _con_tassa(riga_comandante[0], riga_comandante[1], r_cart.size.x - pad_sx - pad, taglia_riga)
 	var segno := _segno_giocatore(id, grande)
 	var di_turno := TestiTavolo._numero(tavolo.stato.partita().get("PlayerTurn"), -1) == id and not fuori
 	var comandanti_tutti := tavolo.stato.comandanti(id)

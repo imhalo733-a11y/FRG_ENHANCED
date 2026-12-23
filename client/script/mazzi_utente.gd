@@ -44,8 +44,7 @@ var _finestra: Control
 
 
 func _ready() -> void:
-	position = Vector2.ZERO
-	size = Pezzi.SCHERMO
+	Pezzi.al_centro(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_costruisci()
 	aggiorna()

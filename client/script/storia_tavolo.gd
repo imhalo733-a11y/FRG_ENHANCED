@@ -19,7 +19,9 @@ var _riquadro_area := Rect2()
 var _cronistoria_aperta_vista := false
 var _avvisi_combattimento_disegnati := 0
 const AVVISO_ALTO_MAX := 66.0  ## tre righe
-const ULTIME_3D := Rect2(16, 632, 300, 102)
+const ULTIME_3D := Rect2(16, 632, 340, 102)
+const RIGA_ULTIME := 26.0  ## quanto è alta una riga di «Ultime azioni»
+const TESTA_ULTIME := 22.0  ## il titolo
 ## Il combattimento del tuo turno è saltato perché nessuna creatura poteva attaccare: lo si dice per qualche
 ## secondo su un pannello al centro del tavolo (resta anche nella cronistoria).
 const DURATA_AVVISO_COMBATTIMENTO_MS := 8000
@@ -41,7 +43,7 @@ func _chi_breve(chi: int) -> String:
 ## «Ultime azioni» in basso a sinistra: le ultime righe della cronistoria; un clic la apre grande.
 func _ultime_azioni() -> void:
 	var r: Rect2 = ULTIME_3D
-	var quante := int((r.size.y - 22.0) / 20.0)
+	var quante := int((r.size.y - TESTA_ULTIME) / RIGA_ULTIME)
 	var voci: Array = tavolo._cronistoria.voci.slice(maxi(0, tavolo._cronistoria.voci.size() - quante))
 	const X0 := 12.0
 	tavolo._pezzo("ultime_azioni", [voci.is_empty()], _rifai_ultime_azioni.bind(r, X0, voci.is_empty()))
@@ -54,7 +56,7 @@ func _ultime_azioni() -> void:
 		var chiave: Array = [voce.hash(), chi, tavolo._colori_posti.get(int(voce.get("chi", -1))), tavolo.stato.miei.hash(),
 				carta >= 0 and not tavolo.stato.stato_carta(carta).is_empty()]
 		tavolo._pezzo(nome, chiave, func() -> void: tavolo._livello.add_child(_riga_cronistoria(voce, r.size.x - X0 - 4.0)))
-		(tavolo._livello.get_child(-1) as Control).position = r.position + Vector2(X0, 22 + i * 20)
+		(tavolo._livello.get_child(-1) as Control).position = r.position + Vector2(X0, TESTA_ULTIME + i * RIGA_ULTIME)
 
 
 func _rifai_ultime_azioni(r: Rect2, x0: float, vuote: bool) -> void:
@@ -71,19 +73,19 @@ func _rifai_ultime_azioni(r: Rect2, x0: float, vuote: bool) -> void:
 	titolo.add_theme_font_override("font", Stile.TITOLO)
 	titolo.position = r.position + Vector2(x0, 1)
 	tavolo._livello.add_child(titolo)
-	var aiuto := tavolo._testo("clic per ingrandire", Stile.TESTO_XS, Stile.TAVOLO_TESTO_TENUE)
+	var aiuto := tavolo._testo("clic per ingrandire", Stile.TESTO_S, Stile.TAVOLO_TESTO_TENUE)
 	aiuto.position = r.position + Vector2(r.size.x - 10 - aiuto.get_minimum_size().x, 3)
 	tavolo._livello.add_child(aiuto)
 	if vuote:
-		var vuoto := tavolo._testo("Ancora niente.", Stile.TESTO_S, Stile.TAVOLO_TESTO_TENUE)
-		vuoto.position = r.position + Vector2(x0, 22)
+		var vuoto := tavolo._testo("Ancora niente.", Stile.TESTO_M, Stile.TAVOLO_TESTO_TENUE)
+		vuoto.position = r.position + Vector2(x0, TESTA_ULTIME)
 		tavolo._livello.add_child(vuoto)
 
 
 ## Una riga della cronistoria: chi (in grassetto) e cosa; il mouse sopra apre la carta.
 func _riga_cronistoria(voce: Dictionary, largo: float) -> Control:
 	var riga := Panel.new()
-	riga.size = Vector2(largo, 20)
+	riga.size = Vector2(largo, RIGA_ULTIME)
 	riga.custom_minimum_size = riga.size
 	var st := StyleBoxFlat.new()
 	st.bg_color = Color.TRANSPARENT
@@ -94,21 +96,21 @@ func _riga_cronistoria(voce: Dictionary, largo: float) -> Control:
 	# Il testo chiaro sul pannello scuro, il nome nel colore del posto di chi agisce
 	var colore := Stile.TAVOLO_DANNO if avviso else Stile.TAVOLO_TESTO
 	var colore_nome: Color = colore if avviso else tavolo._colori_posti.get(chi, Stile.OTTONE_CHIARO)
-	var nome := tavolo._testo(_chi_breve(chi), Stile.TESTO_S, colore_nome)
+	var nome := tavolo._testo(_chi_breve(chi), Stile.TESTO_L, colore_nome)
 	nome.add_theme_font_override("font", Stile.CARATTERE_FORTE)
 	# (prima clip_text, poi la misura: un'etichetta non diventa più stretta del suo testo intero, e un avviso lungo
 	# usciva dal pannello delle ultime azioni)
 	nome.clip_text = true
 	nome.position = Vector2(0, 0)
-	nome.size = Vector2(40, 20)
+	nome.size = Vector2(46, RIGA_ULTIME)
 	nome.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	riga.add_child(nome)
-	var cosa := tavolo._testo(TestiTavolo.testo_voce(voce, chi == tavolo.stato.io() and not tavolo.stato.miei.is_empty()), Stile.TESTO_S, colore)
-	var x := 0.0 if avviso else 44.0
+	var cosa := tavolo._testo(TestiTavolo.testo_voce(voce, chi == tavolo.stato.io() and not tavolo.stato.miei.is_empty()), Stile.TESTO_L, colore)
+	var x := 0.0 if avviso else 52.0
 	cosa.clip_text = true
 	cosa.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	cosa.position = Vector2(x, 0)
-	cosa.size = Vector2(largo - x, 20)
+	cosa.size = Vector2(largo - x, RIGA_ULTIME)
 	cosa.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	riga.add_child(cosa)
 	riga.tooltip_text = cosa.text if cosa.text.length() > 40 else ""
@@ -140,11 +142,11 @@ func _riga_grande(voce: Dictionary, largo: float) -> Control:
 	var colore := tavolo.finestre._c_rosso() if avviso else tavolo.finestre._c_testo()
 	if not avviso:
 		# Sul tavolo 3D il nome nel colore del posto, come nelle «Ultime azioni»
-		var nome := tavolo._testo(_chi_breve(chi), Stile.TESTO_S, tavolo._colore_giocatore(chi))
+		var nome := tavolo._testo(_chi_breve(chi), Stile.TESTO_M, tavolo._colore_giocatore(chi))
 		nome.add_theme_font_override("font", Stile.CARATTERE_FORTE)
 		nome.custom_minimum_size = Vector2(40, 0)
 		fila.add_child(nome)
-	var cosa := tavolo._testo(TestiTavolo.testo_voce(voce, chi == tavolo.stato.io() and not tavolo.stato.miei.is_empty()), Stile.TESTO_S, colore)
+	var cosa := tavolo._testo(TestiTavolo.testo_voce(voce, chi == tavolo.stato.io() and not tavolo.stato.miei.is_empty()), Stile.TESTO_M, colore)
 	cosa.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cosa.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cosa.custom_minimum_size = Vector2(largo - (0.0 if avviso else 44.0), 0)
@@ -161,7 +163,7 @@ func _riga_grande(voce: Dictionary, largo: float) -> Control:
 ## Cronistoria grande: tutta la partita, divisa per giri, con la barra per scorrere. Resta aperta finché non
 ## la chiudi; non sta sul livello del tavolo, così non riparte dall'inizio a ogni ridisegno.
 func _rettangolo_cronistoria() -> Rect2:
-	return Rect2(504, 90, 432, 660)
+	return Rect2(Schermo.lato() + 504.0, 90, 432, 660)
 
 
 func _apri_cronistoria() -> void:
@@ -259,7 +261,7 @@ func _avviso_combattimento() -> void:
 	if _eta_avviso_combattimento() > DURATA_AVVISO_COMBATTIMENTO_MS:
 		return
 	var voce := tavolo._cronistoria.ultimo_avviso()
-	var r := Rect2(485, 248, 470, 22)
+	var r := Rect2(Schermo.lato() + 485.0, 248, 470, 22)
 	var scritte_prima := tavolo._scritte.size()
 	var fondo := Piano3D.pannello_scuro(r, Stile.TAVOLO_FILO, 0.94, Stile.RAGGIO, false)
 	tavolo._livello.add_child(fondo)
@@ -275,7 +277,7 @@ func _avviso_combattimento() -> void:
 ## il gioco: resta finché premi OK. Se Forge ti chiede di scegliere qualcosa sul tavolo (bersagli, attacchi,
 ## blocchi) si toglie da solo per non coprire le scelte; se c'è una finestra di scelta aspetta che finisca.
 func _rettangolo_riquadro() -> Rect2:
-	return Rect2(420, 250, 600, 372)
+	return Rect2(Schermo.lato() + 420.0, 250, 600, 372)
 
 
 func _riquadro_bersaglio() -> void:
@@ -466,7 +468,7 @@ func _chiudi_riquadro() -> void:
 ## Cresce verso l'alto, così non copre mai le creature (prova a 4 del 23/12/2026).
 static func rettangolo_avviso(alto: float, con_pila: bool) -> Rect2:
 	var fondo := PilaTavolo.PILA_3D.position.y - 8.0 if con_pila else PilaTavolo.PILA_3D.end.y
-	return Rect2(460, fondo - alto - 16.0, 520, alto + 16.0)
+	return Rect2(Schermo.lato() + 460.0, fondo - alto - 16.0, 520, alto + 16.0)
 
 
 ## Messaggio informativo di Forge, al centro per qualche secondo.

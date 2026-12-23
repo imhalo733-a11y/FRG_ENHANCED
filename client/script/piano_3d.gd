@@ -5,7 +5,7 @@
 ## SubViewport che diventa la trama del piano: così clic, ingrandimento e frecce restano quelli di sempre.
 ##
 ## Coordinate:
-##   - schermo: i punti della finestra base 1440×900 del client;
+##   - schermo: i punti della finestra del client, alta 900 e larga da 1440 in su (schermo.gd);
 ##   - piano: i punti del disegno del piano, da (0, 0) in alto a sinistra a MISURA in basso a destra.
 ## La prospettiva è quella del mockup (CSS «perspective: 1600px», «rotateX(36deg)» attorno al bordo basso del
 ## piano): sullo_schermo() e sul_piano() la calcolano a mano, e la telecamera di Godot è messa in modo da
@@ -17,15 +17,21 @@
 class_name Piano3D
 extends Control
 
-const SCHERMO := Vector2(1440, 900)
+static var SCHERMO: Vector2:
+	get:
+		return Vector2(Schermo.largo, Schermo.BASE.y)
 ## Inclinazione del piano, in gradi (mockup: rotateX(36deg)).
 const INCLINAZIONE := 36.0
 ## Distanza dell'occhio dallo schermo, in punti (mockup: perspective 1600px).
 const DISTANZA := 1600.0
 ## Il punto dello schermo verso cui fugge il tavolo (mockup: perspective-origin 50% 40%).
-const FUGA := Vector2(720, 360)
+static var FUGA: Vector2:
+	get:
+		return Vector2(BORDO_VICINO.x + MISURA.x / 2.0, 360)
 ## Il disegno del piano, in punti del piano (il mockup largo 1500 riportato ai 1440 punti del client).
-const MISURA := Vector2(1350, 1000)
+static var MISURA: Vector2:
+	get:
+		return Vector2(1350.0 + Schermo.extra(), 1000)
 ## Il bordo vicino del piano sullo schermo: x del suo angolo sinistro, y (resta fermo quando il piano si inclina).
 const BORDO_VICINO := Vector2(45, 770)
 ## Il legno attorno al panno, in punti del piano.
@@ -46,6 +52,7 @@ var _fondo: Control  # legno e panno, disegnati una volta sola
 var _vista_piano: SubViewport
 var _vista_3d: SubViewport
 var _immagine: TextureRect
+var _stanza: TextureRect
 var _telecamera: Camera3D
 var _tavola: MeshInstance3D
 var _scala_piano := 1.0  # pixel della trama del piano per punto del piano
@@ -63,6 +70,7 @@ func _init() -> void:
 
 	# La stanza: scura ai bordi, una luce calda dietro il lato lontano del tavolo
 	var stanza := TextureRect.new()
+	_stanza = stanza
 	var luce := GradientTexture2D.new()
 	luce.fill = GradientTexture2D.FILL_RADIAL
 	luce.fill_from = Vector2(0.5, 0.18)
@@ -107,9 +115,7 @@ func _init() -> void:
 	_telecamera.near = 10.0
 	_telecamera.far = 20000.0
 	# Unità della scena = punti dello schermo; asse y verso l'alto (sullo schermo è verso il basso)
-	_telecamera.position = Vector3(FUGA.x, -FUGA.y, DISTANZA)
-	_telecamera.size = SCHERMO.y * _telecamera.near / DISTANZA
-	_telecamera.frustum_offset = Vector2(SCHERMO.x / 2.0 - FUGA.x, FUGA.y - SCHERMO.y / 2.0) * _telecamera.near / DISTANZA
+	_punta_telecamera()
 	_telecamera.current = true
 	_vista_3d.add_child(_telecamera)
 
@@ -140,6 +146,30 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_adatta_risoluzione)
 	_adatta_risoluzione()
 	_disegna_se_visibile()
+
+
+func _punta_telecamera() -> void:
+	_telecamera.position = Vector3(FUGA.x, -FUGA.y, DISTANZA)
+	_telecamera.size = SCHERMO.y * _telecamera.near / DISTANZA
+	_telecamera.frustum_offset = Vector2(SCHERMO.x / 2.0 - FUGA.x, FUGA.y - SCHERMO.y / 2.0) * _telecamera.near / DISTANZA
+
+
+## La finestra ha cambiato forma (Schermo.largo): stanza, legno, panno, telecamera e trame alla larghezza nuova. Le
+## carte e i riquadri li rimette a posto il ridisegno del tavolo.
+func cambia_larghezza() -> void:
+	size = SCHERMO
+	_stanza.size = SCHERMO
+	_immagine.size = SCHERMO
+	radice.size = MISURA
+	_vista_piano.remove_child(_fondo)
+	_fondo.queue_free()
+	_fondo = _legno_e_panno()
+	_vista_piano.add_child(_fondo)
+	_vista_piano.move_child(_fondo, 0)
+	(_tavola.mesh as QuadMesh).size = MISURA
+	_tavola.transform = trasformazione_tavola()
+	_punta_telecamera()
+	_adatta_risoluzione()
 
 
 ## Dove sta il piano nella scena 3D: il centro del disegno, inclinato attorno al bordo vicino.
@@ -208,6 +238,10 @@ func _adatta_risoluzione() -> void:
 	var reale := Vector2(get_window().size)
 	var scala := clampf(minf(reale.x / visibile.x, reale.y / visibile.y), SCALA_MINIMA, SCALA_MASSIMA)
 	_imposta_scala(scala, scala_trama(scala))
+	# Esattamente i pixel della finestra: la larghezza in punti è arrotondata (1743 e non 1743,8), e un'immagine più
+	# stretta di un solo pixel verrebbe allargata, cioè sfocata
+	if scala > SCALA_MINIMA and scala < SCALA_MASSIMA:
+		_vista_3d.size = Vector2i((SCHERMO * get_viewport().get_final_transform().get_scale()).round())
 
 
 ## Quanti pixel ha la trama del piano per ogni punto, quando lo schermo ne ha «scala»: un quarto in più, perché
