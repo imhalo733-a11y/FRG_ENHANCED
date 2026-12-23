@@ -92,22 +92,109 @@ static func arte(trama: Texture2D, r: Rect2, bordo: Color, spessore := 1) -> Con
 	c.position = r.position
 	c.size = r.size
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# La figura si ritaglia sugli angoli tondi del riquadro interno, poi il bordo sta sopra
+	c.add_child(_ritaglio(trama, r.size, spessore, Stile.RAGGIO))
+	return c
+
+
+## La figura dentro un riquadro, ritagliata sugli angoli tondi del bordo interno.
+static func _ritaglio(trama: Texture2D, misura: Vector2, spessore: int, raggio: int) -> Panel:
 	var maschera := Panel.new()
-	maschera.add_theme_stylebox_override("panel", stile(Stile.TAVOLO_INCHIOSTRO, Color.TRANSPARENT, Stile.RAGGIO - spessore, 0))
+	maschera.add_theme_stylebox_override("panel", stile(Stile.TAVOLO_INCHIOSTRO, Color.TRANSPARENT, raggio - spessore, 0))
 	maschera.position = Vector2.ONE * spessore
-	maschera.size = r.size - Vector2.ONE * spessore * 2.0
+	maschera.size = misura - Vector2.ONE * spessore * 2.0
 	maschera.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
 	maschera.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.add_child(maschera)
 	var figura := TextureRect.new()
 	figura.texture = trama
 	figura.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	figura.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	figura.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if not trama is GradientTexture2D else TextureRect.STRETCH_SCALE
 	figura.size = maschera.size
 	figura.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	maschera.add_child(figura)
-	return c
+	return maschera
+
+
+## La testata di una schermata: il pulsante per tornare indietro e il titolo.
+static func testata(dove: Control, indietro: String, titolo: String, torna: Callable) -> void:
+	var largo := roundf(Stile.SANS_MEDIO.get_string_size(indietro, HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.MENU_TESTO).x) + 38.0
+	var b := pulsante(indietro, Vector2(32, 28), Vector2(largo, 44))
+	b.name = "indietro"
+	b.pressed.connect(torna)
+	dove.add_child(b)
+	var t := testo(titolo, Stile.MENU_SCHERMATA, Stile.TAVOLO_TESTO_FORTE, Stile.TITOLO_NERO)
+	t.position = Vector2(32.0 + largo + 20.0, 25)
+	dove.add_child(t)
+
+
+## Un riquadro scuro della schermata. Con «luce» è quello scelto adesso: da sinistra
+## si accende di quel colore.
+static func riquadro(r: Rect2, bordo: Color, spessore := 1, luce := Color.TRANSPARENT) -> Panel:
+	var p := Panel.new()
+	p.add_theme_stylebox_override("panel", stile(Color(Stile.TAVOLO_PANNELLO, 0.88), bordo, Stile.RAGGIO_FINESTRA_3D, spessore))
+	p.position = r.position
+	p.size = r.size
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if luce.a > 0.0:
+		var g := Gradient.new()
+		g.colors = PackedColorArray([Stile.TAVOLO_PANNELLO.lerp(luce, 0.2), Stile.TAVOLO_PANNELLO.lerp(luce, 0.05)])
+		var sfumata := GradientTexture2D.new()
+		sfumata.gradient = g
+		sfumata.width = 256
+		sfumata.height = 4
+		p.add_child(_ritaglio(sfumata, r.size, spessore, Stile.RAGGIO_FINESTRA_3D))
+	return p
+
+
+## Un posto al tavolo: l'anello con la sigla («Tu», «IA 1»), che si può premere. Acceso ha il colore del posto.
+static func anello(sigla: String, centro: Vector2, diametro: float, fondo: Color, colore: Color, acceso: bool) -> Button:
+	var misura := Vector2.ONE * diametro
+	var st := stile(fondo, colore if acceso else Stile.OTTONE, int(ceil(diametro / 2.0)), 3)
+	var b := _bottone(sigla, centro - misura / 2.0, misura, Stile.TESTO_XL, Stile.TITOLO_NERO, Stile.TAVOLO_TESTO_FORTE, st, fondo.lightened(0.08))
+	var filo := Panel.new()
+	var st_filo := stile(Stile.TAVOLO_INCHIOSTRO, Color.TRANSPARENT, int(ceil(diametro / 2.0)) + 2, 0)
+	if acceso:
+		st_filo.shadow_color = Color(colore, 0.4)
+		st_filo.shadow_size = 16
+	filo.add_theme_stylebox_override("panel", st_filo)
+	filo.position = Vector2(-2, -2)
+	filo.size = misura + Vector2(4, 4)
+	filo.show_behind_parent = true
+	filo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(filo)
+	return b
+
+
+## Un campo da scrivere.
+static func campo(segnaposto: String, r: Rect2) -> LineEdit:
+	var l := LineEdit.new()
+	l.placeholder_text = segnaposto
+	l.clear_button_enabled = true
+	l.add_theme_font_size_override("font_size", Stile.MENU_TESTO)
+	for n in ["normal", "focus"]:
+		var st := stile(Stile.CAMPO_FONDO, Stile.OTTONE_SPENTO if n == "normal" else Stile.OTTONE_CHIARO, Stile.RAGGIO)
+		st.content_margin_left = 16
+		st.content_margin_right = 12
+		l.add_theme_stylebox_override(n, st)
+	l.position = r.position
+	l.size = r.size
+	return l
+
+
+## Una zona che scorre in verticale, con la barra sottile d'ottone.
+static func scorrevole(r: Rect2) -> ScrollContainer:
+	var s := ScrollContainer.new()
+	s.position = r.position
+	s.size = r.size
+	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var barra := s.get_v_scroll_bar()
+	var binario := StyleBoxEmpty.new()
+	binario.content_margin_left = 3
+	binario.content_margin_right = 3
+	barra.add_theme_stylebox_override("scroll", binario)
+	barra.add_theme_stylebox_override("scroll_focus", binario)
+	for voce in [["grabber", Stile.OTTONE_SPENTO], ["grabber_highlight", Stile.OTTONE], ["grabber_pressed", Stile.OTTONE_CHIARO]]:
+		barra.add_theme_stylebox_override(voce[0], stile(voce[1], Color.TRANSPARENT, Stile.RAGGIO_CARTELLINO, 0))
+	return s
 
 
 ## Pulsante secondario: scuro, tondo ai lati, con il filo d'ottone. «rosso»: per eliminare o buttare via.
@@ -118,7 +205,7 @@ static func pulsante(t: String, dove: Vector2, misura: Vector2, rosso := false) 
 
 
 ## Pulsante principale: arancione come «Passa», con il filo scuro e la luce attorno.
-static func principale(t: String, dove: Vector2, misura: Vector2, taglia := Stile.TAVOLO_PASSA) -> Button:
+static func principale(t: String, dove: Vector2, misura: Vector2, taglia := Stile.TAVOLO_PASSA, spento := false) -> Button:
 	var st := stile(Stile.PASSA, Stile.PASSA_BORDO, int(misura.y / 2.0), 2)
 	var b := _bottone(t, dove, misura, taglia, Stile.TITOLO_NERO, Stile.PASSA_TESTO, st, Stile.PASSA_SOPRA)
 	var filo := Panel.new()
@@ -131,6 +218,12 @@ static func principale(t: String, dove: Vector2, misura: Vector2, taglia := Stil
 	filo.show_behind_parent = true
 	filo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(filo)
+	# Spento (manca ancora una scelta): scuro e senza luce
+	if spento:
+		st_filo.shadow_size = 0
+		b.disabled = true
+		b.add_theme_stylebox_override("disabled", stile(Stile.PULSANTE_LUCE, Stile.OTTONE_SPENTO, int(misura.y / 2.0), 2))
+		b.add_theme_color_override("font_disabled_color", Stile.TAVOLO_TESTO_TENUE)
 	return b
 
 
@@ -162,8 +255,8 @@ static func _bottone(t: String, dove: Vector2, misura: Vector2, taglia: int, car
 
 
 ## Un gruppo di scelte attaccate, una sola accesa: «voci» è un elenco di [chiave, scritta]. Al clic chiama
-## «scelta» con la chiave.
-static func scelte(voci: Array, accesa: String, dove_destra: Vector2, scelta: Callable) -> Control:
+## «scelta» con la chiave. «largo_voce»: larghezza uguale per ogni voce, se serve; altrimenti quella della scritta.
+static func scelte(voci: Array, accesa: String, dove_destra: Vector2, scelta: Callable, largo_voce := 0.0) -> Control:
 	const ALTO := 38.0
 	var c := Control.new()
 	var x := 0.0
@@ -172,6 +265,8 @@ static func scelte(voci: Array, accesa: String, dove_destra: Vector2, scelta: Ca
 		var scritta := String(voci[i][1])
 		var e_accesa := chiave == accesa
 		var largo := roundf(Stile.CARATTERE_FORTE.get_string_size(scritta, HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.MENU_TESTO).x) + 30.0
+		if largo_voce > 0.0:
+			largo = largo_voce
 		var b := pulsante(scritta, Vector2(x, 0), Vector2(largo, ALTO))
 		b.name = "scelta_" + chiave
 		for n in ["normal", "hover", "pressed", "hover_pressed"]:
@@ -241,8 +336,46 @@ static func finestra(titolo: String, misura: Vector2, chiudi := Callable()) -> C
 	return f
 
 
+## Il riquadro «Preparo la partita…»: niente da premere, si aspetta.
+static func attesa(scritta: String) -> Control:
+	var f := finestra("", Vector2(500, 128))
+	var p := pannello(f)
+	var t := testo(scritta, Stile.MENU_SCHERMATA, Stile.OTTONE_CHIARO, Stile.TITOLO)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	t.size = p.size
+	p.add_child(t)
+	return f
+
+
 static func pannello(f: Control) -> Panel:
 	return f.get_node("pannello") as Panel
+
+
+## Il contorno tratteggiato di un posto vuoto, con gli angoli tondi. Da chiamare mentre «dove» si disegna.
+static func tratteggio(dove: CanvasItem, r: Rect2, raggio: float, colore: Color, spessore: float) -> void:
+	var punti := PackedVector2Array()
+	var angoli := [[Vector2(r.end.x - raggio, r.position.y + raggio), -PI / 2.0], [r.end - Vector2.ONE * raggio, 0.0],
+		[Vector2(r.position.x + raggio, r.end.y - raggio), PI / 2.0], [r.position + Vector2.ONE * raggio, PI]]
+	for a in angoli:
+		for k in 7:
+			punti.append(Vector2(a[0]) + Vector2.from_angle(float(a[1]) + PI / 2.0 * k / 6.0) * raggio)
+	punti.append(punti[0])
+	# Il tratto continua da un segmento all'altro, così gli angoli non hanno buchi diversi dai lati
+	const TRATTO := 7.0
+	const VUOTO := 5.0
+	var fatto := 0.0
+	for i in punti.size() - 1:
+		var lungo := punti[i].distance_to(punti[i + 1])
+		var verso := punti[i].direction_to(punti[i + 1])
+		var t := 0.0
+		while t < lungo:
+			var fase := fmod(fatto + t, TRATTO + VUOTO)
+			var passo := minf((TRATTO if fase < TRATTO else TRATTO + VUOTO) - fase, lungo - t)
+			if fase < TRATTO:
+				dove.draw_line(punti[i] + verso * t, punti[i] + verso * (t + passo), colore, spessore, true)
+			t += maxf(passo, 0.05)
+		fatto += lungo
 
 
 ## Toglie un pezzo della schermata. Il nome si libera subito, così quello nuovo può prenderlo.

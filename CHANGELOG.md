@@ -2,6 +2,17 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.44 — 23/12/2026
+
+**«Nuova partita» nello stile del tavolo 3D**, blocco 2 della Issue #124 (mockup approvato dal responsabile, `docs/mockup/menu.dc.html`).
+
+- **Una riga uguale per ogni giocatore**, tu e le IA, con l'illustrazione del comandante, il nome del mazzo e i colori. Prima con un avversario la schermata era fatta in un modo e con due o tre in un altro.
+- **Il colore dice per chi scegli**: la riga accesa e il bordo dell'elenco hanno il colore che quel giocatore avrà al tavolo (tu verde, poi blu, crema e rosso).
+- Per un'IA l'elenco non mostra i tuoi mazzi, che non può giocare. Un tuo mazzo non pronto dice che cosa manca («Mancano 3 carte»).
+- «Inizia la partita» resta spento finché manca una scelta. Esc torna al menu.
+- Meno scritte: via set, numero di carte, vita iniziale e spiegazioni.
+- La CI preme con il mouse vero «Scegli» di IA 1 e una riga dell'elenco, e controlla che il mazzo vada a quel giocatore.
+
 ## 0.7.0-alpha.42 — 23/12/2026
 
 **Il menu nello stile del tavolo 3D**, blocco 1 della Issue #124 (mockup approvato dal responsabile, `docs/mockup/menu.dc.html`).
