@@ -174,6 +174,10 @@ jobs:
         if: steps.cosa.outputs.modo == 'completa'
         run: strumenti/pacchetto/prova-scadenza.sh
 
+      - name: Client - memoria data a Java secondo quella del PC
+        if: steps.cosa.outputs.modo == 'completa'
+        run: strumenti/pacchetto/prova-memoria.sh
+
       # Tutte insieme, ognuna con la sua porta e le sue cartelle: il passo dura quanto la partita più lunga.
       # Lo stesso comando si usa in locale prima di inviare la PR. La partita a 4 IA prova solo il ponte e a volte
       # supera il turno 100 (circa 28 minuti): si gioca solo se il ponte cambia
