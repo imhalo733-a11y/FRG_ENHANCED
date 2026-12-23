@@ -99,9 +99,14 @@ func _prova_riuso() -> void:
 	var resta := Tavolo.DURATA_AVVISO_COMBATTIMENTO_MS - tavolo._eta_avviso_combattimento()
 	if resta >= 0 and resta < 2000:
 		return
-	_riuso_attesa = RIUSO_OGNI_A_PIU if tavolo._a_piu else RIUSO_OGNI
+	if _alone_che_sfuma():
+		return
 	# Qualcosa si decide a fine ridisegno e si vede dal successivo (l'alone delle carte prese di mira): prima ci si mette alla pari
 	tavolo._ridisegna()
+	# Proprio questo ridisegno può accendere l'alone di una carta appena giocata: si confronta alla prossima
+	if _alone_che_sfuma():
+		return
+	_riuso_attesa = RIUSO_OGNI_A_PIU if tavolo._a_piu else RIUSO_OGNI
 	var livelli: Array = [tavolo._piano.radice, tavolo._livello_schermo]
 	var riusato := livelli.map(func(l: Node) -> PackedStringArray: return Riuso.impronta(l))
 	tavolo._riuso.svuota()
@@ -111,6 +116,12 @@ func _prova_riuso() -> void:
 		var rifatto := Riuso.impronta(livelli[k])
 		if _riuso_errore == "" and riusato[k] != rifatto:
 			_riuso_errore = Riuso.differenza(riusato[k], rifatto)
+
+
+## L'alone di una carta appena giocata sfuma con il tempo: due disegni a pochi millesimi l'uno dall'altro sono diversi
+## (23/12/2026, PR #151: «riusato modulate 1.0, rifatto 0.924»). Quello che non sfuma si confronta.
+func _alone_che_sfuma() -> bool:
+	return tavolo._alone.values().any(func(alone: Dictionary) -> bool: return Time.get_ticks_msec() < int(alone["fino"]))
 
 
 ## Prova (una volta per partita sul tavolo 3D): la telecamera di Godot disegna i punti del piano dove li mette il
