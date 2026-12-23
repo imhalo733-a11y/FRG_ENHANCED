@@ -15,6 +15,7 @@ import forge.game.event.GameEventCardChangeZone;
 import forge.game.player.Player;
 import forge.game.zone.ZoneType;
 import forge.item.PaperCard;
+import forge.util.Localizer;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -101,7 +102,9 @@ final class SpiaFughe {
     synchronized void controlla(final String messaggio) {
         messaggi++;
         aggiornaNoti();
-        controllaProprieta(JsonParser.parseString(messaggio).getAsJsonObject());
+        final JsonObject m = JsonParser.parseString(messaggio).getAsJsonObject();
+        controllaProprieta(m);
+        guardaMostrate(m);
         for (final Map.Entry<String, String> s : segreti.entrySet()) {
             final int i = nominata(messaggio, s.getKey());
             if (i >= 0 && fughe.size() < 20) {
@@ -109,6 +112,30 @@ final class SpiaFughe {
                         + messaggio.substring(Math.max(0, i - 160), Math.min(messaggio.length(), i + 100)));
             }
         }
+    }
+
+    /**
+     * Un istantaneo o una stregoneria manifestati non si possono girare: chi ci prova li mostra a tutti e restano coperti
+     * (regola 701.40g, SetStateEffect di Forge). Vale solo per quella domanda di Forge, e solo per una carta che adesso è
+     * davvero così sul campo. Vista il 23/12/2026: Nature's Lore, manifestata.
+     */
+    private void guardaMostrate(final JsonObject m) {
+        if (!m.get("tipo").getAsString().equals("richiesta")) {
+            return;
+        }
+        final JsonObject d = m.getAsJsonObject("dati");
+        if (!d.has("testo") || !d.has("opzioni") || d.get("testo").isJsonNull() || !d.get("testo").getAsString()
+                .startsWith(Localizer.getInstance().getMessage("lblFaceDownCardCantTurnFaceUp"))) {
+            return;
+        }
+        final Set<String> mostrate = new HashSet<>();
+        d.getAsJsonArray("opzioni").forEach(o -> mostrate.add(o.getAsJsonObject().get("testo").getAsString()));
+        perOgniCarta(partita.get(), (c, z) -> {
+            if (z == ZoneType.Battlefield && c.isFaceDown() && c.getPaperCard() != null
+                    && !c.getRules().getType().isPermanent() && mostrate.contains(c.getPaperCard().getName())) {
+                impara(c);
+            }
+        });
     }
 
     /** Dove il messaggio nomina quella carta, a parola intera: «Hex» non è nominata da «Hexproof». */
@@ -229,7 +256,11 @@ final class SpiaFughe {
         final boolean rivelata = z == ZoneType.Battlefield && qualcunoHaPerso
                 || z == ZoneType.Exile && (g.getRegisteredPlayers().size() == 2 ? qualcunoHaPerso : c.getOwner().getOutcome() != null);
         final boolean scoperta = !z.isHidden() && (!c.isFaceDown() || rivelata);
-        if (scoperta || chi != null && c.mayPlayerLook(chi)) {
+        // Chi controlla una carta a faccia in giù sul campo o in pila la può guardare, anche se è di un altro (regola 708.5).
+        // Vista il 23/12/2026: Beast Whisperer, manifestata dal grimorio altrui con Thieving Amalgam
+        final boolean suaCoperta = chi != null && c.isFaceDown() && (z == ZoneType.Battlefield || z == ZoneType.Stack)
+                && c.getController() == chi;
+        if (scoperta || suaCoperta || chi != null && c.mayPlayerLook(chi)) {
             impara(c);
         }
     }
