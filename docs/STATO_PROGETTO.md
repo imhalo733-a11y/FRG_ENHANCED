@@ -1,17 +1,18 @@
 # Stato del progetto FRG_ENHANCED
 
-Fotografia aggiornata al 22/12/2026. Descrive lo stato corrente; le attività future sono nelle GitHub Issues.
+Fotografia aggiornata al 23/12/2026. Descrive lo stato corrente; le attività future sono nelle GitHub Issues.
 
 ## Riferimenti correnti
 
-- Versione: **0.7.0-alpha.40** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
-- **Lavoro corrente: Fase 8 — Veste grafica** (`docs/PIANO.md` sezione 6): dal 19/12/2026 il tavolo della partita diventa 3D come nel concept del responsabile (Issue #114, mockup approvato, sei blocchi tutti fatti: dalla 0.7.0-alpha.40 è l'unico tavolo); menu, «Nuova partita» e mazzi restano nello stile vecchio fino al loro mockup; prima stile «Tavolo di casa» su tutto il gioco (Issue #54), pila leggibile, animazioni ed effetti che spiegano cosa succede (Issue #68). La Fase 7 è chiusa (Issue #21 e #22): versioni da 0.6.0-alpha.1 a 0.6.0-alpha.7.
+- Versione: **0.7.0-alpha.42** (si gioca: Umano contro IA, Commander da 1 a 3 avversari, dal client Godot; il mazzo si sceglie nella schermata «Nuova partita» fra i 184 Commander precostruiti di Forge o i due mazzi semplici).
+- **Lavoro corrente: Fase 8 — Veste grafica** (`docs/PIANO.md` sezione 6): dal 19/12/2026 il tavolo della partita diventa 3D come nel concept del responsabile (Issue #114, mockup approvato, sei blocchi tutti fatti: dalla 0.7.0-alpha.40 è l'unico tavolo); dal 23/12/2026 anche le schermate fuori dalla partita passano allo stesso stile (Issue #124, mockup approvato, quattro blocchi: menu fatto; restano «Nuova partita», mazzi, editor); prima stile «Tavolo di casa» su tutto il gioco (Issue #54), pila leggibile, animazioni ed effetti che spiegano cosa succede (Issue #68). La Fase 7 è chiusa (Issue #21 e #22): versioni da 0.6.0-alpha.1 a 0.6.0-alpha.7.
 - Forge: submodule `forge/` fissato su `Card-Forge/forge@34fa21c` (30/11/2026, versione 2.0.17-SNAPSHOT).
 - Fonte di verità: repository GitHub, branch `main`. Backlog: GitHub Issues.
 - Responsabile e titolare: Daniele Diciolla. Licenze (`LICENZE.md`): client Godot tutti i diritti riservati dalla 0.7.0-alpha.25, ponte e resto GPL-3.0.
 
 ## Fatto
 
+- 23/12/2026 — Versione 0.7.0-alpha.42: menu nello stile del tavolo 3D (blocco 1 della Issue #124, mockup approvato dal responsabile). Quattro carte che si inclinano sotto il mouse e si tappano al clic (`Menu.Carta`), Opzioni e Riconoscimenti in una finestra sola, meno scritte («LESS IS MORE»). Sfondo, pulsanti, gruppi di scelte e finestre delle schermate nuove in `client/script/pezzi.gd` (`Pezzi`), che i prossimi blocchi riusano al posto di `Ui` e `Casa`.
 - 22/12/2026 — Versione 0.7.0-alpha.40: il tavolo 3D è l'unico tavolo (blocco 5b della Issue #114). Tolti interruttore, `--tavolo`, tavolo classico (`_tavolo_uno_contro_uno`, `_tavolo_a_piu`…), colori, caratteri Source Sans 3 e Kalam e trama della carta; di `casa.gd` restano legno e tappetino per i menu. La CI gioca tutte le partite sul tavolo 3D.
 - 22/12/2026 — Versione 0.7.0-alpha.39: tavolo 3D nitido a ogni risoluzione (Issue #114, segnalazione del responsabile su schermo QHD). Le lettere nel `SubViewport` del piano erano disegnate alla taglia base e ingrandite: ora `oversampling_override` segue la scala del piano (`_imposta_scala`, `scala_trama`), con una prova automatica (`controlla_nitidezza`).
 - 19/12/2026 — Versione 0.7.0-alpha.38: tavolo 3D in prova, blocco 5a della Issue #114. Finestre, cronistoria grande, riquadri, fila degli attaccanti e fine partita nei pannelli scuri del mockup (`_fondo_finestra`, `_foglietto`, colori `_c_testo`/`_c_tenue`/`_c_accento`…), pulsanti arancioni o scuri (`_stile_finestra_3d`), righe scelte in rosa, tema scuro per suggerimenti e campi (`Stile.scuro`). Foto «frecce-blocco» del primo blocco.
