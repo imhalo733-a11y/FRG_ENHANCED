@@ -1,5 +1,6 @@
 package frg.bridge;
 
+import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import forge.StaticData;
 import forge.deck.Deck;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -172,7 +174,8 @@ class FugheFraPersoneTest {
             // Una carta del grimorio esiliata a faccia in giù, ricordata da una carta scoperta sul campo
             final Card fonte = metti(pb, "Spinerock Knoll");
             Card nascosta = pb.getZone(ZoneType.Library).getCards().stream()
-                    .filter(c -> a.spia.segreta(c.getName())).findFirst().orElseThrow();
+                    .filter(c -> a.spia.segreta(c.getName()))
+                    .max(Comparator.comparing(c -> c.getName().contains("'"))).orElseThrow(); // meglio se con l'apostrofo
             nascosta.turnFaceDown(true);
             nascosta = partita.getAction().exile(nascosta, null, null);
             nascosta.turnFaceDown(true);
@@ -212,7 +215,13 @@ class FugheFraPersoneTest {
         final JsonObject inEsilio = a.pilota.oggetti.get("carta:" + a.numeri.perClient(fatte.get()[1].getId()));
         assertTrue(inEsilio.has("Nascosta"), "in esilio a faccia in giù è solo un dorso: " + inEsilio);
         // La carta esiliata coperta è un segreto finché si gioca; quando qualcuno perde, Forge la mostra a tutti
-        final String rivelata = "{\"tipo\":\"richiesta\",\"dati\":{\"testo\":\"" + fatte.get()[1].getPaperCard().getName() + "\"}}";
+        // (scritta con Gson come i messaggi veri: gli apostrofi dei nomi viaggiano codificati)
+        final JsonObject domanda = new JsonObject();
+        domanda.addProperty("testo", fatte.get()[1].getPaperCard().getName());
+        final JsonObject busta = new JsonObject();
+        busta.addProperty("tipo", "richiesta");
+        busta.add("dati", domanda);
+        final String rivelata = new Gson().toJson(busta);
         assertEquals(1, fughe(match, a, mazzoA, mazzoB, rivelata).size(), "a partita in corso è una fuga");
         chiudi(posti, partita);
         fatte.get()[1].turnFaceDown(true); // com'era mentre Forge la mostrava: subito dopo la gira
