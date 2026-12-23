@@ -68,6 +68,11 @@ final class SpiaFughe {
         return segreti.size();
     }
 
+    /** Questa persona non deve ancora conoscere questa carta. */
+    synchronized boolean segreta(final String nome) {
+        return segreti.containsValue(nome);
+    }
+
     private static List<PaperCard> carte(final Deck d) {
         final List<PaperCard> r = new ArrayList<>();
         for (final DeckSection s : List.of(DeckSection.Commander, DeckSection.Main)) {
