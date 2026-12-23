@@ -148,6 +148,8 @@ func _racconta_delta(d: Dictionary, stato: StatoPartita, giro: int) -> void:
 
 ## Perché nessuna tua creatura poteva attaccare, in parole semplici. «motivo»: quello che dice il ponte
 ## (messaggio «attaccoSaltato») quando a fermare una creatura è una carta; vuoto se non l'ha mandato.
+## Se almeno una poteva attaccare non dice niente: l'attacco l'hai saltato tu con «Concludi il turno» (partita del
+## responsabile del 23/12/2026: con Hellkite Charger pronto diceva «nessuna tua creatura può attaccare adesso»).
 static func perche_niente_attacco(stato: StatoPartita, io: int, motivo := {}) -> String:
 	if not motivo.is_empty():
 		return _perche_dal_ponte(stato, motivo)
@@ -173,7 +175,7 @@ static func perche_niente_attacco(stato: StatoPartita, io: int, motivo := {}) ->
 		return "nessuna creatura può attaccare: sono appena entrate in campo o tappate."
 	if tappate == creature.size():
 		return "le tue creature sono tutte tappate."
-	return "nessuna tua creatura può attaccare adesso."
+	return ""
 
 
 ## «Blor the Impervious non può attaccare IA 3 (Promise of Loyalty).»
@@ -195,10 +197,7 @@ static func _perche_dal_ponte(stato: StatoPartita, motivo: Dictionary) -> String
 
 
 static func ha_rapidita(s: Dictionary) -> bool:
-	for k in (s.get("Keywords", []) if s.get("Keywords") is Array else []):
-		if str(k).begins_with("Haste"):
-			return true
-	return str(s.get("OracleText", "")).begins_with("Haste")
+	return TestiTavolo.ha_parola_chiave(s, "HASTE")
 
 
 func _racconta_pila(o: Dictionary, id_pila: int, stato: StatoPartita, giro: int) -> void:
