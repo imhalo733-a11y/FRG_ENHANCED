@@ -150,8 +150,20 @@ class TestiItalianiTest {
         assertEquals("Hai più permanenti leggendari di nome «Mizzix»: scegli quello che resta in campo, gli altri vanno nel cimitero.",
                 TestiItaliani.pronto("You have multiple legendary permanents named \"Mizzix\" in play.\n\n"
                         + "Choose the one to stay on battlefield (the rest will be moved to graveyard)"));
+        assertEquals("Scegli Blood token da sacrificare (da scegliere ancora: 2)", l.getMessage("lblSelectATargetToSacrifice", "Blood token", "2"));
+        assertEquals("Vuoi cercare nel tuo grimorio?", TestiItaliani.pronto(l.getMessage("lblSearchPlayerZoneConfirm", "tu", "grimorio")));
+        assertEquals("Metti Orso in cima o in fondo al tuo grimorio?", l.getMessage("lblPutCardOnTopOrBottomLibrary", "Orso"));
         // I testi delle carte restano in inglese
         assertEquals("Select target creature", TestiItaliani.pronto("Select target creature"));
+    }
+
+    @Test
+    void laPilaSceltaStaInUnaRiga() {
+        // Partita automatica con seme 40014: una carta per riga più un a capo in fondo, e l'avviso perdeva la fine
+        assertEquals("Fact or Fiction (IA): IA sceglie la Pila 1: Guttersnipe, Worn Powerstone",
+                TestiItaliani.pronto("Fact or Fiction (IA): IA sceglie la Pila 1:\nGuttersnipe\nWorn Powerstone\n"));
+        assertEquals("Steam Augury (IA 1): IA 1 sceglie la Pila 1: (Pila vuota)",
+                TestiItaliani.pronto("Steam Augury (IA 1): IA 1 sceglie la Pila 1:\n(Pila vuota)\n"));
     }
 
     @Test

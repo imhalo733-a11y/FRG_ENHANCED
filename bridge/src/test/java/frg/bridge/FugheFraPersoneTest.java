@@ -1,5 +1,6 @@
 package frg.bridge;
 
+import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import forge.StaticData;
 import forge.deck.Deck;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -155,8 +157,9 @@ class FugheFraPersoneTest {
     void unaCartaCopertaEUnDorsoPerGliAltriEUnaCartaPerChiLaControlla() throws Exception {
         Ponte.preparaForge();
         final HostedMatch match = new HostedMatch();
-        final List<Posto> posti = tavolo(match, Ponte.caricaMazzo("Arm for Battle [CMR] [2020]"),
-                Ponte.caricaMazzo("Draconic Domination [C17] [2017]"));
+        final Deck mazzoA = Ponte.caricaMazzo("Arm for Battle [CMR] [2020]");
+        final Deck mazzoB = Ponte.caricaMazzo("Draconic Domination [C17] [2017]");
+        final List<Posto> posti = tavolo(match, mazzoA, mazzoB);
         final Posto a = posti.get(0);
         final Posto b = posti.get(1);
         apri(match, posti, 11);
@@ -170,7 +173,9 @@ class FugheFraPersoneTest {
             final Card manifestata = pb.getZone(ZoneType.Library).get(0).manifest(pb, null, AbilityKey.newMap());
             // Una carta del grimorio esiliata a faccia in giù, ricordata da una carta scoperta sul campo
             final Card fonte = metti(pb, "Spinerock Knoll");
-            Card nascosta = pb.getZone(ZoneType.Library).get(0);
+            Card nascosta = pb.getZone(ZoneType.Library).getCards().stream()
+                    .filter(c -> a.spia.segreta(c.getName()))
+                    .max(Comparator.comparing(c -> c.getName().contains("'"))).orElseThrow(); // meglio se con l'apostrofo
             nascosta.turnFaceDown(true);
             nascosta = partita.getAction().exile(nascosta, null, null);
             nascosta.turnFaceDown(true);
@@ -209,8 +214,26 @@ class FugheFraPersoneTest {
         }
         final JsonObject inEsilio = a.pilota.oggetti.get("carta:" + a.numeri.perClient(fatte.get()[1].getId()));
         assertTrue(inEsilio.has("Nascosta"), "in esilio a faccia in giù è solo un dorso: " + inEsilio);
+        // La carta esiliata coperta è un segreto finché si gioca; quando qualcuno perde, Forge la mostra a tutti
+        // (scritta con Gson come i messaggi veri: gli apostrofi dei nomi viaggiano codificati)
+        final JsonObject domanda = new JsonObject();
+        domanda.addProperty("testo", fatte.get()[1].getPaperCard().getName());
+        final JsonObject busta = new JsonObject();
+        busta.addProperty("tipo", "richiesta");
+        busta.add("dati", domanda);
+        final String rivelata = new Gson().toJson(busta);
+        assertEquals(1, fughe(match, a, mazzoA, mazzoB, rivelata).size(), "a partita in corso è una fuga");
         // Lascia chi ha le carte coperte: Forge le mostra all'altro da due thread insieme, e deve poter rispondere a tutti e due
         chiudi(posti, b, partita);
+        fatte.get()[1].turnFaceDown(true); // com'era mentre Forge la mostrava: subito dopo la gira
+        assertEquals(List.of(), fughe(match, a, mazzoA, mazzoB, rivelata), "a partita finita la vedono tutti");
+    }
+
+    /** Che cosa direbbe la spia se a questa persona arrivasse adesso quel messaggio. */
+    private static List<String> fughe(final HostedMatch match, final Posto p, final Deck suo, final Deck altro, final String messaggio) {
+        final SpiaFughe spia = new SpiaFughe(match::getGame, () -> p.pilota.io, suo, List.of(altro));
+        spia.controlla(messaggio);
+        return spia.fughe;
     }
 
     /**
