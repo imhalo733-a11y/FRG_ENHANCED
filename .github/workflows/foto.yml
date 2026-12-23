@@ -101,7 +101,7 @@ jobs:
           for f in foto-a4/*.png; do [ -f "$f" ] && mv "$f" "foto/a4-$(basename "$f")"; done
 
       - name: Client - foto nel registro della CI (base64, per la revisione)
-        # Lo spazio per gli artifact dell'account è esaurito: le foto escono come testo nel registro
+        # Come testo nel registro: dal cloud di Claude gli artifact di GitHub non si possono scaricare
         continue-on-error: true
         run: |
           for f in foto/*.png; do

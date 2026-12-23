@@ -3,7 +3,7 @@
 Valgono per qualunque assistente IA (Claude, Codex o altri) e per le persone.
 
 ## Regole generali
-- Prima di qualsiasi modifica significativa leggere, in ordine: `EMERGENCY.md`, `AGENTS.md`, `docs/STATO_PROGETTO.md`, `docs/PIANO.md`; poi la GitHub Issue pertinente con i commenti.
+- `CLAUDE.md` dice da dove cominciare e quale documento aprire per ogni tipo di lavoro. Si legge ciò che il lavoro tocca, non tutto; poi la GitHub Issue pertinente con i commenti.
 - La documentazione nel repository è la fonte di verità; non sostituirla con assunzioni tratte da chat precedenti.
 - Tutto ciò che è leggibile da persone è in italiano: documentazione, commit, PR, Issue, commenti importanti, testi dell'interfaccia. Gli identificatori nel codice possono restare in inglese, come in Forge.
 - Se una richiesta contraddice `docs/PIANO.md`, segnalare la contraddizione e chiedere prima di procedere.
@@ -16,7 +16,7 @@ Valgono per qualunque assistente IA (Claude, Codex o altri) e per le persone.
 - Aggiornare Forge = spostare il commit del submodule in una PR dedicata (`manutenzione: aggiorna Forge a <sha breve>`), con CI verde. Se il ponte non compila più, si adatta il ponte, mai Forge.
 
 ## Fasi
-- Rispettare la fase corrente indicata in `docs/STATO_PROGETTO.md`. Non implementare funzioni di fasi successive, anche se sembrano facili.
+- Lavorare solo a ciò che il responsabile ha avviato, scritto in `docs/STATO_PROGETTO.md`. Due fasi possono andare in parallelo se lo decide lui; non si anticipano altre funzioni, anche se sembrano facili.
 - Ogni fase ha un criterio di riuscita in `docs/PIANO.md`: dimostrarlo con una prova reale prima di dichiararla chiusa.
 
 ## Ponte (`bridge/`)
@@ -39,5 +39,5 @@ Valgono per qualunque assistente IA (Claude, Codex o altri) e per le persone.
 
 ## Tracciabilità
 - Commit piccoli e leggibili; un obiettivo coerente per PR; problemi indipendenti diventano Issue separate.
-- Le decisioni che devono sopravvivere alle chat vanno in `docs/PIANO.md` (decisioni di progetto) o in `docs/STATO_PROGETTO.md` (stato corrente).
+- Le decisioni che devono sopravvivere alle chat vanno in `docs/PIANO.md`; che cosa è in corso in `docs/STATO_PROGETTO.md`; le novità per chi gioca in `novita/`. Ogni fatto si scrive in un posto solo.
 - Il repository deve permettere di ricostruire **cosa è cambiato, quando, perché e con quale risultato**.
