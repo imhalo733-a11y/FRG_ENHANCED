@@ -152,7 +152,8 @@ final class Persona {
         return (PlayerControllerHuman) gui.getGameController(io.getView());
     }
 
-    private static int restanoDopo(final Game partita, final Player chiEsce) {
+    /** Quanti altri giocatori sono ancora in partita. */
+    static int restanoDopo(final Game partita, final Player chiEsce) {
         int n = 0;
         for (final Player p : partita.getPlayers()) {
             if (p != chiEsce && p.getOutcome() == null) {
