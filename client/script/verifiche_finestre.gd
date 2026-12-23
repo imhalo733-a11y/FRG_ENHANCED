@@ -15,7 +15,7 @@ func _init(t: Tavolo) -> void:
 ## Il pilota non fa mulligan: cambierebbe tutta la partita della CI. Il clic sulla carta è quello del tavolo.
 func _verifica_mano_iniziale() -> Array:
 	var errori: Array = []
-	if tavolo._mano_iniziale_disegnata == 0:
+	if tavolo.finestre._mano_iniziale_disegnata == 0:
 		errori.append("la mano iniziale non si è mai vista al centro")
 	var io := tavolo.stato.io()
 	var finta: Array = []
@@ -38,11 +38,11 @@ func _verifica_mano_iniziale() -> Array:
 	tavolo.stato.pulsanti = {"ok": {"testo": "OK", "attivo": true}, "annulla": {"testo": "Auto", "attivo": false}}
 	tavolo._ridisegna()
 	tavolo._quante.clear()
-	tavolo._mano_iniziale(io)
+	tavolo.finestre._mano_iniziale(io)
 	tavolo._da_ridisegnare = false
 	var prima: Dictionary = tavolo._dove.get(finta[0], {})
 	var scelta: Dictionary = tavolo._dove.get(finta[1], {})
-	if prima.is_empty() or scelta.is_empty() or prima["misura"] != Tavolo.MANO_GRANDE:
+	if prima.is_empty() or scelta.is_empty() or prima["misura"] != FinestreTavolo.MANO_GRANDE:
 		errori.append("mano iniziale: carte non disegnate grandi")
 	elif float(scelta["pos"].y) - float(prima["pos"].y) < 20.0:
 		errori.append("mano iniziale: la carta scelta per il fondo non è abbassata (%s contro %s)" % [scelta["pos"], prima["pos"]])
@@ -56,17 +56,17 @@ func _verifica_mano_iniziale() -> Array:
 	tavolo.stato.selezione = {"bersagli": bersagli, "scelte": [bersagli[-1]]}
 	tavolo.stato.prompt = {"testo": "Giocatore, hai vinto il lancio della moneta.\n\nChi vuoi che inizi la partita? (Clicca sul ritratto)"}
 	tavolo.stato.pulsanti = {"ok": {"testo": "OK", "attivo": true}, "annulla": {"testo": "Annulla", "attivo": false}}
-	tavolo._pulsanti_giocatori_iniziali.clear()
+	tavolo.finestre._pulsanti_giocatori_iniziali.clear()
 	tavolo._ridisegna()
-	tavolo._mano_iniziale(io)
+	tavolo.finestre._mano_iniziale(io)
 	tavolo._da_ridisegnare = false
-	if tavolo._pulsanti_giocatori_iniziali.size() != bersagli.size():
-		errori.append("chi inizia: %d pulsanti per %d giocatori" % [tavolo._pulsanti_giocatori_iniziali.size(), bersagli.size()])
-	for b in tavolo._pulsanti_giocatori_iniziali:
+	if tavolo.finestre._pulsanti_giocatori_iniziali.size() != bersagli.size():
+		errori.append("chi inizia: %d pulsanti per %d giocatori" % [tavolo.finestre._pulsanti_giocatori_iniziali.size(), bersagli.size()])
+	for b in tavolo.finestre._pulsanti_giocatori_iniziali:
 		var pulsante: Button = b
 		if pulsante.disabled or pulsante.text == "" or not pulsante.is_inside_tree():
 			errori.append("chi inizia: pulsante «%s» non cliccabile" % pulsante.text)
-		if not tavolo._finestra_inizio.encloses(Rect2(pulsante.position, pulsante.size)):
+		if not tavolo.finestre._finestra_inizio.encloses(Rect2(pulsante.position, pulsante.size)):
 			errori.append("chi inizia: pulsante «%s» fuori dalla finestra" % pulsante.text)
 	if tavolo._cartella_foto != "":
 		await tavolo.prova._scatta("chi-inizia.png")
@@ -97,7 +97,7 @@ func _verifica_mira() -> Array:
 	# Solo carte disegnate adesso: _dove ricorda anche posti vecchi (dalla 0.5.0-alpha.7 la freccia li ignora)
 	var carta := -1
 	for c in tavolo._dove:
-		if Tavolo._parola(tavolo.stato.carta(c).get("Zone")) == "Battlefield" and tavolo._disegnata(c):
+		if TestiTavolo._parola(tavolo.stato.carta(c).get("Zone")) == "Battlefield" and tavolo._disegnata(c):
 			carta = c
 			break
 	if carta < 0:
@@ -157,32 +157,32 @@ func _verifica_finestre() -> Array:
 		"bloccanti": [{"carta": carte[1], "letale": 2}, {"carta": carte[2], "letale": 1}],
 		"difensore": {"rif": "giocatore", "id": io}, "danno": 4, "ordineLibero": false, "proposta": [2, 1, 1]}
 	tavolo._ridisegna()
-	tavolo._finestra_richiesta()
+	tavolo.finestre._finestra_richiesta()
 	if tavolo.prova._conta_pulsanti("Conferma") != 1 or tavolo.prova._conta_pulsanti("+") != 3:
 		errori.append("riquadro del danno incompleto")
 	if tavolo._cartella_foto != "":
 		tavolo._da_ridisegnare = false
 		await tavolo.prova._scatta("riquadro-danno.png")
-	tavolo._cambia_danno(2, -1)
-	tavolo._cambia_danno(0, 1)
-	if tavolo._danni != [3, 1, 0]:
-		errori.append("divisione del danno non aggiornata: %s" % str(tavolo._danni))
+	tavolo.numeri._cambia_danno(2, -1)
+	tavolo.numeri._cambia_danno(0, 1)
+	if tavolo.numeri._danni != [3, 1, 0]:
+		errori.append("divisione del danno non aggiornata: %s" % str(tavolo.numeri._danni))
 
 	# Testi lunghi (modalità): due da scegliere su tre, poi Conferma
 	tavolo.stato.richiesta = {"tipo": "richiesta", "richiesta": -11, "metodo": "getChoices", "testo": "Scegli due modalità",
 		"titolo": "", "carta": carte[0],
 		"opzioni": [{"testo": "uno"}, {"testo": "due"}, {"testo": "tre"}], "min": 1, "max": 2, "predefinite": [0]}
 	tavolo.prova._finestra_prova()
-	if tavolo._forma_vista != "testi" or tavolo.prova._conta_pulsanti("Conferma · 1 (da 1 a 2)") != 1 or tavolo.prova._conta_pulsanti("✓  uno") != 1 \
+	if tavolo.finestre._forma_vista != "testi" or tavolo.prova._conta_pulsanti("Conferma · 1 (da 1 a 2)") != 1 or tavolo.prova._conta_pulsanti("✓  uno") != 1 \
 			or tavolo.prova._conta_pulsanti("tre") != 1:
-		errori.append("riquadro delle modalità incompleto: forma %s, Conferma %d, «✓  uno» %d, «tre» %d" % [tavolo._forma_vista,
+		errori.append("riquadro delle modalità incompleto: forma %s, Conferma %d, «✓  uno» %d, «tre» %d" % [tavolo.finestre._forma_vista,
 			tavolo.prova._conta_pulsanti("Conferma · 1 (da 1 a 2)"), tavolo.prova._conta_pulsanti("✓  uno"), tavolo.prova._conta_pulsanti("tre")])
-	tavolo._scegli_opzione(2, false, 2)
+	tavolo.finestre._scegli_opzione(2, false, 2)
 	if tavolo._cartella_foto != "":
 		tavolo.prova._finestra_prova()
 		await tavolo.prova._scatta("riquadro-scelta.png")
-	if tavolo._scelte_richiesta != [0, 2]:
-		errori.append("scelta multipla non aggiornata: %s" % str(tavolo._scelte_richiesta))
+	if tavolo.finestre._scelte_richiesta != [0, 2]:
+		errori.append("scelta multipla non aggiornata: %s" % str(tavolo.finestre._scelte_richiesta))
 
 	# Carte (cercare nel grimorio): 14 carte vere, la ricerca per nome nasconde le altre senza ridisegnare
 	var opzioni: Array = []
@@ -191,25 +191,25 @@ func _verifica_finestre() -> Array:
 	tavolo.stato.richiesta = {"tipo": "richiesta", "richiesta": -12, "metodo": "getChoices", "testo": "Cerca una carta",
 		"titolo": "", "carta": null, "opzioni": opzioni, "min": 1, "max": 1, "predefinite": []}
 	tavolo.prova._finestra_prova()
-	if tavolo._forma_vista != "carte" or tavolo._griglia_richiesta.get_child_count() != 14 or tavolo.prova._conta_pulsanti("Conferma · 0 di 1") != 1:
-		errori.append("riquadro delle carte incompleto: forma %s, celle %d" % [tavolo._forma_vista, tavolo._griglia_richiesta.get_child_count()])
-	tavolo._scegli_opzione(3, false, 1)
+	if tavolo.finestre._forma_vista != "carte" or tavolo.finestre._griglia_richiesta.get_child_count() != 14 or tavolo.prova._conta_pulsanti("Conferma · 0 di 1") != 1:
+		errori.append("riquadro delle carte incompleto: forma %s, celle %d" % [tavolo.finestre._forma_vista, tavolo.finestre._griglia_richiesta.get_child_count()])
+	tavolo.finestre._scegli_opzione(3, false, 1)
 	tavolo.prova._finestra_prova()
-	if tavolo._scelte_richiesta != [3] or tavolo.prova._conta_pulsanti("Conferma · 1 di 1") != 1:
-		errori.append("scelta della carta non aggiornata: %s" % str(tavolo._scelte_richiesta))
-	var nome := String(tavolo._griglia_richiesta.get_child(0).get_meta("nome"))
-	tavolo._filtro_richiesta = nome.left(4)
-	tavolo._filtra_carte()
+	if tavolo.finestre._scelte_richiesta != [3] or tavolo.prova._conta_pulsanti("Conferma · 1 di 1") != 1:
+		errori.append("scelta della carta non aggiornata: %s" % str(tavolo.finestre._scelte_richiesta))
+	var nome := String(tavolo.finestre._griglia_richiesta.get_child(0).get_meta("nome"))
+	tavolo.finestre._filtro_richiesta = nome.left(4)
+	tavolo.finestre._filtra_carte()
 	var visibili := 0
-	for cella in tavolo._griglia_richiesta.get_children():
+	for cella in tavolo.finestre._griglia_richiesta.get_children():
 		if (cella as Control).visible:
 			visibili += 1
 			if not String(cella.get_meta("nome")).to_lower().contains(nome.left(4).to_lower()):
 				errori.append("ricerca «%s»: resta visibile «%s»" % [nome.left(4), cella.get_meta("nome")])
 	if visibili == 0:
 		errori.append("ricerca «%s»: nessuna carta visibile" % nome.left(4))
-	tavolo._filtro_richiesta = ""
-	tavolo._filtra_carte()
+	tavolo.finestre._filtro_richiesta = ""
+	tavolo.finestre._filtra_carte()
 	if tavolo._cartella_foto != "":
 		await tavolo.prova._scatta("riquadro-carte.png")
 
@@ -222,15 +222,15 @@ func _verifica_finestre() -> Array:
 		"titolo": "", "carta": carte[0], "opzioni": numeri, "min": 0, "max": 1, "predefinite": []}
 	tavolo.prova._finestra_prova()
 	for passo in [1, 1, -1, 1, 1]:
-		tavolo._sposta_numero(passo)
+		tavolo.numeri._sposta_numero(passo)
 	tavolo.prova._finestra_prova()
-	if tavolo._forma_vista != "numero" or tavolo._scelte_richiesta != [3] or tavolo.prova._conta_pulsanti("Conferma · 3") != 1 \
+	if tavolo.finestre._forma_vista != "numero" or tavolo.finestre._scelte_richiesta != [3] or tavolo.prova._conta_pulsanti("Conferma · 3") != 1 \
 			or tavolo.prova._conta_pulsanti("Annulla") != 1:
-		errori.append("riquadro del numero sbagliato: forma %s, scelta %s" % [tavolo._forma_vista, str(tavolo._scelte_richiesta)])
+		errori.append("riquadro del numero sbagliato: forma %s, scelta %s" % [tavolo.finestre._forma_vista, str(tavolo.finestre._scelte_richiesta)])
 	for k in 10:
-		tavolo._sposta_numero(1)
-	if tavolo._scelte_richiesta != [5]:
-		errori.append("il numero supera il massimo o tocca «Altro numero»: %s" % str(tavolo._scelte_richiesta))
+		tavolo.numeri._sposta_numero(1)
+	if tavolo.finestre._scelte_richiesta != [5]:
+		errori.append("il numero supera il massimo o tocca «Altro numero»: %s" % str(tavolo.finestre._scelte_richiesta))
 	if tavolo._cartella_foto != "":
 		tavolo.prova._finestra_prova()
 		await tavolo.prova._scatta("riquadro-numero.png")
@@ -239,8 +239,8 @@ func _verifica_finestre() -> Array:
 	tavolo.stato.richiesta = {"tipo": "richiesta", "richiesta": -14, "metodo": "getChoices", "testo": "L'IA rivela",
 		"titolo": "", "carta": null, "opzioni": opzioni.slice(0, 3), "min": 0, "max": 0, "predefinite": []}
 	tavolo.prova._finestra_prova()
-	if tavolo._forma_vista != "rivela" or tavolo.prova._conta_pulsanti("Ho visto") != 1 or tavolo._griglia_richiesta.get_child_count() != 3:
-		errori.append("riquadro delle carte rivelate incompleto: forma %s" % tavolo._forma_vista)
+	if tavolo.finestre._forma_vista != "rivela" or tavolo.prova._conta_pulsanti("Ho visto") != 1 or tavolo.finestre._griglia_richiesta.get_child_count() != 3:
+		errori.append("riquadro delle carte rivelate incompleto: forma %s" % tavolo.finestre._forma_vista)
 	if tavolo._cartella_foto != "":
 		await tavolo.prova._scatta("riquadro-rivela.png")
 
@@ -249,8 +249,8 @@ func _verifica_finestre() -> Array:
 		"titolo": "", "carta": carte[0], "opzioni": [{"testo": "Sì"}, {"testo": "No"}], "min": 1, "max": 1,
 		"predefinite": [0], "coinvolte": [carte[1]]}
 	tavolo.prova._finestra_prova()
-	if tavolo._forma_vista != "domanda" or tavolo.prova._conta_pulsanti("✓  Sì") != 1 or tavolo.prova._conta_pulsanti("No") != 1:
-		errori.append("riquadro della domanda incompleto: forma %s" % tavolo._forma_vista)
+	if tavolo.finestre._forma_vista != "domanda" or tavolo.prova._conta_pulsanti("✓  Sì") != 1 or tavolo.prova._conta_pulsanti("No") != 1:
+		errori.append("riquadro della domanda incompleto: forma %s" % tavolo.finestre._forma_vista)
 	if tavolo.prova._conta_pulsanti("Annulla") != 0:
 		errori.append("la domanda sì/no ha «Annulla»: Forge vuole una risposta")
 
@@ -259,8 +259,8 @@ func _verifica_finestre() -> Array:
 		"testo": "Che cosa vuoi fare con questa carta?", "titolo": "", "carta": carte[0], "min": 0, "max": 1,
 		"predefinite": [0], "opzioni": [{"testo": "{T}: Add {C}."}, {"testo": "{3}, {T}: Draw a card."}]}
 	tavolo.prova._finestra_prova()
-	if tavolo._forma_vista != "domanda" or tavolo.prova._conta_pulsanti("Annulla") != 1:
-		errori.append("la scelta dell'abilità non si può annullare: forma %s" % tavolo._forma_vista)
+	if tavolo.finestre._forma_vista != "domanda" or tavolo.prova._conta_pulsanti("Annulla") != 1:
+		errori.append("la scelta dell'abilità non si può annullare: forma %s" % tavolo.finestre._forma_vista)
 
 	# Ordinare tre abilità: ◀ ▶ e lo scambio (quello del trascinamento) cambiano l'ordine,
 	# «Ordine predefinito» lo rimette come lo propone Forge
@@ -269,21 +269,21 @@ func _verifica_finestre() -> Array:
 		"opzioni": [{"testo": "Abilità innescata A", "carta": carte[0]},
 			{"testo": "B", "rif": {"rif": "carta", "id": carte[1]}}, {"testo": "C"}]}
 	tavolo.prova._finestra_prova()
-	if tavolo._forma_vista != "ordina" or tavolo.prova._conta_pulsanti("Conferma l'ordine") != 1 or tavolo.prova._conta_pulsanti("▲") != 3:
-		errori.append("riquadro dell'ordine incompleto: forma %s" % tavolo._forma_vista)
-	tavolo._sposta_ordine(0, 1)
-	tavolo._scambia_ordine(2, 0)
-	tavolo._sposta_ordine(0, -1)
-	if tavolo._scelte_richiesta != [2, 0, 1]:
-		errori.append("ordine non aggiornato: %s invece di [2, 0, 1]" % str(tavolo._scelte_richiesta))
+	if tavolo.finestre._forma_vista != "ordina" or tavolo.prova._conta_pulsanti("Conferma l'ordine") != 1 or tavolo.prova._conta_pulsanti("▲") != 3:
+		errori.append("riquadro dell'ordine incompleto: forma %s" % tavolo.finestre._forma_vista)
+	tavolo.finestre._sposta_ordine(0, 1)
+	tavolo.finestre._scambia_ordine(2, 0)
+	tavolo.finestre._sposta_ordine(0, -1)
+	if tavolo.finestre._scelte_richiesta != [2, 0, 1]:
+		errori.append("ordine non aggiornato: %s invece di [2, 0, 1]" % str(tavolo.finestre._scelte_richiesta))
 	tavolo.prova._finestra_prova()
 	if tavolo._cartella_foto != "":
 		await tavolo.prova._scatta("riquadro-ordine.png")
 	for b in tavolo._livello.find_children("*", "Button", true, false):
 		if (b as Button).text == "Ordine predefinito":
 			(b as Button).pressed.emit()
-	if tavolo._scelte_richiesta != [0, 1, 2]:
-		errori.append("«Ordine predefinito» non rimette l'ordine di Forge: %s" % str(tavolo._scelte_richiesta))
+	if tavolo.finestre._scelte_richiesta != [0, 1, 2]:
+		errori.append("«Ordine predefinito» non rimette l'ordine di Forge: %s" % str(tavolo.finestre._scelte_richiesta))
 	errori.append_array(await _verifica_finestre_fase6(carte))
 	tavolo.stato.richiesta = {}
 	tavolo._ridisegna()
@@ -310,31 +310,31 @@ func _verifica_finestre_fase6(carte: Array) -> Array:
 		errori.append("finestra «dividi»: manca «letale» sulla creatura con 2 danni su 2")
 	if tavolo._cartella_foto != "":
 		await tavolo.prova._scatta("riquadro-dividi.png")
-	tavolo._cambia_danno(1, -1)
+	tavolo.numeri._cambia_danno(1, -1)
 	tavolo.prova._finestra_prova()
-	if tavolo._danni != [2, 0] or not tavolo.prova._spento("Conferma"):
-		errori.append("finestra «dividi»: con un bersaglio a 0 Conferma deve spegnersi (%s)" % str(tavolo._danni))
-	tavolo._cambia_danno(1, 1)
-	tavolo._cambia_danno(0, -1)
-	tavolo._cambia_danno(1, 1)
+	if tavolo.numeri._danni != [2, 0] or not tavolo.prova._spento("Conferma"):
+		errori.append("finestra «dividi»: con un bersaglio a 0 Conferma deve spegnersi (%s)" % str(tavolo.numeri._danni))
+	tavolo.numeri._cambia_danno(1, 1)
+	tavolo.numeri._cambia_danno(0, -1)
+	tavolo.numeri._cambia_danno(1, 1)
 	tavolo.prova._finestra_prova()
-	if tavolo._danni != [1, 2] or tavolo.prova._spento("Conferma"):
-		errori.append("finestra «dividi»: divisione 1 e 2 non accettata (%s)" % str(tavolo._danni))
+	if tavolo.numeri._danni != [1, 2] or tavolo.prova._spento("Conferma"):
+		errori.append("finestra «dividi»: divisione 1 e 2 non accettata (%s)" % str(tavolo.numeri._danni))
 	# La carta che causa la scelta, grande a sinistra della finestra (prova del 10/12/2026)
-	if tavolo._carta_che_chiede_vista != carte[0]:
-		errori.append("finestra «dividi»: manca la carta grande che causa la scelta (%d)" % tavolo._carta_che_chiede_vista)
+	if tavolo.finestre._carta_che_chiede_vista != carte[0]:
+		errori.append("finestra «dividi»: manca la carta grande che causa la scelta (%d)" % tavolo.finestre._carta_che_chiede_vista)
 
 	# Mana di tre colori (Orb of Dragonkind, prova del 10/12/2026): icone, righe tutte visibili, Conferma leggibile
 	tavolo.stato.richiesta = {"tipo": "dividi", "richiesta": -24, "carta": null, "fonte": carte[1], "etichetta": "mana",
 		"danno": false, "quantita": 2, "almenoUno": false, "proposta": [2, 0, 0],
 		"voci": [{"testo": "Rosso", "mana": "R", "massimo": 2}, {"testo": "Verde", "mana": "G", "massimo": 2},
 			{"testo": "Blu", "mana": "U", "massimo": 2}]}
-	tavolo._carta_che_chiede_vista = -1
+	tavolo.finestre._carta_che_chiede_vista = -1
 	tavolo.prova._finestra_prova()
 	var scorrevoli := tavolo._livello.find_children("*", "ScrollContainer", true, false).filter(
 			func(x): return (x as ScrollContainer).vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED)
-	if tavolo.prova._conta_pulsanti("+") != 3 or not scorrevoli.is_empty() or tavolo._carta_che_chiede_vista != carte[1]:
-		errori.append("finestra del mana: + %d, elenchi che scorrono %d, carta %d" % [tavolo.prova._conta_pulsanti("+"), scorrevoli.size(), tavolo._carta_che_chiede_vista])
+	if tavolo.prova._conta_pulsanti("+") != 3 or not scorrevoli.is_empty() or tavolo.finestre._carta_che_chiede_vista != carte[1]:
+		errori.append("finestra del mana: + %d, elenchi che scorrono %d, carta %d" % [tavolo.prova._conta_pulsanti("+"), scorrevoli.size(), tavolo.finestre._carta_che_chiede_vista])
 	if tavolo._cartella_foto != "":
 		await tavolo.prova._scatta("riquadro-mana.png")
 
@@ -343,17 +343,17 @@ func _verifica_finestre_fase6(carte: Array) -> Array:
 		"titolo": "", "carta": null, "gruppo": "Carte da mettere sul fondo", "min": 0, "max": 2, "predefinite": [],
 		"opzioni": [{"testo": "a", "rif": {"rif": "carta", "id": carte[0]}}, {"testo": "b", "rif": {"rif": "carta", "id": carte[1]}}]}
 	tavolo.prova._finestra_prova()
-	if tavolo._forma_vista != "sottoinsieme" or tavolo.prova._conta_pulsanti("Conferma · 0") != 1 or not tavolo.prova._contiene_testo(tavolo._livello, "Carte da mettere sul fondo"):
-		errori.append("finestra del sottoinsieme incompleta: forma %s" % tavolo._forma_vista)
-	tavolo._scegli_opzione(1, false, 2)
-	tavolo._scegli_opzione(0, false, 2)
+	if tavolo.finestre._forma_vista != "sottoinsieme" or tavolo.prova._conta_pulsanti("Conferma · 0") != 1 or not tavolo.prova._contiene_testo(tavolo._livello, "Carte da mettere sul fondo"):
+		errori.append("finestra del sottoinsieme incompleta: forma %s" % tavolo.finestre._forma_vista)
+	tavolo.finestre._scegli_opzione(1, false, 2)
+	tavolo.finestre._scegli_opzione(0, false, 2)
 	tavolo.prova._finestra_prova()
-	if tavolo._scelte_richiesta != [1, 0] or tavolo.prova._conta_pulsanti("Conferma · 2") != 1:
-		errori.append("sottoinsieme: scelte %s invece di [1, 0]" % str(tavolo._scelte_richiesta))
-	tavolo._scegli_opzione(1, false, 2)
+	if tavolo.finestre._scelte_richiesta != [1, 0] or tavolo.prova._conta_pulsanti("Conferma · 2") != 1:
+		errori.append("sottoinsieme: scelte %s invece di [1, 0]" % str(tavolo.finestre._scelte_richiesta))
+	tavolo.finestre._scegli_opzione(1, false, 2)
 	tavolo.prova._finestra_prova()
-	if tavolo._scelte_richiesta != [0]:
-		errori.append("sottoinsieme: un secondo clic non rimette la carta fra quelle che restano (%s)" % str(tavolo._scelte_richiesta))
+	if tavolo.finestre._scelte_richiesta != [0]:
+		errori.append("sottoinsieme: un secondo clic non rimette la carta fra quelle che restano (%s)" % str(tavolo.finestre._scelte_richiesta))
 	if tavolo._cartella_foto != "":
 		await tavolo.prova._scatta("riquadro-sottoinsieme.png")
 
@@ -366,17 +366,17 @@ func _verifica_finestre_fase6(carte: Array) -> Array:
 		"titolo": "", "carta": carte[0], "opzioni": numeri, "min": 0, "max": 1, "predefinite": [], "altroNumero": true}
 	tavolo.prova._finestra_prova()
 	for k in 12:
-		tavolo._sposta_numero(1)
+		tavolo.numeri._sposta_numero(1)
 	tavolo.prova._finestra_prova()
-	if tavolo._forma_vista != "numero" or tavolo._numero_libero != 12 or tavolo._scelte_richiesta != [10] or tavolo.prova._conta_pulsanti("Conferma · 12") != 1:
-		errori.append("numero oltre l'elenco: valore %d, scelta %s" % [tavolo._numero_libero, str(tavolo._scelte_richiesta)])
+	if tavolo.finestre._forma_vista != "numero" or tavolo.numeri._numero_libero != 12 or tavolo.finestre._scelte_richiesta != [10] or tavolo.prova._conta_pulsanti("Conferma · 12") != 1:
+		errori.append("numero oltre l'elenco: valore %d, scelta %s" % [tavolo.numeri._numero_libero, str(tavolo.finestre._scelte_richiesta)])
 	if tavolo._livello.find_children("*", "LineEdit", true, false).is_empty():
 		errori.append("numero oltre l'elenco: manca il campo per scriverlo")
 	for k in 4:
-		tavolo._sposta_numero(-1)
-	if tavolo._numero_libero != -1 or tavolo._scelte_richiesta != [8]:
-		errori.append("numero oltre l'elenco: tornando a 8 deve valere l'opzione 8 (%d, %s)" % [tavolo._numero_libero, str(tavolo._scelte_richiesta)])
-	tavolo._imposta_numero(25)
+		tavolo.numeri._sposta_numero(-1)
+	if tavolo.numeri._numero_libero != -1 or tavolo.finestre._scelte_richiesta != [8]:
+		errori.append("numero oltre l'elenco: tornando a 8 deve valere l'opzione 8 (%d, %s)" % [tavolo.numeri._numero_libero, str(tavolo.finestre._scelte_richiesta)])
+	tavolo.numeri._imposta_numero(25)
 	if tavolo._cartella_foto != "":
 		tavolo.prova._finestra_prova()
 		await tavolo.prova._scatta("riquadro-numero-oltre.png")
@@ -389,7 +389,7 @@ func _verifica_finestre_fase6(carte: Array) -> Array:
 		"opzioni": con_mana, "min": 1, "max": 1, "predefinite": [], "altroNumero": true,
 		"mana": {"colore": "R", "puoi": 2, "riserva": 1, "effetto": "When you do, Leyline Tyrant deals that much damage to any target."}}
 	tavolo.prova._finestra_prova()  # la richiesta nuova azzera il numero scelto: si sceglie dopo averla aperta
-	tavolo._imposta_numero(3)
+	tavolo.numeri._imposta_numero(3)
 	tavolo.prova._finestra_prova()
 	if not tavolo.prova._testo_presente("Puoi pagare ancora al massimo 2 mana rosso (1 già nella tua riserva).") \
 			or not tavolo.prova._testo_presente("Con 3 non riuscirai a pagare: il massimo è 2.") or tavolo.prova._conta_pulsanti("Il massimo · 2") != 1:
@@ -398,17 +398,17 @@ func _verifica_finestre_fase6(carte: Array) -> Array:
 			if (l as Label).text.contains("pagare") or (l as Label).text.contains("Paghi"):
 				viste.append((l as Label).text)
 		errori.append("scelta di X: mancano il mana che puoi pagare, l'avviso o «Il massimo» (forma %s, scritte %s, pulsanti %d)" % [
-				tavolo._forma_vista, str(viste), tavolo.prova._conta_pulsanti("Il massimo · 2")])
-	tavolo._imposta_numero(2)
+				tavolo.finestre._forma_vista, str(viste), tavolo.prova._conta_pulsanti("Il massimo · 2")])
+	tavolo.numeri._imposta_numero(2)
 	tavolo.prova._finestra_prova()
 	if not tavolo.prova._testo_presente("Paghi 2 mana rosso: X = 2 per «When you do, Leyline Tyrant deals that much damage to any target.»") \
 			or tavolo.prova._conta_pulsanti("Il massimo · 2") != 0:
 		errori.append("scelta di X: con 2 deve dire che cosa ottieni, senza «Il massimo»")
 	if tavolo._cartella_foto != "":
 		await tavolo.prova._scatta("riquadro-numero-mana.png")
-	if not Tavolo.senza_pagamento_automatico({"ok": {"testo": "Auto", "attivo": false}}) \
-			or Tavolo.senza_pagamento_automatico({"ok": {"testo": "Auto", "attivo": true}}) \
-			or Tavolo.senza_pagamento_automatico({"ok": {"testo": "OK", "attivo": false}}):
+	if not TestiTavolo.senza_pagamento_automatico({"ok": {"testo": "Auto", "attivo": false}}) \
+			or TestiTavolo.senza_pagamento_automatico({"ok": {"testo": "Auto", "attivo": true}}) \
+			or TestiTavolo.senza_pagamento_automatico({"ok": {"testo": "OK", "attivo": false}}):
 		errori.append("pagamento: l'avviso «Auto spento» non riconosce il pulsante")
 
 	# Numero scritto (dopo «Altro…», quando il ponte non lo conosce già)
@@ -416,19 +416,19 @@ func _verifica_finestre_fase6(carte: Array) -> Array:
 		"testo": "Inserisci un numero compreso tra 0 e 30:", "titolo": "Quante volte?", "carta": null, "opzioni": [],
 		"min": 0, "max": 0, "predefinite": [], "numerico": true, "iniziale": ""}
 	tavolo.prova._finestra_prova()
-	if tavolo._forma_vista != "scrivi" or tavolo.prova._conta_pulsanti("Annulla") != 1 or not tavolo.prova._spento("Conferma"):
-		errori.append("finestra del numero scritto: forma %s, Conferma deve essere spenta senza numero" % tavolo._forma_vista)
-	tavolo._sposta_scritto(1)
-	tavolo._sposta_scritto(1)
+	if tavolo.finestre._forma_vista != "scrivi" or tavolo.prova._conta_pulsanti("Annulla") != 1 or not tavolo.prova._spento("Conferma"):
+		errori.append("finestra del numero scritto: forma %s, Conferma deve essere spenta senza numero" % tavolo.finestre._forma_vista)
+	tavolo.numeri._sposta_scritto(1)
+	tavolo.numeri._sposta_scritto(1)
 	tavolo.prova._finestra_prova()
-	if tavolo._testo_scritto != "2" or tavolo.prova._spento("Conferma"):
-		errori.append("numero scritto: − e + non funzionano (%s)" % tavolo._testo_scritto)
-	tavolo._testo_scritto = "dodici"
-	if tavolo._scritto_valido():
+	if tavolo.numeri._testo_scritto != "2" or tavolo.prova._spento("Conferma"):
+		errori.append("numero scritto: − e + non funzionano (%s)" % tavolo.numeri._testo_scritto)
+	tavolo.numeri._testo_scritto = "dodici"
+	if tavolo.numeri._scritto_valido():
 		errori.append("numero scritto: «dodici» non deve valere")
 	if PilotaAutomatico.numero_suggerito(tavolo.stato.richiesta) != "0":
 		errori.append("pilota: per «tra 0 e 30» deve scrivere 0, non %s" % PilotaAutomatico.numero_suggerito(tavolo.stato.richiesta))
-	tavolo._testo_scritto = "14"
+	tavolo.numeri._testo_scritto = "14"
 	if tavolo._cartella_foto != "":
 		tavolo.prova._finestra_prova()
 		await tavolo.prova._scatta("riquadro-scrivi.png")
