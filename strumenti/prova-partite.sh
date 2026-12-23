@@ -8,7 +8,7 @@
 # Uso, dalla radice del repository, con Forge e il ponte già compilati e il client già importato:
 #   GODOT=/percorso/godot strumenti/prova-partite.sh                    tutte le partite del client
 #   GODOT=/percorso/godot strumenti/prova-partite.sh umano commander    solo quelle scritte
-# Partite: spettatore umano due commander tavolo4 quattro-ia
+# Partite: spettatore umano due online commander tavolo4 quattro-ia
 #   quattro-ia prova soltanto il ponte ed è la più lunga (8-28 minuti): parte solo se la si scrive.
 # I log restano in PROVE (se non è impostata: /tmp/frg-partite).
 set -euo pipefail
@@ -17,7 +17,7 @@ RADICE="$(cd "$(dirname "$0")/.." && pwd)"
 PROVE="${PROVE:-/tmp/frg-partite}"
 M2="${M2:-$HOME/.m2/repository}"
 PARTITE=("$@")
-[ ${#PARTITE[@]} -gt 0 ] || PARTITE=(spettatore umano due commander tavolo4)
+[ ${#PARTITE[@]} -gt 0 ] || PARTITE=(spettatore umano due online commander tavolo4)
 
 # ponte PARTITA PORTA ARGOMENTI...: avvia il ponte in sottofondo, con cartella personale e registri solo suoi
 ponte() {
@@ -84,6 +84,27 @@ gioca_due() {
   c_e "$d/ponte.log" "2 persone e 0 IA" && finita due && finita due client-2.log
 }
 
+# Fase 9: come su due PC, ognuno con il suo gioco e il suo ponte. Uno ospita e scrive l'invito in un file, l'altro lo
+# legge ed entra: prima con un invito a metà e con la chiave sbagliata, poi con quello giusto. Niente Internet né router.
+# Il mazzo dell'amico viaggia dal suo ponte a quello di chi ospita
+gioca_online() {
+  local d="$PROVE/online"
+  mkdir -p "$d/registri-2"
+  export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dfrg.online.indirizzi=127.0.0.1"
+  ponte online 8772 --durata-max 900
+  (cd "$RADICE/bridge" && exec mvn -B -q -Dmaven.repo.local="$M2" -Duser.home="$d/casa-2" -Dfrg.registri="$d/registri-2" \
+    exec:java -Dexec.args="--porta 8773 --attesa-client 300 --durata-max 900") > "$d/ponte-2.log" 2>&1 &
+  HOME="$d/casa-2" timeout 900 "$GODOT" --headless --path "$RADICE/client" -- --prova --animazioni=spente \
+    --indirizzo=ws://127.0.0.1:8773 "--prova-entra=$d/invito" "--prova-mazzi=Elven Empire [KHC] [2021]" > "$d/client-2.log" 2>&1 &
+  local secondo=$!
+  client online 8772 900 --animazioni=spente "--prova-ospita=$d/invito" "--prova-mazzi=Arm for Battle [CMR] [2020]"
+  wait "$secondo" || true
+  c_e "$d/ponte.log" "2 persone e 0 IA" && c_e "$d/ponte.log" "Tavolo online chiuso" &&
+  finita online && finita online client-2.log || return 1
+  # L'invito apre il tavolo a chiunque lo legga: non deve finire in nessun registro
+  if grep -rqF -- "$(cat "$d/invito")" "$d"/*.log "$d/registri" "$d/registri-2"; then echo "L'invito è finito in un registro"; return 1; fi
+}
+
 # Fase 5: Commander con due mazzi precostruiti di Forge, scelti nella schermata «Nuova partita» come sul PC.
 # Con --prova-editor (Fase 7) il pilota prima passa da «Mazzi»: copia Arm for Battle, prova ricerca, togli/annulla
 # e comandante, la salva come «Prova FRG» e gioca con quella copia
@@ -128,7 +149,7 @@ for p in "${PARTITE[@]}"; do
   [ "$p" = quattro-ia ] || : "${GODOT:?Imposta GODOT con il percorso di Godot per Linux}"
 done
 # Alla fine, o con Ctrl+C, si chiudono solo i ponti avviati qui
-trap 'for p in "${PARTITE[@]}"; do pkill -f -- "-Dfrg.registri=$PROVE/$p/registri" 2>/dev/null || true; done' EXIT
+trap 'for p in "${PARTITE[@]}"; do pkill -f -- "-Dfrg.registri=$PROVE/$p/registri(-2)?( |$)" 2>/dev/null || true; done' EXIT
 
 for p in "${PARTITE[@]}"; do
   rm -rf "${PROVE:?}/$p"

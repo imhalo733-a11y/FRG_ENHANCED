@@ -1,6 +1,7 @@
 package frg.bridge;
 
 import forge.game.Game;
+import forge.game.GameView;
 import forge.game.event.GameEvent;
 import forge.game.phase.PhaseType;
 import forge.gamemodes.match.YieldUpdate;
@@ -21,14 +22,24 @@ import java.util.function.Supplier;
 /**
  * L'interfaccia di partita che il ponte dà a Forge.
  *
- * È ProtocolGuiGame di Forge così com'è, con due aggiunte:
+ * È ProtocolGuiGame di Forge così com'è, con tre aggiunte:
  * - da spettatori: Forge collega l'inoltro degli eventi solo ai giocatori umani, quindi qui lo
  *   colleghiamo noi quando la partita si apre in modalità spettatore;
  * - con un giocatore umano (Fase 4): ricorda chi è «io» e imposta gli stop di fase predefiniti di
  *   Forge. Con ProtocolGuiGame Forge li legge da una copia che di solito riempie il client di rete;
- *   senza, il giocatore dovrebbe premere OK in ogni singola fase.
+ *   senza, il giocatore dovrebbe premere OK in ogni singola fase;
+ * - un thread per volta legge lo stato della partita ({@link #STATO}).
  */
 public final class GuiPonte extends ProtocolGuiGame {
+
+    /**
+     * Forge aggiorna il client da un filo solo, ma qui ce ne sono di più: a fine partita quello di gioco, quello
+     * dell'interfaccia e il ponte che chiude (Issue #111); e quando un giocatore finisce di pagare una magia, dove una
+     * ConcurrentModificationException lasciava la partita ferma per sempre (PartitaFraPersoneTest, 23/12/2026). Un
+     * aggiornamento alla volta. Il lucchetto è uno per tutte le persone: gli oggetti di Forge su cui si segna che cosa
+     * ognuna ha già ricevuto sono gli stessi. Qui dentro non si aspetta mai una risposta, quindi nessuno resta fermo.
+     */
+    private static final Object STATO = new Object();
 
     private final Supplier<Game> partitaInCorso;
     private volatile IGameController spettatore;
@@ -55,6 +66,27 @@ public final class GuiPonte extends ProtocolGuiGame {
     }
 
     @Override
+    public void updateGameView() {
+        synchronized (STATO) {
+            super.updateGameView();
+        }
+    }
+
+    @Override
+    public void handleGameEvents(final List<GameEvent> eventi) {
+        synchronized (STATO) {
+            super.handleGameEvents(eventi);
+        }
+    }
+
+    @Override
+    public void setGameView(final GameView stato) {
+        synchronized (STATO) {
+            super.setGameView(stato);
+        }
+    }
+
+    @Override
     public void setSpectator(final IGameController spectator) {
         super.setSpectator(spectator);
         this.spettatore = spectator;
@@ -63,28 +95,6 @@ public final class GuiPonte extends ProtocolGuiGame {
     /** Il controllo dello spettatore: OK mette in pausa, Annulla cambia velocità (InputPlaybackControl di Forge). */
     public IGameController getSpettatore() {
         return spettatore;
-    }
-
-    /**
-     * Forge aggiorna il client da un filo solo, ma a fine partita ce ne sono tre: quello di gioco, quello
-     * dell'interfaccia (finishGame) e il ponte che chiude. Insieme rompevano l'elenco degli oggetti già mandati
-     * (DeltaSyncManager: ConcurrentModificationException, Issue #111). Un aggiornamento alla volta. Qui dentro non si
-     * aspetta mai una risposta del client, quindi nessuno resta fermo.
-     */
-    private final Object unAggiornamentoAllaVolta = new Object();
-
-    @Override
-    public void updateGameView() {
-        synchronized (unAggiornamentoAllaVolta) {
-            super.updateGameView();
-        }
-    }
-
-    @Override
-    public void handleGameEvents(final List<GameEvent> eventi) {
-        synchronized (unAggiornamentoAllaVolta) {
-            super.handleGameEvents(eventi);
-        }
     }
 
     // Da spettatore Forge collega anche il suo gestore di eventi locale (FControlGameEventHandler),

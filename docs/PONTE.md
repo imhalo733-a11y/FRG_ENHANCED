@@ -26,6 +26,9 @@ Il ponte avvia Forge senza finestre, gli fa giocare una partita, e manda tutto q
 | `JsonValori.java` | Conversione dei singoli valori di Forge in JSON | Il dizionario del traduttore |
 | `ServerProtocollo.java` | Il server WebSocket su `127.0.0.1`: solo questo PC può collegarsi. Fra più persone dà un posto a ogni client | Il cavo |
 | `Persona.java` | Una persona seduta a una partita fra più persone: il suo posto, la sua interfaccia di Forge, il suo filtro, i suoi comandi, la sua uscita (dalla 0.7.0-alpha.51) | La sedia al tavolo |
+| `TavoloOnline.java` | Il tavolo di chi ospita: chi è seduto, con che mazzo, chi è pronto (Issue #138) | Il padrone di casa che assegna le sedie |
+| `Invito.java`, `Cifra.java` | L'invito da mandare agli amici e il canale cifrato che ne nasce | La chiave di casa e la busta chiusa |
+| `ServerAmici.java`, `Rete.java`, `PortaRouter.java` | La porta da cui entrano gli amici, gli indirizzi di questo PC, la richiesta al router di aprirla | Il citofono |
 | `Ponte.java` | Il programma: prepara Forge, apre il server, aspetta il client, avvia la partita, chiude | L'interruttore generale |
 | `RichiesteBloccanti.java` | Le domande di Forge che fermano la partita («quale abilità?», «sì o no?», «come dividi il danno?»): le trasforma in un elenco di opzioni, aspetta la risposta del client, la controlla e la riconsegna a Forge | Il cameriere che porta la domanda al tavolo e torna con l'ordinazione giusta |
 | `ComandiClient.java` | I clic del giocatore (carta, ritratto, OK, Annulla, attacca con tutti) diventano i comandi di Forge, eseguiti sul thread giusto | Il volante e i pedali |
@@ -72,6 +75,27 @@ Il registro usa i numeri di Forge, i messaggi di un client i suoi: per la stessa
 **Le prove.** `NumeriCarteTest` misura quanto indovina un client truccato: non più del caso. `FugheFraPersoneTest` gioca partite fra due persone con mazzi pieni di creature coperte. Una spia confronta ogni messaggio con la partita vera di Forge e fallisce se nomina una carta che l'altro tiene nascosta. Controprova del 23/12/2026: togliendo dal filtro, una per volta, le tre protezioni nuove (dorso, testi interni, dati solo miei), la prova fallisce ogni volta. `PartitaFraPersoneTest` usa collegamenti veri: partita intera, terzo client respinto, chi si scollega, chi abbandona con un'IA al tavolo. Nella `Verifica` due client Godot giocano l'uno contro l'altro.
 
 Per provarlo a mano: il ponte con `--umani 2`, poi due client Godot.
+
+## Il tavolo online (Fase 9, Issue #138)
+
+Chi ospita ha Forge, il ponte e la partita sul suo PC. Gli amici aprono lo stesso gioco, incollano l'invito e il loro client parla con il ponte di chi ospita invece che con il proprio (che serve loro solo per i mazzi). Non c'è nessun server nostro.
+
+1. **«Ospita»** (`tavolo: ospita`): `TavoloOnline` apre `ServerAmici` sulla porta 41414, cerca gli indirizzi del PC (`Rete`), chiede al router di aprire la porta (`PortaRouter`, UPnP) e prepara l'invito. L'invito arriva subito con gli indirizzi di casa e si completa in pochi secondi con quello pubblico (`completo`).
+2. **L'invito** contiene gli indirizzi (casa, Tailscale se c'è, internet), la porta e una chiave a caso, nuova a ogni tavolo. L'amico li prova tutti insieme e tiene il primo che risponde.
+3. **La chiave** apre un canale cifrato (`Cifra`). Chi si collega senza la chiave giusta riceve 16 byte a caso e viene chiuso; non sa nemmeno che c'è un tavolo. L'ordine e l'interezza dei messaggi sono firmati.
+4. **`entra`** (nome e versione) dà il posto, mai il solo collegamento. Versione diversa, tavolo pieno, tolto da chi ospita: l'amico legge perché.
+5. **Il mazzo** dell'amico arriva come lista di carte con «Ci sono»; il ponte di chi ospita lo ricostruisce con le sue carte. Controlla che ci sia un comandante, non che il mazzo sia legale: fra amici vale la fiducia, e ognuno vede sul proprio PC se il suo mazzo ha problemi.
+6. **«Inizia la partita»**: da qui vale tutto ciò che è scritto sopra per le più persone. `Persona` non sa se il suo collegamento è locale o online (`Posti`).
+
+**La strada fino a casa.** Tre casi, lo stesso codice: stessa rete di casa; porta aperta sul router, da sola con UPnP o a mano (41414 TCP); una rete privata come Tailscale. Se il router non apre la porta e non c'è Tailscale, la schermata lo dice («Da fuori casa tua gli amici potrebbero non entrare.»). Se il gestore mette la casa dietro un indirizzo condiviso (CGNAT) la porta aperta non basta: serve Tailscale, come con Forge originale. L'indirizzo pubblico, se il router non lo dice, si chiede a `checkip.amazonaws.com`: parte una richiesta vuota, senza dati del gioco.
+
+**Cosa si riusa di Forge.** L'idea di aprire la porta con UPnP e la sua libreria (jupnp), più tutta la partita. Non la sua rete: collega fra loro programmi Forge con oggetti Java, il nostro client parla JSON.
+
+**Segreti.** L'invito, la chiave e gli indirizzi non vanno mai in un registro o nella console: `ponte-avvio.log` e i registri si mandano in giro. Lo controlla la partita `online` di `strumenti/prova-partite.sh`.
+
+**Quando qualcuno esce.** Un amico che esce, o che cade per più di 20 secondi, perde e gli altri continuano: il rientro non c'è ancora (decisione aperta). Se esce chi ospita la partita finisce per tutti, con un avviso. Alla chiusura del tavolo la porta del router si richiude.
+
+**Le prove.** `InvitoTest` e `CifraTest` (messaggi toccati, ripetuti, spostati, chiave sbagliata), `TavoloOnlineTest` (versione diversa, tavolo pieno, posto tolto, partita intera cifrata, chi ospita se ne va). Nella `Verifica` la partita `online`: due ponti e due client Godot che si trovano con l'invito e giocano fino in fondo. Il router vero e una linea di casa vera non sono ancora provati; la porta è stata aperta e richiusa su un router finto.
 
 ## Il percorso di un clic (Fase 4)
 
@@ -168,6 +192,6 @@ Con `-Dfrg.registro=partita.jsonl` sul client di prova, ogni messaggio ricevuto 
 - **Richiesta a cui risponde ancora Forge**: solo `manipulateCardList`, che arriva soltanto con un'impostazione di Forge che il ponte non usa. Il ponte la segnala (`richiestaNonGestita`) e dà a Forge la scelta predefinita; la prova del client fallisce se arriva. Le altre tre della Issue #36 hanno una forma propria dalla 0.5.0-alpha.2 (vedi `protocol/README.md`): `dividi` per `assignGenericAmount`; `order` con un minimo e un massimo per i sottoinsiemi (che non sono rari: «Profetizza 2» passa da lì, come stremare, arruolare e «scegli fino a N carte» da una zona nascosta); il numero oltre 9 di `getInteger` («Altro…» con `numero`) e `showInputDialog` senza voci.
 - **Visibilità con giocatori veri.** Con un giocatore umano si usa la regola di Forge (`canBeShownToAny`): verificata in Fase 4 su mano e grimori; rivelazioni e carte guardate restano da verificare in Fase 5.
 - **Una partita per avvio, salvo con «Nuova partita».** Da spettatore o con i mazzi da riga di comando, finita la partita il ponte si chiude. Con la schermata «Nuova partita» (`GIOCA.bat`), dalla 0.6.0-alpha.2 il ponte resta acceso: dopo `fine` rimanda `mazzi` e aspetta un'altra scelta, finché il client resta collegato (o si ricollega entro 20 secondi); ogni partita ha un seme nuovo, scritto nel registro. Il client della 0.5 si scollega a fine partita, quindi sul PC non cambia niente finché non arriva il menu.
-- **Fra più persone (Fase 9).** Gli effetti che fanno giocare il turno di un altro (Mindslaver) non sono provati fra due persone. Chi ospita ha sul suo PC la partita intera e il registro con le carte coperte: deve essere una persona di cui ci si fida. Chi si scollega non può rientrare.
+- **Fra più persone (Fase 9).** Gli effetti che fanno giocare il turno di un altro (Mindslaver) non sono provati fra due persone. Chi ospita ha sul suo PC la partita intera e il registro con le carte coperte: deve essere una persona di cui ci si fida. Chi si scollega non può rientrare. Il collegamento da una casa a un'altra non è ancora provato su una linea vera.
 - **Id e ordine dei mazzi.** Gli id delle carte seguono l'ordine con cui Forge crea i mazzi: un client modificato potrebbe dedurne l'ordine del grimorio, suo e altrui. È lo stesso limite del gioco in rete di Forge. Fra persone è chiuso (`NumeriCarte`); contro l'IA resta, perché si imbroglierebbe solo da soli. Fra persone resta un caso raro: carte esiliate a faccia in giù e poi mescolate fra loro si possono ancora seguire.
 - **Cartella di Forge condivisa.** Il ponte usa la stessa cartella utente di un Forge installato sullo stesso PC (cache delle immagini comprese). Crea le cartelle se mancano e non salva preferenze; dalla 0.6.0-alpha.1 scrive però i mazzi Commander salvati dall'editor, nella stessa cartella `decks/commander` dell'editor di Forge (voluto: Forge li vede). Non sovrascrive un mazzo senza conferma. Le prove usano una cartella temporanea.
