@@ -345,7 +345,7 @@ func _costruisci_impostazioni() -> void:
 	var righe := [
 		["animazioni", "Animazioni", "", [["normali", "Normali"], ["veloci", "Veloci"], ["spente", "Spente"]]],
 		["suoni", "Suoni", "", [["normali", "Normali"], ["bassi", "Bassi"], ["spenti", "Spenti"]]],
-		["priorita", "Passa da solo", "Quando non puoi giocare niente", [["si", "Sì"], ["no", "No"]]],
+		["priorita", "Passa da solo", "Ti fermi solo quando serve", [["si", "Sì"], ["no", "No"]]],
 	]
 	var y := Pezzi.CONTENUTO + 8.0
 	for r in righe:
