@@ -687,6 +687,7 @@ const PASSO_COLONNE_3D := 8.0
 ## (mockup: x 470, larga 660 su 1600 punti; qui 9/10 in larghezza, l'altezza uguale)
 const PILA_3D := Rect2(423, 372, 594, 124)
 const PILA_OGGETTO_3D := 74.0
+const AVVISO_ALTO_MAX := 66.0  ## tre righe
 const FILA_ATTACCANTI_3D := Rect2(530, 270, 380, 224)
 ## (la richiesta di Forge: larga come il riquadro del combattimento del mockup, finisce sopra la fase e cresce in su)
 const RICHIESTA_3D := Rect2(1064, 600, 349, 130)
@@ -5239,17 +5240,25 @@ func _riserva_mana(id: int) -> void:
 		b.add_child(icona)
 
 
-## Messaggio informativo di Forge, nella colonna di sinistra per qualche secondo.
+## Dove sta l'avviso di Forge: nel centro vuoto del tavolo, al posto della pila oppure subito sopra se la pila c'è.
+## Cresce verso l'alto, così non copre mai le creature (prova a 4 del 23/12/2026).
+static func rettangolo_avviso(alto: float, con_pila: bool) -> Rect2:
+	var fondo := PILA_3D.position.y - 8.0 if con_pila else PILA_3D.end.y
+	return Rect2(460, fondo - alto - 16.0, 520, alto + 16.0)
+
+
+## Messaggio informativo di Forge, al centro per qualche secondo.
 func _avviso() -> void:
 	if Time.get_ticks_msec() > _avviso_fino or _ultimo_avviso == "":
 		return
-	# Centrato sotto la pila, su un fondo scuro e alto quanto serve: il 23/12/2026 il responsabile non ha visto
-	# perché Forge rifiutava il suo blocco (una riga piccola, tagliata, senza fondo)
-	var largo := 520.0
-	var alto := minf(Stile.CARATTERE.get_multiline_string_size(_ultimo_avviso, HORIZONTAL_ALIGNMENT_CENTER, largo - 32.0,
-			Stile.TESTO_M).y, 80.0)
-	_livello.add_child(Piano3D.pannello_scuro(Rect2(460, 502, largo, alto + 16.0), Stile.TAVOLO_DANNO))
-	var riga := _riquadro(_ultimo_avviso, Vector2(476, 510), Vector2(largo - 32.0, alto), Stile.TESTO_M, Stile.TAVOLO_TESTO_FORTE)
+	# Centrato, su un fondo scuro e alto quanto serve: il 23/12/2026 il responsabile non ha visto perché Forge
+	# rifiutava il suo blocco (una riga piccola, tagliata, senza fondo)
+	var largo := rettangolo_avviso(0, false).size.x - 32.0
+	var alto := minf(Stile.CARATTERE.get_multiline_string_size(_ultimo_avviso, HORIZONTAL_ALIGNMENT_CENTER, largo,
+			Stile.TESTO_M).y, AVVISO_ALTO_MAX)
+	var area := rettangolo_avviso(alto, not _pila_mostrata.is_empty())
+	_livello.add_child(Piano3D.pannello_scuro(area, Stile.TAVOLO_DANNO))
+	var riga := _riquadro(_ultimo_avviso, area.position + Vector2(16, 8), Vector2(largo, alto), Stile.TESTO_M, Stile.TAVOLO_TESTO_FORTE)
 	riga.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	riga.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	riga.tooltip_text = _ultimo_avviso
@@ -8901,6 +8910,11 @@ func _verifica_prova_a_4() -> Array:
 	# Danno in parole e testo delle radiazioni
 	if testo_danno(1) != "1 danno" or testo_danno(3) != "3 danni":
 		errori.append("danno scritto male: %s, %s" % [testo_danno(1), testo_danno(3)])
+	# L'avviso di Forge, anche il più lungo, non copre la pila né le creature, tue o dell'avversario di fronte
+	for con_pila in [false, true]:
+		var avviso := rettangolo_avviso(AVVISO_ALTO_MAX, con_pila)
+		if (con_pila and avviso.intersects(PILA_3D)) or avviso.end.y > PILA_3D.end.y or avviso.position.y < 278.0:
+			errori.append("avviso di Forge fuori posto: %s (pila: %s)" % [str(avviso), con_pila])
 	# Indistruttibile (anche data da un'altra carta): la creatura con danni pari alla costituzione resta in campo
 	var sliver := {"Toughness": 3, "Keywords": [{"tipo": "DefaultKeywordView", "original": "Indestructible",
 			"keyword": "INDESTRUCTIBLE", "title": "Indestructible", "reminderText": ""}]}

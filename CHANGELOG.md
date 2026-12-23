@@ -12,7 +12,7 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - **Dire no a un effetto facoltativo** non è più «Annulla»: «Non scartare», «Non sacrificare», «Non esiliare», negli altri casi «Salta». Se invece la scelta è un costo della magia che stai lanciando, «Annulla il lancio».
 - **Le carte che puoi giocare** hanno un contorno giallo acceso, spesso il doppio e staccato dalla carta: d'ottone si perdeva su quelle rosse e dorate.
 - **La mano degli avversari** si vede: carte coperte accanto al ritratto. Le carte che pescano e giocano volano da lì.
-- **Blocco rifiutato spiegato in italiano**: «Una creatura sola non può bloccare Kozilek…: aggiungine un'altra o togli il blocco», in un riquadro più grande.
+- **Blocco rifiutato spiegato in italiano**: «Una creatura sola non può bloccare Kozilek…: aggiungine un'altra o togli il blocco», in un riquadro più grande al centro del tavolo che non copre le carte.
 - **Testi**: «1 danno» (era «1 danni»), «IA comincia» (era «sta andando per primo»), «Scegli 1 carta da scartare» (era «Seleziona altre1 card»), «Sacrifica 2 permanenti», spiegazioni più corte. Via «Collegato al ponte» e «Giro 0 · turno di ?».
 ## 0.7.0-alpha.42 — 23/12/2026
 
