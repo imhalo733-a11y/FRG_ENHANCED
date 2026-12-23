@@ -122,6 +122,7 @@ final class Telemetria {
             // (partite automatiche del 23/12/2026: Comet Storm, Jean-Luc Picard)
             "Couldn't add to stack, failed to target",
             "AI looped too much with",
+            "No AI assigned for API:",
             ROLLOUT_FALLITO);
 
     /** Il pezzo di rumore noto contenuto nella riga, o null se la riga va contata come errore. */
