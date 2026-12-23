@@ -26,7 +26,7 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 | `script/sala_online.gd` | «Ospita» e «Tavolo di…»: la stessa schermata di «Nuova partita», con i posti che si riempiono di amici o IA, l'invito da copiare, «Ci sono» e «Inizia la partita» |
 | `script/regia_online.gd` | Tiene insieme le schermate online e il collegamento: chi parla con il proprio ponte, chi con quello dell'amico |
 | `script/invito.gd`, `script/cifra_online.gd`, `script/connessione_online.gd` | L'altra metà di `Invito.java` e `Cifra.java`: legge l'invito, prova gli indirizzi, cifra e controlla i messaggi. Vanno cambiati insieme a quelli del ponte |
-| `script/menu.gd` | Il menu: le cinque carte, l'ultima partita, Opzioni e Riconoscimenti |
+| `script/menu.gd` | Il menu: le quattro carte (cinque con `ONLINE` acceso), l'ultima partita, Opzioni e Riconoscimenti |
 | `script/pezzi.gd` | Pezzi comuni delle schermate fuori dalla partita nello stile del tavolo 3D: sfondo, scritte, pulsanti, gruppi di scelte, finestre |
 | `script/cronistoria.gd` | Dalla 0.7.0-alpha.20: la cronistoria della partita (magie, abilità e bersagli, terre, pedine, carte che cambiano zona, attacchi, punti vita, combattimento saltato) e i riquadri «IA N ha preso di mira…». Legge solo i messaggi che il client riceve già; il tavolo la disegna nella colonna di destra, grande al clic, e mette il riquadro al centro finché premi OK |
 | `script/nuova_partita.gd` | Schermata «Nuova partita»: formato, avversari, una riga per giocatore, elenco dei mazzi con ricerca e colori, «Inizia la partita» |
@@ -58,6 +58,15 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 - **Fine partita:** riquadro con il vincitore.
 
 Da spettatore entrambe le mani sono coperte: il ponte non manda le carte che nessuno dei giocatori controllati può vedere.
+
+### Riaccendere l'online
+
+Il 23/12/2026 il responsabile ha messo da parte l'online: la carta «Online» non è nel menu e il tasto O non fa niente. Schermate, collegamento e ponte restano, e la partita `online` di `strumenti/prova-partite.sh` li prova a ogni PR: solo lì (`--prova` con `--prova-ospita` o `--prova-entra`) la carta compare. Per riaccenderlo:
+
+1. in `client/script/menu.gd`, `const ONLINE := true`: tornano la quinta carta, le misure del mockup `online-menu.dc.html` e il tasto O;
+2. in `strumenti/pacchetto/LEGGIMI.txt`, rimettere «GIOCARE CON GLI AMICI» e le frasi su internet e sui nomi nel registro: `git show 722f03f:strumenti/pacchetto/LEGGIMI.txt`.
+
+Prima di darlo a qualcuno manca la prova fra due case.
 
 ## Come si gioca (Fase 4)
 

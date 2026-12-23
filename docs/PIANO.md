@@ -37,7 +37,7 @@ Il progetto riguarda solo l'interfaccia. Tutto ciò che è regole di gioco resta
 | Primo prototipo 1 contro 1 | Modalità Adventure, Quest, Draft | Vendita, pubblicità, donazioni |
 | Pacchetto zip per Windows con Java incluso, senza installazione, con registri e file delle idee (chiesto dal responsabile il 16/12/2026 per un beta tester, `docs/PACCHETTO.md`) | | |
 | Più persone nella stessa partita, in locale e senza rete: primo pezzo della Fase 9 (avviato dal responsabile il 23/12/2026, Issue #132) | | |
-| Gioco online tra amici: «Ospita», «Entra», invito cifrato, porta del router (Fase 9, mockup approvato dal responsabile il 23/12/2026, Issue #138) | | |
+| Gioco online tra amici: «Ospita», «Entra», invito cifrato, porta del router (Fase 9, mockup approvato dal responsabile il 23/12/2026, Issue #138; fatto ma messo da parte e tolto dal menu lo stesso giorno, `docs/CLIENT.md`) | | |
 | Ponte Java tra Forge e il client | Installer vero (icone, menu Start, aggiornamenti automatici) | Grafica, suoni o layout copiati da prodotti commerciali |
 | Client Godot per Windows | Altri sistemi operativi | |
 

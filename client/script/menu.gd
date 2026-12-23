@@ -1,6 +1,7 @@
 ## Menu iniziale nello stile del tavolo 3D (Issue #124; mockup docs/mockup/menu.dc.html approvato dal responsabile
 ## il 23/12/2026). Lo apre il tavolo quando il ponte manda l'elenco dei mazzi («mazzi»).
-## Cinque carte: Gioca, Online, Mazzi, Opzioni, Esci (mockup docs/mockup/online-menu.dc.html, 23/12/2026). Dritte; sotto il mouse «semi-tappano» (15 gradi, bordo d'oro), al
+## Quattro carte: Gioca, Mazzi, Opzioni, Esci. Con ONLINE acceso sono cinque, più piccole (mockup
+## docs/mockup/online-menu.dc.html). Dritte; sotto il mouse «semi-tappano» (15 gradi, bordo d'oro), al
 ## clic si tappano del tutto e la schermata si apre. In basso a sinistra il mazzo dell'ultima partita, a destra
 ## «Gioca di nuovo», che riparte con la stessa scelta in un clic.
 ##
@@ -34,7 +35,10 @@ const RICONOSCIMENTI := [
 	["Caratteri", "Alegreya e Alegreya Sans (Huerta Tipográfica), SIL Open Font License 1.1."],
 	["Motore grafico", "Godot Engine (godotengine.org), licenza MIT."],
 ]
-## Le cinque carte: [chiave, nome, colore del disegno]
+## L'online è messo da parte dal responsabile (23/12/2026): codice e prove restano, la carta «Online» non si vede.
+## Per riaccenderlo basta mettere true (il resto in docs/CLIENT.md, «Riaccendere l'online»).
+const ONLINE := false
+## Le carte: [chiave, nome, colore del disegno]; «online» solo se con_online()
 const VOCI := [
 	["gioca", "Gioca", Stile.MENU_GIOCA],
 	["online", "Online", Stile.MENU_ONLINE],
@@ -96,7 +100,16 @@ func ha_ultima() -> bool:
 	return not _ultima.get("dati", {}).is_empty()
 
 
-## I tasti (non scritti sulle carte): Invio = Gioca, O = Online, M = Mazzi, I = Opzioni, R = Riconoscimenti, Esc = Esci.
+## La carta «Online» c'è se ONLINE è acceso, e sempre nella prova automatica che gioca una partita online.
+static func con_online() -> bool:
+	if ONLINE:
+		return true
+	var argomenti := OS.get_cmdline_user_args()
+	return "--prova" in argomenti and Array(argomenti).any(func(a: String) -> bool:
+		return a.begins_with("--prova-ospita=") or a.begins_with("--prova-entra="))
+
+
+## I tasti (non scritti sulle carte): Invio = Gioca, O = Online (se c'è), M = Mazzi, I = Opzioni, R = Riconoscimenti, Esc = Esci.
 ## Con una finestra aperta Invio ed Esc la chiudono.
 func _unhandled_key_input(e: InputEvent) -> void:
 	var k := e as InputEventKey
@@ -109,6 +122,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			elif _quale_finestra != "attesa":
 				_chiudi_finestra()
 		KEY_O:
+			if not _carte.has("online"):
+				return
 			_tocca("online")
 		KEY_M:
 			_tocca("mazzi")
@@ -216,17 +231,23 @@ func _costruisci() -> void:
 	crediti.name = "voce_riconoscimenti"
 	crediti.pressed.connect(func() -> void: apri_riconoscimenti(true))
 	add_child(crediti)
-	var x := 48.0
+	var cinque := Menu.con_online()
+	var x := 48.0 if cinque else 114.0
 	for v in VOCI:
 		var chiave := String(v[0])
+		if chiave == "online" and not cinque:
+			continue
 		var c := Carta.new()
 		c.name = "voce_" + chiave
-		c.costruisci(chiave, String(v[1]), v[2])
-		c.position = Vector2(x, 226)
+		if cinque:
+			c.costruisci(chiave, String(v[1]), v[2], Carta.MISURA_CINQUE, Carta.SCALA_CINQUE)
+		else:
+			c.costruisci(chiave, String(v[1]), v[2])
+		c.position = Vector2(x, 226 if cinque else 216)
 		c.pressed.connect(func() -> void: _tocca(chiave))
 		add_child(c)
 		_carte[chiave] = c
-		x += 276.0
+		x += 276.0 if cinque else 314.0
 	_costruisci_ultima()
 	_avviso = Pezzi.testo("", Stile.TESTO_L, Stile.MENU_AVVISO)
 	_avviso.name = "avviso"
@@ -394,8 +415,10 @@ func testo_riconoscimenti() -> String:
 class Carta:
 	extends Button
 
-	const MISURA := Vector2(240, 330)
-	const SCALA := 1.5  ## dal disegno del mockup (160×120) alla carta
+	const MISURA := Vector2(270, 356)
+	const SCALA := 5.0 / 3.0  ## dal disegno del mockup (160×120) alla carta
+	const MISURA_CINQUE := Vector2(240, 330)  ## con «Online» nel menu
+	const SCALA_CINQUE := 1.5
 	const FASCIA := 70.0
 	const SPESSORE := 3
 	const MEZZO_TAP := 15.0
