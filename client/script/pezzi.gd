@@ -92,12 +92,12 @@ static func arte(trama: Texture2D, r: Rect2, bordo: Color, spessore := 1) -> Con
 	c.position = r.position
 	c.size = r.size
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.add_child(_ritaglio(trama, r.size, spessore, Stile.RAGGIO))
+	c.add_child(ritaglio(trama, r.size, spessore, Stile.RAGGIO))
 	return c
 
 
 ## La figura dentro un riquadro, ritagliata sugli angoli tondi del bordo interno.
-static func _ritaglio(trama: Texture2D, misura: Vector2, spessore: int, raggio: int) -> Panel:
+static func ritaglio(trama: Texture2D, misura: Vector2, spessore: int, raggio: int) -> Panel:
 	var maschera := Panel.new()
 	maschera.add_theme_stylebox_override("panel", stile(Stile.TAVOLO_INCHIOSTRO, Color.TRANSPARENT, raggio - spessore, 0))
 	maschera.position = Vector2.ONE * spessore
@@ -141,7 +141,7 @@ static func riquadro(r: Rect2, bordo: Color, spessore := 1, luce := Color.TRANSP
 		sfumata.gradient = g
 		sfumata.width = 256
 		sfumata.height = 4
-		p.add_child(_ritaglio(sfumata, r.size, spessore, Stile.RAGGIO_FINESTRA_3D))
+		p.add_child(ritaglio(sfumata, r.size, spessore, Stile.RAGGIO_FINESTRA_3D))
 	return p
 
 
@@ -181,8 +181,7 @@ static func campo(segnaposto: String, r: Rect2) -> LineEdit:
 
 
 ## Una zona che scorre in verticale, con la barra sottile d'ottone.
-static func scorrevole(r: Rect2) -> ScrollContainer:
-	var s := ScrollContainer.new()
+static func fai_scorrevole(s: ScrollContainer, r: Rect2) -> void:
 	s.position = r.position
 	s.size = r.size
 	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -194,7 +193,6 @@ static func scorrevole(r: Rect2) -> ScrollContainer:
 	barra.add_theme_stylebox_override("scroll_focus", binario)
 	for voce in [["grabber", Stile.OTTONE_SPENTO], ["grabber_highlight", Stile.OTTONE], ["grabber_pressed", Stile.OTTONE_CHIARO]]:
 		barra.add_theme_stylebox_override(voce[0], stile(voce[1], Color.TRANSPARENT, Stile.RAGGIO_CARTELLINO, 0))
-	return s
 
 
 ## Pulsante secondario: scuro, tondo ai lati, con il filo d'ottone. «rosso»: per eliminare o buttare via.
@@ -336,6 +334,30 @@ static func finestra(titolo: String, misura: Vector2, chiudi := Callable()) -> C
 	return f
 
 
+## Una domanda con due risposte: «no» scura a sinistra, «si» a destra (rossa se non si torna indietro).
+static func domanda(titolo: String, scritta: String, no: String, si: String, rosso: bool, chiudi: Callable, fai: Callable) -> Control:
+	var alto := 176.0
+	var t: Label = null
+	if scritta != "":
+		t = paragrafo(scritta, Stile.TESTO_L, Stile.TAVOLO_TESTO, Vector2(32, CONTENUTO - 6.0), 496.0)
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		alto += t.get_minimum_size().y + 14.0
+	var f := finestra(titolo, Vector2(560, alto))
+	var p := pannello(f)
+	if t != null:
+		p.add_child(t)
+	var y := alto - 78.0
+	var annulla := pulsante(no, Vector2(93, y), Vector2(180, 50))
+	annulla.name = "no"
+	annulla.pressed.connect(chiudi)
+	p.add_child(annulla)
+	var conferma := pulsante(si, Vector2(287, y), Vector2(180, 50), true) if rosso else principale(si, Vector2(287, y), Vector2(180, 50), Stile.TAVOLO_SIGLA)
+	conferma.name = "si"
+	conferma.pressed.connect(fai)
+	p.add_child(conferma)
+	return f
+
+
 ## Il riquadro «Preparo la partita…»: niente da premere, si aspetta.
 static func attesa(scritta: String) -> Control:
 	var f := finestra("", Vector2(500, 128))
@@ -386,3 +408,36 @@ static func togli(n: Node) -> void:
 	if n is CanvasItem:
 		(n as CanvasItem).visible = false
 	n.queue_free()
+
+
+## La curva di mana: otto barre (costo da 0 a 7 o più) con quante carte sopra e il costo sotto. «scelto» accende una
+## barra e spegne le altre (l'editor la usa come filtro); −1 = nessuna.
+class Curva:
+	extends Control
+
+	var valori: Array = []
+	var scelto := -1
+
+	func _draw() -> void:
+		if valori.is_empty():
+			return
+		var massimo := 1.0
+		for v in valori:
+			massimo = maxf(massimo, float(v))
+		var passo := size.x / valori.size()
+		var alto := size.y - 42.0
+		for k in valori.size():
+			var quante := float(valori[k])
+			var h := maxf(2.0, roundf(alto * quante / massimo))
+			var barra := Rect2(k * passo + 2.5, size.y - 22.0 - h, passo - 5.0, h)
+			var st := StyleBoxFlat.new()
+			st.bg_color = Stile.OTTONE if scelto < 0 else (Stile.OTTONE_CHIARO if scelto == k else Stile.OTTONE_SPENTO)
+			st.corner_radius_top_left = Stile.RAGGIO_CARTELLINO
+			st.corner_radius_top_right = Stile.RAGGIO_CARTELLINO
+			draw_style_box(st, barra)
+			_centrata(str(int(quante)), Vector2(barra.get_center().x, barra.position.y - 5.0), Stile.TAVOLO_TESTO)
+			_centrata("7+" if k == 7 else str(k), Vector2(barra.get_center().x, size.y - 5.0), Stile.TAVOLO_TESTO_TENUE)
+
+	func _centrata(t: String, base: Vector2, colore: Color) -> void:
+		var largo := Stile.CARATTERE.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.TESTO_M).x
+		draw_string(Stile.CARATTERE, base - Vector2(largo / 2.0, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.TESTO_M, colore)

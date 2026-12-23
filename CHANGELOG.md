@@ -2,6 +2,20 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.45 — 23/12/2026
+
+**«Mazzi» nello stile del tavolo 3D**, blocco 3 della Issue #124 (mockup approvato dal responsabile, `docs/mockup/menu.dc.html`).
+
+- **Ogni mazzo è una pila di carte** con il comandante intero sopra, il nome e i colori sotto. Quello scelto ha la cornice d'oro.
+- **Un disco arancio solo quando qualcosa non va**: il numero di carte se non sono 100, «!» se il problema è un altro. A destra c'è scritto quale.
+- A destra il mazzo scelto: comandante, colori, curva di mana con i numeri, quante carte per tipo. «Gioca» è il pulsante arancione, sotto Modifica, Duplica ed Elimina.
+- «Nuovo mazzo» e «Copia un precostruito» sono il primo posto della griglia, tratteggiato. L'elenco dei precostruiti è lo stesso di «Nuova partita», con miniature e colori.
+- «Elimina» chiede conferma nella finestra del gioco, non più in quella grigia di sistema.
+- Via i messaggi «Salvato» ed «Eliminato»: si vede già dall'elenco. Restano solo gli avvisi di qualcosa che non va.
+- Corretto (dalla alpha.42): dopo il clic la carta «Gioca» restava disegnata sopra «Nuova partita».
+- Corretto: un clic su «+» o «−» poteva andare perso se in quell'istante arrivava il controllo del mazzo e la lista si ridisegnava. Ora la schermata aspetta che il mouse sia rilasciato.
+- La CI apre «Copia un precostruito», cerca un mazzo e lo sceglie con il mouse vero.
+
 ## 0.7.0-alpha.44 — 23/12/2026
 
 **«Nuova partita» nello stile del tavolo 3D**, blocco 2 della Issue #124 (mockup approvato dal responsabile, `docs/mockup/menu.dc.html`).
