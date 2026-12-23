@@ -20,7 +20,7 @@ var _rivelazioni: Array = []
 var _voli_attivi: Dictionary = {}
 var _volo_fino: Dictionary = {}
 var _tap_prima := {}
-var _conteggio_animazioni := {"gioca": 0, "pesca": 0, "tappa": 0, "rivela": 0, "freccia": 0, "danno": 0, "cimitero": 0, "pila": 0}
+var _conteggio_animazioni := {"gioca": 0, "pesca": 0, "tappa": 0, "rivela": 0, "freccia": 0, "danno": 0, "cimitero": 0, "pila": 0, "colpo": 0, "morte": 0}
 var _nelle_zone: Dictionary = {}  # carta → {"zona", "chi"}, per _firma_zone
 var _firma_zone: Array = []
 
@@ -74,6 +74,7 @@ func _muovi(vista: Control, id: int) -> void:
 	t.tween_property(vista, "rotation", fine_rot, durata)
 	t.tween_property(vista, "scale", Vector2.ONE, durata)
 	vista.set_meta("moto", t)
+	vista.set_meta("arrivo", [fine_pos, fine_rot])
 	tavolo._piano.segui(t, vista)
 	# (solo una carta che si tappa o si stappa: le carte della mano a ventaglio girano anche quando cambia la mano)
 	if gira and (absf(fine_rot) > 1.0 or absf(float(a["rot"])) > 1.0):
@@ -126,43 +127,27 @@ func _metti_alone(vista: Control, id: int, misura: Vector2) -> void:
 		_ridisegna_tra(fino - ora)
 
 
-## La vita è cambiata: il numero vola sopra il ritratto e, se è un danno, la vita trema ed è rossa per 0,4 s.
-## Dice se il disco è stato disegnato rosso.
-func _cambio_vita(id: int, vita_ora: int, pannello: Panel, stile: StyleBoxFlat) -> bool:
+## Per quanto il disco della vita resta rosso dopo un danno: finché si legge il numero (colpi.gd)
+const VITA_ROSSA_MS := 1500
+
+
+## La vita è cambiata: il numero compare sul ritratto (colpi.gd) e, se è scesa, il disco della vita resta rosso un
+## momento. Dice se il disco è stato disegnato rosso.
+func _cambio_vita(id: int, vita_ora: int, stile: StyleBoxFlat) -> bool:
 	var ora := Time.get_ticks_msec()
 	if _vita_prima.has(id) and int(_vita_prima[id]) != vita_ora:
 		var differenza := vita_ora - int(_vita_prima[id])
-		_numero_volante(id, differenza)
+		tavolo._colpi.vita(id, differenza)
 		if differenza < 0:
-			_scossa_fino[id] = ora + 400
+			_scossa_fino[id] = ora + VITA_ROSSA_MS
 			_conta("danno")
 			tavolo._suoni.suona("danno")
 	_vita_prima[id] = vita_ora
 	var fino := int(_scossa_fino.get(id, 0))
 	if ora < fino:
 		stile.border_color = Tavolo.ROSSO
-		if not Movimenti.spente():
-			var x := pannello.position.x
-			var t := pannello.create_tween()
-			for dx in [-3.0, 3.0, -2.0, 0.0]:
-				t.tween_property(pannello, "position:x", x + dx, 0.04)
 		_ridisegna_tra(fino - ora)
 	return ora < fino
-
-
-func _numero_volante(id: int, differenza: int) -> void:
-	if Movimenti.spente() or not tavolo.ritratti._centri_giocatore.has(id):
-		return
-	var t := tavolo._testo(("%+d" % differenza).replace("-", "−"), 30, Tavolo.ROSSO if differenza < 0 else Stile.VERDE_TESTO)
-	t.add_theme_constant_override("outline_size", 8)
-	t.add_theme_color_override("font_outline_color", Stile.PANNELLO)
-	var centro: Vector2 = tavolo.ritratti._centri_giocatore[id]
-	t.position = centro + Vector2(46, -40)
-	tavolo._effetti.add_child(t)
-	var tw := t.create_tween()
-	tw.tween_property(t, "position", centro + Vector2(46, -78), Movimenti.durata(0.7)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(t, "modulate:a", 0.0, Movimenti.durata(0.35)).set_delay(Movimenti.durata(0.35))
-	tw.tween_callback(t.queue_free)
 
 
 ## La carta è disegnata in questo ridisegno, da sola o dentro un mucchio di terre uguali.
@@ -197,6 +182,11 @@ func _movimenti_di_zona(giocatori: Array, transito: Array) -> void:
 		adesso[c] = {"zona": "Pila", "chi": TestiTavolo._numero(tavolo.stato.carta(c).get("Controller"), TestiTavolo._numero(_zona_prima[c]["chi"]))}
 	var primo := _zona_prima.is_empty()
 	tavolo._zone_mostrate = adesso
+	# Una pedina che muore non arriva in nessuna zona: Forge la toglie e basta. (_attuale: era sul tavolo fino a ora)
+	for c in tavolo._attuale:
+		if not adesso.has(c) and _zona_prima.has(c) and String(_zona_prima[c]["zona"]) == "Battlefield" \
+				and tavolo.stato.carta(c).get("Token") == true and not tavolo.stato.eliminato(int(_zona_prima[c]["chi"])):
+			_muore(c, int(_zona_prima[c]["chi"]))
 	for c in adesso:
 		var prima: Variant = _zona_prima.get(c)
 		_zona_prima[c] = adesso[c]
@@ -299,9 +289,36 @@ func _cambio_zona(c: int, da: String, a: String, chi: int) -> void:
 		if a == "Graveyard":
 			_conta("cimitero")
 			if da == "Battlefield":
-				tavolo._suoni.suona("muore")
+				_muore(c, chi)
+				return
 		var misura: Vector2 = tavolo._dove_prima[c]["misura"] if tavolo._dove_prima.has(c) else CartaVista.GRANDE
 		_vola(c, partenza, _posto_mucchio(chi, a), 0.0, misura, da == "Hand" and not mio and not terra, true)
+
+
+## Un permanente va dal campo al cimitero. Una creatura resta un attimo dov'era, sul piano, così si vede il colpo che la
+## uccide (colpi.gd), e poi vola via. Le altre carte volano subito.
+func _muore(c: int, chi: int) -> void:
+	tavolo._suoni.suona("muore")
+	var s := tavolo.stato.stato_carta(c)
+	var prima: Dictionary = tavolo._attuale.get(c, {})
+	var misura: Vector2 = tavolo._dove_prima[c]["misura"] if tavolo._dove_prima.has(c) else CartaVista.GRANDE
+	var partenza := _posto_prima(c, "Battlefield", chi)
+	if misura.x > misura.y:
+		# Era tappata: a volare è la carta dritta, dallo stesso centro
+		partenza += Vector2(misura.x - misura.y, misura.y - misura.x) / 2.0
+		misura = Vector2(misura.y, misura.x)
+	if not Movimenti.spente() and prima.get("piano", false) and CartaVista.ha_forza(s):
+		_conta("morte")
+		var girata := absf(float(prima["rot"])) > 0.5
+		var resta := CartaVista.sul_tavolo(s, girata, prima["misura"], 1)
+		resta.position = prima["pos"]
+		resta.pivot_offset = Vector2(prima["misura"]) / 2.0
+		resta.rotation = prima["rot"]
+		resta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tavolo._colpi._cadute[c] = resta
+		tavolo._piano.saluta(resta, Movimenti.durata(Colpi.ADDIO))
+		_volo_fino[c] = Time.get_ticks_msec() + int(Movimenti.durata(Colpi.ADDIO) * 1000)
+	_vola(c, partenza, _posto_mucchio(chi, "Graveyard"), 0.0, misura, false, true)
 
 
 ## Dove si trovava la carta prima di cambiare zona: il suo ultimo posto disegnato, o il mucchio.

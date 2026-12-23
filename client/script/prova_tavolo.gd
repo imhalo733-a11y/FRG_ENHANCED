@@ -639,6 +639,7 @@ func _concludi_prova() -> void:
 		errori.append_array(await tavolo.verifiche_finestre._verifica_finestre())
 		errori.append_array(await tavolo.verifiche_finestre._verifica_pila())
 		errori.append_array(tavolo.verifiche._verifica_commander())
+		errori.append_array(tavolo.verifiche._verifica_colpi())
 		errori.append_array(await tavolo.verifiche_finestre._verifica_mira())
 		errori.append_array(await tavolo.verifiche_finestre._verifica_mano_iniziale())
 		if tavolo._prova_mazzi != "":
