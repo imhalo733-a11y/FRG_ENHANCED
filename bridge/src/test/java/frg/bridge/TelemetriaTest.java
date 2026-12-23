@@ -101,6 +101,31 @@ class TelemetriaTest {
         assertEquals("' not defined in Card (", Telemetria.rumoreDiForge("SVar 'Result' not defined in Card (Neverwinter Hydra)"));
     }
 
+    /** Prova del 23/12/2026 su un portatile a 2 core: il registro dice quanto è fluido il gioco, e resta l'ultimo messaggio. */
+    @Test
+    void iTempiDelClientFinisconoNelRiepilogo() throws IOException {
+        final Telemetria t = Telemetria.apri(9, "prova");
+        final String tempi = "{\"v\":1,\"tipo\":\"tempi\",\"dati\":{\"ridisegni\":{\"n\":%d,\"medio\":12.5,\"p95\":31,\"max\":80.2},"
+                + "\"movimento\":{\"n\":900,\"medio\":21.0,\"p95\":34,\"max\":140.0},\"scatti\":7,\"peggiore\":140.0,\"finestra\":[1366,768],"
+                + "\"processore\":\"AMD di prova\",\"core\":2,\"scheda\":\"Radeon di prova\",\"memoria\":3500}}";
+        assertTrue(t.ricevuto(tempi.formatted(10)), "i tempi restano al registro");
+        assertTrue(t.ricevuto(tempi.formatted(250)));
+        final String testo = Files.readString(t.chiudi(null, null), StandardCharsets.UTF_8);
+        assertTrue(testo.contains("Motore delle regole e IA: "), testo);
+        assertTrue(testo.contains("aggiornarlo costa 12.5 ms in media, 95 volte su 100 sotto 31, al massimo 80.2 (250 misure)"), testo);
+        assertFalse(testo.contains("(10 misure)"), "conta l'ultimo messaggio, che ha tutta la partita: " + testo);
+        assertTrue(testo.contains("scatti oltre 50 ms: 7, il peggiore 140.0 ms"), testo);
+        assertTrue(testo.contains("PC: AMD di prova, 2 core, 3500 MB · Radeon di prova · finestra 1366×768"), testo);
+        assertTrue(testo.contains("AVVISI: nessuno"), "un PC lento non è un errore delle regole");
+    }
+
+    @Test
+    void tempiRovinatiNonFermanoIlRegistro() throws IOException {
+        final Telemetria t = Telemetria.apri(9, "prova");
+        assertTrue(t.ricevuto("{\"v\":1,\"tipo\":\"tempi\",\"dati\":{\"scatti\":7}}"));
+        assertTrue(Files.readString(t.chiudi(null, null), StandardCharsets.UTF_8).contains("tempi non leggibili"));
+    }
+
     @Test
     void senzaAvvisiIlNomeDiceOk() throws IOException {
         final Telemetria t = Telemetria.apri(8, "prova");

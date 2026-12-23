@@ -131,6 +131,7 @@ Regola del responsabile (13/12/2026): **a fine di ogni partita di prova si legge
 
 - **Nome**: `data_ora_semeN` più l'esito: `_ok.txt` senza avvisi, `_3-avvisi.txt` con tre avvisi diversi, `_in-corso.txt` mentre si gioca (se resta così, il ponte si è chiuso a metà).
 - **In cima, a partita finita**: versione, seme, mazzi, durata, vincitore, quanti controlli sono stati fatti e l'elenco degli avvisi, ognuno con quante volte si è visto e quando la prima volta. Poi la legenda.
+- **Anche in cima, la velocità** (dalla 0.7.0-alpha.53): quanto processore e memoria usa Java (regole e IA), quanto costa aggiornare il tavolo, quanti scatti si vedono e su che PC. Serve a capire se un PC lento lo è per l'IA o per il disegno. Processore vicino alla durata della partita = Java occupa sempre un core. Aggiornamenti brevi ma fotogrammi lunghi = è la scheda video.
 - **Sotto, la cronaca**: una riga per fatto, con minuti dall'inizio, turno e fase di Forge. `GIOCO` = il registro di gioco di Forge (GameLog: lanci, danni, morti, cambi di zona); `→CLIENT` = ogni messaggio del ponte, in breve (degli aggiornamenti solo zona, controllore, tappata, danno, segnalini, forza, costituzione, vita, pila, turno e fase); `←CLIENT` = clic e risposte; `PONTE`, `ERRORE`, `NOTA` = righe stampate dal ponte o da Forge (le traduzioni italiane mancanti di Forge e il rumore noto dell'IA di Forge, come «implementation of confirmAction», «AI Attack declaration invalid» o una simulazione dell'IA fallita, sono solo note, contate a parte nel riepilogo).
 
 ### I controlli automatici
@@ -144,7 +145,7 @@ Pochi e sicuri: un falso allarme insegna a ignorare gli avvisi, quindi ogni cont
 | `zona`, `manca`, `pila`, `pila-fantasma`, `numeri` | Quando Forge aspetta te (messaggio `tocca`) e il client manda il `controllo` | Il tavolo mostra una carta in una zona diversa da Forge, non mostra una carta che Forge ha in una zona visibile, ha righe della pila diverse, mostra in lancio una carta che non è in pila, o mostra forza, costituzione o danno diversi. Il confronto vale solo se nel frattempo non è cambiato niente: altrimenti si salta e si conta («saltati») |
 | `errore-client`, `errore-ponte`, `messaggi-persi`, `informazione-nascosta` | Sempre | Errori degli script del client, eccezioni del ponte o di Forge, messaggi persi, carte coperte arrivate al client |
 
-Un avviso uguale (stesso codice e stessa carta) si scrive una volta e poi si conta. Il registro resta sul PC e contiene solo la partita, niente dati personali; contiene però anche carte coperte (la cronaca di Forge e i nomi nelle differenze): non va letto durante la partita.
+Un avviso uguale (stesso codice e stessa carta) si scrive una volta e poi si conta. Il registro resta sul PC e contiene la partita e il modello di processore e scheda video, niente dati personali; contiene però anche carte coperte (la cronaca di Forge e i nomi nelle differenze): non va letto durante la partita.
 
 ## Come provarlo a mano
 

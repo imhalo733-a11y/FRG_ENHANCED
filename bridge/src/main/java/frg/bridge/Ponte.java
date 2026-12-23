@@ -53,6 +53,10 @@ public final class Ponte {
     private Ponte() { }
 
     public static void main(final String[] args) throws Exception {
+        // Regole e IA lavorano un gradino sotto il client: su un PC con 2 core, mentre l'IA pensa, il gioco che si
+        // disegna passa avanti (prova del responsabile del 23/12/2026). I thread nati da qui ereditano la priorità.
+        // Vale su Windows; Linux la ignora.
+        Thread.currentThread().setPriority(Thread.NORM_PRIORITY - 1);
         // Pacchetto per Windows: senza finestra la console va nel file -Dfrg.console (registri/ponte-avvio.log)
         ConsoleSuFile.installa();
         int porta = 8765;
@@ -510,7 +514,7 @@ public final class Ponte {
             match.startMatch(regole, null, giocatori, (RegisteredPlayer) null, (forge.gui.interfaces.IGuiGame) null);
         } else {
             final ComandiClient comandi = new ComandiClient(gui, remote.getRichieste());
-            // I messaggi per il registro («controllo», «erroreClient») non sono comandi
+            // I messaggi per il registro («controllo», «erroreClient», «tempi») non sono comandi
             server.suMessaggio(m -> {
                 if (!registro.ricevuto(m)) {
                     comandi.ricevi(m);
