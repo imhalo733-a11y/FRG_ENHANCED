@@ -177,6 +177,66 @@ final class TestiItaliani {
         }
     }
 
+    /** Il testo come arriva al client: «di tu» corretto, parole inglesi dei blocchi e delle carte in italiano. */
+    static String pronto(final String testo) {
+        return testo == null ? null : sacrifici(carteDaScartare(blocchi(diTu(testo))));
+    }
+
+    private static final Pattern CARD = Pattern.compile("\\b(\\d+) cards?\\b(?= da scartare)");
+
+    /** «Scegli 1 card da scartare» → «Scegli 1 carta da scartare»: Forge mette il tipo del costo in inglese. */
+    static String carteDaScartare(final String testo) {
+        return CARD.matcher(testo).replaceAll(m -> m.group(1) + ("1".equals(m.group(1)) ? " carta" : " carte"));
+    }
+
+    private static final Pattern SACRIFICA = Pattern.compile("Seleziona (\\d+) (permanent|creature|land|artifact)/i per sacrifica\\.");
+    private static final java.util.Map<String, String[]> TIPI = java.util.Map.of("permanent", new String[] {"permanente", "permanenti"},
+            "creature", new String[] {"creatura", "creature"}, "land", new String[] {"terra", "terre"},
+            "artifact", new String[] {"artefatto", "artefatti"});
+
+    /** «Seleziona 2 permanent/i per sacrifica.» (Annichilatore, prova del 23/12/2026) → «Sacrifica 2 permanenti.» */
+    static String sacrifici(final String testo) {
+        return SACRIFICA.matcher(testo).replaceAll(m ->
+                "Sacrifica " + m.group(1) + " " + TIPI.get(m.group(2))["1".equals(m.group(1)) ? 0 : 1] + ".");
+    }
+
+    private static final String CARTA = "(.+?)(?: \\(\\d+\\))?";
+    private static final Pattern BLOCCO_QUANTI =
+            Pattern.compile("^" + CARTA + " cannot be blocked with (\\d+) creatures you've assigned$");
+    private static final Pattern BLOCCO_DEVE_ANCORA = Pattern.compile("^" + CARTA + " must still block " + CARTA + "\\.$");
+    private static final Pattern BLOCCO_DEVE = Pattern.compile("^" + CARTA + " must block .*$");
+    private static final Pattern BLOCCO_DA_SOLA = Pattern.compile("^" + CARTA + " can't block alone\\.$");
+    private static final Pattern BLOCCO_MASSIMO =
+            Pattern.compile("^No more than (\\d+) creatures can block each combat\\.$");
+
+    /**
+     * Perché Forge rifiuta i blocchi (CombatUtil.validateBlocks): frasi scritte in inglese nel codice, quindi
+     * fuori dai file della lingua. Prova di Dani del 23/12/2026: due volte «Kozilek cannot be blocked with 1
+     * creatures you've assigned» (minacciare) senza capire perché il blocco non partiva.
+     */
+    static String blocchi(final String testo) {
+        java.util.regex.Matcher m = BLOCCO_QUANTI.matcher(testo);
+        if (m.matches()) {
+            return "1".equals(m.group(2))
+                    ? "Una creatura sola non può bloccare " + m.group(1) + ": aggiungine un'altra o togli il blocco."
+                    : m.group(2) + " creature non possono bloccare " + m.group(1) + ": cambia quante ne usi.";
+        }
+        m = BLOCCO_DEVE_ANCORA.matcher(testo);
+        if (m.matches()) {
+            return m.group(1) + " deve bloccare anche " + m.group(2) + ".";
+        }
+        m = BLOCCO_DEVE.matcher(testo);
+        if (m.matches()) {
+            return m.group(1) + " deve bloccare un attaccante.";
+        }
+        m = BLOCCO_DA_SOLA.matcher(testo);
+        if (m.matches()) {
+            return m.group(1) + " non può bloccare da sola: serve un'altra creatura che blocca.";
+        }
+        m = BLOCCO_MASSIMO.matcher(testo);
+        return m.matches() ? "In questo combattimento possono bloccare al massimo " + m.group(1) + " creature." : testo;
+    }
+
     /** Zone di Forge al maschile (al femminile le altre), come le scrive in minuscolo la traduzione italiana. */
     private static final java.util.Map<String, String> ZONE_DI_TU = java.util.Map.of(
             "grimorio", "tuo grimorio", "cimitero", "tuo cimitero", "campo di battaglia", "tuo campo di battaglia",

@@ -2,6 +2,19 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.41 — 23/12/2026
+
+**Correzioni dalla prova del responsabile sul portatile** (partita a 2, schermo 1366×768, Issue #114).
+
+- **Le carte non sono più sgranate.** Le immagini erano rimpicciolite senza copie intermedie e perdevano righe a caso: succedeva su ogni schermo, di più su quelli piccoli. Ora in mano, nella mano iniziale e sul tavolo sono nitide. Su uno schermo piccolo anche le scritte in fondo al tavolo sono più pulite.
+- **Il gioco non lavora più quando è tutto fermo.** Prima il tavolo si ridisegnava di continuo, adesso solo quando cambia qualcosa. Durante le frecce di combattimento si ridisegnano le frecce, non il tavolo.
+- **I pulsanti dicono l'azione**, al posto di «Passa»: «Attacca», «Blocca», «Risolvi» (sotto, la carta in cima alla pila), «Vai all'attacco», «Vai ai blocchi», «Vai ai danni», «Fine turno», «Avanti». Con «Fine turno» sparisce «Concludi il turno», che direbbe la stessa cosa.
+- **Dire no a un effetto facoltativo** non è più «Annulla»: «Non scartare», «Non sacrificare», «Non esiliare», negli altri casi «Salta». Se invece la scelta è un costo della magia che stai lanciando, «Annulla il lancio».
+- **Le carte che puoi giocare** hanno un contorno giallo acceso, spesso il doppio e staccato dalla carta: d'ottone si perdeva su quelle rosse e dorate.
+- **La mano degli avversari** si vede: carte coperte accanto al ritratto. Le carte che pescano e giocano volano da lì.
+- **Blocco rifiutato spiegato in italiano**: «Una creatura sola non può bloccare Kozilek…: aggiungine un'altra o togli il blocco», in un riquadro più grande.
+- **Testi**: «IA comincia» (era «sta andando per primo»), «Scegli 1 carta da scartare» (era «Seleziona altre1 card»), «Sacrifica 2 permanenti», spiegazioni più corte. Via «Collegato al ponte» e «Giro 0 · turno di ?».
+
 ## 0.7.0-alpha.40 — 22/12/2026
 
 **Il tavolo 3D è l'unico tavolo**, blocco 5b della Issue #114: il tavolo classico, con legno, jeans, foglietti e nastro, non c'è più.

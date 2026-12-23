@@ -720,7 +720,8 @@ func _tavolo_3d(giocatori: Array, io: int, transito: Array, iniziale: bool) -> v
 	_colori_posti = {io: Stile.GIOCATORE_TU}
 	for k in mini(altri.size(), lati.size()):
 		_colori_posti[altri[k]] = colore_posto(String(lati[k]))
-	_fase_3d(io)
+	if not iniziale:
+		_fase_3d(io)
 	if not iniziale and _mostra_fila_attaccanti():
 		_fila_attaccanti()
 	elif not iniziale:
@@ -782,6 +783,7 @@ func _inizia_piano() -> void:
 func _finisci_piano() -> void:
 	_livello = _livello_schermo
 	_sul_piano = false
+	_piano.sveglia()
 
 
 ## Dove sta la fila comando-grimorio-cimitero nel riquadro: sul lato alto per gli avversari ai lati (come
@@ -1083,9 +1085,14 @@ func _avversario_3d(id: int, lato: String) -> void:
 		limite = _bordo_riquadro_3d("sx", dove.y + ANELLO_3D + 8.0) - 8.0
 	var r := _ritratto_3d(id, dove, false, colore_posto(lato), SCALA_SU_3D if su else 1.0,
 			RITRATTO_DX_FINE_3D if lato == "dx" else -1.0, limite, RITRATTO_DX_INIZIO_MIN_3D)
-	_posti_mucchi[id]["Hand"] = _centri_giocatore[id]
 	# Gli effetti nella zona di comando (Radiazioni, Monarca…): di fronte a destra del ritratto, ai lati sotto
 	var info := Vector2(r.end.x + 10.0, dove.y + 6.0) if su else Vector2(r.position.x, r.end.y + 8.0)
+	var coperte := _mano_coperta_3d(id, info, RITRATTO_DX_FINE_3D if lato == "dx" else -1.0)
+	if coperte.x > 0.0:
+		if su:
+			info.x += coperte.x + 10.0
+		else:
+			info.y += coperte.y + 8.0
 	var largo := 1150.0 - info.x if su else r.size.x
 	if lato == "sx":
 		largo = minf(largo, _bordo_riquadro_3d("sx", info.y + 50.0) - 8.0 - info.x)
@@ -1097,6 +1104,36 @@ func _avversario_3d(id: int, lato: String) -> void:
 	var alto := _segni_effetti_in_fila(id, info, largo)
 	if lato == "dx":
 		_suggerimento_3d(info.y + alto)
+
+
+## La mano di un avversario: le sue carte coperte, sovrapposte, accanto al ritratto (prova del responsabile del
+## 23/12/2026: c'era solo il numero). Il numero esatto resta nel cartellino. Dice quanto spazio occupa.
+const COPERTA_3D := Vector2(30, 42)
+const MANO_COPERTA_LARGA := 150.0
+
+
+func _mano_coperta_3d(id: int, dove: Vector2, fine_destra := -1.0) -> Vector2:
+	var n := stato.zona(id, "Hand").size()
+	_posti_mucchi[id]["Hand"] = _centri_giocatore[id]
+	if n == 0 or stato.eliminato(id):
+		return Vector2.ZERO
+	var passo := minf(16.0, (MANO_COPERTA_LARGA - COPERTA_3D.x) / maxi(1, n - 1))
+	var mano := Control.new()
+	mano.name = "mano_coperta_%d" % id
+	mano.size = Vector2(COPERTA_3D.x + passo * (n - 1), COPERTA_3D.y)
+	# A destra finisce dove finisce il cartellino: dal lato del tavolo toccherebbe il cimitero
+	if fine_destra > 0.0:
+		dove.x = fine_destra - mano.size.x
+	mano.position = dove
+	mano.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for i in n:
+		var c := CartaVista.dorso(COPERTA_3D)
+		c.position = Vector2(passo * i, 0)
+		mano.add_child(c)
+	_livello.add_child(mano)
+	_fisso(mano)
+	_posti_mucchi[id]["Hand"] = dove + mano.size / 2.0
+	return mano.size
 
 
 ## Sotto il ritratto a destra, come nel mockup: come si vede una carta in grande. Non entra mai nel riquadro
@@ -1250,7 +1287,7 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 		arte = CartaVista.illustrazioni.trama(_parola(stato.stato_carta(int(comandanti_tutti[0])).get("Scryfall")))
 	if arte != null:
 		var immagine := TextureRect.new()
-		immagine.texture = arte
+		Illustrazioni.metti(immagine, arte)
 		immagine.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		immagine.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		immagine.size = dentro.size
@@ -2294,7 +2331,7 @@ func _oggetto_pila_3d(r: Dictionary, i: int, dove: Rect2, vera: bool) -> void:
 	var etichetta: String = {"lancio": "in pagamento"}.get(String(r["tipo"]), "")
 	var aspetta := vera and stato.scelta_sul_tavolo() and c == _numero(stato.prompt.get("carta"), -1)
 	if aspetta:
-		etichetta = "sceglie il bersaglio" if chi == stato.io() else "aspetta la tua scelta"
+		etichetta = "tocca a te" if chi == stato.io() else "aspetta la tua scelta"
 	var ordine := ("1 · in cima" if i == 0 else str(i + 1)) + ((" · " + etichetta) if etichetta != "" else "")
 	var x := MINI.x + 14.0
 	var w := dove.size.x - x - 8.0
@@ -2900,7 +2937,8 @@ func _mano_iniziale(io: int) -> void:
 	# un ritratto, ma i ritratti stanno sotto questa finestra. Prova del 09/12/2026: partita bloccata all'avvio.
 	# I giocatori diventano pulsanti dentro la finestra.
 	var chi_inizia := _giocatori_da_scegliere()
-	var parole := testo_forge(_parola(stato.prompt.get("testo")))
+	var parole := testo_inizio(testo_forge(_parola(stato.prompt.get("testo"))),
+			_parola(stato.giocatore(io).get("Name")), stato.giocatori().size())
 	if not chi_inizia.is_empty():
 		parole = parole.replace("(Clicca sul ritratto)", "Scegli qui sotto, poi premi OK.")
 	var carte := stato.zona(io, "Hand")
@@ -3764,13 +3802,14 @@ func _segni(vista: Control, id: int, misura: Vector2) -> void:
 
 
 ## Come nel mockup: un contorno pulito con un poco di luce attorno alla carta.
-## Ottone per una carta che puoi giocare (come le carte giocabili della mano nel mockup), rosa per una scelta valida
+## Giallo acceso per una carta che puoi giocare, staccato dalla carta con un filo scuro: d'ottone e sottile si perdeva
+## sulle carte rosse e dorate (prova del responsabile del 23/12/2026). Rosa per una scelta valida
 ## (più spesso e più acceso quando è già scelta), arancio per una creatura che attacca.
 func _segno_3d(vista: Control, segno: String, misura: Vector2) -> void:
 	var colore: Color
 	match segno:
 		"giocabile":
-			colore = Stile.OTTONE_CHIARO
+			colore = Stile.GIOCABILE
 		"sceglibile", "scelta":
 			colore = Stile.ROSA
 		"attacca":
@@ -3780,8 +3819,9 @@ func _segno_3d(vista: Control, segno: String, misura: Vector2) -> void:
 		_:
 			return
 	var scelta := segno == "scelta"
-	var luce := Piano3D.luce_attorno(Rect2(Vector2.ZERO, misura), Color(colore, 0.95 if scelta else 0.75),
-			24.0 if scelta else 18.0)
+	var giocabile := segno == "giocabile"
+	var luce := Piano3D.luce_attorno(Rect2(Vector2.ZERO, misura), Color(colore, 0.95 if scelta or giocabile else 0.75),
+			24.0 if scelta or giocabile else 18.0)
 	luce.name = "Luce"
 	vista.add_child(luce)
 	vista.move_child(luce, 0)
@@ -3789,10 +3829,21 @@ func _segno_3d(vista: Control, segno: String, misura: Vector2) -> void:
 	var st := StyleBoxFlat.new()
 	st.draw_center = false
 	st.border_color = colore
-	st.set_border_width_all(3 if scelta else 2)
+	st.set_border_width_all(4 if giocabile else (3 if scelta else 2))
 	st.set_corner_radius_all(Stile.RAGGIO_CARTA + 2)
-	st.set_expand_margin_all(2.0)
+	st.set_expand_margin_all(4.0 if giocabile else 2.0)
 	st.anti_aliasing_size = 1.0
+	if giocabile:
+		var filo := Panel.new()
+		var st_filo := StyleBoxFlat.new()
+		st_filo.draw_center = false
+		st_filo.border_color = Stile.TAVOLO_INCHIOSTRO
+		st_filo.set_border_width_all(2)
+		st_filo.set_corner_radius_all(Stile.RAGGIO_CARTA)
+		filo.add_theme_stylebox_override("panel", st_filo)
+		filo.size = misura
+		filo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vista.add_child(filo)
 	anello.add_theme_stylebox_override("panel", st)
 	anello.size = misura
 	anello.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4404,9 +4455,6 @@ func _unhandled_input(evento: InputEvent) -> void:
 func _pannello_azioni() -> void:
 	var lampeggia := Time.get_ticks_msec() < _lampeggio_fino
 	var etichette := _etichette()
-	# Nel tavolo 3D il pulsante grande dice «Passa» (con sotto cosa succede): le spiegazioni lo chiamano così
-	var nomi := etichette.duplicate()
-	nomi["ok"] = passa_e_sottotitolo(String(etichette["ok"]), _parola(stato.stato_carta(_cima_pila()).get("Name")))[0]
 	var titolo := ""
 	var testo := ""
 	# Con la fila «Attaccanti» nella colonna di destra (prova a 4 del 13/12/2026) l'attaccante si clicca anche lì
@@ -4415,7 +4463,7 @@ func _pannello_azioni() -> void:
 		titolo = "Pronte a bloccare"
 		testo = "%s %s quando premi «%s». Nel passo dei blocchi potrai ancora cambiare idea; un clic su una creatura segnata la toglie." % \
 				[_nomi_carte(_bloccanti_preparati), "bloccherà" if _bloccanti_preparati.size() == 1 else "bloccheranno",
-				nomi["ok"]]
+				etichette["ok"]]
 	elif not _bloccanti_scelti.is_empty():
 		titolo = "Blocco"
 		testo = "Ora clicca l'attaccante%s da bloccare con %s. Puoi aggiungere altre tue creature; un clic su una scelta la toglie." % \
@@ -4426,28 +4474,28 @@ func _pannello_azioni() -> void:
 				_nomi_carte(_attaccanti_scelti)
 	elif _attacco_in_due_clic() and stato.richiesta.is_empty():
 		titolo = "Attacco"
-		testo = "Clicca le creature con cui attaccare, poi l'avversario. Un clic su una creatura che attacca la toglie, un altro la rimette. %s" % \
-				frase_conferma(nomi["ok"])
+		testo = "Clicca le creature con cui attaccare, poi l'avversario. Un altro clic le toglie. %s" % \
+				frase_conferma(etichette["ok"])
 	elif _in_dichiarazione_blocchi() and _attaccanti().size() > 1 and stato.richiesta.is_empty():
 		titolo = "Blocco"
-		testo = "Clicca le tue creature, poi l'attaccante da bloccare%s. Un clic su una creatura che blocca la toglie. %s" % \
-				[anche_sopra, frase_conferma(nomi["ok"])]
+		testo = "Clicca le tue creature, poi l'attaccante da bloccare%s. Un altro clic le toglie. %s" % \
+				[anche_sopra, frase_conferma(etichette["ok"])]
 	elif _in_dichiarazione_attacchi() and stato.richiesta.is_empty():
 		# 1 contro 1 (un solo avversario): mai il testo grezzo di Forge (seconda prova del 10/12/2026)
 		titolo = "Attacco"
-		testo = "Clicca le creature con cui attaccare; un clic su una creatura che attacca la toglie. %s" % \
-				frase_conferma(nomi["ok"])
+		testo = "Clicca le creature con cui attaccare. Un altro clic le toglie. %s" % \
+				frase_conferma(etichette["ok"])
 	elif _in_dichiarazione_blocchi() and stato.richiesta.is_empty() \
 			and (_parola(stato.prompt.get("testo")).contains("da bloccare") or _parola(stato.prompt.get("testo")).contains("dichiarare i difensori")):
 		titolo = "Blocco"
-		testo = "Clicca le tue creature che bloccano l'attaccante; un clic su una creatura che blocca la toglie. %s" % \
-				frase_conferma(nomi["ok"])
+		testo = "Clicca le tue creature che bloccano. Un altro clic le toglie. %s" % \
+				frase_conferma(etichette["ok"])
 	elif not stato.richiesta.is_empty():
 		titolo = "Tocca a te"
 		testo = "Rispondi nella finestra al centro."
 	elif stato.tocca_a_me():
 		var d := descrizione_forge(_parola(stato.prompt.get("testo")), stato.pila().size(),
-				nomi["ok"])
+				etichette["ok"])
 		titolo = d["titolo"]
 		testo = d["corpo"]
 		if titolo == "":
@@ -4459,14 +4507,14 @@ func _pannello_azioni() -> void:
 		# che non si potesse bloccare. In Forge i bloccanti si scelgono nel passo dopo: lo si dice chiaro.
 		var attacco := attacco_contro_di_me(_parola(stato.partita().get("Phase")),
 				_numero(stato.partita().get("PlayerTurn"), -1) != stato.io(), stato.pila().size(), _attaccanti().size(),
-				_chi_agisce(), nomi["ok"])
+				_chi_agisce(), etichette["ok"])
 		if not attacco.is_empty():
 			titolo = attacco["titolo"]
 			testo = attacco["corpo"]
 		if stato.scelta_sul_tavolo():
 			testo += "\nLe scelte valide hanno il contorno rosa."
 		if senza_pagamento_automatico(stato.pulsanti):
-			testo += "\n" + avviso_senza_mana(nomi["ok"], etichette["annulla"])
+			testo += "\n" + avviso_senza_mana(etichette["ok"], etichette["annulla"])
 		var condizione := _condizione_pagamento()
 		if condizione != "":
 			titolo = "Adesso non farà nulla"
@@ -4542,8 +4590,8 @@ func _richiesta_3d(titolo: String, testo: String, lampeggia: bool, combattimento
 		fondo.add_child(righe)
 
 
-## I due pulsanti del tavolo 3D (mockup): il principale grande, arancione e tondo; con la priorità dice «Passa» e
-## sotto, in piccolo, che cosa succede passando («lascia risolvere», «vai ai blocchi»…). Il secondo, scuro con la
+## I due pulsanti del tavolo 3D (mockup): il principale grande, arancione e tondo, dice l'azione vera («Attacca»,
+## «Vai ai blocchi», «Fine turno»…); con la pila dice «Risolvi» e sotto, in piccolo, la carta in cima. Il secondo, scuro con la
 ## scritta d'ottone. Il giallo di Forge («evidenziato») resta: il pulsante evidenziato è quello arancione.
 func _pulsanti_3d(etichette: Dictionary, ok: Dictionary, annulla: Dictionary, evidenziato: String) -> void:
 	# Il posto non cambia mai: il grande in basso a destra è sempre quello che manda
@@ -4551,15 +4599,13 @@ func _pulsanti_3d(etichette: Dictionary, ok: Dictionary, annulla: Dictionary, ev
 	# quando l'evidenziato è «Annulla» il grande resta scuro e il piccolo prende il bordo arancione.
 	for chiave in ["ok", "annulla"]:
 		var dati: Dictionary = ok if chiave == "ok" else annulla
-		if _parola(dati.get("testo")) == "":
+		if _parola(dati.get("testo")) == "" or String(etichette[chiave]) == "":
 			continue
 		var grande: bool = chiave == "ok"
 		var testo: String = etichette[chiave]
 		var sotto := ""
-		if grande:
-			var passa := passa_e_sottotitolo(testo, _parola(stato.stato_carta(_cima_pila()).get("Name")))
-			testo = passa[0]
-			sotto = passa[1]
+		if grande and testo == "Risolvi":
+			sotto = _parola(stato.stato_carta(_cima_pila()).get("Name"))
 		var r := PASSA_3D if grande else PASSA_3D_SECONDO
 		var acceso: bool = chiave == evidenziato
 		if grande:
@@ -4594,21 +4640,6 @@ func _pulsanti_3d(etichette: Dictionary, ok: Dictionary, annulla: Dictionary, ev
 
 const PASSA_3D := Rect2(1166, 780, 254, 62)
 const PASSA_3D_SECONDO := Rect2(1166, 850, 254, 34)
-
-
-## Il pulsante principale con la priorità: «Passa» e sotto che cosa succede (regola del responsabile, 19/12/2026:
-## «Passa» dice cosa succede). Per le altre scritte (pagare, attaccare, bloccare) la scritta resta quella.
-static func passa_e_sottotitolo(scritta: String, cima: String) -> Array:
-	match scritta:
-		"Avanti":
-			return ["Passa", "vai avanti"]
-		"Lascia risolvere":
-			return ["Passa", ("lascia risolvere %s" % cima) if cima != "" else "lascia risolvere la pila"]
-		"Vai ai blocchi":
-			return ["Passa", "vai ai blocchi"]
-		"Conferma l'attacco":
-			return ["Passa", "conferma l'attacco"]
-	return [scritta, ""]
 
 
 ## La carta in cima alla pila (-1 se la pila è vuota).
@@ -5213,8 +5244,14 @@ func _riserva_mana(id: int) -> void:
 func _avviso() -> void:
 	if Time.get_ticks_msec() > _avviso_fino or _ultimo_avviso == "":
 		return
-	var riga := _riquadro(_ultimo_avviso, Vector2(460, 476), Vector2(520, 24), 13, TESTO)
-	riga.autowrap_mode = TextServer.AUTOWRAP_OFF
+	# Centrato sotto la pila, su un fondo scuro e alto quanto serve: il 23/12/2026 il responsabile non ha visto
+	# perché Forge rifiutava il suo blocco (una riga piccola, tagliata, senza fondo)
+	var largo := 520.0
+	var alto := minf(Stile.CARATTERE.get_multiline_string_size(_ultimo_avviso, HORIZONTAL_ALIGNMENT_CENTER, largo - 32.0,
+			Stile.TESTO_M).y, 80.0)
+	_livello.add_child(Piano3D.pannello_scuro(Rect2(460, 502, largo, alto + 16.0), Stile.TAVOLO_DANNO))
+	var riga := _riquadro(_ultimo_avviso, Vector2(476, 510), Vector2(largo - 32.0, alto), Stile.TESTO_M, Stile.TAVOLO_TESTO_FORTE)
+	riga.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	riga.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	riga.tooltip_text = _ultimo_avviso
 	riga.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -5608,7 +5645,7 @@ static func etichette_pulsanti(ok: String, annulla: String, c: Dictionary) -> Di
 		return r
 	if c.get("attacco", false):
 		if ok == "OK":
-			r["ok"] = "Conferma l'attacco" if int(c.get("miei_attaccanti", 0)) > 0 else "Non attaccare"
+			r["ok"] = "Attacca" if int(c.get("miei_attaccanti", 0)) > 0 else "Non attaccare"
 		if annulla == "Alpha Strike":
 			r["annulla"] = "Attacca con tutte"
 		elif annulla == "Ritira":
@@ -5616,16 +5653,68 @@ static func etichette_pulsanti(ok: String, annulla: String, c: Dictionary) -> Di
 		return r
 	if c.get("blocchi", false):
 		if ok == "OK":
-			r["ok"] = "Conferma i blocchi" if int(c.get("miei_bloccanti", 0)) > 0 else "Non bloccare"
+			r["ok"] = "Blocca" if int(c.get("miei_bloccanti", 0)) > 0 else "Non bloccare"
 		return r
 	if c.get("priorita", false) and ok == "OK":
 		if c.get("attacco_contro", false):
 			r["ok"] = "Vai ai blocchi"
 		elif int(c.get("pila", 0)) > 0:
-			r["ok"] = "Lascia risolvere"
+			r["ok"] = "Risolvi"
 		else:
-			r["ok"] = "Avanti"
+			r["ok"] = String(c.get("prossimo", "Avanti"))
+			# Nell'ultima fase i due pulsanti direbbero la stessa cosa: ne resta uno
+			if r["ok"] == FINE_TURNO and annulla == "Concludi il turno":
+				r["annulla"] = ""
+		return r
+	if annulla == "Annulla":
+		match String(c.get("annullare", "")):
+			"effetto":
+				# Un effetto facoltativo che si sta risolvendo (Hazoret's Monument: «puoi scartare una carta»)
+				r["annulla"] = "Salta"
+				for parola in RINUNCE:
+					if String(c.get("testo", "")).contains(parola):
+						r["annulla"] = RINUNCE[parola]
+			"magia":
+				r["annulla"] = "Annulla il lancio"
 	return r
+
+
+const FINE_TURNO := "Fine turno"
+## Come si dice no a un effetto facoltativo, secondo che cosa chiede Forge.
+const RINUNCE := {"scarta": "Non scartare", "acrifica": "Non sacrificare", "esilia": "Non esiliare"}
+
+
+## Il nome del passo in cui si va con il pulsante principale, quando la pila è vuota (prova del responsabile del
+## 23/12/2026: «Passa, vai avanti» non diceva niente). «attacco_possibile»: hai creature che possono attaccare.
+static func prossimo_passo(fase: String, mio_turno: bool, attacco_possibile: bool, attaccanti: bool) -> String:
+	if fase == "COMBAT_DECLARE_ATTACKERS" and attaccanti:
+		return "Vai ai blocchi"
+	if fase == "COMBAT_DECLARE_BLOCKERS" and attaccanti:
+		return "Vai ai danni"
+	if mio_turno and fase in ["MAIN1", "COMBAT_BEGIN"] and attacco_possibile:
+		return "Vai all'attacco"
+	if mio_turno and fase == "MAIN2":
+		return FINE_TURNO
+	return "Avanti"
+
+
+## Hai in campo almeno una creatura che può attaccare in questo turno.
+func _posso_attaccare() -> bool:
+	for id in stato.zona(stato.io(), "Battlefield"):
+		var c := stato.carta(int(id))
+		if CartaVista.ha_forza(stato.stato_carta(int(id))) and c.get("Tapped") != true \
+				and (c.get("Sickness") != true or Cronistoria.ha_rapidita(stato.stato_carta(int(id)))):
+			return true
+	return false
+
+
+## In combattimento ci sono attaccanti, tuoi o di un avversario.
+func _qualcuno_attacca() -> bool:
+	for g in stato.giocatori():
+		for id in stato.zona(g, "Battlefield"):
+			if stato.carta(int(id)).get("Attacking") == true:
+				return true
+	return false
 
 
 ## L'ultima frase delle istruzioni di attacco e blocco, secondo la scritta del pulsante principale.
@@ -5635,19 +5724,25 @@ static func frase_conferma(ok: String) -> String:
 			return "Se non vuoi bloccare premi «Non bloccare»."
 		"Non attaccare":
 			return "Se non vuoi attaccare premi «Non attaccare»."
-	return "Quando hai finito premi «%s»." % ok
+	return "Poi premi «%s»." % ok
 
 
 ## Le scritte dei due pulsanti in questo momento (etichette_pulsanti con lo stato della partita).
 func _etichette() -> Dictionary:
+	var priorita := _parola(stato.prompt.get("testo")).begins_with("Priorità:")
+	var fase := _parola(stato.partita().get("Phase"))
 	var c := {
 		"pagamento": stato.prompt.get("pagamento", {}),
-		"priorita": _parola(stato.prompt.get("testo")).begins_with("Priorità:"),
+		"annullare": _parola(stato.prompt.get("annullare")),
+		"testo": _parola(stato.prompt.get("testo")),
+		"priorita": priorita,
+		"prossimo": prossimo_passo(fase, _numero(stato.partita().get("PlayerTurn"), -1) == stato.io(),
+				_posso_attaccare(), _qualcuno_attacca()),
 		"pila": stato.pila().size(),
 		"attacco_contro": _attacco_contro_di_me_aperto(),
 		"attacco": _in_dichiarazione_attacchi(),
 		"miei_attaccanti": _miei_attaccanti().size(),
-		"blocchi": _in_dichiarazione_blocchi(),
+		"blocchi": _in_dichiarazione_blocchi() and not priorita,
 		"miei_bloccanti": _miei_bloccanti().size(),
 	}
 	return etichette_pulsanti(_parola(stato.pulsanti.get("ok", {}).get("testo")),
@@ -7406,8 +7501,12 @@ func _conta_pulsanti(testo: String, nodo: Node = null) -> int:
 
 
 func _scatta(nome: String) -> void:
-	await RenderingServer.frame_post_draw
-	await RenderingServer.frame_post_draw
+	# Da fermo il gioco non disegna (project.godot, low_processor_mode): per la foto si torna a disegnare sempre
+	OS.low_processor_usage_mode = false
+	_piano.sveglia()
+	for i in 3:
+		await RenderingServer.frame_post_draw
+	OS.low_processor_usage_mode = true
 	var immagine := get_viewport().get_texture().get_image()
 	if immagine == null:
 		print("Foto non disponibile (nessun disegno, per esempio con --headless)")
@@ -8497,7 +8596,7 @@ static func attacco_contro_di_me(fase: String, turno_altrui: bool, in_pila: int,
 		return {}
 	var quante := "una creatura" if attaccanti == 1 else "%d creature" % attaccanti
 	return {"titolo": "%s ti attacca" % chi,
-		"corpo": "%s ti attacca con %s. Puoi già cliccare le tue creature che bloccheranno, poi premi «%s». Prima puoi ancora giocare un istantaneo o un'abilità." % [chi, quante, pulsante_ok]}
+		"corpo": "%s ti attacca con %s. Clicca le tue creature che bloccheranno, poi premi «%s». Prima puoi giocare un istantaneo o un'abilità." % [chi, quante, pulsante_ok]}
 
 
 ## Il testo di una richiesta di Forge diviso in titolo e corpo, per il riquadro della descrizione.
@@ -8507,9 +8606,8 @@ static func descrizione_forge(t: String, in_pila: int, pulsante_ok: String) -> D
 	if t.begins_with("Priorità:"):
 		if in_pila > 0:
 			return {"titolo": "Puoi rispondere",
-				"corpo": "In pila c'è qualcosa che aspetta di risolversi: puoi rispondere con un istantaneo o un'abilità, oppure premere «%s» per lasciarla risolvere." % pulsante_ok}
-		return {"titolo": "Tocca a te",
-			"corpo": "Puoi giocare una carta o attivare un'abilità. Quando hai finito premi «%s» per andare avanti." % pulsante_ok}
+				"corpo": "Gioca un istantaneo o un'abilità, oppure premi «%s»." % pulsante_ok}
+		return {"titolo": "Tocca a te", "corpo": "Gioca una carta o un'abilità, oppure premi «%s»." % pulsante_ok}
 	var senza_numeri := RegEx.create_from_string(" \\(\\d+\\)")
 	# Domanda del Commander che Forge scrive solo in inglese (seconda prova di Dani della Fase 7)
 	var zona_comando := t.find(": If a commander is in a graveyard or in exile")
@@ -8541,6 +8639,20 @@ static func descrizione_forge(t: String, in_pila: int, pulsante_ok: String) -> D
 static func testo_forge(t: String) -> String:
 	var r := RegEx.create_from_string("(?<![0-9])1 carte\\b")
 	return r.sub(t, "1 carta", true)
+
+
+## La domanda della mano iniziale con solo l'essenziale: niente il tuo nome davanti, e a due giocatori niente
+## «giochi per 2º», che ripete «IA comincia».
+static func testo_inizio(t: String, mio_nome: String, quanti: int) -> String:
+	var righe: PackedStringArray = []
+	for riga in t.split("\n"):
+		if mio_nome != "" and riga.begins_with(mio_nome + ", "):
+			riga = riga.substr(mio_nome.length() + 2)
+			if riga.begins_with("giochi per") and quanti <= 2:
+				continue
+			riga = riga.left(1).to_upper() + riga.substr(1)
+		righe.append(riga)
+	return "\n".join(righe)
 
 
 ## Prova del 08/12/2026: «Poni 1 carta» al singolare e forza 0 visibile (Forge non manda i valori a 0).
@@ -8622,11 +8734,16 @@ func _verifica_testi_e_forza() -> Array:
 		["Auto", "Annulla", {"pagamento": {"tipo": "abilita", "condizione": "{R}, {T}: You may play"}}, "Paga in automatico", "Lascia stare"],
 		["Auto", "Annulla", {}, "Paga in automatico", "Annulla"],
 		["OK", "Annulla", {"blocchi": true}, "Non bloccare", "Annulla"],
-		["OK", "Annulla", {"blocchi": true, "miei_bloccanti": 1}, "Conferma i blocchi", "Annulla"],
+		["OK", "Annulla", {"blocchi": true, "miei_bloccanti": 1}, "Blocca", "Annulla"],
 		["OK", "Alpha Strike", {"attacco": true}, "Non attaccare", "Attacca con tutte"],
-		["OK", "Ritira", {"attacco": true, "miei_attaccanti": 2}, "Conferma l'attacco", "Ritira tutte"],
+		["OK", "Ritira", {"attacco": true, "miei_attaccanti": 2}, "Attacca", "Ritira tutte"],
 		["OK", "Concludi il turno", {"priorita": true, "attacco_contro": true}, "Vai ai blocchi", "Concludi il turno"],
-		["OK", "Concludi il turno", {"priorita": true, "pila": 2}, "Lascia risolvere", "Concludi il turno"],
+		["OK", "Concludi il turno", {"priorita": true, "pila": 2}, "Risolvi", "Concludi il turno"],
+		["OK", "Concludi il turno", {"priorita": true, "prossimo": "Fine turno"}, "Fine turno", ""],
+		["OK", "Concludi il turno", {"priorita": true, "prossimo": "Vai all'attacco"}, "Vai all'attacco", "Concludi il turno"],
+		["OK", "Annulla", {"annullare": "effetto", "testo": "Scegli 1 carta da scartare."}, "OK", "Non scartare"],
+		["OK", "Annulla", {"annullare": "effetto", "testo": "Scegli una carta"}, "OK", "Salta"],
+		["OK", "Annulla", {"annullare": "magia", "testo": "Scegli 1 carta da scartare."}, "OK", "Annulla il lancio"],
 		["OK", "Concludi il turno", {"priorita": true}, "Avanti", "Concludi il turno"],
 		["Tieni", "Mulligan", {}, "Tieni", "Mulligan"],
 		["OK", "Annulla", {}, "OK", "Annulla"],
@@ -8636,6 +8753,17 @@ func _verifica_testi_e_forza() -> Array:
 		if e["ok"] != caso[3] or e["annulla"] != caso[4]:
 			errori.append("pulsanti «%s»/«%s» con %s: «%s»/«%s», attesi «%s»/«%s»" % [caso[0], caso[1], str(caso[2]),
 					e["ok"], e["annulla"], caso[3], caso[4]])
+	var casi_passi := [["MAIN1", true, true, false, "Vai all'attacco"], ["MAIN1", true, false, false, "Avanti"],
+		["MAIN1", false, true, false, "Avanti"], ["COMBAT_DECLARE_ATTACKERS", true, true, true, "Vai ai blocchi"],
+		["COMBAT_DECLARE_BLOCKERS", false, false, true, "Vai ai danni"], ["MAIN2", true, true, false, "Fine turno"],
+		["MAIN2", false, false, false, "Avanti"], ["UPKEEP", true, true, false, "Avanti"]]
+	for caso in casi_passi:
+		if prossimo_passo(caso[0], caso[1], caso[2], caso[3]) != caso[4]:
+			errori.append("prossimo passo sbagliato: %s" % str(caso))
+	var inizio := "IA comincia.\nGiocatore, giochi per 2º.\n\nVuoi tenere la mano?"
+	if testo_inizio(inizio, "Giocatore", 2) != "IA comincia.\n\nVuoi tenere la mano?" \
+			or testo_inizio(inizio, "Giocatore", 4) != "IA comincia.\nGiochi per 2º.\n\nVuoi tenere la mano?":
+		errori.append("domanda della mano iniziale scritta male")
 	if frase_conferma("Non bloccare") != "Se non vuoi bloccare premi «Non bloccare»." \
 			or not avviso_senza_mana("Paga in automatico", "Non pagare").contains("premi «Non pagare»") \
 			or not avviso_condizione("{R}, {T}: x", "Lascia stare").contains("non succederà nulla"):

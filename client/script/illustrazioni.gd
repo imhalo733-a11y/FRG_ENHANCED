@@ -386,7 +386,7 @@ func _finita(esito: int, codice: int, _intestazioni_r: PackedStringArray, corpo:
 		# In sottofondo l'immagine va solo sul disco: tenerle tutte in memoria riempirebbe la RAM
 		if not _memoria.has(percorso):
 			return
-	_memoria[percorso] = ImageTexture.create_from_image(immagine)
+	_memoria[percorso] = trama_da(immagine)
 	pronta.emit(percorso)
 
 
@@ -431,8 +431,33 @@ static func immagine_da(corpo: PackedByteArray) -> Image:
 	return immagine if ok == OK and not immagine.is_empty() else null
 
 
+## La trama con le copie rimpicciolite (mipmap): senza, una carta di 488 pixel disegnata larga 100 perde righe a caso
+## e il suo testo esce sgranato (prova del responsabile del 23/12/2026).
+static func trama_da(immagine: Image) -> ImageTexture:
+	immagine.generate_mipmaps()
+	return ImageTexture.create_from_image(immagine)
+
+
+## Fra due copie rimpicciolite sceglie un po' prima quella più grande (-0,5): da sole le mipmap sono morbide, così
+## il testo resta nitido. Misurato il 23/12/2026 a 1366×768 e in QHD contro la riduzione ideale.
+const NITIDEZZA := "shader_type canvas_item;\nvoid fragment() {\n\tCOLOR = texture(TEXTURE, UV, -0.5);\n}\n"
+static var _materiale: ShaderMaterial
+
+
+## Mette l'immagine di una carta in un riquadro, nitida anche se molto rimpicciolita. Usarla sempre al posto di
+## «texture = …» per le immagini di trama().
+static func metti(riquadro: TextureRect, t: Texture2D) -> void:
+	if _materiale == null:
+		_materiale = ShaderMaterial.new()
+		_materiale.shader = Shader.new()
+		_materiale.shader.code = NITIDEZZA
+	riquadro.texture = t
+	riquadro.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	riquadro.material = _materiale
+
+
 static func _carica(file: String) -> Texture2D:
 	if not FileAccess.file_exists(file):
 		return null
 	var immagine := immagine_da(FileAccess.get_file_as_bytes(file))
-	return ImageTexture.create_from_image(immagine) if immagine != null else null
+	return trama_da(immagine) if immagine != null else null
