@@ -905,6 +905,28 @@ func _verifica_attacco_saltato() -> Array:
 		var detto := Cronistoria.perche_niente_attacco(s, 0, caso[0])
 		if detto != caso[1]:
 			errori.append("attacco saltato: «%s» invece di «%s»" % [detto, caso[1]])
+	# Turno 12 della partita del responsabile del 23/12/2026: Hellkite Charger appena entrato ha rapidità, quindi
+	# «Concludi il turno» ha saltato l'attacco. Dire «nessuna tua creatura può attaccare» era falso.
+	var rapidita := {"tipo": "DefaultKeywordView", "keyword": "HASTE", "original": "Haste", "title": "Haste"}
+	for caso in [
+		# [la creatura appena entrata ha rapidità, tappata, altra creatura pronta, testo]
+		[true, false, false, ""],
+		[false, false, true, ""],
+		[false, false, false, "nessuna creatura può attaccare, Hellkite Charger è appena entrata in campo."],
+		[true, true, false, "le tue creature sono tutte tappate."],
+	]:
+		var campo := StatoPartita.new()
+		campo.oggetti = {
+			"giocatore:0": {"Battlefield": [7, 8] if caso[2] else [7]},
+			"carta:7": {"CurrentState": 0, "Sickness": true, "Tapped": caso[1]},
+			"statoCarta:112": {"Name": "Hellkite Charger", "Type": "Creature - Dragon", "OracleText": "Flying, haste",
+					"Keywords": [rapidita] if caso[0] else []},
+			"carta:8": {"CurrentState": 0, "Sickness": false},
+			"statoCarta:128": {"Name": "Dragonmaster Outcast", "Type": "Creature - Human Shaman"},
+		}
+		var perche := Cronistoria.perche_niente_attacco(campo, 0)
+		if perche != caso[3]:
+			errori.append("attacco saltato con una creatura appena entrata: «%s» invece di «%s»" % [perche, caso[3]])
 	# L'avviso resta quello anche quando il turno dopo aggiunge tante voci in fretta
 	var storia := Cronistoria.new()
 	storia._aggiungi(1, -1, "Attacco saltato: prova.", -1, true)
