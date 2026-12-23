@@ -25,44 +25,13 @@
 class_name Tavolo
 extends Control
 
-const FASI := {
-	"UNTAP": "Stappa",
-	"UPKEEP": "Mantenimento",
-	"DRAW": "Acquisizione",
-	"MAIN1": "Prima fase principale",
-	"COMBAT_BEGIN": "Inizio del combattimento",
-	"COMBAT_DECLARE_ATTACKERS": "Dichiarazione degli attaccanti",
-	"COMBAT_DECLARE_BLOCKERS": "Dichiarazione dei bloccanti",
-	"COMBAT_FIRST_STRIKE_DAMAGE": "Danno da attacco improvviso",
-	"COMBAT_DAMAGE": "Danno da combattimento",
-	"COMBAT_END": "Fine del combattimento",
-	"MAIN2": "Seconda fase principale",
-	"END_OF_TURN": "Fine del turno",
-	"CLEANUP": "Cancellazione",
-}
-## I nomi corti delle fasi nel pannello sopra «Passa» del tavolo 3D (mockup: «Principale 1», «Bloccanti»).
-const FASI_3D := {
-	"MAIN1": "Principale 1",
-	"COMBAT_BEGIN": "Inizio combattimento",
-	"COMBAT_DECLARE_ATTACKERS": "Dichiara attaccanti",
-	"COMBAT_DECLARE_BLOCKERS": "Bloccanti",
-	"COMBAT_FIRST_STRIKE_DAMAGE": "Attacco improvviso",
-	"COMBAT_DAMAGE": "Danni",
-	"COMBAT_END": "Fine combattimento",
-	"MAIN2": "Principale 2",
-	"END_OF_TURN": "Fine del turno",
-}
-
 const TESTO := Stile.TESTO
 const TESTO_SPENTO := Stile.TESTO_SPENTO
 const LARGHEZZA := 1440.0
 const ALTEZZA := 900.0
-## Fase 5 (mockup approvato l'8/12/2026): oggetti mostrati nella pila
-const RIGHE_PILA := 3
 const MINI := Vector2(40, 56)
 ## La carta del comandante nella cornice dorata del tavolo 3D (mockup: la carta «xs»)
 const COMANDO_3D := Vector2(44, 62)
-const ZONE := ["Hand", "Library", "Battlefield", "Graveyard", "Exile", "Command"]
 
 ## I pezzi del tavolo: ognuno disegna o prova una parte e tiene ciò che serve solo a lui (docs/CLIENT.md)
 var prova := ProvaTavolo.new(self)
@@ -70,6 +39,10 @@ var verifiche := VerificheTavolo.new(self)
 var prova_menu := ProvaMenu.new(self)
 var finestre := FinestreTavolo.new(self)
 var storia := StoriaTavolo.new(self)
+var combattimento := CombattimentoTavolo.new(self)
+var voli := VoliTavolo.new(self)
+var pila := PilaTavolo.new(self)
+var azioni := AzioniTavolo.new(self)
 var numeri := NumeriTavolo.new(self)
 var verifiche_finestre := VerificheFinestre.new(self)
 
@@ -138,30 +111,15 @@ var _viste: Dictionary = {}
 var _dove: Dictionary = {}
 ## id carta -> {pos, rot, scala} della vista appena prima del ridisegno, anche a metà di un movimento
 var _attuale: Dictionary = {}
-## id carta -> {zona, chi}: zona all'ultimo ridisegno (resta anche quando la carta è sulla pila)
-var _zona_prima: Dictionary = {}
-var _attaccanti_finti: Array = []  # solo per la foto della fila degli attaccanti (revisione grafica)
-var _fila_attaccanti_disegnate := 0  # prova: quante volte si è vista la fila degli attaccanti mentre blocchi
 var _in_combattimento: Dictionary = {}  # carte che attaccano o bloccano, anche mentre si dichiara
-var _transito_dal: Dictionary = {}  # carta in lancio → «turno|fase» in cui è stata vista in lancio la prima volta
 # Registro della partita (13/12/2026): cosa ha mostrato l'ultimo ridisegno, da confrontare con Forge nel ponte
 var _zone_mostrate: Dictionary = {}
 var _pila_mostrata: Variant = null  # id delle righe della pila, o null se la pila non è disegnata
 var _controllo_dopo := -1  # numero del messaggio «tocca»: al prossimo ridisegno si manda il «controllo»
 ## id della carta rappresentante di un mucchio di terre -> tutte le carte del mucchio
 var _membri: Dictionary = {}
-## Carte che stanno volando sul livello degli effetti: la carta vera resta invisibile
-var _in_volo: Dictionary = {}
-## id carta -> {fino (ms, 0 = finché non agisci), colore}: alone dell'ultima carta giocata
-var _alone: Dictionary = {}
-var _vita_prima: Dictionary = {}
-var _scossa_fino: Dictionary = {}
 var _centri_giocatore: Dictionary = {}
-var _frecce_inizio: Dictionary = {}
-var _frecce_disegnate: Dictionary = {}
 var _scritte: Array = []
-var _ultima_freccia_ms := 0
-var _rivelazioni: Array = []
 var _ridisegna_alle := 0
 ## Il giocatore disegnato in basso (io, o il primo giocatore da spettatore)
 var _basso := -1
@@ -169,7 +127,6 @@ var _basso := -1
 const MEDIA := Vector2(64, 90)  # carte degli avversari quando sono più di uno
 var _a_piu := false
 var _anelli_di_attacco := 0  # prova: quante volte si è disegnato l'anello sugli avversari attaccabili
-var _ultimi_attaccanti: Array = []  # le creature dell'ultimo attacco dichiarato: un clic su un altro avversario le sposta
 var _segnalini_disegnati := 0  # prova: pillole dei segnalini disegnate sulle carte
 var _turni_visti: Dictionary = {}  # turno di Forge → giocatore di turno, per contare i giri  # prova: ridisegni con la finestra delle carte da scegliere fuori dal tavolo
 ## Fila aperta con un clic su cimitero o esilio (Fase 7): {"id": giocatore, "zona": "Graveyard"|"Exile"}.
@@ -177,19 +134,6 @@ var _fila_aperta := {}
 var _posti_mucchi: Dictionary = {}  # giocatore → zona → punto, per i movimenti (tavolo a più giocatori)
 var _riquadri_3d: Dictionary = {}  # tavolo 3D: giocatore → [riquadro sul piano, lato]
 var _dove_prima: Dictionary = {}
-## Per ogni carta che sta volando: quante copie volano ancora e quando finisce l'ultima (ms)
-var _voli_attivi: Dictionary = {}
-var _volo_fino: Dictionary = {}
-## Blocco in due clic (tua creatura, poi attaccante): la creatura scelta, -1 se nessuna
-# Prova del 10/12/2026 («come Arena»): prima le creature, poi chi attaccare o chi bloccare; un clic su una
-# creatura che attacca o blocca la toglie, un altro clic la rimette contro lo stesso bersaglio.
-var _bloccanti_scelti: Array = []  # tue creature cliccate che aspettano l'attaccante da bloccare
-# Prova sulla 0.7.0-alpha.20: con l'attacco di un'IA appena dichiarato il clic su una tua creatura andava perso
-# (i bloccanti si scelgono nel passo dopo). Ora la creatura resta segnata come «pronta a bloccare» e nel passo
-# dei blocchi diventa una scelta vera, che si vede e si può ancora togliere prima di confermare.
-var _bloccanti_preparati: Array = []
-var _attaccanti_scelti: Array = []  # a più giocatori: tue creature cliccate che aspettano chi attaccare
-var _bersaglio_di: Dictionary = {}  # creatura tolta dall'attacco → chi attaccava ({"rif", "id"}), in questa dichiarazione
 var illustrazioni: Illustrazioni
 var _suoni: Suoni
 ## Passaggio automatico della priorità (scelta del responsabile, 08/12/2026): con «Automatica»
@@ -201,14 +145,8 @@ var _priorita_inviata := false
 var _comando_visto := {}
 var _segni_effetti_visti := 0  # prova: segnalini di monarca, effetti ed emblemi disegnati
 var _tassa_vista := 0
-var _pila_piena_vista := 0
-var _righe_pila_disegnate := 0
-## Fase 5, bersagli: freccia tratteggiata dalla magia alla scelta valida sotto il mouse
-var _mira: Frecce
-var _mira_chiave := ""
 ## Dove sta ogni riga vera della pila (carta -> centro del bordo sinistro), per far partire la freccia
 var _righe_pila_dove := {}
-var _tap_prima := {}
 ## Cronistoria e riquadri «ti ha preso di mira» (prova del 15/12/2026, mockup approvato dal responsabile)
 var _cronistoria := Cronistoria.new()
 ## Livello sopra il tavolo che non si ridisegna: la cronistoria grande (si scorre, non deve ripartire da capo)
@@ -223,7 +161,6 @@ var _tempi := Tempi.new()
 var _livello_schermo: Control
 var _sul_piano := false
 var _colori_posti: Dictionary = {}  # tavolo 3D: il colore del posto di ogni giocatore (numero → colore)
-var _conteggio_animazioni := {"gioca": 0, "pesca": 0, "tappa": 0, "rivela": 0, "freccia": 0, "danno": 0, "cimitero": 0, "pila": 0}
 
 
 func _ready() -> void:
@@ -298,8 +235,8 @@ func _ready() -> void:
 	_effetti.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_effetti)
 
-	_mira = Frecce.new()
-	_effetti.add_child(_mira)
+	combattimento._mira = Frecce.new()
+	_effetti.add_child(combattimento._mira)
 
 	_sopra = Control.new()
 	_sopra.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -324,7 +261,7 @@ func _ready() -> void:
 	_pulsante_menu.add_theme_font_size_override("font_size", Stile.TESTO_S)
 	_pulsante_menu.tooltip_text = "Animazioni, suoni, priorità e uscita (anche con Esc)"
 	_pulsante_menu.visible = false
-	_stile_pulsante_3d(_pulsante_menu, false, false)
+	azioni._stile_pulsante_3d(_pulsante_menu, false, false)
 	_pulsante_menu.pressed.connect(func() -> void:
 		if _pausa_possibile():
 			_apri_pausa())
@@ -405,7 +342,7 @@ func _process(delta: float) -> void:
 		_lampeggio_fino = 0 if ora > _lampeggio_fino else _lampeggio_fino
 		_avviso_fino = 0 if ora > _avviso_fino else _avviso_fino
 		_da_ridisegnare = true
-	_aggiorna_mira()
+	combattimento._aggiorna_mira()
 	_attesa_ridisegno += delta
 	# Al massimo dieci ridisegni al secondo, anche se il ponte manda più messaggi
 	if _da_ridisegnare and _attesa_ridisegno >= 0.1:
@@ -593,16 +530,16 @@ func _disegna_livelli() -> void:
 	_basso = io
 	_a_piu = giocatori.size() > 2
 	_pulsante_menu.visible = true
-	if _in_dichiarazione_attacchi():
+	if combattimento._in_dichiarazione_attacchi():
 		_cronistoria.attacco_chiesto_al_turno = TestiTavolo._numero(stato.partita().get("Turn"))
 	_posti_mucchi.clear()
 	var iniziale := _in_mano_iniziale()
 	# Le carte in lancio (tolte dalla mano ma non ancora risolte, anche mentre paghi il mana)
 	# si vedono nella pila, non spariscono.
-	var transito := _in_transito(giocatori)
+	var transito := voli._in_transito(giocatori)
 	prova._controlla_pagamento(giocatori, transito)
 	_in_combattimento.clear()
-	for gruppo in _combattimento():
+	for gruppo in combattimento._combattimento():
 		for c in _ids(gruppo.get("attaccanti")) + _ids(gruppo.get("bloccanti")) + _ids(gruppo.get("bloccantiPrevisti")):
 			_in_combattimento[c] = true
 	_tavolo_3d(giocatori, io, transito, iniziale)
@@ -610,15 +547,15 @@ func _disegna_livelli() -> void:
 	# Carte da scegliere che non stanno sul tavolo (grimorio, cimitero, esilio): per esempio le quattro
 	# carte di Nascondere. Prova del 09/12/2026: senza questa finestra la partita restava ferma.
 	finestre._finestra_carte_fuori()
-	_frecce()
-	_movimenti_di_zona(giocatori, transito)
+	combattimento._frecce()
+	voli._movimenti_di_zona(giocatori, transito)
 
 	# Fase 4: cosa chiede il motore, vicino alla mano (mockup: in basso a destra)
 	if iniziale:
 		finestre._mano_iniziale(io)
 	elif not stato.miei.is_empty():
-		_pannello_azioni()
-		_riserva_mana(io)
+		azioni._pannello_azioni()
+		azioni._riserva_mana(io)
 	if not iniziale:
 		storia._ultime_azioni()
 		storia._avviso_combattimento()
@@ -640,7 +577,7 @@ func _disegna_livelli() -> void:
 			prova._fila_provata = true
 			prova._prova_fila(io)
 	if stato.e_finita():
-		_annuncia_fine()
+		azioni._annuncia_fine()
 	elif _cartella_foto != "" and not prova._foto_meta_fatta and TestiTavolo._numero(stato.partita().get("Turn")) >= 6 \
 			and not stato.zona(avversario, "Battlefield").is_empty() \
 			and (stato.miei.is_empty() or (stato.tocca_a_me() and not stato.zona(io, "Battlefield").is_empty())):
@@ -663,19 +600,6 @@ const RIQUADRO_3D_UNO := Rect2(150, 40, 1050, 330)
 const TESTATA_3D := Vector2(Piano3D.CORNICE_COMANDO.x + Piano3D.STACCO_TESTATA + Piano3D.CASELLA_PILE.x,
 		Piano3D.CORNICE_COMANDO.y)
 const PASSO_COLONNE_3D := 8.0
-## Sopra il tavolo (punti dello schermo): pila e fila degli attaccanti al centro, fra i riquadri; richiesta in
-## basso a destra sopra i pulsanti; ultime azioni in basso a sinistra; avversari accanto ai loro riquadri.
-## (mockup: x 470, larga 660 su 1600 punti; qui 9/10 in larghezza, l'altezza uguale)
-const PILA_3D := Rect2(423, 372, 594, 124)
-const PILA_OGGETTO_3D := 74.0
-## Mentre scegli un bersaglio nella pila si vedono più oggetti, stretti fino alla sola carta: quello che cerchi non deve
-## restare fra «gli altri sotto» (Issue #139).
-const RIGHE_PILA_SCELTA := 10
-const FILA_ATTACCANTI_3D := Rect2(530, 270, 380, 224)
-## (la richiesta di Forge: larga come il riquadro del combattimento del mockup, finisce sopra la fase e cresce in su)
-const RICHIESTA_3D := Rect2(1064, 600, 349, 130)
-## Colonna in basso a destra (mockup: x 1300, larga 270, sul nostro schermo più stretto): fase, «Passa», secondo.
-const FASE_3D := Rect2(1166, 742, 254, 30)
 ## Ritratti del tavolo 3D, con le misure del mockup: anello 72 e disco della vita 44 per gli avversari, 104 e 56 per
 ## te; quello di fronte in scala 0,82, sul bordo alto sopra il suo riquadro. L'avversario a destra è allineato al
 ## bordo destro: dove comincia dipende da quanto è largo il suo cartellino.
@@ -703,13 +627,13 @@ func _tavolo_3d(giocatori: Array, io: int, transito: Array, iniziale: bool) -> v
 	for k in mini(altri.size(), lati.size()):
 		_colori_posti[altri[k]] = colore_posto(String(lati[k]))
 	if not iniziale:
-		_fase_3d(io)
-	if not iniziale and _mostra_fila_attaccanti():
-		_fila_attaccanti()
+		azioni._fase_3d(io)
+	if not iniziale and combattimento._mostra_fila_attaccanti():
+		combattimento._fila_attaccanti()
 	elif not iniziale:
-		_pila(transito)
-	_aggiorna_scelte_di_blocco()
-	_tieni_scelte_di_attacco(io)
+		pila._pila(transito)
+	combattimento._aggiorna_scelte_di_blocco()
+	combattimento._tieni_scelte_di_attacco(io)
 	var posti: Array = []
 	_calcola_attaccate(giocatori)
 	_inizia_piano()
@@ -720,15 +644,15 @@ func _tavolo_3d(giocatori: Array, io: int, transito: Array, iniziale: bool) -> v
 	_riquadro_3d(io, RIQUADRO_3D_MIO, "giu", posti)
 	if altri.size() == 1:
 		# A due, uno di fronte all'altro: chi blocca va davanti all'attaccante
-		_bloccanti_davanti(posti)
+		combattimento._bloccanti_davanti(posti)
 	else:
-		_ordina_combattimento_3d(posti)
+		combattimento._ordina_combattimento_3d(posti)
 	posti = _metti_attaccate(posti)
 	for p in posti:
 		_metti_carta(p[0], p[1], p[2])
-	_etichette_combattimento_3d(posti)
+	combattimento._etichette_combattimento_3d(posti)
 	_finisci_piano()
-	_suoni_tappate(giocatori)
+	voli._suoni_tappate(giocatori)
 	for k in mini(altri.size(), lati.size()):
 		_avversario_3d(altri[k], String(lati[k]))
 	var mio := _pannello_mio_3d(io)
@@ -923,26 +847,13 @@ func _rifai_mucchio_3d(id: int, zona: String, r: Rect2, carte: Array) -> void:
 	p.gui_input.connect(_su_clic.bind(_apri_fila.bind(id, zona)))
 
 
-## Le scelte di attacco a più giocatori valgono per tutta la sottofase dei tuoi attacchi (prova a 4 del 13/12/2026).
-func _tieni_scelte_di_attacco(io: int) -> void:
-	if not _fase_dei_miei_attacchi():
-		_attaccanti_scelti.clear()
-		_bersaglio_di.clear()
-		_ultimi_attaccanti.clear()
-	else:
-		var in_campo := stato.zona(io, "Battlefield")
-		_ultimi_attaccanti = _ultimi_attaccanti.filter(func(c): return c in in_campo)
-		_attaccanti_scelti = _attaccanti_scelti.filter(func(c): return c in in_campo \
-				and stato.carta(c).get("Attacking") != true)
-
-
 ## Il riquadro di un giocatore sul piano: il fondo, la fila comando-pile e le carte in campo. Le creature
 ## stanno verso il centro del tavolo, terre, artefatti e incantesimi verso il bordo (richiesta del 13/12/2026).
 func _riquadro_3d(id: int, r: Rect2, lato: String, posti: Array) -> void:
 	_riquadri_3d[id] = [r, lato]
 	var di_turno := TestiTavolo._numero(stato.partita().get("PlayerTurn"), -1) == id and not stato.eliminato(id)
 	var fuori := stato.eliminato(id)
-	var attaccato := _attaccato(id)
+	var attaccato := combattimento._attaccato(id)
 	_pezzo("riquadro_%d" % id, [r, lato, di_turno, fuori, attaccato], func() -> void:
 		var fondo := Piano3D.riquadro(r, colore_posto(lato), di_turno)
 		if fuori:
@@ -1261,10 +1172,10 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 	var danni_ricevuti := "" if fuori else _danni_ricevuti_3d(id)
 	# Tutto quello da cui dipende il ritratto (vedi riuso.gd). Mentre la vita trema (_cambio_vita) si rifà ogni volta.
 	var chiave: Array = [dove, grande, colore, scala, r_cart, nome_testo, righe.hash(), segno.get("brilla", false), segno["cerchio"],
-			segno["spunta"], di_turno, fuori, vita_ora, danni_ricevuti, _danno_in_arrivo(id), stato.zona(id, "Exile").size(),
+			segno["spunta"], di_turno, fuori, vita_ora, danni_ricevuti, combattimento._danno_in_arrivo(id), stato.zona(id, "Exile").size(),
 			stato.miei.is_empty(), arte.get_instance_id() if arte != null else 0, _posti_mucchi.has(id)]
 	var nome_pezzo := "ritratto_%d" % id
-	if Time.get_ticks_msec() < int(_scossa_fino.get(id, 0)) or (_vita_prima.has(id) and int(_vita_prima[id]) != vita_ora):
+	if Time.get_ticks_msec() < int(voli._scossa_fino.get(id, 0)) or (voli._vita_prima.has(id) and int(voli._vita_prima[id]) != vita_ora):
 		_riuso.lascia(nome_pezzo)
 	else:
 		var pezzo := _riuso.prendi(nome_pezzo, chiave, _livello)
@@ -1348,7 +1259,7 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 	var r_vita := Rect2(dove + Vector2(d + fuori_x - dv, d + fuori_y - dv), Vector2(dv, dv))
 	var disco := Piano3D.tondo(r_vita.get_center(), dv, Stile.TAVOLO_INCHIOSTRO, Stile.OTTONE, 3 if grande else 2)
 	_livello.add_child(disco)
-	var scossa := _cambio_vita(id, vita_ora, disco, disco.get_theme_stylebox("panel") as StyleBoxFlat)
+	var scossa := voli._cambio_vita(id, vita_ora, disco, disco.get_theme_stylebox("panel") as StyleBoxFlat)
 	var numero := _testo("—" if fuori else str(vita_ora),
 			Stile.TAVOLO_VITA_MIA if grande else (Stile.TESTO_L if piccolo else Stile.TAVOLO_SIGLA),
 			Stile.TAVOLO_DANNO if scossa else Stile.TAVOLO_TESTO_FORTE)
@@ -1387,7 +1298,7 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 		_livello.add_child(apri)
 	# In basso a sinistra sull'anello, accanto al disco della vita («40» e «→ −2» si leggono insieme): sopra
 	# l'anello copriva il nome del ritratto di fronte (sul bordo alto) e il pulsante «Menu».
-	_segno_danno_in_arrivo(id, dove + Vector2(-8.0, d - 22.0))
+	combattimento._segno_danno_in_arrivo(id, dove + Vector2(-8.0, d - 22.0))
 	# Non si riguarda l'orologio: se la scossa finisse proprio mentre si disegna, il ritratto rosso resterebbe da parte
 	# e la vita rimarrebbe rossa fino al prossimo cambiamento (Issue #143)
 	if not scossa:
@@ -1414,88 +1325,6 @@ func _danni_ricevuti_3d(id: int) -> String:
 			chi = TestiTavolo._parola(stato.stato_carta(int(suoi[0])).get("Name"), chi).get_slice(",", 0)
 		parti.append(("%d danni da comandante (%s)" if parti.is_empty() else "%d (%s)") % [int(per[colpevole]), chi])
 	return ", ".join(parti)
-
-
-## Prova a 4 del 13/12/2026: quando IA 3 attaccava con una dozzina di creature, nel suo riquadro erano così
-## ammassate che per bloccarle non si riusciva a cliccarle. Scelto dal responsabile: mentre dichiari i blocchi
-## (pila vuota, almeno due attaccanti contro di te) al posto della pila c'è un pannello «Attaccanti»
-## con ogni attaccante in piccolo, separato dagli altri: un clic vale come il clic sulla carta del tavolo,
-## il mouse sopra apre l'ingrandimento. Chi ha già un bloccante ha il contorno rosso.
-func _rettangolo_fila_attaccanti() -> Rect2:
-	return FILA_ATTACCANTI_3D
-
-
-func _mostra_fila_attaccanti() -> bool:
-	if not _attaccanti_finti.is_empty():
-		return _a_piu
-	return _a_piu and not stato.miei.is_empty() and _in_dichiarazione_blocchi() and _attaccanti().size() > 1 \
-			and stato.pila().is_empty() and stato.richiesta.is_empty()
-
-
-func _fila_attaccanti() -> void:
-	var attaccanti := _attaccanti() if _attaccanti_finti.is_empty() else _attaccanti_finti
-	var fila := _rettangolo_fila_attaccanti()
-	_livello.add_child(Piano3D.pannello_scuro(fila, Stile.OTTONE_SCURO, 0.95))
-	var titolo := _scrivi("Attaccanti contro di te: %d" % attaccanti.size(), fila.position + Vector2(10, -10),
-			Stile.TESTO_XS, Stile.OTTONE_CHIARO)
-	var fondo := StyleBoxFlat.new()
-	fondo.bg_color = Stile.TAVOLO_PANNELLO
-	fondo.content_margin_left = 5
-	fondo.content_margin_right = 5
-	titolo.add_theme_stylebox_override("normal", fondo)
-	_fisso(titolo)
-	var bloccati := {}
-	for gruppo in _combattimento():
-		if not _bloccanti_di(gruppo).is_empty():
-			for a in _ids(gruppo.get("attaccanti")):
-				bloccati[a] = true
-	if not _attaccanti_finti.is_empty():
-		bloccati = {_attaccanti_finti[0]: true}
-	var posti := posti_fila_attaccanti(attaccanti.size(), fila.grow_individual(-12, -16, -12, -10))
-	for i in attaccanti.size():
-		var a: int = attaccanti[i]
-		var s := stato.stato_carta(a)
-		var posto: Rect2 = posti[i]
-		var vista := CartaVista.dorso(posto.size) if s.is_empty() else finestre._faccia(s, posto.size)
-		vista.position = posto.position
-		if not s.is_empty():
-			vista.mouse_filter = Control.MOUSE_FILTER_STOP
-			vista.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-			vista.gui_input.connect(_su_clic.bind(_clic_carta.bind(a)))
-			_zoom_su(vista, a)
-			_segnalini(vista, a, posto.size)
-			_danno_su_carta(vista, a, posto.size)
-		# Come sul tavolo: rosso chi è già bloccata, arancio chi attacca
-		_segno_3d(vista, "scontro" if bloccati.has(a) else "attacca", posto.size)
-		_livello.add_child(vista)
-	_fila_attaccanti_disegnate += 1
-
-
-## Posti delle carte nella fila «Attaccanti», a righe da sinistra: carte piccole (fino a 12), se non stanno
-## più piccole (fino a 24), e solo oltre si sovrappongono un poco (ne resta sempre visibile una parte larga).
-static func posti_fila_attaccanti(quanti: int, area: Rect2) -> Array:
-	var r: Array = []
-	if quanti <= 0:
-		return r
-	var stacco := 4.0  # spazio minimo fra due carte della stessa riga
-	var fra_righe := 8.0
-	for misura: Vector2 in [CartaVista.PICCOLA, MINI]:
-		var colonne := maxi(1, int(floor((area.size.x + stacco) / (misura.x + stacco))))
-		var righe_che_stanno := maxi(1, int(floor((area.size.y + fra_righe) / (misura.y + fra_righe))))
-		var righe := int(ceil(float(quanti) / colonne))
-		if righe > righe_che_stanno and misura != MINI:
-			continue
-		righe = mini(righe, righe_che_stanno)
-		var per_riga := int(ceil(float(quanti) / righe))
-		var passo: float = misura.x + 8.0
-		if per_riga > 1 and per_riga * passo - 8.0 > area.size.x:
-			passo = (area.size.x - misura.x) / (per_riga - 1)
-		for i in quanti:
-			var riga := floori(float(i) / per_riga)
-			var colonna := i % per_riga
-			r.append(Rect2(area.position + Vector2(colonna * passo, riga * (misura.y + fra_righe)), misura))
-		return r
-	return r
 
 
 ## Gli avversari nell'ordine in cui giocano dopo di te.
@@ -1599,7 +1428,7 @@ func _mano_ventaglio(io: int, sinistra: float) -> void:
 	var n := carte.size()
 	if n == 0:
 		return
-	var destra := PASSA_3D.position.x - MANO_3D_STACCO
+	var destra := AzioniTavolo.PASSA_3D.position.x - MANO_3D_STACCO
 	var largo := minf(destra - sinistra, MANO_3D_LARGA)
 	var passo := MANO_3D_PASSO if n < 2 else minf(MANO_3D_PASSO, (largo - MANO_3D.x) / (n - 1))
 	var angolo := MANO_3D_ANGOLO if n < 2 else minf(MANO_3D_ANGOLO, 2.0 * MANO_3D_ANGOLO_MAX / (n - 1))
@@ -1703,44 +1532,15 @@ func _segno_giocatore(id: int, sono_io: bool) -> Dictionary:
 	var segno := {"priorita": priorita, "cerchio": false, "spunta": false}
 	if stato.giocatore_in_selezione("bersagli", id):
 		segno["cerchio"] = true
-	elif _a_piu and _in_dichiarazione_attacchi() and not sono_io and not stato.eliminato(id):
+	elif _a_piu and combattimento._in_dichiarazione_attacchi() and not sono_io and not stato.eliminato(id):
 		# Nessuna preselezione del difensore (seconda prova del 10/12/2026): cerchiati tutti quelli attaccabili
 		segno["cerchio"] = true
-		segno["brilla"] = not _attaccanti_scelti.is_empty()
+		segno["brilla"] = not combattimento._attaccanti_scelti.is_empty()
 		_anelli_di_attacco += 1
 	elif stato.giocatore_in_selezione("scelte", id):
 		segno["cerchio"] = true
 		segno["spunta"] = true
 	return segno
-
-
-## «−N» rosso sopra il ritratto: il danno da combattimento in arrivo a quel giocatore.
-## È nei colori del combattimento: fondo scuro, bordo e scritta arancio come le frecce.
-func _segno_danno_in_arrivo(id: int, dove: Vector2) -> void:
-	var in_arrivo := _danno_in_arrivo(id)
-	if in_arrivo > 0:
-		# Seconda prova del 10/12/2026: l'anteprima non deve sembrare un danno già subito (pillola rossa piena)
-		var segno := Panel.new()
-		var ss := StyleBoxFlat.new()
-		ss.bg_color = Stile.TAVOLO_PANNELLO
-		ss.border_color = Stile.COMBATTIMENTO
-		ss.set_border_width_all(2)
-		ss.set_corner_radius_all(Stile.RAGGIO)
-		ss.shadow_color = Color(Stile.OMBRA, 0.55)
-		ss.shadow_offset = Vector2(1, 2)
-		ss.shadow_size = 1
-		segno.add_theme_stylebox_override("panel", ss)
-		segno.size = Vector2(58, 24)
-		segno.position = dove
-		segno.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		segno.tooltip_text = "Danno in arrivo se nessuno blocca"
-		var t := _testo("→ −%d" % in_arrivo, Stile.TESTO_M, Stile.COMBATTIMENTO_CHIARO)
-		t.add_theme_font_override("font", Stile.CARATTERE_FORTE)
-		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		segno.add_child(t)
-		t.size = segno.size
-		_livello.add_child(segno)
 
 
 # ---------------------------------------------------------------- pile di grimorio, cimitero ed esilio (Fase 7, Issue #26)
@@ -1784,7 +1584,7 @@ func _disegna_fila() -> void:
 	var larga := maxf(24.0 + quante * (misura.x + 6.0) + (90.0 if carte.size() > MASSIME_IN_FILA else 0.0),
 		Pezzi.larghezza(intestazione, 12) + 28.0)
 	var alta := misura.y + 48.0
-	var pila := _posto_mucchio(id, zona)
+	var pila := voli._posto_mucchio(id, zona)
 	var x := clampf(pila.x - 12.0, 8.0, LARGHEZZA - larga - 8.0)
 	var y := pila.y - alta - 12.0 if pila.y > 450.0 else pila.y + MISURA_MUCCHIO.y + 22.0
 	var chiudi := Control.new()
@@ -1904,7 +1704,7 @@ func _chiave_mucchio(c: int) -> String:
 	# Prova a 4 del 13/12/2026: nel mucchio «Dragon Token ×2» si poteva scegliere un solo bloccante, perché il
 	# clic sul mucchio sceglie sempre la stessa carta (quella in cima). Una pedina che hai appena scelto, o che
 	# blocca o attacca già mentre dichiari, esce dal mucchio: il clic seguente sul mucchio prende un'altra pedina.
-	if c in _bloccanti_scelti or c in _bloccanti_preparati or c in _attaccanti_scelti or _in_combattimento.has(c):
+	if c in combattimento._bloccanti_scelti or c in combattimento._bloccanti_preparati or c in combattimento._attaccanti_scelti or _in_combattimento.has(c):
 		return ""
 	return "|".join([TestiTavolo._parola(s.get("Name")), str(_tappata(c)), str(s.get("Power")), str(s.get("Toughness")),
 		str(k.get("Counters")), str(k.get("Damage")), str(k.get("Sickness")), str(k.get("Token")),
@@ -2012,9 +1812,9 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2, intera := false, grad
 	for m in _membri.get(id, []):
 		_dove[m] = _dove[id]
 	if not pezzo.is_empty():
-		_muovi(vista, id)
+		voli._muovi(vista, id)
 		return
-	_metti_alone(vista, id, misura)
+	voli._metti_alone(vista, id, misura)
 	var quante: int = _quante.get(id, 1)
 	if quante > 1 and not vista.has_meta("fascia"):
 		# Due dorsi sfalsati dietro la carta danno l'idea del mucchio
@@ -2038,24 +1838,24 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2, intera := false, grad
 		# Il numero sta sopra la carta e resta dritto anche se la carta è tappata
 		fondo.position += dove
 		_livello.add_child(fondo)
-		_muovi(vista, id)
+		voli._muovi(vista, id)
 		return
 	var da := _livello.get_child_count()
 	_livello.add_child(vista)
 	if not chiave.is_empty():
 		var nuovo := _riuso.tieni(nome_pezzo, chiave, _livello, da)
 		nuovo["giro"] = giro
-	_muovi(vista, id)
+	voli._muovi(vista, id)
 
 
 ## Tutto quello da cui dipende l'aspetto di una carta (vedi riuso.gd). Vuota: questa volta la carta si rifà comunque.
 func _chiave_carta(id: int, s: Dictionary, misura: Vector2, intera: bool, segno: String) -> Array:
 	var quante: int = _quante.get(id, 1)
 	var alone: Variant = null
-	if _alone.has(id):
-		if int(_alone[id]["fino"]) != 0:
+	if voli._alone.has(id):
+		if int(voli._alone[id]["fino"]) != 0:
 			return []  # l'alone dorato sfuma da solo: ogni volta riparte dal punto giusto
-		alone = _alone[id]["colore"]
+		alone = voli._alone[id]["colore"]
 	# La carta della mano sotto il mouse è alzata (_ventaglio_al_mouse); un mucchio fuori dal piano ha pezzi in più
 	if (intera and id == _mano_alzata) or (quante > 1 and not _sul_piano) \
 			or _riuso.usato("carta_%s_%d" % ["piano" if _sul_piano else "schermo", id]):
@@ -2104,275 +1904,6 @@ static func giro_da(turni: Dictionary, turno: int, vivi: int) -> int:
 	return maxi(giro, 1)
 
 
-## Tavolo 3D, come nel mockup: sopra «Passa» un pannello scuro con il giro e di chi è il turno in ottone a sinistra
-## («Giro 9 · tocca a te») e la fase a destra, con i nomi corti del mockup. Se non ci stanno, il giro si toglie.
-func _fase_3d(io: int) -> void:
-	var p := stato.partita()
-	var di_turno := TestiTavolo._numero(p.get("PlayerTurn"), -1)
-	var r := FASE_3D
-	var chi := "tocca a te" if di_turno == io and not stato.miei.is_empty() \
-			else "turno di %s" % TestiTavolo._parola(stato.giocatore(di_turno).get("Name"), "?")
-	var fase := String(p.get("Phase", "")) if p.get("Phase") != null else ""
-	var destra := String(FASI_3D.get(fase, FASI.get(fase, fase)))
-	var sinistra := "Giro %d · %s" % [_giro(), chi]
-	var largo_destra := Stile.CARATTERE.get_string_size(destra, HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.TESTO_S).x
-	var spazio := r.size.x - 24.0 - largo_destra - 10.0
-	if Stile.TITOLO.get_string_size(sinistra, HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.TESTO_M).x > spazio:
-		sinistra = chi.capitalize() if chi == "tocca a te" else "Turno di %s" % TestiTavolo._parola(stato.giocatore(di_turno).get("Name"), "?")
-	_pezzo("fase", [sinistra, destra], _rifai_fase_3d.bind(r, sinistra, destra, spazio))
-
-
-func _rifai_fase_3d(r: Rect2, sinistra: String, destra: String, spazio: float) -> void:
-	var pannello := Piano3D.pannello_scuro(r, Stile.TAVOLO_FILO, 0.85, 6, false)
-	pannello.name = "fase_3d"
-	_livello.add_child(pannello)
-	_fisso(pannello)
-	var t := _testo(sinistra, Stile.TESTO_M, Stile.OTTONE_CHIARO)
-	t.add_theme_font_override("font", Stile.TITOLO)
-	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	t.clip_text = true
-	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	t.position = Vector2(12, 0)
-	t.size = Vector2(spazio, r.size.y)
-	pannello.add_child(t)
-	var f := _testo(destra, Stile.TESTO_S, Stile.TAVOLO_TESTO)
-	f.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	f.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	f.position = Vector2(12, 0)
-	f.size = Vector2(r.size.x - 24.0, r.size.y)
-	pannello.add_child(f)
-
-
-## Pila leggibile (mockup Fase 5): una riga per oggetto, dall'alto, cioè nell'ordine in cui si risolve.
-## Ogni riga ha la carta in piccolo, chi l'ha giocata e cosa fa. La carta che stai pagando va in cima.
-## Dove sta la pila: al centro del tavolo.
-func _rettangolo_pila() -> Rect2:
-	return PILA_3D
-
-
-func _pila(transito: Array) -> void:
-	var righe := _righe_pila(transito)
-	# Tavolo 3D (mockup): un pannello scuro al centro del tavolo, solo quando c'è qualcosa in pila
-	if not righe.is_empty():
-		_livello.add_child(Piano3D.pannello_scuro(_rettangolo_pila(), Stile.OTTONE_SCURO))
-		_disegna_pila(righe, true)
-	_pila_mostrata = righe.map(func(r: Dictionary) -> int: return int(r["carta"]))
-	if _prova and righe.size() >= 2:
-		_pila_piena_vista = maxi(_pila_piena_vista, righe.size())
-	prova._foto_pila(transito)
-
-
-## I dati delle righe: prima le carte in lancio che Forge non ha ancora messo sulla pila, poi la pila.
-func _righe_pila(transito: Array) -> Array:
-	var oggetti := stato.pila()
-	var magie := {}
-	for o in oggetti:
-		if o.get("Ability") != true:
-			magie[TestiTavolo._numero(o.get("SourceCard"), -1)] = true
-	var righe: Array = []
-	for c in transito:
-		if not magie.has(c):
-			righe.append({"carta": c, "chi": TestiTavolo._numero(stato.carta(c).get("Controller"), -1),
-				"testo": CartaVista._tipo_breve(stato.stato_carta(c).get("Type")), "tipo": "lancio", "magia": true})
-	for id in _ids(stato.partita().get("Stack")):
-		var o := stato.prendi("pila", id)
-		var tipo := "magia"
-		if o.get("Ability") == true:
-			tipo = "innescata" if TestiTavolo._numero(o.get("SourceTrigger"), -1) >= 0 else "attivata"
-		righe.append({"carta": TestiTavolo._numero(o.get("SourceCard"), -1), "chi": TestiTavolo._numero(o.get("ActivatingPlayer"), -1),
-			"testo": _cosa_fa(o), "tipo": tipo, "magia": tipo == "magia", "oggetto": id})
-	return righe
-
-
-## L'oggetto della pila è uno di quelli che Forge ti fa scegliere (contromagie, copie). Due abilità della stessa carta
-## sono oggetti diversi: conta il numero dell'oggetto, non quello della carta.
-func _sceglibile_in_pila(riga: Dictionary) -> bool:
-	return stato.riferimento_in_selezione("bersagli", "pila", int(riga.get("oggetto", -1)))
-
-
-## Cosa fa un oggetto della pila, senza le note tecniche di Forge tra parentesi quadre.
-## Per una magia Forge ripete solo il nome: si mostra il tipo della carta. Poi i bersagli.
-func _cosa_fa(o: Dictionary) -> String:
-	var testo := TestiTavolo._parola(o.get("Description")).strip_edges()
-	var togli := RegEx.create_from_string("\\s*\\[[^\\]]*\\]\\s*$")
-	testo = togli.sub(testo, "").strip_edges()
-	var chiave := TestiTavolo._parola(o.get("Key"))
-	var nome_tradotto := chiave.substr(0, chiave.find(" (")) if chiave.find(" (") > 0 else ""
-	if o.get("Ability") != true and (testo == "" or testo == nome_tradotto):
-		testo = CartaVista._tipo_breve(stato.stato_carta(TestiTavolo._numero(o.get("SourceCard"), -1)).get("Type"))
-	var bersagli: Array = []
-	for c in (o.get("TargetCards") if o.get("TargetCards") is Array else []):
-		bersagli.append(TestiTavolo._parola(stato.stato_carta(int(c)).get("Name"), "una carta coperta"))
-	for g in (o.get("TargetPlayers") if o.get("TargetPlayers") is Array else []):
-		bersagli.append("te" if int(g) == stato.io() else TestiTavolo._parola(stato.giocatore(int(g)).get("Name"), "un giocatore"))
-	if not bersagli.is_empty():
-		testo += ("\n" if testo != "" else "") + "Bersagli: " + ", ".join(bersagli)
-	return testo
-
-
-## La pila del tavolo 3D, come nel mockup: «Pila» in Alegreya a sinistra e a destra chi risponde a chi; sotto gli
-## oggetti uno accanto all'altro, il primo a sinistra è quello in cima (si risolve per primo, bordo d'ottone).
-## Ogni oggetto: la carta in piccolo (chi la lancia la vede volare qui), l'ordine, il nome e cosa fa.
-## Al massimo RIGHE_PILA oggetti; se sono di più, a destra dice quanti restano sotto.
-## «vere»: le carte in lancio sono quelle del tavolo (servono ai movimenti); nella prova finta no.
-func _disegna_pila(righe: Array, vere: bool) -> int:
-	var r := _rettangolo_pila()
-	var titolo := _testo("Pila", Stile.TAVOLO_NOME, Stile.OTTONE_CHIARO)
-	titolo.add_theme_font_override("font", Stile.TITOLO)
-	titolo.position = r.position + Vector2(12, 8)
-	_livello.add_child(titolo)
-	if righe.is_empty():
-		return 0
-	var quante: int = mini(righe.size(), RIGHE_PILA_SCELTA if righe.any(_sceglibile_in_pila) else RIGHE_PILA)
-	var destra := ""
-	if righe.size() > quante:
-		destra = "…e altri %d sotto" % (righe.size() - quante)
-	elif righe.size() >= 2:
-		var chi: int = righe[0]["chi"]
-		var nome := TestiTavolo._parola(stato.stato_carta(int(righe[0]["carta"])).get("Name"), "una carta")
-		destra = ("Rispondi con %s" % nome) if chi == stato.io() and not stato.miei.is_empty() \
-				else "%s risponde con %s" % [TestiTavolo._parola(stato.giocatore(chi).get("Name"), "?"), nome]
-	if destra != "":
-		var largo_d := Stile.CARATTERE.get_string_size(destra, HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.TESTO_S).x + 4.0
-		largo_d = minf(largo_d, r.size.x - 90.0)
-		var d := _scrivi(destra, r.position + Vector2(r.size.x - 12.0 - largo_d, 12), Stile.TESTO_S, Stile.TAVOLO_TESTO_TENUE)
-		d.size = Vector2(largo_d, 18)
-		d.clip_text = true
-		d.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		_fisso(d)
-	var largo := (r.size.x - 24.0 - 8.0 * (quante - 1)) / quante
-	for i in quante:
-		_oggetto_pila_3d(righe[i], i, Rect2(r.position + Vector2(12.0 + i * (largo + 8.0), 40), Vector2(largo, PILA_OGGETTO_3D)), vere)
-	return quante
-
-
-func _oggetto_pila_3d(r: Dictionary, i: int, dove: Rect2, vera: bool) -> void:
-	var c: int = r["carta"]
-	var fondo := Panel.new()
-	var st := StyleBoxFlat.new()
-	st.bg_color = Stile.PILA_PRIMA if i == 0 else Stile.PILA_ALTRA
-	st.border_color = Stile.OTTONE_CHIARO if i == 0 else Stile.PILA_BORDO
-	st.set_border_width_all(1)
-	st.set_corner_radius_all(Stile.RAGGIO_PILA_3D)
-	fondo.add_theme_stylebox_override("panel", st)
-	fondo.position = dove.position
-	fondo.size = dove.size
-	fondo.mouse_filter = Control.MOUSE_FILTER_PASS
-	if c >= 0 and not stato.stato_carta(c).is_empty():
-		_zoom_su(fondo, c)
-	if vera and r["magia"] and stato.scelta_sul_tavolo() and stato.in_selezione("carte", c):
-		# Una magia sulla pila che puoi scegliere (per esempio da neutralizzare): l'oggetto brilla e si tocca
-		st.border_color = Stile.ROSA
-		st.set_border_width_all(3)
-		fondo.gui_input.connect(_su_clic.bind(_clic_carta.bind(c)))
-		fondo.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_livello.add_child(fondo)
-	if vera:
-		_righe_pila_dove[c] = dove
-	_righe_pila_disegnate += 1
-	var posto := dove.position + Vector2(7, (dove.size.y - MINI.y) / 2.0)
-	if vera and r["magia"] and c >= 0:
-		_metti_carta(c, posto, MINI)
-	else:
-		var s := stato.stato_carta(c)
-		var mini := CartaVista.dorso(MINI) if s.is_empty() else CartaVista.fronte(s, false, MINI)
-		mini.position = posto
-		mini.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_livello.add_child(mini)
-	var chi: int = r["chi"]
-	var etichetta: String = {"lancio": "in pagamento"}.get(String(r["tipo"]), "")
-	var aspetta := vera and stato.scelta_sul_tavolo() and c == TestiTavolo._numero(stato.prompt.get("carta"), -1)
-	if aspetta:
-		etichetta = "tocca a te" if chi == stato.io() else "aspetta la tua scelta"
-	var ordine := ("1 · in cima" if i == 0 else str(i + 1)) + ((" · " + etichetta) if etichetta != "" else "")
-	var x := MINI.x + 14.0
-	var w := dove.size.x - x - 8.0
-	fondo.tooltip_text = String(r["testo"])
-	if _sceglibile_in_pila(r):
-		_tocco_pila(r, dove, st)
-	if w < 40.0:
-		return  # tanti oggetti da scegliere: resta la carta, il testo è nello zoom e nel suggerimento
-	var t_ordine := _testo(ordine.to_upper(), Stile.TESTO_XS,
-			Stile.ROSA if aspetta else (Stile.OTTONE_CHIARO if etichetta != "" else Stile.PILA_ORDINE))
-	t_ordine.clip_text = true
-	t_ordine.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	t_ordine.position = Vector2(x, 6)
-	t_ordine.size = Vector2(w, 14)
-	fondo.add_child(t_ordine)
-	var tipo: String = {"innescata": " (innescata)", "attivata": " (attivata)"}.get(String(r["tipo"]), "")
-	var t_nome := _testo(TestiTavolo._parola(stato.stato_carta(c).get("Name"), "Carta coperta") + tipo, Stile.TESTO_M,
-			Stile.TAVOLO_TESTO_FORTE)
-	t_nome.add_theme_font_override("font", Stile.CARATTERE_FORTE)
-	t_nome.clip_text = true
-	t_nome.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	t_nome.position = Vector2(x, 20)
-	t_nome.size = Vector2(w, 20)
-	fondo.add_child(t_nome)
-	var di_chi := "tua" if chi == stato.io() else "di " + TestiTavolo._parola(stato.giocatore(chi).get("Name"), "?")
-	var cosa := String(r["testo"]).replace("\n", " · ")
-	var t_dett := _testo(di_chi + (" · " + cosa if cosa != "" else ""), Stile.TESTO_XS, Stile.PILA_DETTAGLIO)
-	t_dett.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	t_dett.clip_text = true
-	t_dett.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	t_dett.max_lines_visible = 2
-	t_dett.position = Vector2(x, 41)
-	t_dett.size = Vector2(w, dove.size.y - 45.0)
-	fondo.add_child(t_dett)
-
-
-## Un oggetto della pila da scegliere: bordo rosa come le altre scelte e un clic ovunque, anche sulla carta piccola.
-func _tocco_pila(r: Dictionary, dove: Rect2, bordo: StyleBoxFlat) -> void:
-	var id := int(r["oggetto"])
-	bordo.border_color = Stile.ROSA
-	bordo.set_border_width_all(4 if stato.riferimento_in_selezione("scelte", "pila", id) else 3)
-	var tocco := Control.new()
-	tocco.position = dove.position
-	tocco.size = dove.size
-	tocco.tooltip_text = String(r["testo"])
-	tocco.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	tocco.gui_input.connect(_su_clic.bind(_comando.bind({"azione": "pila", "id": id})))
-	tocco.set_meta("pila", id)
-	if not stato.stato_carta(int(r["carta"])).is_empty():
-		_zoom_su(tocco, int(r["carta"]))
-	_livello.add_child(tocco)
-
-
-func _annuncia_fine() -> void:
-	var velo := ColorRect.new()
-	velo.color = Color(Stile.OMBRA, 0.6)
-	velo.set_anchors_preset(Control.PRESET_FULL_RECT)
-	velo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_livello.add_child(velo)
-	var vincitore: Variant = stato.fine.get("vincitore")
-	var testo := "Partita finita" if vincitore == null else "Vince %s" % String(vincitore)
-	# Il fondo si allarga con il riquadro
-	var riquadro := Panel.new()
-	riquadro.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	var fondo_f := finestre._fondo_finestra(Rect2())
-	fondo_f.set_anchors_preset(Control.PRESET_FULL_RECT)
-	riquadro.add_child(fondo_f)
-	riquadro.position = Vector2(420, 380)
-	riquadro.size = Vector2(600, 100)
-	riquadro.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_livello.add_child(riquadro)
-	var t := _scrivi(testo, Vector2(0, 400), 48, finestre._c_accento())
-	t.add_theme_font_override("font", Stile.TITOLO_NERO)  # Alegreya, come i nomi e «Passa»
-	t.size = Vector2(LARGHEZZA, 60)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if not _prova and not stato.miei.is_empty():
-		# Fase 7: il ponte aspetta un'altra partita; ricaricando la scena il client torna al menu da capo
-		var torna := Button.new()
-		torna.text = "Torna al menu"
-		torna.focus_mode = Control.FOCUS_NONE
-		torna.add_theme_font_size_override("font_size", 18)
-		torna.position = Vector2(620, 496)
-		torna.size = Vector2(200, 48)
-		finestre._stile_finestra_3d(torna, true)
-		torna.pressed.connect(func() -> void: get_tree().reload_current_scene())
-		_livello.add_child(torna)
-
-
 # ---------------------------------------------------------------- leggibilità: frecce e movimenti (Issue #13)
 
 # Regole del mockup approvato: ogni movimento racconta qualcosa che il motore ha già deciso,
@@ -2398,487 +1929,12 @@ func _salva_priorita() -> void:
 	cfg.save(FILE_IMPOSTAZIONI)
 
 
-func _conta(tipo: String) -> void:
-	_conteggio_animazioni[tipo] = int(_conteggio_animazioni.get(tipo, 0)) + 1
-
-
-func _ridisegna_tra(ms: int) -> void:
-	var quando: int = Time.get_ticks_msec() + maxi(0, ms)
-	if _ridisegna_alle == 0 or quando < _ridisegna_alle:
-		_ridisegna_alle = quando
-
-
-func _combattimento() -> Array:
-	var c: Variant = stato.partita().get("CombatView")
-	return c if c is Array else []
-
-
 static func _ids(v: Variant) -> Array:
 	var r: Array = []
 	if v is Array:
 		for x in v:
 			r.append(int(x))
 	return r
-
-
-func _bloccanti_di(gruppo: Dictionary) -> Array:
-	var b := _ids(gruppo.get("bloccanti"))
-	return b if not b.is_empty() else _ids(gruppo.get("bloccantiPrevisti"))
-
-
-func _centro_carta(id: int) -> Vector2:
-	return _dove[id]["pos"] + _dove[id]["misura"] / 2.0
-
-
-## Ogni bloccante si mette davanti all'attaccante che blocca; più bloccanti si aprono a ventaglio.
-## La rotazione avviene attorno al centro, quindi due carte con lo stesso «dove» hanno lo stesso centro.
-## Con «solo_di» (tavolo a più giocatori) si spostano solo i bloccanti di quel giocatore: quelli degli
-## avversari restano nel loro riquadro e la freccia del blocco dice chi bloccano.
-func _bloccanti_davanti(posti: Array, solo_di := -1) -> void:
-	var indice := {}
-	for i in posti.size():
-		indice[int(posti[i][0])] = i
-	for gruppo in _combattimento():
-		var attaccanti := _ids(gruppo.get("attaccanti"))
-		if attaccanti.is_empty() or not indice.has(attaccanti[0]):
-			continue
-		var a: Array = posti[indice[attaccanti[0]]]
-		var bloccanti := _bloccanti_di(gruppo)
-		for k in bloccanti.size():
-			if solo_di >= 0 and TestiTavolo._numero(stato.carta(bloccanti[k]).get("Controller"), -1) != solo_di:
-				continue
-			if indice.has(bloccanti[k]):
-				var p: Array = posti[indice[bloccanti[k]]]
-				p[1] = Vector2(a[1].x + (k - (bloccanti.size() - 1) / 2.0) * 44.0, p[1].y)
-
-
-## La carta parte da dove si trovava prima del ridisegno e scivola al suo posto nuovo:
-## rotazione sola (tappare, stappare) in 0,15 s, spostamento in 0,25 s.
-func _muovi(vista: Control, id: int) -> void:
-	if _in_volo.has(id):
-		vista.modulate.a = 0.0
-		return
-	if not _attuale.has(id) or Movimenti.spente():
-		return
-	var a: Dictionary = _attuale[id]
-	var sul_piano := _piano.contiene(vista)
-	if bool(a.get("piano", false)) != sul_piano:
-		# Tavolo 3D: dalla mano (schermo) al campo (piano) o al contrario, la carta parte dal punto dove si vedeva
-		var centro: Vector2 = Vector2(a["schermo"]) + vista.size / 2.0
-		a = a.duplicate()
-		a["pos"] = (Piano3D.sul_piano(centro) if sul_piano else centro) - vista.size / 2.0
-	var fine_pos := vista.position
-	var fine_rot := vista.rotation
-	var sposta: bool = (a["pos"] as Vector2).distance_to(fine_pos) > 1.5
-	var gira: bool = absf(float(a["rot"]) - fine_rot) > 0.01
-	var scala: bool = a["scala"] != Vector2.ONE
-	if not (sposta or gira or scala):
-		return
-	vista.position = a["pos"]
-	vista.rotation = a["rot"]
-	vista.scale = a["scala"]
-	var durata := Movimenti.durata(0.15 if gira and not sposta else 0.25)
-	var t := vista.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	t.tween_property(vista, "position", fine_pos, durata)
-	t.tween_property(vista, "rotation", fine_rot, durata)
-	t.tween_property(vista, "scale", Vector2.ONE, durata)
-	vista.set_meta("moto", t)
-	_piano.segui(t, vista)
-	# (solo una carta che si tappa o si stappa: le carte della mano a ventaglio girano anche quando cambia la mano)
-	if gira and (absf(fine_rot) > 1.0 or absf(float(a["rot"])) > 1.0):
-		_conta("tappa")
-
-
-## Un tocco quando una carta in campo si tappa (anche con le animazioni spente).
-func _suoni_tappate(giocatori: Array) -> void:
-	var adesso := {}
-	for g in giocatori:
-		for c in stato.zona(g, "Battlefield"):
-			adesso[c] = _tappata(c)
-			if adesso[c] and _tap_prima.has(c) and not _tap_prima[c]:
-				_suoni.suona("tappa")
-	_tap_prima = adesso
-
-
-## Alone sulla carta appena giocata: dorato per le tue (sfuma in 1 s), rosso per l'ultima dell'IA
-## (resta finché non agisci).
-func _metti_alone(vista: Control, id: int, misura: Vector2) -> void:
-	if not _alone.has(id):
-		return
-	var al: Dictionary = _alone[id]
-	var fino := int(al["fino"])
-	var ora := Time.get_ticks_msec()
-	if fino != 0 and ora >= fino:
-		_alone.erase(id)
-		return
-	var bordo := Panel.new()
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color.TRANSPARENT
-	st.border_color = al["colore"]
-	# Fase 8: un contorno pieno, senza il bagliore al neon che non appartiene al tavolo di casa
-	st.set_border_width_all(3)
-	st.set_corner_radius_all(Stile.RAGGIO)
-	st.expand_margin_left = 4
-	st.expand_margin_right = 4
-	st.expand_margin_top = 4
-	st.expand_margin_bottom = 4
-	bordo.add_theme_stylebox_override("panel", st)
-	bordo.size = misura
-	bordo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vista.add_child(bordo)
-	if fino != 0:
-		var resta := (fino - ora) / 1000.0
-		bordo.modulate.a = clampf(resta, 0.0, 1.0)
-		var t := bordo.create_tween()
-		t.tween_property(bordo, "modulate:a", 0.0, resta)
-		_piano.segui(t, bordo)
-		_ridisegna_tra(fino - ora)
-
-
-## La vita è cambiata: il numero vola sopra il ritratto e, se è un danno, la vita trema ed è rossa per 0,4 s.
-## Dice se il disco è stato disegnato rosso.
-func _cambio_vita(id: int, vita_ora: int, pannello: Panel, stile: StyleBoxFlat) -> bool:
-	var ora := Time.get_ticks_msec()
-	if _vita_prima.has(id) and int(_vita_prima[id]) != vita_ora:
-		var differenza := vita_ora - int(_vita_prima[id])
-		_numero_volante(id, differenza)
-		if differenza < 0:
-			_scossa_fino[id] = ora + 400
-			_conta("danno")
-			_suoni.suona("danno")
-	_vita_prima[id] = vita_ora
-	var fino := int(_scossa_fino.get(id, 0))
-	if ora < fino:
-		stile.border_color = ROSSO
-		if not Movimenti.spente():
-			var x := pannello.position.x
-			var t := pannello.create_tween()
-			for dx in [-3.0, 3.0, -2.0, 0.0]:
-				t.tween_property(pannello, "position:x", x + dx, 0.04)
-		_ridisegna_tra(fino - ora)
-	return ora < fino
-
-
-func _numero_volante(id: int, differenza: int) -> void:
-	if Movimenti.spente() or not _centri_giocatore.has(id):
-		return
-	var t := _testo(("%+d" % differenza).replace("-", "−"), 30, ROSSO if differenza < 0 else Stile.VERDE_TESTO)
-	t.add_theme_constant_override("outline_size", 8)
-	t.add_theme_color_override("font_outline_color", Stile.PANNELLO)
-	var centro: Vector2 = _centri_giocatore[id]
-	t.position = centro + Vector2(46, -40)
-	_effetti.add_child(t)
-	var tw := t.create_tween()
-	tw.tween_property(t, "position", centro + Vector2(46, -78), Movimenti.durata(0.7)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(t, "modulate:a", 0.0, Movimenti.durata(0.35)).set_delay(Movimenti.durata(0.35))
-	tw.tween_callback(t.queue_free)
-
-
-## Danno che arriverà al giocatore dagli attaccanti non bloccati, mentre si dichiarano attacchi e blocchi.
-func _danno_in_arrivo(id: int) -> int:
-	var fase := TestiTavolo._parola(stato.partita().get("Phase"))
-	if fase not in ["COMBAT_DECLARE_ATTACKERS", "COMBAT_DECLARE_BLOCKERS"]:
-		return 0
-	var totale := 0
-	for gruppo in _combattimento():
-		var d: Variant = gruppo.get("difensore")
-		if not (d is Dictionary) or String(d.get("rif", "")) != "giocatore" or int(d.get("id", -1)) != id:
-			continue
-		if not _bloccanti_di(gruppo).is_empty():
-			continue
-		for a in _ids(gruppo.get("attaccanti")):
-			totale += max(0, TestiTavolo._numero(stato.stato_carta(a).get("Power")))
-	return totale
-
-
-## Frecce del combattimento in corso, sopra le carte. Una freccia nuova si disegna in 0,2 s,
-## dopo la precedente: nel turno dell'IA compaiono una alla volta.
-func _frecce() -> void:
-	var gruppi := _combattimento()
-	if gruppi.is_empty():
-		_frecce_inizio.clear()
-		return
-	var f := Frecce.new()
-	_frecce_disegnate.clear()
-	# Tavolo 3D: le frecce d'attacco arrivano sul bordo del riquadro di chi è attaccato, ognuna nel suo punto
-	var arrivi := _arrivi_attacco_3d(gruppi)
-	for gruppo in gruppi:
-		var bloccanti := _bloccanti_di(gruppo)
-		var d: Variant = gruppo.get("difensore")
-		var bersaglio := Vector2.INF
-		if d is Dictionary:
-			var did := int(d.get("id", -1))
-			if String(d.get("rif", "")) == "giocatore" and _centri_giocatore.has(did):
-				bersaglio = _centri_giocatore[did]
-			elif String(d.get("rif", "")) == "carta" and _dove.has(did):
-				bersaglio = _centro_carta(did)
-		for a in _ids(gruppo.get("attaccanti")):
-			if not _dove.has(a):
-				continue
-			var ca := _centro_carta(a)
-			# Attacco bloccato: resta solo la freccia azzurra del blocco, il danno non arriva al giocatore.
-			# Niente scritte sulle frecce: colore e direzione bastano, il danno in arrivo è sulla vita.
-			if bersaglio != Vector2.INF and bloccanti.is_empty():
-				if arrivi.has(a):
-					_aggiungi_freccia(f, "a%d" % a, ca, arrivi[a], "attacco", 0.0)
-				else:
-					_aggiungi_freccia(f, "a%d" % a, ca, bersaglio, "attacco", 60.0)
-			for b in bloccanti:
-				if _dove.has(b):
-					# Lo scontro: la freccia dell'attaccante e quella del bloccante si incontrano sullo scudo
-					_aggiungi_freccia(f, "b%d>%d" % [b, a], ca, _centro_carta(b), "scontro", 40.0)
-	_dimentica_frecce_tolte()
-	_livello.add_child(f)
-	# Tavolo 3D: le frecce stanno sul tavolo, sotto quello che sta dritto sopra (pila, ritratti, pannelli), che
-	# altrimenti tagliavano. Non quando c'è la fila degli attaccanti: le frecce arrivano alle sue carte.
-	if not _mostra_fila_attaccanti():
-		_livello.move_child(f, 0)
-
-
-## Il riassunto del combattimento per il riquadro della richiesta, come nel mockup: [titolo, riga]. «Attacchi IA 2
-## con 3 creature» / «5 danni se non blocca nessuno»; dopo i blocchi «IA 2 blocca 1 creatura» / «Ne passano 2: 4
-## danni»; quando attaccano te «IA 1 ti attacca con 2 creature» / «6 danni se non blocchi». Vuoto se non c'è.
-func _riassunto_combattimento_3d() -> Array:
-	var io := stato.io()
-	var miei: Array = []
-	var contro_me: Array = []
-	for gruppo in _combattimento():
-		var att := _ids(gruppo.get("attaccanti"))
-		if att.is_empty():
-			continue
-		var d: Variant = gruppo.get("difensore")
-		if TestiTavolo._numero(stato.carta(att[0]).get("Controller"), -1) == io:
-			miei.append(gruppo)
-		elif d is Dictionary and String(d.get("rif", "")) == "giocatore" and int(d.get("id", -1)) == io:
-			contro_me.append(gruppo)
-	var gruppi := miei if not miei.is_empty() else contro_me
-	if gruppi.is_empty():
-		return []
-	var quante := 0
-	var bloccate := 0
-	var danni := 0
-	var chi := {}  # i difensori (miei attacchi) o gli attaccanti (contro di me), per nome
-	for gruppo in gruppi:
-		var att := _ids(gruppo.get("attaccanti"))
-		var bloccato := not _bloccanti_di(gruppo).is_empty()
-		var d: Variant = gruppo.get("difensore")
-		if not miei.is_empty():
-			if d is Dictionary:
-				var did := int(d.get("id", -1))
-				chi[TestiTavolo._parola(stato.giocatore(did).get("Name"), "?") if String(d.get("rif", "")) == "giocatore"
-						else TestiTavolo._parola(stato.stato_carta(did).get("Name"), "?")] = true
-		else:
-			chi[TestiTavolo._parola(stato.giocatore(TestiTavolo._numero(stato.carta(att[0]).get("Controller"), -1)).get("Name"), "?")] = true
-		for a in att:
-			quante += 1
-			if bloccato:
-				bloccate += 1
-			else:
-				danni += maxi(0, TestiTavolo._numero(stato.stato_carta(a).get("Power")))
-	var creature := func(n: int) -> String: return "%d creatura" % n if n == 1 else "%d creature" % n
-	var nomi := ", ".join(chi.keys())
-	if not miei.is_empty():
-		if bloccate > 0:
-			return ["%s blocca %s" % [nomi, creature.call(bloccate)] if chi.size() == 1 else "Bloccate %s" % creature.call(bloccate),
-					"%s: %s." % ["Ne passa 1" if quante - bloccate == 1 else "Ne passano %d" % (quante - bloccate), TestiTavolo.testo_danno(danni)] if quante > bloccate else "Nessuna passa."]
-		return ["Attacchi %s con %s" % [nomi, creature.call(quante)] if chi.size() == 1 else "Attacchi con %s" % creature.call(quante),
-				"%s se non blocca nessuno." % TestiTavolo.testo_danno(danni)]
-	if bloccate > 0:
-		return ["Blocchi %s" % creature.call(bloccate),
-				"Ti arriva 1 danno." if danni == 1 else "Ti arrivano %d danni." % danni if quante > bloccate else "Le hai bloccate tutte."]
-	return ["%s ti attacca con %s" % [nomi, creature.call(quante)] if chi.size() == 1 else "Ti attaccano %s" % creature.call(quante),
-			"%s se non blocchi." % TestiTavolo.testo_danno(danni)]
-
-
-## L'attaccante è bloccato da qualcuno?
-func _bloccata(id: int) -> bool:
-	for gruppo in _combattimento():
-		if id in _ids(gruppo.get("attaccanti")) and not _bloccanti_di(gruppo).is_empty():
-			return true
-	return false
-
-
-## Il giocatore è attaccato da qualcuno nel combattimento di adesso?
-func _attaccato(id: int) -> bool:
-	for gruppo in _combattimento():
-		var d: Variant = gruppo.get("difensore")
-		if d is Dictionary and String(d.get("rif", "")) == "giocatore" and int(d.get("id", -1)) == id \
-				and not _ids(gruppo.get("attaccanti")).is_empty():
-			return true
-	return false
-
-
-## Tavolo 3D: dove arriva la freccia di ogni attaccante non bloccato che va contro un giocatore (punti dello
-## schermo). Come nel mockup sul bordo del riquadro di chi è attaccato, dal lato verso il centro del tavolo, in punti
-## distribuiti lungo il bordo; ogni attaccante prende il punto che non fa incrociare la sua freccia con le altre.
-func _arrivi_attacco_3d(gruppi: Array) -> Dictionary:
-	var per_difensore := {}  # giocatore → attaccanti
-	for gruppo in gruppi:
-		var d: Variant = gruppo.get("difensore")
-		if not (d is Dictionary and String(d.get("rif", "")) == "giocatore") or not _bloccanti_di(gruppo).is_empty():
-			continue
-		var did := int(d.get("id", -1))
-		if not _riquadri_3d.has(did):
-			continue
-		for a in _ids(gruppo.get("attaccanti")):
-			if _dove.has(a):
-				if not per_difensore.has(did):
-					per_difensore[did] = []
-				per_difensore[did].append(a)
-	var arrivi := {}
-	for did in per_difensore:
-		var attaccanti: Array = per_difensore[did]
-		if _riquadri_3d.size() == 2:
-			# Uno di fronte all'altro: chi blocca sta davanti al suo attaccante, quindi chi passa va dritto davanti a
-			# sé e non attraversa lo scudo di uno scontro vicino
-			var r: Rect2 = _riquadri_3d[did][0]
-			for a in attaccanti:
-				var x := clampf(Piano3D.sul_piano(_centro_carta(int(a))).x, r.position.x + 40.0, r.end.x - 40.0)
-				arrivi[a] = Piano3D.sullo_schermo(Vector2(x, r.position.y if String(_riquadri_3d[did][1]) == "giu" else r.end.y))
-			continue
-		var punti := punti_sul_bordo_3d(_riquadri_3d[did][0], String(_riquadri_3d[did][1]), attaccanti.size())
-		var partenze: Array = attaccanti.map(func(a): return _centro_carta(int(a)))
-		var scelta := senza_incroci(partenze, punti)
-		for i in attaccanti.size():
-			arrivi[attaccanti[i]] = punti[scelta[i]]
-	return arrivi
-
-
-## «quanti» punti dello schermo lungo il lato del riquadro «r» (punti del piano) che guarda il centro del tavolo.
-static func punti_sul_bordo_3d(r: Rect2, lato: String, quanti: int) -> Array:
-	var punti: Array = []
-	for i in quanti:
-		var t := (i + 1.0) / (quanti + 1.0)
-		var p: Vector2
-		match lato:
-			"sx":
-				p = Vector2(r.end.x, lerpf(r.position.y + 170.0, r.end.y - 40.0, t))
-			"dx":
-				p = Vector2(r.position.x, lerpf(r.position.y + 170.0, r.end.y - 40.0, t))
-			"giu":
-				p = Vector2(lerpf(r.position.x + 60.0, r.end.x - 60.0, t), r.position.y)
-			_:
-				p = Vector2(lerpf(r.position.x + 60.0, r.end.x - 60.0, t), r.end.y)
-		punti.append(Piano3D.sullo_schermo(p))
-	return punti
-
-
-## Chi va dove senza incroci: a ogni partenza un arrivo diverso, scambiando due arrivi finché lo scambio accorcia
-## la somma delle distanze. Due segmenti che si incrociano si possono sempre scambiare accorciando la somma: alla
-## fine nessuno si incrocia. Dice, per ogni partenza, l'indice del suo arrivo.
-static func senza_incroci(partenze: Array, arrivi: Array) -> Array:
-	var scelta: Array = range(partenze.size())
-	var cambiato := true
-	var giri := 0
-	while cambiato and giri < 50:
-		cambiato = false
-		giri += 1
-		for i in partenze.size():
-			for j in range(i + 1, partenze.size()):
-				var ora: float = (partenze[i] as Vector2).distance_to(arrivi[scelta[i]]) \
-						+ (partenze[j] as Vector2).distance_to(arrivi[scelta[j]])
-				var scambiati: float = (partenze[i] as Vector2).distance_to(arrivi[scelta[j]]) \
-						+ (partenze[j] as Vector2).distance_to(arrivi[scelta[i]])
-				if scambiati < ora - 0.5:
-					var k: int = scelta[i]
-					scelta[i] = scelta[j]
-					scelta[j] = k
-					cambiato = true
-	return scelta
-
-
-## Tavolo 3D a più giocatori: le frecce non si incrociano (regola del responsabile, 19/12/2026). In ogni riquadro le
-## creature che combattono si scambiano i posti fra loro (le altre restano ferme) finché nessuno scambio accorcia la
-## somma delle distanze dai loro bersagli: chi attacca senza blocco verso il riquadro di chi è attaccato, chi è
-## bloccato verso chi lo blocca, chi blocca verso il suo attaccante. «posti»: [carta, punto del piano, misura].
-func _ordina_combattimento_3d(posti: Array) -> void:
-	var gruppi := _combattimento()
-	if gruppi.is_empty():
-		return
-	var indice := {}
-	for i in posti.size():
-		indice[int(posti[i][0])] = i
-	var centro := func(c: int) -> Vector2:
-		return Vector2(posti[indice[c]][1]) + Vector2(posti[indice[c]][2]) / 2.0
-	# Due passate: i bersagli di una creatura dipendono dai posti delle altre
-	for _passata in 2:
-		var bersagli := {}
-		for gruppo in gruppi:
-			var bloccanti: Array = _bloccanti_di(gruppo).filter(func(b): return indice.has(int(b)))
-			var d: Variant = gruppo.get("difensore")
-			var verso := Vector2.INF
-			if d is Dictionary:
-				var did := int(d.get("id", -1))
-				if String(d.get("rif", "")) == "giocatore" and _riquadri_3d.has(did):
-					verso = (_riquadri_3d[did][0] as Rect2).get_center()
-				elif String(d.get("rif", "")) == "carta" and indice.has(did):
-					verso = centro.call(did)
-			for a in _ids(gruppo.get("attaccanti")):
-				if not indice.has(a):
-					continue
-				if not bloccanti.is_empty():
-					var somma := Vector2.ZERO
-					for b in bloccanti:
-						somma += centro.call(int(b))
-						bersagli[int(b)] = centro.call(a)
-					bersagli[a] = somma / bloccanti.size()
-				elif verso != Vector2.INF:
-					bersagli[a] = verso
-		# Si scambiano solo carte dello stesso giocatore e della stessa misura (la stessa fila o colonna)
-		var insieme := {}
-		for c in bersagli:
-			var chiave := "%d|%s" % [TestiTavolo._numero(stato.carta(c).get("Controller"), -1), str(posti[indice[c]][2])]
-			if not insieme.has(chiave):
-				insieme[chiave] = []
-			insieme[chiave].append(c)
-		for chiave in insieme:
-			var carte: Array = insieme[chiave]
-			if carte.size() < 2:
-				continue
-			var posti_liberi: Array = carte.map(func(c): return centro.call(int(c)))
-			var scelta := senza_incroci(carte.map(func(c): return bersagli[c]), posti_liberi)
-			var vecchi: Array = carte.map(func(c): return Vector2(posti[indice[c]][1]))
-			for i in carte.size():
-				posti[indice[carte[i]]][1] = vecchi[scelta[i]]
-
-
-## Tavolo 3D: sotto ogni creatura che attacca un'etichetta come nel mockup: «attacca» mentre si dichiara, poi
-## «passa» (arancio) o «bloccata» (rossa). Sta sul bordo basso della carta, anche girata, e non copre altre carte.
-func _etichette_combattimento_3d(posti: Array) -> void:
-	var fase := String(stato.partita().get("Phase", "")) if stato.partita().get("Phase") != null else ""
-	var dopo_i_blocchi := fase in ["COMBAT_FIRST_STRIKE_DAMAGE", "COMBAT_DAMAGE", "COMBAT_END"]
-	var bloccate := {}
-	for gruppo in _combattimento():
-		if not _bloccanti_di(gruppo).is_empty():
-			for a in _ids(gruppo.get("attaccanti")):
-				bloccate[a] = true
-	# Dove sta davvero ogni carta (una tappata è sdraiata dentro il suo posto)
-	var viste := {}
-	for p in posti:
-		var m: Vector2 = p[2]
-		var visto := Vector2(m.y, m.x) if _tappata(int(p[0])) else m
-		viste[int(p[0])] = Rect2(Vector2(p[1]) + (m - visto) / 2.0, visto)
-	for p in posti:
-		var c := int(p[0])
-		if stato.carta(c).get("Attacking") != true:
-			continue
-		var testo := "bloccata" if bloccate.has(c) else ("passa" if dopo_i_blocchi else "attacca")
-		var l := CartaVista.cartellino(testo, Stile.TESTO_XS, Stile.BLOCCO_ETICHETTA if bloccate.has(c) else Stile.COMBATTIMENTO,
-				Stile.TAVOLO_TESTO_FORTE if bloccate.has(c) else Stile.TAVOLO_INCHIOSTRO, Stile.RAGGIO, Vector2(7, 1))
-		# Come nel mockup, sotto la carta: mai sopra la sua forza e costituzione o il suo nome. Se lì sotto c'è
-		# un'altra carta (creature impilate a colonna) l'etichetta non si mette: la freccia dice già tutto.
-		var carta: Rect2 = viste[c]
-		var qui := Rect2(Vector2(carta.get_center().x - l.size.x / 2.0, carta.end.y + 3.0), l.size)
-		var copre := false
-		for altra in viste:
-			if altra != c and viste[altra].intersects(qui):
-				copre = true
-				break
-		if copre:
-			continue
-		l.position = qui.position
-		l.name = "etichetta_combattimento"
-		_livello.add_child(l)
 
 
 ## Prima del primo turno (chi inizia, mulligan, carte da mettere in fondo): la mano è grande al centro,
@@ -2970,8 +2026,8 @@ func _giocatori_da_scegliere() -> Array:
 ## hanno la cornice velata (le terre no, come nel mockup). Le scelte valide brillano in azzurro.
 func _spenta(id: int, s: Dictionary) -> bool:
 	# A più giocatori, mentre blocchi: gli attaccanti che vanno verso un altro giocatore non si possono bloccare
-	if _a_piu and stato.carta(id).get("Attacking") == true and _in_dichiarazione_blocchi() \
-			and TestiTavolo._numero(stato.carta(id).get("Controller"), -1) != stato.io() and not (id in _attaccanti()):
+	if _a_piu and stato.carta(id).get("Attacking") == true and combattimento._in_dichiarazione_blocchi() \
+			and TestiTavolo._numero(stato.carta(id).get("Controller"), -1) != stato.io() and not (id in combattimento._attaccanti()):
 		return true
 	if not stato.scelta_sul_tavolo() or CartaVista.e_terra(s):
 		return false
@@ -2980,338 +2036,14 @@ func _spenta(id: int, s: Dictionary) -> bool:
 	return not (stato.in_selezione("carte", id) or stato.in_selezione("bersagli", id) or stato.in_selezione("scelte", id))
 
 
-## Freccia tratteggiata dalla magia che chiede la scelta alla scelta valida sotto il mouse.
-## Non ridisegna il tavolo: la freccia sta sul livello degli effetti e cambia solo se cambia il bersaglio.
-func _aggiorna_mira() -> void:
-	var m := {}
-	if stato.scelta_sul_tavolo():
-		m = _mira_su(_livello.get_local_mouse_position())
-	var chiave := "" if m.is_empty() else "%s>%s" % [str(m["da"]), str(m["a"])]
-	if chiave == _mira_chiave:
-		return
-	_mira_chiave = chiave
-	_mira.frecce.clear()
-	if not m.is_empty():
-		var dir: Vector2 = (m["a"] - m["da"]).normalized()
-		_mira.frecce.append({"da": m["da"], "a": m["a"] - dir * 30.0, "tipo": "bersaglio", "inizio": 0, "durata": 1})
-	_mira.queue_redraw()
-
-
-## La scelta valida sotto il punto, con dove parte e dove arriva la freccia; vuoto se non c'è.
-func _mira_su(punto: Vector2) -> Dictionary:
-	var sorgente := TestiTavolo._numero(stato.prompt.get("carta"), -1)
-	var a := Vector2.INF
-	for x in stato.selezione.get("carte", []):
-		var c := int(x)
-		if c != sorgente and _disegnata(c) and _rettangolo(c).has_point(punto):
-			a = _centro_carta(c)
-	for x in stato.selezione.get("bersagli", []):
-		if x is Dictionary and String(x.get("rif", "")) == "giocatore" and _centri_giocatore.has(int(x.get("id", -1))):
-			var centro: Vector2 = _centri_giocatore[int(x.get("id", -1))]
-			if Rect2(centro - Vector2(40, 63), Vector2(80, 104)).has_point(punto):
-				a = centro
-	if a == Vector2.INF:
-		return {}
-	# Parte dalla riga della pila della magia (bordo sinistro), o dalla carta che ha l'abilità
-	var da := _rettangolo_pila().get_center()
-	if _righe_pila_dove.has(sorgente):
-		var oggetto: Rect2 = _righe_pila_dove[sorgente]
-		da = oggetto.position + Vector2(0, oggetto.size.y / 2.0)
-	elif _dove.has(sorgente):
-		da = _centro_carta(sorgente)
-	return {"da": da, "a": a}
-
-
-## La carta è disegnata in questo ridisegno, da sola o dentro un mucchio di terre uguali.
-## _dove ricorda anche i posti vecchi: da solo non basta (la freccia blu puntava nel vuoto).
-func _disegnata(id: int) -> bool:
-	if _viste.has(id):
-		return _dove.has(id)
-	for primo in _membri:
-		if id in _membri[primo]:
-			return _dove.has(id)
-	return false
-
-
-## Il rettangolo occupato da una carta disegnata (una carta tappata è girata attorno al centro).
-func _rettangolo(id: int) -> Rect2:
-	var d: Dictionary = _dove[id]
-	var misura: Vector2 = d["misura"]
-	if absf(sin(float(d["rot"]))) > 0.5:
-		misura = Vector2(misura.y, misura.x)
-	return Rect2(Vector2(d["pos"]) + Vector2(d["misura"]) / 2.0 - misura / 2.0, misura)
-
-
-## Una freccia tolta (attaccante deselezionato) si dimentica: se la rimetti, riparte e risuona.
-func _dimentica_frecce_tolte() -> void:
-	for chiave in _frecce_inizio.keys():
-		if not _frecce_disegnate.has(chiave):
-			_frecce_inizio.erase(chiave)
-
-
-func _aggiungi_freccia(f: Frecce, chiave: String, da: Vector2, a: Vector2, tipo: String, margine: float) -> void:
-	var durata := int(Movimenti.durata(0.2) * 1000)
-	var inizio: int
-	_frecce_disegnate[chiave] = true
-	if _frecce_inizio.has(chiave):
-		inizio = int(_frecce_inizio[chiave])
-	else:
-		inizio = max(Time.get_ticks_msec(), _ultima_freccia_ms + durata)
-		_ultima_freccia_ms = inizio
-		_frecce_inizio[chiave] = inizio
-		_conta("freccia")
-		if tipo == "attacco":
-			_suoni.suona("attacco")
-		# Un ridisegno a freccia finita, per la foto della revisione grafica
-		_ridisegna_tra(inizio - Time.get_ticks_msec() + durata + 300)
-	if Time.get_ticks_msec() > inizio + durata + 200 and stato.richiesta.is_empty():  # mai con una finestra davanti
-		prova._foto_una("frecce-combattimento.png")
-		if tipo in ["blocco", "scontro"]:
-			prova._foto_una("frecce-blocco.png")  # il primo blocco, per vedere lo scontro con lo scudo
-	var dir := (a - da).normalized()
-	f.frecce.append({"da": da + dir * 40.0, "a": a - dir * margine, "tipo": tipo,
-		"inizio": inizio, "durata": durata})
-
-
-## Carte che hanno cambiato zona dall'ultimo ridisegno: pescare, giocare, morire.
-## La zona precedente resta ricordata anche mentre la carta è sulla pila.
-func _movimenti_di_zona(giocatori: Array, transito: Array) -> void:
-	var adesso := _carte_nelle_zone(giocatori)
-	if transito.is_empty() and not _zona_prima.is_empty() and is_same(adesso, _zone_mostrate):
-		return  # nessuna carta ha cambiato zona dal ridisegno di prima
-	if not transito.is_empty():
-		adesso = adesso.duplicate()
-	for c in transito:
-		adesso[c] = {"zona": "Pila", "chi": TestiTavolo._numero(stato.carta(c).get("Controller"), TestiTavolo._numero(_zona_prima[c]["chi"]))}
-	var primo := _zona_prima.is_empty()
-	_zone_mostrate = adesso
-	for c in adesso:
-		var prima: Variant = _zona_prima.get(c)
-		_zona_prima[c] = adesso[c]
-		if primo or prima == null or String(prima["zona"]) == String(adesso[c]["zona"]):
-			continue
-		_cambio_zona(c, String(prima["zona"]), String(adesso[c]["zona"]), int(adesso[c]["chi"]))
-
-
-var _nelle_zone: Dictionary = {}  # carta → {"zona", "chi"}, per _firma_zone
-var _firma_zone: Array = []
-
-
-## In che zona sta ogni carta e di chi è. A quattro sono centinaia di carte: si rifà solo se qualcuna si è mossa.
-func _carte_nelle_zone(giocatori: Array) -> Dictionary:
-	var firma: Array = []
-	for g in giocatori:
-		var dati := stato.giocatore(g)
-		firma.append(g)
-		for z in ZONE:
-			firma.append(hash(dati.get(z)))
-	if firma != _firma_zone:
-		_firma_zone = firma
-		_nelle_zone = {}
-		for g in giocatori:
-			for z in ZONE:
-				for c in stato.zona(g, z):
-					_nelle_zone[c] = {"zona": z, "chi": g}
-	return _nelle_zone
-
-
-## Carte uscite dalla mano o dalla pila e ora sulla pila di Forge: lanciate, anche durante il pagamento.
-func _in_transito(giocatori: Array) -> Array:
-	var nelle_zone := _carte_nelle_zone(giocatori)
-	# Mentre paghi, Forge ha già tolto la carta dalla mano ma la segna sulla pila solo a
-	# pagamento finito: la carta di cui parla la richiesta in corso è già in lancio.
-	var in_lancio := TestiTavolo._numero(stato.prompt.get("carta"), -1)
-	# Prova a 4 del 13/12/2026: «The Wise Mothman, IA 1 — in pagamento» restava nella pila per sempre, anche
-	# dopo l'eliminazione di IA 1. Forge aveva tolto la carta dal gioco senza cambiarne più la zona, che restava
-	# «Stack». Un lancio dura al massimo una fase: una carta ferma «in lancio» da una fase precedente, o di un
-	# giocatore che non è più in partita, non è un lancio ma un ricordo vecchio e non si mostra.
-	var fase := "%s|%s" % [str(stato.partita().get("Turn")), str(stato.partita().get("Phase"))]
-	for c in _transito_dal.keys():
-		if nelle_zone.has(c):
-			_transito_dal.erase(c)
-	var r: Array = []
-	for c in _zona_prima:
-		if nelle_zone.has(c) or String(_zona_prima[c]["zona"]) not in ["Hand", "Pila", "Command"]:
-			continue
-		if TestiTavolo._parola(stato.carta(c).get("Zone")) != "Stack" and c != in_lancio:
-			continue
-		var chi := TestiTavolo._numero(stato.carta(c).get("Controller"), TestiTavolo._numero(_zona_prima[c]["chi"], -1))
-		if stato.eliminato(chi) or stato.eliminato(TestiTavolo._numero(stato.carta(c).get("Owner"), chi)):
-			continue
-		if not _transito_dal.has(c):
-			_transito_dal[c] = fase
-		elif String(_transito_dal[c]) != fase and c != in_lancio:
-			continue
-		r.append(c)
-	r.sort()
-	return r
-
-
-func _cambio_zona(c: int, da: String, a: String, chi: int) -> void:
-	var mio := chi == _basso
-	var terra := CartaVista.e_terra(stato.stato_carta(c))
-	var partenza := _posto_prima(c, da, chi)
-	if a == "Pila":
-		# Lanciata: vola nella pila. Quella dell'IA prima si mostra al centro.
-		_conta("pila")
-		if _dove.has(c):
-			var arrivo: Dictionary = _dove[c]
-			_vola(c, partenza, arrivo["pos"], 0.0, arrivo["misura"], not mio, false)
-	elif a == "Command":
-		# Il comandante torna nella zona di comando: vola nel riquadro dorato e resta visibile
-		if _dove.has(c):
-			var arrivo: Dictionary = _dove[c]
-			_vola(c, partenza, arrivo["pos"], 0.0, arrivo["misura"], false, false)
-	elif a == "Hand" and da == "Pila":
-		# Lancio annullato: la carta torna in mano
-		if _dove.has(c):
-			var arrivo: Dictionary = _dove[c]
-			_vola(c, partenza, arrivo["pos"], 0.0, arrivo["misura"], false, false)
-	elif a == "Battlefield":
-		_conta("gioca")
-		_suoni.suona("gioca" if mio else "gioca_ia")
-		if mio:
-			_alone[c] = {"fino": Time.get_ticks_msec() + 1300, "colore": Stile.CHIARO}
-		else:
-			# Resta finché non agisci; da spettatore sfuma dopo 4 secondi
-			_alone[c] = {"fino": 0 if stato.io() >= 0 else Time.get_ticks_msec() + 4000, "colore": Stile.PENNA_ROSSA_CHIARA}
-		_da_ridisegnare = true
-		if _dove.has(c):
-			var arrivo: Dictionary = _dove[c]
-			_vola(c, partenza, arrivo["pos"], arrivo["rot"], arrivo["misura"], da == "Hand" and not mio and not terra, false)
-	elif a == "Hand" and da == "Library":
-		_conta("pesca")
-		_suoni.suona("pesca")
-		if _dove.has(c):
-			var arrivo: Dictionary = _dove[c]
-			_vola(c, partenza, arrivo["pos"], 0.0, arrivo["misura"], false, false)
-	else:
-		# Verso cimitero, esilio, grimorio o mano: la carta vola al mucchio e sparisce.
-		# Una magia dell'IA risolta (dalla mano al cimitero) si mostra prima al centro.
-		if a == "Graveyard":
-			_conta("cimitero")
-			if da == "Battlefield":
-				_suoni.suona("muore")
-		var misura: Vector2 = _dove_prima[c]["misura"] if _dove_prima.has(c) else CartaVista.GRANDE
-		_vola(c, partenza, _posto_mucchio(chi, a), 0.0, misura, da == "Hand" and not mio and not terra, true)
-
-
-## Dove si trovava la carta prima di cambiare zona: il suo ultimo posto disegnato, o il mucchio.
-func _posto_prima(c: int, zona: String, chi: int) -> Vector2:
-	if _attuale.has(c):
-		return _attuale[c].get("schermo", _attuale[c]["pos"])
-	if _dove_prima.has(c):
-		return _dove_prima[c]["pos"]
-	return _posto_mucchio(chi, zona)
-
-
-func _posto_mucchio(chi: int, zona: String) -> Vector2:
-	if _posti_mucchi.has(chi) and _posti_mucchi[chi].has(zona):
-		return _posti_mucchi[chi][zona]
-	var basso := chi == _basso
-	match zona:
-		# Pile di 56×78 (Fase 7): le tue in fila prima della zona di comando, quelle dell'avversario in alto a destra
-		"Library":
-			return Vector2(48, 630) if basso else Vector2(1100, 50)
-		"Graveyard":
-			return Vector2(122, 630) if basso else Vector2(1180, 50)
-		"Exile":
-			return Vector2(196, 630) if basso else Vector2(1260, 50)
-		"Command":
-			return Vector2(274, 606) if basso else Vector2(944, 30)
-		"Hand":
-			return Vector2(LARGHEZZA / 2 - 42, 762) if basso else Vector2(LARGHEZZA / 2 - 28, -40)
-	return Vector2(LARGHEZZA / 2 - 42, 380)
-
-
-## Una copia della carta vola sul livello degli effetti; la carta vera resta invisibile finché non atterra.
-## «rivela»: la carta esce coperta, si gira al centro in grande e resta 0,6 s (un clic salta).
-## «sparisce»: all'arrivo la copia si scurisce e svanisce (cimitero, esilio).
-func _vola(c: int, da: Vector2, arrivo: Vector2, rotazione: float, misura: Vector2, rivela: bool, sparisce: bool) -> void:
-	if Movimenti.spente():
-		return
-	var s := stato.stato_carta(c)
-	var volo := Control.new()
-	volo.size = misura
-	volo.pivot_offset = misura / 2
-	volo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# (tavolo 3D: la carta intera, come in mano e nell'ingrandimento)
-	var faccia := CartaVista.dorso(misura) if s.is_empty() \
-			else (CartaVista.intera(s, misura))
-	faccia.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	volo.add_child(faccia)
-	volo.position = da
-	_effetti.add_child(volo)
-	if not sparisce:
-		_in_volo[c] = true
-		_voli_attivi[c] = int(_voli_attivi.get(c, 0)) + 1
-		if _viste.has(c) and is_instance_valid(_viste[c]):
-			_viste[c].modulate.a = 0.0
-	var t := volo.create_tween()
-	# Se la stessa carta sta ancora volando (per esempio mostrata al centro e poi in pila),
-	# questo volo aspetta la fine del precedente
-	var ora := Time.get_ticks_msec()
-	var attesa := maxi(0, int(_volo_fino.get(c, 0)) - ora) / 1000.0
-	var totale := attesa + Movimenti.durata(0.35 if sparisce else 0.25)
-	if attesa > 0.0:
-		volo.visible = false
-		t.tween_interval(attesa)
-		t.tween_callback(func() -> void: volo.visible = true)
-	if rivela and not s.is_empty():
-		totale += Movimenti.durata(0.9)
-		_conta("rivela")
-		var dorso := CartaVista.dorso(misura)
-		volo.add_child(dorso)
-		volo.scale = Vector2(0.6, 0.6)
-		var centro := Vector2(LARGHEZZA / 2, 430) - misura / 2
-		t.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		t.tween_property(volo, "position", centro, Movimenti.durata(0.2))
-		t.parallel().tween_property(volo, "scale", Vector2(0.04, 1.6), Movimenti.durata(0.2))
-		t.tween_callback(dorso.queue_free)
-		t.tween_property(volo, "scale", Vector2(1.6, 1.6), Movimenti.durata(0.1))
-		t.tween_callback(prova._foto_una.bind("animazione-carta-ia.png"))
-		t.tween_interval(Movimenti.durata(0.6))
-		_rivelazioni.append(t)
-	elif not sparisce:
-		volo.scale = Vector2(1.08, 1.08)
-	if sparisce:
-		t.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-		t.tween_property(volo, "position", arrivo, Movimenti.durata(0.35))
-		t.parallel().tween_property(volo, "scale", Vector2(0.6, 0.6), Movimenti.durata(0.35))
-		t.parallel().tween_property(volo, "modulate", Stile.CARTA_IN_VOLO_SPENTA, Movimenti.durata(0.35))
-	else:
-		t.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		t.tween_property(volo, "position", arrivo, Movimenti.durata(0.25))
-		t.parallel().tween_property(volo, "scale", Vector2.ONE, Movimenti.durata(0.25))
-		t.parallel().tween_property(volo, "rotation", rotazione, Movimenti.durata(0.25))
-	t.tween_callback(_atterra.bind(c, volo, t, sparisce))
-	_volo_fino[c] = ora + int(totale * 1000)
-
-
-func _atterra(c: int, volo: Control, t: Tween, sparisce: bool) -> void:
-	volo.queue_free()
-	_rivelazioni.erase(t)
-	if sparisce:
-		return
-	_voli_attivi[c] = int(_voli_attivi.get(c, 1)) - 1
-	if int(_voli_attivi[c]) > 0:
-		return
-	_voli_attivi.erase(c)
-	_in_volo.erase(c)
-	if _viste.has(c) and is_instance_valid(_viste[c]):
-		_viste[c].modulate.a = 1.0
-		if _piano.contiene(_viste[c]):
-			_piano.sveglia(0)
-
-
 ## Un clic mentre una carta dell'IA è mostrata al centro porta subito il movimento alla fine.
 func _input(evento: InputEvent) -> void:
 	if evento is InputEventMouse:
 		_mouse_premuto = evento.button_mask != 0
-	if _rivelazioni.is_empty():
+	if voli._rivelazioni.is_empty():
 		return
 	if evento is InputEventMouseButton and evento.pressed:
-		for t in _rivelazioni.duplicate():
+		for t in voli._rivelazioni.duplicate():
 			if t.is_valid():
 				t.custom_step(10.0)
 		get_viewport().set_input_as_handled()
@@ -3324,7 +2056,7 @@ func _input(evento: InputEvent) -> void:
 func _che_segno(id: int) -> String:
 	var c := stato.carta(id)
 	var segno := ""
-	if id in _bloccanti_scelti or id in _bloccanti_preparati or id in _attaccanti_scelti or stato.in_selezione("scelte", id):
+	if id in combattimento._bloccanti_scelti or id in combattimento._bloccanti_preparati or id in combattimento._attaccanti_scelti or stato.in_selezione("scelte", id):
 		segno = "scelta"
 	elif stato.in_selezione("carte", id) or stato.in_selezione("bersagli", id):
 		segno = "sceglibile"
@@ -3333,7 +2065,7 @@ func _che_segno(id: int) -> String:
 	elif c.get("Attacking") == true:
 		segno = "attacca"
 	# Come nel mockup: chi blocca e chi è bloccato hanno il contorno rosso dello scontro
-	if segno in ["", "attacca"] and (c.get("Blocking") == true or (c.get("Attacking") == true and _bloccata(id))):
+	if segno in ["", "attacca"] and (c.get("Blocking") == true or (c.get("Attacking") == true and combattimento._bloccata(id))):
 		segno = "scontro"
 	return segno
 
@@ -3397,9 +2129,9 @@ func _su_clic(evento: InputEvent, azione: Callable) -> void:
 
 func _comando(dati: Dictionary) -> void:
 	# L'alone dell'ultima mossa dell'IA resta finché non agisci
-	for id in _alone.keys():
-		if int(_alone[id]["fino"]) == 0:
-			_alone.erase(id)
+	for id in voli._alone.keys():
+		if int(voli._alone[id]["fino"]) == 0:
+			voli._alone.erase(id)
 	if _connessione.invia("comando", dati) and _prova:
 		print("[client] comando ", JSON.stringify(dati))
 
@@ -3409,316 +2141,84 @@ func _clic_carta(id: int) -> void:
 		return
 	# A più giocatori si attacca come si blocca: prima le creature (anche più d'una), poi l'avversario.
 	# Prova del 10/12/2026: un clic su una creatura che attacca la toglie, un altro la rimette contro lo stesso.
-	if _attacco_in_due_clic():
+	if combattimento._attacco_in_due_clic():
 		var mia := id in stato.zona(stato.io(), "Battlefield") and not CartaVista.e_terra(stato.stato_carta(id))
 		if mia and stato.carta(id).get("Attacking") == true:
-			var d := _difensore_di(id)
+			var d := combattimento._difensore_di(id)
 			if not d.is_empty():
-				_bersaglio_di[id] = d
-			for comando in _comandi_ritiro(id):
+				combattimento._bersaglio_di[id] = d
+			for comando in combattimento._comandi_ritiro(id):
 				_comando(comando)
-			_attaccanti_scelti.erase(id)
-			_ultimi_attaccanti.erase(id)
+			combattimento._attaccanti_scelti.erase(id)
+			combattimento._ultimi_attaccanti.erase(id)
 			_da_ridisegnare = true
 			return
 		if mia and stato.in_selezione("agibili", id):
-			_ultimi_attaccanti.clear()
-			if id in _attaccanti_scelti:
-				_attaccanti_scelti.erase(id)
-			elif _bersaglio_di.has(id) and _difensori_possibili().has(_bersaglio_di[id]):
-				_attacca([id], _bersaglio_di[id])
+			combattimento._ultimi_attaccanti.clear()
+			if id in combattimento._attaccanti_scelti:
+				combattimento._attaccanti_scelti.erase(id)
+			elif combattimento._bersaglio_di.has(id) and combattimento._difensori_possibili().has(combattimento._bersaglio_di[id]):
+				combattimento._attacca([id], combattimento._bersaglio_di[id])
 			else:
-				_attaccanti_scelti.append(id)
+				combattimento._attaccanti_scelti.append(id)
 			_da_ridisegnare = true
 			return
-		if not _attaccanti_scelti.is_empty() and _difensori_possibili().has({"rif": "carta", "id": id}):
-			_attacca(_attaccanti_scelti.duplicate(), {"rif": "carta", "id": id})
-			_attaccanti_scelti.clear()
+		if not combattimento._attaccanti_scelti.is_empty() and combattimento._difensori_possibili().has({"rif": "carta", "id": id}):
+			combattimento._attacca(combattimento._attaccanti_scelti.duplicate(), {"rif": "carta", "id": id})
+			combattimento._attaccanti_scelti.clear()
 			_da_ridisegnare = true
 			return
-		if _sposta_ultimi({"rif": "carta", "id": id}):
+		if combattimento._sposta_ultimi({"rif": "carta", "id": id}):
 			return
 	# Attacco di un'IA appena dichiarato: la tua creatura si prepara a bloccare (un altro clic la toglie)
-	if _puoi_preparare_blocco(id):
-		if id in _bloccanti_preparati:
-			_bloccanti_preparati.erase(id)
+	if combattimento._puoi_preparare_blocco(id):
+		if id in combattimento._bloccanti_preparati:
+			combattimento._bloccanti_preparati.erase(id)
 		else:
-			_bloccanti_preparati.append(id)
+			combattimento._bloccanti_preparati.append(id)
 		_da_ridisegnare = true
 		return
 	# Blocchi con più attaccanti: clic sulle tue creature, poi sull'attaccante che devono bloccare.
 	# Un clic su una tua creatura che blocca già toglie il blocco (prova del 10/12/2026).
-	if _in_dichiarazione_blocchi() and _attaccanti().size() > 1:
-		if id in _attaccanti() and not _bloccanti_scelti.is_empty():
-			for b in _bloccanti_scelti:
-				for c in _comandi_blocco(int(b), id, _combattimento()):
+	if combattimento._in_dichiarazione_blocchi() and combattimento._attaccanti().size() > 1:
+		if id in combattimento._attaccanti() and not combattimento._bloccanti_scelti.is_empty():
+			for b in combattimento._bloccanti_scelti:
+				for c in CombattimentoTavolo._comandi_blocco(int(b), id, combattimento._combattimento()):
 					_comando({"azione": "carta", "id": c})
-			_bloccanti_scelti.clear()
+			combattimento._bloccanti_scelti.clear()
 			_da_ridisegnare = true
 			return
 		if id in stato.zona(stato.io(), "Battlefield") and not CartaVista.e_terra(stato.stato_carta(id)):
-			var bloccato := _attaccante_bloccato_da(id)
-			if id in _bloccanti_scelti:
-				_bloccanti_scelti.erase(id)
+			var bloccato := combattimento._attaccante_bloccato_da(id)
+			if id in combattimento._bloccanti_scelti:
+				combattimento._bloccanti_scelti.erase(id)
 			elif bloccato >= 0:
-				for c in _comandi_blocco(id, bloccato, _combattimento()):
+				for c in CombattimentoTavolo._comandi_blocco(id, bloccato, combattimento._combattimento()):
 					_comando({"azione": "carta", "id": c})
 			else:
-				_bloccanti_scelti.append(id)
+				combattimento._bloccanti_scelti.append(id)
 			_da_ridisegnare = true
 			return
 	_comando({"azione": "carta", "id": id})
-
-
-## Le creature «quali» attaccano «d» (un giocatore o un planeswalker): Forge vuole prima il difensore come
-## bersaglio corrente, poi il clic su ogni creatura.
-func _attacca(quali: Array, d: Dictionary) -> void:
-	if quali.is_empty():
-		return
-	_comando({"azione": "giocatore" if String(d.get("rif", "")) == "giocatore" else "carta", "id": int(d.get("id", -1))})
-	for c in quali:
-		_comando({"azione": "carta", "id": int(c)})
-		_bersaglio_di.erase(c)
-	_ultimi_attaccanti = quali.duplicate()
-
-
-## Seconda prova del 10/12/2026: dopo aver scelto un avversario, un clic su un altro avversario (o su un suo
-## planeswalker) sposta lì le creature appena mandate all'attacco, senza ricliccarle. Vero se le ha spostate.
-## Prova a 4 del 13/12/2026: senza un ultimo gruppo (dopo «Alpha Strike») si spostano tutte le tue creature che
-## attaccano, se attaccano tutte lo stesso avversario; se sono divise fra più avversari il clic non sposta niente.
-func _sposta_ultimi(d: Dictionary) -> bool:
-	if not _attaccanti_scelti.is_empty() or not _difensori_possibili().has(d):
-		return false
-	var da_spostare: Array = _ultimi_attaccanti.filter(func(c): return stato.carta(c).get("Attacking") == true \
-			and _difensore_di(int(c)) != d)
-	if da_spostare.is_empty():
-		da_spostare = _attacco_unico_da_spostare(d)
-	if da_spostare.is_empty():
-		return false
-	for c in da_spostare:
-		for comando in _comandi_ritiro(int(c)):
-			_comando(comando)
-	_attacca(da_spostare, d)
-	_da_ridisegnare = true
-	return true
-
-
-## Le tue creature che attaccano, se attaccano tutte lo stesso difensore e non «d»; altrimenti nessuna.
-func _attacco_unico_da_spostare(d: Dictionary) -> Array:
-	var tutte: Array = []
-	var di_chi: Dictionary = {}
-	for c in stato.zona(stato.io(), "Battlefield"):
-		if stato.carta(int(c)).get("Attacking") == true:
-			var suo := _difensore_di(int(c))
-			if suo.is_empty():
-				return []
-			tutte.append(int(c))
-			di_chi = suo
-	if tutte.is_empty() or di_chi == d:
-		return []
-	for c in tutte:
-		if _difensore_di(int(c)) != di_chi:
-			return []
-	return tutte
-
-
-## Chi sta attaccando la creatura (vuoto se non attacca).
-func _difensore_di(creatura: int) -> Dictionary:
-	for gruppo in _combattimento():
-		if creatura in _ids(gruppo.get("attaccanti")):
-			var d: Variant = gruppo.get("difensore")
-			if d is Dictionary:
-				return {"rif": "giocatore" if String(d.get("rif", "")) == "giocatore" else "carta", "id": int(d.get("id", -1))}
-	return {}
-
-
-## L'attaccante che la tua creatura sta già bloccando, o -1.
-func _attaccante_bloccato_da(creatura: int) -> int:
-	for gruppo in _combattimento():
-		var bloccanti := _ids(gruppo.get("bloccanti"))
-		if bloccanti.is_empty():
-			bloccanti = _ids(gruppo.get("bloccantiPrevisti"))
-		if creatura in bloccanti:
-			var att := _ids(gruppo.get("attaccanti"))
-			if not att.is_empty():
-				return int(att[0])
-	return -1
-
-
-## Un'IA ti ha appena attaccato e Forge ti dà la priorità prima dei blocchi: un clic su una tua creatura
-## stappata (che non ha abilità da attivare adesso) la prepara a bloccare.
-func _puoi_preparare_blocco(id: int) -> bool:
-	if not _attacco_contro_di_me_aperto() or stato.in_selezione("agibili", id):
-		return false
-	if not id in stato.zona(stato.io(), "Battlefield") or _tappata(id):
-		return false
-	return CartaVista.ha_forza(stato.stato_carta(id)) and not CartaVista.e_terra(stato.stato_carta(id))
-
-
-## Priorità nella dichiarazione degli attacchi di un avversario, con attaccanti contro di te e la pila vuota.
-func _attacco_contro_di_me_aperto() -> bool:
-	return stato.tocca_a_me() and stato.richiesta.is_empty() \
-			and TestiTavolo._parola(stato.partita().get("Phase")) == "COMBAT_DECLARE_ATTACKERS" \
-			and TestiTavolo._numero(stato.partita().get("PlayerTurn"), -1) != stato.io() \
-			and stato.pila().is_empty() and not _attaccanti().is_empty()
-
-
-## A ogni ridisegno: i bloccanti preparati diventano scelte vere quando Forge apre il passo dei blocchi
-## (con un solo attaccante il blocco si dichiara subito; con più attaccanti la creatura aspetta il clic
-## sull'attaccante). Fuori dal combattimento di un avversario si dimenticano. Le scelte a metà dei blocchi
-## valgono solo mentre Forge aspetta i bloccanti.
-func _aggiorna_scelte_di_blocco() -> void:
-	var fase := TestiTavolo._parola(stato.partita().get("Phase"))
-	if fase not in ["COMBAT_DECLARE_ATTACKERS", "COMBAT_DECLARE_BLOCKERS"] \
-			or TestiTavolo._numero(stato.partita().get("PlayerTurn"), -1) == stato.io():
-		_bloccanti_preparati.clear()
-	if not _bloccanti_preparati.is_empty() and _in_dichiarazione_blocchi() and stato.richiesta.is_empty():
-		var pronti: Array = _bloccanti_preparati.filter(func(c): return c in stato.zona(stato.io(), "Battlefield") \
-				and not _tappata(int(c)) and _attaccante_bloccato_da(int(c)) < 0)
-		_bloccanti_preparati.clear()
-		var attaccanti := _attaccanti()
-		if attaccanti.size() == 1:
-			for b in pronti:
-				for c in _comandi_blocco(int(b), int(attaccanti[0]), _combattimento()):
-					_comando({"azione": "carta", "id": c})
-		else:
-			_bloccanti_scelti = pronti
-	if not _in_dichiarazione_blocchi():
-		_bloccanti_scelti.clear()
-
-
-## Le tue creature che bloccano già (dichiarate a Forge in questo passo).
-func _miei_bloccanti() -> Array:
-	var r: Array = []
-	for c in stato.zona(stato.io(), "Battlefield"):
-		if _attaccante_bloccato_da(int(c)) >= 0:
-			r.append(int(c))
-	return r
-
-
-## Le tue creature che attaccano già.
-func _miei_attaccanti() -> Array:
-	return stato.zona(stato.io(), "Battlefield").filter(func(c): return stato.carta(int(c)).get("Attacking") == true)
-
-
-## Il motore aspetta i tuoi bloccanti.
-func _in_dichiarazione_blocchi() -> bool:
-	if TestiTavolo._parola(stato.partita().get("Phase")) != "COMBAT_DECLARE_BLOCKERS" or not stato.tocca_a_me():
-		return false
-	return not _attaccanti().is_empty()
-
-
-## Stai dichiarando gli attacchi: è il tuo turno, la sottofase giusta, e Forge ti indica creature in campo.
-func _in_dichiarazione_attacchi() -> bool:
-	if stato.miei.is_empty() or TestiTavolo._parola(stato.partita().get("Phase")) != "COMBAT_DECLARE_ATTACKERS" \
-			or TestiTavolo._numero(stato.partita().get("PlayerTurn"), -1) != stato.io() or not stato.tocca_a_me():
-		return false
-	# Seconda prova del 10/12/2026: con tutte le creature già all'attacco Forge non ne indica più, ma la
-	# dichiarazione è ancora aperta; lo dice il suo testo («Seleziona le creature con cui attaccare...»)
-	if TestiTavolo._parola(stato.prompt.get("testo")).contains("creature con cui attaccare"):
-		return true
-	for c in stato.selezione.get("agibili", []):
-		var carta := stato.carta(int(c))
-		if carta.get("Zone") == "Battlefield" and TestiTavolo._numero(carta.get("Controller"), -1) == stato.io():
-			return true
-	return false
-
-
-## Il gruppo attacca te o un tuo planeswalker (a più giocatori puoi bloccare solo questi).
-func _contro_di_me(gruppo: Dictionary) -> bool:
-	var d: Variant = gruppo.get("difensore")
-	if not d is Dictionary:
-		return false
-	var id := int(d.get("id", -1))
-	if String(d.get("rif", "")) == "giocatore":
-		return id == stato.io()
-	return TestiTavolo._numero(stato.carta(id).get("Controller"), -1) == stato.io()
-
-
-## Gli attaccanti che puoi bloccare: quelli che attaccano te o un tuo planeswalker.
-func _attaccanti() -> Array:
-	var r: Array = []
-	for gruppo in _combattimento():
-		if _contro_di_me(gruppo):
-			r.append_array(_ids(gruppo.get("attaccanti")))
-	return r
-
-
-## Clic da mandare a Forge perché «bloccante» blocchi «attaccante». In Forge si sceglie prima
-## l'attaccante, poi la creatura; un secondo clic sulla stessa creatura toglie il blocco.
-## Se la creatura blocca già un altro attaccante, prima si toglie da lì. Se blocca già questo, si toglie.
-static func _comandi_blocco(bloccante: int, attaccante: int, gruppi: Array) -> Array:
-	var attuale := -1
-	for gruppo in gruppi:
-		var bloccanti := _ids(gruppo.get("bloccanti"))
-		if bloccanti.is_empty():
-			bloccanti = _ids(gruppo.get("bloccantiPrevisti"))
-		if bloccante in bloccanti:
-			var att := _ids(gruppo.get("attaccanti"))
-			if not att.is_empty():
-				attuale = att[0]
-	if attuale == attaccante:
-		return [attaccante, bloccante]
-	if attuale >= 0:
-		return [attuale, bloccante, attaccante, bloccante]
-	return [attaccante, bloccante]
 
 
 func _clic_giocatore(id: int) -> void:
 	if not stato.richiesta.is_empty():
 		return
 	# Con creature in attesa: l'avversario appena scelto diventa il difensore, poi le creature attaccano lui
-	if not _attaccanti_scelti.is_empty() and _attacco_in_due_clic():
-		_attacca(_attaccanti_scelti.duplicate(), {"rif": "giocatore", "id": id})
-		_attaccanti_scelti.clear()
+	if not combattimento._attaccanti_scelti.is_empty() and combattimento._attacco_in_due_clic():
+		combattimento._attacca(combattimento._attaccanti_scelti.duplicate(), {"rif": "giocatore", "id": id})
+		combattimento._attaccanti_scelti.clear()
 		_da_ridisegnare = true
 		return
-	if _attacco_in_due_clic() and _sposta_ultimi({"rif": "giocatore", "id": id}):
+	if combattimento._attacco_in_due_clic() and combattimento._sposta_ultimi({"rif": "giocatore", "id": id}):
 		return
-	if _attacco_in_due_clic():
+	if combattimento._attacco_in_due_clic():
 		# Senza creature scelte il clic su un avversario non fa niente: niente preselezione del difensore
 		_lampeggio_fino = Time.get_ticks_msec() + 900
 		_da_ridisegnare = true
 		return
 	_comando({"azione": "giocatore", "id": id})
-
-
-## Chi puoi attaccare: gli avversari ancora in gioco e i loro planeswalker e battaglie.
-func _difensori_possibili() -> Array:
-	var r: Array = []
-	for g in stato.giocatori():
-		if g == stato.io() or stato.eliminato(g):
-			continue
-		r.append({"rif": "giocatore", "id": g})
-		for c in stato.zona(g, "Battlefield"):
-			var tipo := TestiTavolo._parola(stato.stato_carta(c).get("Type"))
-			if tipo.contains("Planeswalker") or tipo.contains("Battle"):
-				r.append({"rif": "carta", "id": int(c)})
-	return r
-
-
-## La sottofase della dichiarazione dei tuoi attacchi, anche nei momenti in cui Forge non aspetta te
-## (fra un clic e la sua conferma).
-func _fase_dei_miei_attacchi() -> bool:
-	return _a_piu and TestiTavolo._parola(stato.partita().get("Phase")) == "COMBAT_DECLARE_ATTACKERS" \
-			and TestiTavolo._numero(stato.partita().get("PlayerTurn"), -1) == stato.io()
-
-
-## A più giocatori, con più di un possibile difensore, l'attacco si dichiara in due clic.
-func _attacco_in_due_clic() -> bool:
-	return _a_piu and _in_dichiarazione_attacchi() and _difensori_possibili().size() > 1
-
-
-## Per togliere una creatura dall'attacco Forge vuole come difensore corrente quello che sta attaccando,
-## poi il clic sulla creatura.
-func _comandi_ritiro(creatura: int) -> Array:
-	for gruppo in _combattimento():
-		if creatura in _ids(gruppo.get("attaccanti")):
-			var d: Variant = gruppo.get("difensore")
-			if d is Dictionary:
-				var rif := "giocatore" if String(d.get("rif", "")) == "giocatore" else "carta"
-				return [{"azione": rif, "id": int(d.get("id", -1))}, {"azione": "carta", "id": creatura}]
-	return [{"azione": "carta", "id": creatura}]
 
 
 ## «Drago Tonante e Lathliss» per i testi delle istruzioni.
@@ -3765,273 +2265,6 @@ func _unhandled_input(evento: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Testo della richiesta e i due pulsanti, in basso a destra vicino alla mano (mockup approvato).
-## Prova del 09/12/2026: il testo sta in un riquadro con un titolo (la carta o chi deve agire), senza i numeri
-## interni delle carte e senza il riepilogo tecnico della priorità.
-func _pannello_azioni() -> void:
-	var lampeggia := Time.get_ticks_msec() < _lampeggio_fino
-	var etichette := _etichette()
-	var titolo := ""
-	var testo := ""
-	# Con la fila «Attaccanti» nella colonna di destra (prova a 4 del 13/12/2026) l'attaccante si clicca anche lì
-	var anche_sopra := " (anche qui sopra)" if _mostra_fila_attaccanti() else ""
-	if not _bloccanti_preparati.is_empty() and _attacco_contro_di_me_aperto():
-		titolo = "Pronte a bloccare"
-		testo = "%s %s quando premi «%s». Nel passo dei blocchi potrai ancora cambiare idea; un clic su una creatura segnata la toglie." % \
-				[_nomi_carte(_bloccanti_preparati), "bloccherà" if _bloccanti_preparati.size() == 1 else "bloccheranno",
-				etichette["ok"]]
-	elif not _bloccanti_scelti.is_empty():
-		titolo = "Blocco"
-		testo = "Ora clicca l'attaccante%s da bloccare con %s. Puoi aggiungere altre tue creature; un clic su una scelta la toglie." % \
-				[anche_sopra, _nomi_carte(_bloccanti_scelti)]
-	elif not _attaccanti_scelti.is_empty():
-		titolo = "Attacco"
-		testo = "Ora clicca l'avversario (o il suo planeswalker) da attaccare con %s. Puoi aggiungere altre creature; un clic su una scelta la toglie." % \
-				_nomi_carte(_attaccanti_scelti)
-	elif _attacco_in_due_clic() and stato.richiesta.is_empty():
-		titolo = "Attacco"
-		testo = "Clicca le creature con cui attaccare, poi l'avversario. Un altro clic le toglie. %s" % \
-				TestiTavolo.frase_conferma(etichette["ok"])
-	elif _in_dichiarazione_blocchi() and _attaccanti().size() > 1 and stato.richiesta.is_empty():
-		titolo = "Blocco"
-		testo = "Clicca le tue creature, poi l'attaccante da bloccare%s. Un altro clic le toglie. %s" % \
-				[anche_sopra, TestiTavolo.frase_conferma(etichette["ok"])]
-	elif _in_dichiarazione_attacchi() and stato.richiesta.is_empty():
-		# 1 contro 1 (un solo avversario): mai il testo grezzo di Forge (seconda prova del 10/12/2026)
-		titolo = "Attacco"
-		testo = "Clicca le creature con cui attaccare. Un altro clic le toglie. %s" % \
-				TestiTavolo.frase_conferma(etichette["ok"])
-	elif _in_dichiarazione_blocchi() and stato.richiesta.is_empty() \
-			and (TestiTavolo._parola(stato.prompt.get("testo")).contains("da bloccare") or TestiTavolo._parola(stato.prompt.get("testo")).contains("dichiarare i difensori")):
-		titolo = "Blocco"
-		testo = "Clicca le tue creature che bloccano. Un altro clic le toglie. %s" % \
-				TestiTavolo.frase_conferma(etichette["ok"])
-	elif not stato.richiesta.is_empty():
-		titolo = "Tocca a te"
-		testo = "Rispondi nella finestra al centro."
-	elif stato.tocca_a_me():
-		var d := TestiTavolo.descrizione_forge(TestiTavolo._parola(stato.prompt.get("testo")), stato.pila().size(),
-				etichette["ok"])
-		titolo = d["titolo"]
-		testo = d["corpo"]
-		if titolo == "":
-			var carta := TestiTavolo._numero(stato.prompt.get("carta"), -1)
-			titolo = TestiTavolo._parola(stato.stato_carta(carta).get("Name")) if carta >= 0 else ""
-		if titolo == "":
-			titolo = "Tocca a te"
-		# Prova sulla 0.7.0-alpha.18: con l'attacco di un'IA appena dichiarato, «Tocca a te» generico faceva credere
-		# che non si potesse bloccare. In Forge i bloccanti si scelgono nel passo dopo: lo si dice chiaro.
-		var attacco := TestiTavolo.attacco_contro_di_me(TestiTavolo._parola(stato.partita().get("Phase")),
-				TestiTavolo._numero(stato.partita().get("PlayerTurn"), -1) != stato.io(), stato.pila().size(), _attaccanti().size(),
-				_chi_agisce(), etichette["ok"])
-		if not attacco.is_empty():
-			titolo = attacco["titolo"]
-			testo = attacco["corpo"]
-		if stato.scelta_sul_tavolo():
-			testo += "\nLe scelte valide hanno il contorno rosa."
-		if TestiTavolo.senza_pagamento_automatico(stato.pulsanti):
-			testo += "\n" + TestiTavolo.avviso_senza_mana(etichette["ok"], etichette["annulla"])
-		var condizione := storia._condizione_pagamento()
-		if condizione != "":
-			titolo = "Adesso non farà nulla"
-			testo = TestiTavolo.avviso_condizione(condizione, etichette["annulla"])
-			lampeggia = true
-	elif not stato.e_finita():
-		titolo = "Attendi"
-		testo = "Tocca all'avversario…" if not _a_piu else "Sta giocando %s…" % _chi_agisce()
-	if titolo == "" and testo == "":
-		return
-	var combattimento := titolo in ["Attacco", "Blocco", "Pronte a bloccare"] or _attacco_contro_di_me_aperto()
-	_richiesta_3d(titolo, testo, lampeggia, combattimento)
-	if not stato.tocca_a_me():
-		return
-	var ok: Dictionary = stato.pulsanti.get("ok", {})
-	var annulla: Dictionary = stato.pulsanti.get("annulla", {})
-	var evidenziato := String(stato.pulsanti.get("evidenziato", "ok"))
-	if storia._condizione_pagamento() != "":
-		evidenziato = "annulla"  # giallo su «Lascia stare»: pagando non succederebbe nulla
-	_pulsanti_3d(etichette, ok, annulla, evidenziato)
-
-
-## Tavolo 3D, come il riquadro del combattimento del mockup: un pannello scuro sopra il pannello della fase, alto
-## quanto il suo testo, con il titolo in Alegreya e il testo centrati. Bordo d'ottone; arancione con la luce
-## durante il combattimento; rosa chiaro quando lampeggia (un avviso).
-func _richiesta_3d(titolo: String, testo: String, lampeggia: bool, combattimento: bool) -> void:
-	var largo := RICHIESTA_3D.size.x
-	# Nel combattimento, come il riquadro del mockup: chi attacca chi, con quante creature, e quanti danni
-	if combattimento:
-		var riassunto := _riassunto_combattimento_3d()
-		if not riassunto.is_empty():
-			if Stile.TITOLO.get_string_size(riassunto[0], HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.TAVOLO_NOME).x <= largo - 32.0:
-				titolo = riassunto[0]
-			testo = riassunto[1] + ("\n" + testo if testo != "" else "")
-	_pezzo("richiesta", [titolo, testo, lampeggia, combattimento],
-			_rifai_richiesta_3d.bind(titolo, testo, lampeggia, combattimento, largo))
-
-
-func _rifai_richiesta_3d(titolo: String, testo: String, lampeggia: bool, combattimento: bool, largo: float) -> void:
-	var alto_testo := 0.0
-	if testo != "":
-		alto_testo = Stile.CARATTERE.get_multiline_string_size(testo, HORIZONTAL_ALIGNMENT_CENTER, largo - 32.0,
-				Stile.TESTO_S).y
-	var alto_titolo := Stile.TITOLO.get_height(Stile.TAVOLO_NOME)
-	var alto := 10.0 + alto_titolo + (3.0 + alto_testo if testo != "" else 0.0) + 10.0
-	var r := Rect2(RICHIESTA_3D.position.x, RICHIESTA_3D.end.y - alto, largo, alto)
-	var bordo := Stile.OTTONE_SCURO
-	var colore_titolo := Stile.OTTONE_CHIARO
-	if lampeggia:
-		bordo = Stile.TAVOLO_DANNO
-		colore_titolo = Stile.TAVOLO_DANNO
-	elif combattimento:
-		bordo = Stile.COMBATTIMENTO
-		colore_titolo = Stile.COMBATTIMENTO_TITOLO
-	var fondo := Piano3D.pannello_scuro(r, bordo)
-	fondo.name = "richiesta_3d"
-	if combattimento and not lampeggia:
-		var st := fondo.get_theme_stylebox("panel") as StyleBoxFlat
-		st.shadow_color = Color(Stile.COMBATTIMENTO, 0.35)
-		st.shadow_size = 22
-		st.shadow_offset = Vector2.ZERO
-	_livello.add_child(fondo)
-	_fisso(fondo)
-	var t := _testo(titolo, Stile.TAVOLO_NOME, colore_titolo)
-	t.add_theme_font_override("font", Stile.TITOLO)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.clip_text = true
-	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	t.position = Vector2(16, 10)
-	t.size = Vector2(largo - 32.0, alto_titolo)
-	fondo.add_child(t)
-	if testo != "":
-		var righe := _testo(testo, Stile.TESTO_S, Stile.TAVOLO_TESTO_RIGA)
-		righe.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		righe.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		righe.position = Vector2(16, 10.0 + alto_titolo + 3.0)
-		righe.size = Vector2(largo - 32.0, alto_testo)
-		fondo.add_child(righe)
-
-
-## I due pulsanti del tavolo 3D (mockup): il principale grande, arancione e tondo, dice l'azione vera («Attacca»,
-## «Vai ai blocchi», «Fine turno»…); con la pila dice «Risolvi» e sotto, in piccolo, la carta in cima. Il secondo, scuro con la
-## scritta d'ottone. Il giallo di Forge («evidenziato») resta: il pulsante evidenziato è quello arancione.
-func _pulsanti_3d(etichette: Dictionary, ok: Dictionary, annulla: Dictionary, evidenziato: String) -> void:
-	_pezzo("pulsanti", [etichette.hash(), ok.hash(), annulla.hash(), evidenziato, TestiTavolo._parola(stato.stato_carta(_cima_pila()).get("Name"))],
-			_rifai_pulsanti_3d.bind(etichette, ok, annulla, evidenziato))
-
-
-func _rifai_pulsanti_3d(etichette: Dictionary, ok: Dictionary, annulla: Dictionary, evidenziato: String) -> void:
-	# Il posto non cambia mai: il grande in basso a destra è sempre quello che manda
-	# avanti (OK di Forge), il piccolo sotto è sempre «Annulla». Arancione è solo il pulsante che Forge evidenzia:
-	# quando l'evidenziato è «Annulla» il grande resta scuro e il piccolo prende il bordo arancione.
-	for chiave in ["ok", "annulla"]:
-		var dati: Dictionary = ok if chiave == "ok" else annulla
-		if TestiTavolo._parola(dati.get("testo")) == "" or String(etichette[chiave]) == "":
-			continue
-		var grande: bool = chiave == "ok"
-		var testo: String = etichette[chiave]
-		var sotto := ""
-		if grande and testo == "Risolvi":
-			sotto = TestiTavolo._parola(stato.stato_carta(_cima_pila()).get("Name"))
-		var r := PASSA_3D if grande else PASSA_3D_SECONDO
-		var acceso: bool = chiave == evidenziato
-		if grande:
-			# Mockup: un filo scuro di 3 punti attorno al pulsante e, quando è quello da premere, la luce arancione
-			var alone := Piano3D.pannello_scuro(r.grow(3.0), Color.TRANSPARENT, 1.0, int(r.size.y / 2.0) + 3, false)
-			var st_alone := alone.get_theme_stylebox("panel") as StyleBoxFlat
-			st_alone.bg_color = Stile.TAVOLO_INCHIOSTRO
-			if acceso and bool(dati.get("attivo", false)):
-				st_alone.shadow_color = Color(Stile.PASSA_LUCE, 0.55)
-				st_alone.shadow_size = 24
-			_livello.add_child(alone)
-		var b := _pulsante(testo, r.position, r.size, Stile.TAVOLO_PASSA if grande else Stile.TESTO_S,
-				bool(dati.get("attivo", false)), false, _premi.bind(chiave))
-		_stile_pulsante_3d(b, grande, acceso)
-		if grande and sotto != "":
-			b.text = ""
-			var titolo := _testo(testo, Stile.TAVOLO_PASSA, Stile.PASSA_TESTO if acceso else Stile.TAVOLO_TESTO_FORTE)
-			titolo.add_theme_font_override("font", Stile.TITOLO_NERO)
-			titolo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			titolo.position = Vector2(0, 3)
-			titolo.size = Vector2(r.size.x, 32)
-			b.add_child(titolo)
-			var riga := _testo(sotto, Stile.TESTO_S, Stile.PASSA_SOTTO if acceso else Stile.TAVOLO_TESTO_TENUE)
-			riga.add_theme_font_override("font", Stile.SANS_MEDIO)
-			riga.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			riga.clip_text = true
-			riga.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-			riga.position = Vector2(14, 36)
-			riga.size = Vector2(r.size.x - 28, 18)
-			b.add_child(riga)
-
-
-const PASSA_3D := Rect2(1166, 780, 254, 62)
-const PASSA_3D_SECONDO := Rect2(1166, 850, 254, 34)
-
-
-## La carta in cima alla pila (-1 se la pila è vuota).
-func _cima_pila() -> int:
-	var pila := stato.pila()
-	return TestiTavolo._numero(pila[0].get("SourceCard"), -1) if not pila.is_empty() else -1
-
-
-## «grande»: il pulsante principale in basso a destra; «acceso»: quello che Forge evidenzia (arancione).
-func _stile_pulsante_3d(b: Button, grande: bool, acceso := true) -> void:
-	# Misure e colori del mockup: il grande arancione tondo con il bordo chiaro, il secondo scuro con il filo
-	# d'ottone spento e la scritta d'ottone chiaro
-	var st := StyleBoxFlat.new()
-	var testo := Stile.OTTONE_CHIARO
-	var sopra_colore := Color.TRANSPARENT
-	if grande and acceso:
-		st.bg_color = Stile.PASSA
-		st.border_color = Stile.PASSA_BORDO
-		st.set_border_width_all(2)
-		testo = Stile.PASSA_TESTO
-		sopra_colore = Stile.PASSA_SOPRA
-	elif grande:
-		st.bg_color = Color(Stile.TAVOLO_INCHIOSTRO, 0.9)
-		st.border_color = Stile.OTTONE
-		st.set_border_width_all(2)
-		testo = Stile.TAVOLO_TESTO_FORTE
-	else:
-		st.bg_color = Color(Stile.TAVOLO_INCHIOSTRO, 0.85)
-		st.border_color = Stile.PASSA_BORDO if acceso else Stile.OTTONE_SPENTO
-		st.set_border_width_all(2 if acceso else 1)
-		if acceso:
-			st.shadow_color = Color(Stile.PASSA_LUCE, 0.45)
-			st.shadow_size = 10
-			testo = Stile.PASSA_SOTTO
-	st.set_corner_radius_all(int(b.size.y / 2.0))
-	st.content_margin_left = 10
-	st.content_margin_right = 10
-	for nome in ["font_color", "font_hover_color", "font_pressed_color"]:
-		b.add_theme_color_override(nome, testo)
-	b.add_theme_font_override("font", Stile.TITOLO_NERO if grande else Stile.CARATTERE)
-	var sopra := st.duplicate() as StyleBoxFlat
-	sopra.bg_color = sopra_colore if sopra_colore.a > 0.0 else st.bg_color.lightened(0.12)
-	var spento := st.duplicate() as StyleBoxFlat
-	spento.bg_color = st.bg_color.darkened(0.35)
-	spento.shadow_size = 0
-	b.add_theme_stylebox_override("normal", st)
-	b.add_theme_stylebox_override("hover", sopra)
-	b.add_theme_stylebox_override("pressed", sopra)
-	b.add_theme_stylebox_override("disabled", spento)
-	b.add_theme_color_override("font_disabled_color", Color(Stile.TAVOLO_TESTO_TENUE, 0.6))
-
-
-func _pulsante(testo: String, dove: Vector2, misura: Vector2, taglia: int, attivo: bool, principale: bool, azione: Callable) -> Button:
-	var b := Button.new()
-	b.text = testo
-	b.position = dove
-	b.size = misura
-	b.disabled = not attivo
-	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", taglia)
-	finestre._stile_finestra_3d(b, principale)
-	b.pressed.connect(azione)
-	_livello.add_child(b)
-	return b
-
-
 # ---------------------------------------------------------------- finestre del tavolo 3D (Issue #114, blocco 5a)
 
 ## Il colore del posto di un giocatore sul tavolo 3D (tu verde, gli avversari blu, crema, rosso).
@@ -4041,27 +2274,13 @@ func _colore_giocatore(id: int) -> Color:
 
 # ---------------------------------------------------------------- cronistoria e riquadri (15/12/2026)
 
-## Mana nella riserva, accanto al ritratto: un clic lo usa per pagare.
-func _riserva_mana(id: int) -> void:
-	var riserva := stato.riserva_mana(id)
-	for colore in riserva:
-		var posto := Vector2(24.0 + riserva.keys().find(colore) * 66.0, 740.0)
-		var b := _pulsante("     ×%d" % riserva[colore], posto, Vector2(60, 26), 12,
-				stato.tocca_a_me(), false, _comando.bind({"azione": "mana", "colore": colore}))
-		b.tooltip_text = "Usa questo mana %s dalla riserva" % Mana.NOMI.get(colore, colore)
-		# Il simbolo nostro al posto della lettera (Fase 7, Issue #26)
-		var icona := Mana.icone("{%s}" % colore, 18.0)
-		icona.position = Vector2(8, 4)
-		b.add_child(icona)
-
-
 ## La tua carta che sta passando sulla pila: Forge l'ha già tolta dalla mano ma la mette nella pila solo a
 ## lancio finito (scelte di modalità, X, costi aggiuntivi). -1 se non c'è.
 func _carta_in_lancio() -> int:
 	var sulla_pila := {}
 	for o in stato.pila():
 		sulla_pila[TestiTavolo._numero(o.get("SourceCard"), -1)] = true
-	for c in _in_transito(stato.giocatori()):
+	for c in voli._in_transito(stato.giocatori()):
 		if not sulla_pila.has(c) and TestiTavolo._numero(stato.carta(c).get("Controller"), -1) == stato.io() \
 				and not stato.stato_carta(c).is_empty():
 			return int(c)
@@ -4090,47 +2309,6 @@ func _carta_della_scelta_sul_tavolo() -> void:
 	vista.position = Vector2(16, 150)
 	_livello.add_child(vista)
 	_carte_scelta_mostrate += 1
-
-
-## Hai in campo almeno una creatura che può attaccare in questo turno.
-func _posso_attaccare() -> bool:
-	for id in stato.zona(stato.io(), "Battlefield"):
-		var c := stato.carta(int(id))
-		if CartaVista.ha_forza(stato.stato_carta(int(id))) and c.get("Tapped") != true \
-				and (c.get("Sickness") != true or Cronistoria.ha_rapidita(stato.stato_carta(int(id)))):
-			return true
-	return false
-
-
-## In combattimento ci sono attaccanti, tuoi o di un avversario.
-func _qualcuno_attacca() -> bool:
-	for g in stato.giocatori():
-		for id in stato.zona(g, "Battlefield"):
-			if stato.carta(int(id)).get("Attacking") == true:
-				return true
-	return false
-
-
-## Le scritte dei due pulsanti in questo momento (etichette_pulsanti con lo stato della partita).
-func _etichette() -> Dictionary:
-	var priorita := TestiTavolo._parola(stato.prompt.get("testo")).begins_with("Priorità:")
-	var fase := TestiTavolo._parola(stato.partita().get("Phase"))
-	var c := {
-		"pagamento": stato.prompt.get("pagamento", {}),
-		"annullare": TestiTavolo._parola(stato.prompt.get("annullare")),
-		"testo": TestiTavolo._parola(stato.prompt.get("testo")),
-		"priorita": priorita,
-		"prossimo": TestiTavolo.prossimo_passo(fase, TestiTavolo._numero(stato.partita().get("PlayerTurn"), -1) == stato.io(),
-				_posso_attaccare(), _qualcuno_attacca()),
-		"pila": stato.pila().size(),
-		"attacco_contro": _attacco_contro_di_me_aperto(),
-		"attacco": _in_dichiarazione_attacchi(),
-		"miei_attaccanti": _miei_attaccanti().size(),
-		"blocchi": _in_dichiarazione_blocchi() and not priorita,
-		"miei_bloccanti": _miei_bloccanti().size(),
-	}
-	return TestiTavolo.etichette_pulsanti(TestiTavolo._parola(stato.pulsanti.get("ok", {}).get("testo")),
-			TestiTavolo._parola(stato.pulsanti.get("annulla", {}).get("testo")), c)
 
 
 # ---------------------------------------------------------------- dettaglio al passaggio del mouse
@@ -4220,13 +2398,13 @@ func _posto_dettaglio(id: int) -> Vector2:
 		ostacoli.append(r)
 		pesi.append(PESO_SCELTA)
 	for k in _dove:
-		if k != id and _disegnata(int(k)):
-			ostacoli.append(_rettangolo(int(k)))
+		if k != id and voli._disegnata(int(k)):
+			ostacoli.append(voli._rettangolo(int(k)))
 			pesi.append(1.0)
 	for k in _righe_pila_dove:
 		ostacoli.append(_righe_pila_dove[k])
 		pesi.append(1.0)
-	var vicino := _centro_carta(id) if _dove.has(id) else POSTO_DETTAGLIO
+	var vicino := voli._centro_carta(id) if _dove.has(id) else POSTO_DETTAGLIO
 	return posto_migliore(_posti_dettaglio(id) + griglia_posti(CartaVista.DETTAGLIO), ostacoli, pesi,
 			CartaVista.DETTAGLIO, vicino)
 
@@ -4278,7 +2456,7 @@ func _posti_dettaglio(id: int) -> Array:
 			Vector2(LARGHEZZA - d.x - 14, ALTEZZA - d.y - 8)]
 	if _dove.has(id):
 		# Accanto alla carta guardata, a destra o a sinistra, alla sua altezza
-		var r := _rettangolo(id)
+		var r := voli._rettangolo(id)
 		var y := clampf(r.position.y + r.size.y / 2.0 - d.y / 2.0, 8.0, ALTEZZA - d.y - 8.0)
 		posti.append(Vector2(minf(r.end.x + 12.0, LARGHEZZA - d.x - 8.0), y))
 		posti.append(Vector2(maxf(r.position.x - d.x - 12.0, 8.0), y))
@@ -4298,12 +2476,12 @@ func _ostacoli_dettaglio(id: int) -> Array:
 					continue
 				x = int(x.get("id", -1))
 			var c := int(x)
-			if _disegnata(c):
-				ostacoli.append(_rettangolo(c))
+			if voli._disegnata(c):
+				ostacoli.append(voli._rettangolo(c))
 			elif _righe_pila_dove.has(c):
 				ostacoli.append(_righe_pila_dove[c])
 	if _dove.has(id):
-		ostacoli.append(_rettangolo(id))
+		ostacoli.append(voli._rettangolo(id))
 	# Lo zoom aperto dalla cronistoria grande o dal riquadro «ti ha preso di mira» va accanto, non sopra
 	if storia._cronistoria_grande != null:
 		ostacoli.append(storia._rettangolo_cronistoria())

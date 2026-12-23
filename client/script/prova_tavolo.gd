@@ -88,11 +88,11 @@ func _pilota_in_ciclo(azione: Dictionary) -> bool:
 ## Devono essere uguali nodo per nodo: se un pezzo non si è aggiornato, la prova fallisce e dice quale.
 func _prova_riuso() -> void:
 	_riuso_attesa -= 1
-	if _riuso_attesa > 0 or not tavolo._in_volo.is_empty() or not tavolo.get_tree().get_processed_tweens().is_empty():
+	if _riuso_attesa > 0 or not tavolo.voli._in_volo.is_empty() or not tavolo.get_tree().get_processed_tweens().is_empty():
 		return  # a metà di un'animazione le due misure non cadono nello stesso istante
 	# Lo stesso per quello che si accende per un attimo: la vita rossa dopo un danno, la richiesta che lampeggia, gli avvisi
 	var ora := Time.get_ticks_msec()
-	if tavolo._lampeggio_fino > 0 or tavolo._avviso_fino > 0 or tavolo._scossa_fino.values().any(func(fino: int) -> bool: return ora < fino):
+	if tavolo._lampeggio_fino > 0 or tavolo._avviso_fino > 0 or tavolo.voli._scossa_fino.values().any(func(fino: int) -> bool: return ora < fino):
 		return
 	# E per l'avviso del combattimento saltato, se sta per scadere: può sparire fra i due disegni messi a confronto
 	# (23/12/2026, una partita su dieci: «riusato con 128 nodi, rifatto con 126»)
@@ -121,7 +121,7 @@ func _prova_riuso() -> void:
 ## L'alone di una carta appena giocata sfuma con il tempo: due disegni a pochi millesimi l'uno dall'altro sono diversi
 ## (23/12/2026, PR #151: «riusato modulate 1.0, rifatto 0.924»). Quello che non sfuma si confronta.
 func _alone_che_sfuma() -> bool:
-	return tavolo._alone.values().any(func(alone: Dictionary) -> bool: return Time.get_ticks_msec() < int(alone["fino"]))
+	return tavolo.voli._alone.values().any(func(alone: Dictionary) -> bool: return Time.get_ticks_msec() < int(alone["fino"]))
 
 
 ## Prova (una volta per partita sul tavolo 3D): la telecamera di Godot disegna i punti del piano dove li mette il
@@ -215,7 +215,7 @@ func _foto_pila(transito: Array) -> void:
 			continue
 		if not _pila_vista_ms.has(c):
 			_pila_vista_ms[c] = adesso
-			tavolo._ridisegna_tra(550)
+			tavolo.voli._ridisegna_tra(550)
 		elif adesso > int(_pila_vista_ms[c]) + 500:
 			_foto_una("pila-pagamento.png")
 
@@ -234,7 +234,7 @@ func _controlla_segni_scelta() -> void:
 		_scelte_tavolo_disegnate += 1
 		for x in tavolo.stato.selezione.get("carte", []):
 			var c := int(x.get("id", -1)) if typeof(x) == TYPE_DICTIONARY else int(x)
-			if c >= 0 and not tavolo._disegnata(c) and c != TestiTavolo._numero(tavolo.stato.prompt.get("carta"), -1) \
+			if c >= 0 and not tavolo.voli._disegnata(c) and c != TestiTavolo._numero(tavolo.stato.prompt.get("carta"), -1) \
 					and not _segni_sbagliati.has("invisibile"):
 				_segni_sbagliati["invisibile"] = "carta %d sceglibile ma non disegnata (zona %s)" % [c, tavolo.stato.carta(c).get("Zone")]
 	for id in tavolo._viste:
@@ -282,23 +282,23 @@ func _controlla_scritte() -> void:
 ## Prova: durante il pagamento la carta lanciata deve essere nella pila, non sparita.
 func _controlla_pagamento(giocatori: Array, transito: Array) -> void:
 	var c := TestiTavolo._numero(tavolo.stato.prompt.get("carta"), -1)
-	if not tavolo._prova or c < 0 or not tavolo._zona_prima.has(c) or String(tavolo._zona_prima[c]["zona"]) not in ["Hand", "Command"]:
+	if not tavolo._prova or c < 0 or not tavolo.voli._zona_prima.has(c) or String(tavolo.voli._zona_prima[c]["zona"]) not in ["Hand", "Command"]:
 		return
 	for g in giocatori:
-		for z in Tavolo.ZONE:
+		for z in VoliTavolo.ZONE:
 			if c in tavolo.stato.zona(g, z):
 				return
 	# Issue #99 e #102: chi ha perso non riceve più richieste da Forge, quindi la sua ultima resta quella di prima, anche
 	# per tutto il resto della partita. Le sue carte escono dal gioco (regola 800.4a) e il tavolo non le mostra apposta
 	# (_in_transito): non c'è nessun pagamento in corso e nessuna carta sparita.
 	var carta := tavolo.stato.carta(c)
-	var chi := TestiTavolo._numero(carta.get("Controller"), TestiTavolo._numero(tavolo._zona_prima[c]["chi"], -1))
+	var chi := TestiTavolo._numero(carta.get("Controller"), TestiTavolo._numero(tavolo.voli._zona_prima[c]["chi"], -1))
 	if tavolo.stato.eliminato(chi) or tavolo.stato.eliminato(TestiTavolo._numero(carta.get("Owner"), chi)):
 		return
 	_pagamenti[c in transito] = int(_pagamenti[c in transito]) + 1
 	if not c in transito and _pagamento_sparito.is_empty():
 		_pagamento_sparito = "la prima: %s (#%d, era in %s, ora %s) al turno %s, richiesta «%s»" % [
-			str(carta.get("Name", "?")), c, String(tavolo._zona_prima[c]["zona"]), str(carta.get("Zone")),
+			str(carta.get("Name", "?")), c, String(tavolo.voli._zona_prima[c]["zona"]), str(carta.get("Zone")),
 			str(tavolo.stato.partita().get("Turn")), String(tavolo.stato.prompt.get("testo", "")).left(120)]
 
 
@@ -327,7 +327,7 @@ func _guida_pilota(delta: float) -> void:
 	# Con le foto attive il pilota paga con calma la prima volta, per fotografare la pila
 	var attesa := 0.15
 	if tavolo._cartella_foto != "" and not _foto_animazioni.has("pila-pagamento.png") \
-			and not tavolo._in_transito(tavolo.stato.giocatori()).is_empty():
+			and not tavolo.voli._in_transito(tavolo.stato.giocatori()).is_empty():
 		attesa = 1.2
 	# ...e la prima scelta sul tavolo (bersagli, sacrifici), per fotografare contorni e veli
 	if tavolo._cartella_foto != "" and not _foto_animazioni.has("scelta-sul-tavolo.png") and tavolo.stato.scelta_sul_tavolo():
@@ -336,7 +336,7 @@ func _guida_pilota(delta: float) -> void:
 			_foto_una("scelta-sul-tavolo.png")
 	# ...e, a più giocatori, la dichiarazione degli attacchi dopo che il pilota ha scelto chi attaccare
 	if tavolo._cartella_foto != "" and tavolo._a_piu and not _foto_animazioni.has("attacco-scelta-avversario.png") \
-			and tavolo._in_dichiarazione_attacchi() and _scelto_dal_pilota():
+			and tavolo.combattimento._in_dichiarazione_attacchi() and _scelto_dal_pilota():
 		attesa = 1.2
 		if _quiete > 0.6:
 			_foto_una("attacco-scelta-avversario.png")
@@ -364,7 +364,7 @@ func _guida_pilota(delta: float) -> void:
 			tavolo._comando({"azione": "attaccaConTutti"})
 		"attaccoInDueClic":
 			# Gli stessi due clic di una persona: la creatura, poi il ritratto dell'avversario
-			tavolo._bersaglio_di.erase(int(azione["carta"]))
+			tavolo.combattimento._bersaglio_di.erase(int(azione["carta"]))
 			tavolo._clic_carta(int(azione["carta"]))
 			tavolo._clic_giocatore(int(azione["giocatore"]))
 		"spostaAttacco":
@@ -406,7 +406,7 @@ func _osserva() -> void:
 		if carta.get("Blocking") == true:
 			_visto["blocco_mio"] = true
 	# A più giocatori: chi attaccano le tue creature, secondo il combattimento che arriva dal ponte
-	for gruppo in tavolo._combattimento():
+	for gruppo in tavolo.combattimento._combattimento():
 		var att := Tavolo._ids(gruppo.get("attaccanti"))
 		var d: Variant = gruppo.get("difensore")
 		if not att.is_empty() and TestiTavolo._numero(tavolo.stato.carta(att[0]).get("Controller"), -1) == io and d is Dictionary \
@@ -493,7 +493,7 @@ func _concludi_prova() -> void:
 		errori.append("messaggi persi: %d buchi" % tavolo.stato.buchi_nella_numerazione)
 	var carte_viste := 0
 	for g in giocatori:
-		for zona in Tavolo.ZONE:
+		for zona in VoliTavolo.ZONE:
 			for c in tavolo.stato.zona(g, zona):
 				var carta := tavolo.stato.carta(c)
 				if carta.get("Zone") != null and String(carta.get("Zone")) != zona:
@@ -554,7 +554,7 @@ func _concludi_prova() -> void:
 		# Issue #13: frecce e movimenti sono partiti davvero durante la partita
 		if not Movimenti.spente():
 			for tipo in ["gioca", "pesca", "tappa", "rivela", "freccia", "danno", "pila"]:
-				if int(tavolo._conteggio_animazioni[tipo]) == 0:
+				if int(tavolo.voli._conteggio_animazioni[tipo]) == 0:
 					errori.append("animazione mai partita: %s" % tipo)
 		errori.append_array(await tavolo.verifiche_finestre._verifica_finestre())
 		errori.append_array(await tavolo.verifiche_finestre._verifica_pila())
@@ -603,19 +603,19 @@ func _concludi_prova() -> void:
 			str(tavolo._pilota.conteggi), str(_visto), tavolo.stato.azioni_non_valide]
 		riepilogo += ", pagamenti con la carta nella pila %d" % _pagamenti[true]
 		riepilogo += ", priorità %s %s" % ["automatica" if Tavolo.priorita_automatica else "completa", str(_fermate)]
-		riepilogo += ", pila più lunga vista %d, ridisegni con scelta sul tavolo %d (con la carta grande %d)" % [tavolo._pila_piena_vista, _scelte_tavolo_disegnate, tavolo._carte_scelta_mostrate]
+		riepilogo += ", pila più lunga vista %d, ridisegni con scelta sul tavolo %d (con la carta grande %d)" % [tavolo.pila._pila_piena_vista, _scelte_tavolo_disegnate, tavolo._carte_scelta_mostrate]
 		riepilogo += ", pillole dei segnalini %d" % tavolo._segnalini_disegnati
 		riepilogo += ", finestre carte fuori dal tavolo %d, attacchi in due clic %d su %d" % [tavolo.finestre._finestre_carte_fuori,
 				_due_clic_riusciti.size(), tavolo._pilota.due_clic.size()]
 		riepilogo += ", attacchi spostati con un clic %d su %d" % [_spostamenti_riusciti.size(), tavolo._pilota.spostamenti.size()]
 		riepilogo += ", carte attaccate disegnate %d, pedine con illustrazione %d su %d, illustrazioni da preparare %d (usate %d su %d)" % [tavolo._attaccate_disegnate, _pedine_viste.values().count(true), _pedine_viste.size(), tavolo._precarica_ricevute, _mie_con_percorso.values().count(true), _mie_con_percorso.size()]
-		riepilogo += ", mano iniziale disegnata %d, fila degli attaccanti mentre blocchi %d" % [tavolo.finestre._mano_iniziale_disegnata, tavolo._fila_attaccanti_disegnate]
+		riepilogo += ", mano iniziale disegnata %d, fila degli attaccanti mentre blocchi %d" % [tavolo.finestre._mano_iniziale_disegnata, tavolo.combattimento._fila_attaccanti_disegnate]
 		riepilogo += ", cronistoria: voci %d, riquadri veri %d (chiusi dal pilota %d), combattimenti saltati spiegati %d" % [
 			tavolo._cronistoria.voci.size(), tavolo._cronistoria.riquadri_creati, _riquadri_chiusi_dal_pilota, tavolo._cronistoria.avvisi_creati]
 		if tavolo.stato.e_commander():
 			riepilogo += ", tassa più alta vista %d, danni da comandante ricevuti %d" % [
 				tavolo._tassa_vista, tavolo.stato.danni_da_comandante(tavolo.stato.io())]
-	riepilogo += ", animazioni (%s) %s" % [Movimenti.scelta, str(tavolo._conteggio_animazioni)]
+	riepilogo += ", animazioni (%s) %s" % [Movimenti.scelta, str(tavolo.voli._conteggio_animazioni)]
 	riepilogo += ", suoni %s, carte con illustrazione %d" % [str(tavolo._suoni.conteggio), CartaVista.disegnate_con_illustrazione]
 	if errori.is_empty():
 		print("PROVA CLIENT OK: " + riepilogo)
