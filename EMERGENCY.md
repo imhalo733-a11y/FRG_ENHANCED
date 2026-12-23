@@ -8,7 +8,7 @@
 ## 1. Se stai leggendo questo in una nuova chat
 
 1. Considera il repository GitHub e il suo `main` la fonte persistente di verità. Non ricostruire decisioni da ricordi o supposizioni.
-2. Leggi nell'ordine: `EMERGENCY.md`, `AGENTS.md`, `docs/STATO_PROGETTO.md`, `docs/PIANO.md`, `VERSION`.
+2. Leggi `CLAUDE.md` e `docs/STATO_PROGETTO.md`; poi `docs/PIANO.md` e `AGENTS.md`, se davvero si è perso tutto.
 3. Controlla le **GitHub Issues aperte** per backlog e priorità.
 4. Prima di toccare codice che usa Forge, leggi il codice di Forge in `forge/`: mai inventare nomi di classi o metodi.
 5. Non implementare automaticamente una Issue. Lavora su una Issue quando il responsabile la indica.
@@ -24,7 +24,7 @@ Non è affiliato a Wizards of the Coast né al team di Forge. È gratuito e non 
 - `main` è la versione ufficiale; si lavora su branch dedicati e si integra con pull request.
 - **Il codice in `forge/` non si modifica mai.** È un submodule fissato su un commit di Card-Forge/forge; si aggiorna solo spostando quel commit, con una PR dedicata.
 - Il client non conosce le regole di Magic: mostra lo stato e le opzioni che il motore gli manda.
-- Le fasi di `docs/PIANO.md` si rispettano in ordine. Non si implementano funzioni di fasi successive.
+- Si lavora solo a ciò che il responsabile ha avviato (`docs/STATO_PROGETTO.md`). Non si anticipano altre funzioni.
 - Nessuna dichiarazione di successo senza una prova reale (compilazione, partita, CI).
 - Progetto gratuito: niente vendita, pubblicità, donazioni; niente «Magic», «MTG» o nomi di prodotti Wizards nel nome o nel logo; niente asset copiati da prodotti commerciali.
 - Le decisioni importanti finiscono nel repository. Una decisione che vive solo in chat è fragile.
@@ -46,7 +46,7 @@ Il responsabile dà le direzioni (quale Issue, quale risultato); Claude esegue l
 1. Il responsabile indica la Issue o l'obiettivo.
 2. Claude ricostruisce lo stato dal repository (sezione 1) e legge la Issue con i commenti.
 3. Claude decide le scelte tecniche, le documenta nella PR e le spiega in italiano semplice: il responsabile deve capire **cosa** fa ogni pezzo e **perché**.
-4. Branch dedicato dall'ultimo `main`, prove locali, commit in italiano, PR collegata alla Issue.
+4. Branch dedicato dall'ultimo `main`, prove locali, commit in italiano, PR collegata alla Issue se c'è.
 5. **Merge autonomo soltanto con CI `Verifica` verde** sullo SHA esatto della PR. Con CI rossa: diagnosi, correzione, nuova CI; mai merge.
 6. Restano al responsabile: approvazione dei mockup delle schermate, prove grafiche sul suo PC, e le azioni esterne non annullabili (contatti con il team di Forge o la sua community, pull request verso Forge, cambio di visibilità del repository, distribuzione di build ad altre persone, servizi a pagamento).
 7. Dopo il merge Claude invia un resoconto sintetico: esito, PR/SHA, cosa è cambiato, cosa verificare.
