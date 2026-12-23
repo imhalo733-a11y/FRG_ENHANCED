@@ -179,12 +179,15 @@ final class TestiItaliani {
 
     /** Il testo come arriva al client: «di tu» corretto, parole inglesi dei blocchi e delle carte in italiano. */
     static String pronto(final String testo) {
-        return testo == null ? null : preposizioni(inglese(voti(sacrifici(carteDaScartare(blocchi(diTu(unaRiga(testo))))))));
+        return testo == null ? null : preposizioni(inglese(pile(voti(sacrifici(carteDaScartare(blocchi(diTu(unaRiga(testo)))))))));
     }
 
-    /** Forge va a capo con «\r\n»: Godot conta due righe, ne lascia una vuota in mezzo e l'ultima non ci sta più. */
+    /**
+     * Forge va a capo con «\r\n»: Godot conta due righe, ne lascia una vuota in mezzo e l'ultima non ci sta più.
+     * Lo stesso succede con un a capo in fondo al testo.
+     */
     private static String unaRiga(final String testo) {
-        return testo.replace("\r\n", "\n").replace('\r', '\n');
+        return testo.replace("\r\n", "\n").replace('\r', '\n').stripTrailing();
     }
 
     private static final Pattern VOTI = Pattern.compile("Voti attuali:\\{(.*)}");
@@ -200,6 +203,14 @@ final class TestiItaliani {
             }
             return java.util.regex.Matcher.quoteReplacement("Voti attuali: " + String.join("; ", righe));
         });
+    }
+
+    private static final Pattern PILA_SCELTA = Pattern.compile("(sceglie la Pila \\d+:)\n(.+)", Pattern.DOTALL);
+
+    /** «IA sceglie la Pila 1:» e una carta per riga (TwoPilesEffect) → le carte in fila, così l'avviso ci sta. */
+    static String pile(final String testo) {
+        return PILA_SCELTA.matcher(testo).replaceAll(m ->
+                java.util.regex.Matcher.quoteReplacement(m.group(1) + " " + m.group(2).replace("\n", ", ")));
     }
 
     private static final Pattern LEGGENDARI = Pattern.compile(
@@ -219,6 +230,7 @@ final class TestiItaliani {
         t = PAGA_PER.matcher(t).replaceAll("Vuoi pagare $2 per $1?");
         t = QUANTE_VOLTE.matcher(t).replaceAll("Quante volte vuoi pagare $2 per $1?");
         t = PAGA.matcher(t).replaceAll("Vuoi pagare $1?");
+        t = t.replace("Choose the targeting player", "Scegli chi sceglie il bersaglio");
         t = PER_ATTACCARE.matcher(t).replaceAll("Costo da pagare per attaccare con $1");
         return PESCA.matcher(t).replaceAll("Vuoi pescare una carta?");
     }

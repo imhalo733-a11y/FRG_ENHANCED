@@ -177,9 +177,12 @@ final class SpiaFughe {
     private void guarda(final Card c, final ZoneType z) {
         final Game g = partita.get();
         final Player chi = g.getRegisteredPlayers().stream().filter(p -> p.getId() == io.get()).findFirst().orElse(null);
-        // Quando qualcuno perde, le carte a faccia in giù sul campo si rivelano a tutti (regola 708.9)
-        final boolean rivelata = z == ZoneType.Battlefield
-                && g.getRegisteredPlayers().stream().anyMatch(p -> p.getOutcome() != null);
+        // Quando qualcuno perde, le carte a faccia in giù sul campo si rivelano a tutti (regola 708.9). Forge rivela anche
+        // quelle esiliate a faccia in giù (Game.onPlayerLost): di chi esce, o di tutti se la partita a due è finita.
+        // Vista il 23/12/2026: Ransom Note, esiliata coperta, mostrata quando il suo proprietario è arrivato a 0 vite
+        final boolean qualcunoHaPerso = g.getRegisteredPlayers().stream().anyMatch(p -> p.getOutcome() != null);
+        final boolean rivelata = z == ZoneType.Battlefield && qualcunoHaPerso
+                || z == ZoneType.Exile && (g.getRegisteredPlayers().size() == 2 ? qualcunoHaPerso : c.getOwner().getOutcome() != null);
         final boolean scoperta = !z.isHidden() && (!c.isFaceDown() || rivelata);
         if (scoperta || chi != null && c.mayPlayerLook(chi)) {
             boolean nuova = false;
