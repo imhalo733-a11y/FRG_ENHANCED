@@ -503,6 +503,11 @@ func _prova_riuso() -> void:
 	var ora := Time.get_ticks_msec()
 	if _lampeggio_fino > 0 or _avviso_fino > 0 or _scossa_fino.values().any(func(fino: int) -> bool: return ora < fino):
 		return
+	# E per l'avviso del combattimento saltato, se sta per scadere: può sparire fra i due disegni messi a confronto
+	# (23/12/2026, una partita su dieci: «riusato con 128 nodi, rifatto con 126»)
+	var resta := DURATA_AVVISO_COMBATTIMENTO_MS - _eta_avviso_combattimento()
+	if resta >= 0 and resta < 2000:
+		return
 	_riuso_attesa = RIUSO_OGNI_A_PIU if _a_piu else RIUSO_OGNI
 	# Qualcosa si decide a fine ridisegno e si vede dal successivo (l'alone delle carte prese di mira): prima ci si mette alla pari
 	_ridisegna()
@@ -5241,10 +5246,16 @@ func _scorri_in_fondo() -> void:
 const DURATA_AVVISO_COMBATTIMENTO_MS := 8000
 
 
-func _avviso_combattimento() -> void:
+## Da quanti millisecondi c'è l'ultimo avviso; oltre la durata se non ce n'è nessuno.
+func _eta_avviso_combattimento() -> int:
 	var voce := _cronistoria.ultimo_avviso()
-	if voce.is_empty() or Time.get_ticks_msec() - int(voce.get("ms", 0)) > DURATA_AVVISO_COMBATTIMENTO_MS:
+	return DURATA_AVVISO_COMBATTIMENTO_MS + 1 if voce.is_empty() else Time.get_ticks_msec() - int(voce.get("ms", 0))
+
+
+func _avviso_combattimento() -> void:
+	if _eta_avviso_combattimento() > DURATA_AVVISO_COMBATTIMENTO_MS:
 		return
+	var voce := _cronistoria.ultimo_avviso()
 	var r := Rect2(485, 248, 470, 22)
 	var scritte_prima := _scritte.size()
 	var fondo := Piano3D.pannello_scuro(r, Stile.TAVOLO_FILO, 0.94, Stile.RAGGIO, false)

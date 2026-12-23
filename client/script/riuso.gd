@@ -136,7 +136,11 @@ static func differenza(riusato: PackedStringArray, rifatto: PackedStringArray) -
 			da = maxi(0, da - 40)
 			return "nodo %d «%s»: riusato «…%s», rifatto «…%s»" % [i, riusato[i].strip_edges().left(60),
 					riusato[i].substr(da, 200), rifatto[i].substr(da, 200)]
-	return "riusato con %d nodi, rifatto con %d" % [riusato.size(), rifatto.size()]
+	var piu := riusato if riusato.size() > rifatto.size() else rifatto
+	var troppi := PackedStringArray()
+	for i in range(mini(riusato.size(), rifatto.size()), mini(piu.size(), mini(riusato.size(), rifatto.size()) + 4)):
+		troppi.append("«%s»" % piu[i].strip_edges().left(300))
+	return "riusato con %d nodi, rifatto con %d; in più: %s" % [riusato.size(), rifatto.size(), ", ".join(troppi)]
 
 
 ## Una risorsa si confronta per quello che contiene: stili e sfumature si rifanno a ogni disegno, ma sono uguali.
