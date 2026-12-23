@@ -155,7 +155,7 @@ if [ -n "${GITHUB_ACTIONS:-}" ]; then
     echo "::group::$p: riepilogo"
     grep "\[ponte\] Mazzi\|\[ponte\] Esito\|Nuova partita" "$PROVE/$p/ponte.log" || true
     grep -v "^\[client\] comando" "$PROVE/$p/client.log" | tail -n 30 || true
-    for f in "$PROVE/$p"/registri/*.txt; do [ -f "$f" ] && sed -n '1,/^Come leggere/p' "$f" | head -n 40; done
+    for f in "$PROVE/$p"/registri/*.txt; do [ -f "$f" ] && sed -n 'p;/^Come leggere/q;40q' "$f"; done
     echo "::endgroup::"
   done
 fi
