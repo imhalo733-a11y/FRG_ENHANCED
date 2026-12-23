@@ -1,8 +1,9 @@
 ## Cronistoria della partita e carte delle IA che ti prendono di mira (prova del 15/12/2026, mockup approvato
 ## dal responsabile: «non si capisce mai perché una carta è stata esiliata»).
 ##
-## Legge i messaggi che il client riceve già (pila, zone delle carte, vita, combattimento): niente di nuovo dal
-## ponte, quindi vede solo ciò che il filtro delle informazioni nascoste lascia passare. Il tavolo la disegna:
+## Legge i messaggi che il client riceve già (pila, zone delle carte, vita, combattimento), quindi vede solo ciò che il
+## filtro delle informazioni nascoste lascia passare. Solo per il perché di un attacco saltato c'è un messaggio
+## apposta del ponte, «attaccoSaltato». Il tavolo la disegna:
 ## qui ci sono soltanto i dati.
 ##
 ## - `voci`: una riga per azione, dalla più vecchia. Ogni voce: {giro, chi, testo, carta, avviso}.
@@ -29,6 +30,8 @@ var _vite: Dictionary = {}  # giocatore → ultima vita vista
 var _pila_viste: Dictionary = {}  # oggetto della pila → già raccontato
 var _turno_avvisato := -1  # turno in cui si è già spiegato il combattimento saltato
 var _turno_attaccato := -1  # turno in cui hai dichiarato almeno un attaccante
+var _motivo_attacco: Dictionary = {}  # perché l'attacco salta, detto dal ponte (messaggio «attaccoSaltato»)
+var _avviso_recente: Dictionary = {}
 var _turno_in_combattimento := -1  # turno in cui la sottofase degli attaccanti c'è stata
 
 
@@ -38,11 +41,15 @@ func osserva(m: Dictionary, stato: StatoPartita, giro: int) -> void:
 		"statoCompleto":
 			# Partita nuova (o ricollegata): si riparte da zero, senza raccontare lo stato iniziale
 			voci.clear()
+			_avviso_recente = {}
+			_motivo_attacco = {}
 			riquadri.clear()
 			_zone.clear()
 			_vite.clear()
 			_pila_viste.clear()
 			_ricorda_tutto(stato)
+		"attaccoSaltato":
+			_motivo_attacco = m.get("dati", {})
 		"delta":
 			_racconta_delta(m.get("dati", {}), stato, giro)
 
@@ -124,23 +131,31 @@ func _racconta_delta(d: Dictionary, stato: StatoPartita, giro: int) -> void:
 	# 5. Il tuo combattimento saltato: nessuna creatura poteva attaccare (prova del 15/12/2026)
 	var fase := String(p.get("Phase", "")) if p.get("Phase") != null else ""
 	if io >= 0 and _numero(p.get("PlayerTurn"), -1) == io:
+		if fase == "UPKEEP":
+			_motivo_attacco = {}
 		if fase == "COMBAT_DECLARE_ATTACKERS":
 			_turno_in_combattimento = turno
 		if fase in ["COMBAT_END", "MAIN2", "END_OF_TURN", "CLEANUP"] and _turno_in_combattimento == turno \
 				and _turno_avvisato != turno and _turno_attaccato != turno and attacco_chiesto_al_turno != turno:
 			_turno_avvisato = turno
 			# Senza creature in campo non c'è niente da spiegare
-			var perche := perche_niente_attacco(stato, io)
+			var perche := perche_niente_attacco(stato, io, _motivo_attacco)
+			_motivo_attacco = {}
 			if perche != "":
 				avvisi_creati += 1
-				_aggiungi(giro, -1, "Combattimento saltato: " + perche, -1, true)
+				_aggiungi(giro, -1, "Attacco saltato: " + perche, -1, true)
 
 
-## Perché nessuna tua creatura poteva attaccare, in parole semplici.
-static func perche_niente_attacco(stato: StatoPartita, io: int) -> String:
+## Perché nessuna tua creatura poteva attaccare, in parole semplici. «motivo»: quello che dice il ponte
+## (messaggio «attaccoSaltato») quando a fermare una creatura è una carta; vuoto se non l'ha mandato.
+static func perche_niente_attacco(stato: StatoPartita, io: int, motivo := {}) -> String:
+	if not motivo.is_empty():
+		return _perche_dal_ponte(stato, motivo)
 	var creature: Array = []
 	for c in stato.zona(io, "Battlefield"):
-		if String(stato.stato_carta(c).get("Type", "")).contains("Creature"):
+		# Un muro (Defender) non attacca mai: non c'è niente da spiegare
+		if String(stato.stato_carta(c).get("Type", "")).contains("Creature") \
+				and not TestiTavolo.ha_parola_chiave(stato.stato_carta(c), "DEFENDER"):
 			creature.append(c)
 	if creature.is_empty():
 		return ""
@@ -159,6 +174,24 @@ static func perche_niente_attacco(stato: StatoPartita, io: int) -> String:
 	if tappate == creature.size():
 		return "le tue creature sono tutte tappate."
 	return "nessuna tua creatura può attaccare adesso."
+
+
+## «Blor the Impervious non può attaccare IA 3 (Promise of Loyalty).»
+static func _perche_dal_ponte(stato: StatoPartita, motivo: Dictionary) -> String:
+	var nome := _nome(_numero(motivo.get("carta"), -1), stato)
+	var altre := _numero(motivo.get("altre"), 0)
+	var chi := nome
+	if altre == 1:
+		chi += " e un'altra creatura"
+	elif altre > 1:
+		chi += " e altre %d creature" % altre
+	var testo := chi + (" non può attaccare" if altre == 0 else " non possono attaccare")
+	var avversario := _numero(motivo.get("avversario"), -1)
+	if avversario >= 0:
+		testo += " " + _nome_giocatore(avversario, stato)
+	# Una creatura che si ferma da sé (Bloodcrazed Goblin): il suo nome c'è già
+	var cause: Array = motivo.get("cause", []).filter(func(c: Variant) -> bool: return str(c) != nome)
+	return testo + (" (%s)." % ", ".join(cause) if not cause.is_empty() else ".")
 
 
 static func ha_rapidita(s: Dictionary) -> bool:
@@ -319,17 +352,17 @@ func _racconta_attacchi(stato: StatoPartita, giro: int, turno: int) -> void:
 
 func _aggiungi(giro: int, chi: int, testo: String, carta: int, avviso := false) -> void:
 	voci.append({"giro": giro, "chi": chi, "testo": testo, "carta": carta, "avviso": avviso, "ms": Time.get_ticks_msec()})
+	if avviso:
+		_avviso_recente = voci[-1]
 	verbi_visti["%d %s" % [chi, testo.get_slice(" ", 0)]] = true
 	if voci.size() > MASSIMO_VOCI:
 		voci = voci.slice(voci.size() - MASSIMO_VOCI)
 
 
-## L'ultima voce di avviso, se è di questo giro e recente (per il foglietto sotto il nastro).
+## L'ultima voce di avviso, o {} (per il foglietto al centro). Si tiene da parte: cercandola fra le ultime voci
+## spariva dopo un attimo, perché il turno dell'IA dopo ne aggiunge tante in fretta.
 func ultimo_avviso() -> Dictionary:
-	for i in range(voci.size() - 1, maxi(-1, voci.size() - 8), -1):
-		if voci[i].get("avviso", false):
-			return voci[i]
-	return {}
+	return _avviso_recente
 
 
 static func _nome(c: int, stato: StatoPartita) -> String:

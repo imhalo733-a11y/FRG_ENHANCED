@@ -450,7 +450,7 @@ func _verifica_cronistoria() -> Array:
 	tavolo._cronistoria.riquadri.append({"pila": -1, "fonte": fonte, "chi": TestiTavolo._numero(tavolo.stato.carta(fonte).get("Controller"), -1),
 		"verbo": "lancia", "carte": [bersaglio], "te": true,
 		"zone": {bersaglio: "Battlefield"}, "vita": TestiTavolo._numero(tavolo.stato.giocatore(io).get("Life")) + 3, "descrizione": ""})
-	tavolo._cronistoria._aggiungi(tavolo._giro(), -1, "Combattimento saltato: nessuna creatura può attaccare (prova).", -1, true)
+	tavolo._cronistoria._aggiungi(tavolo._giro(), -1, "Attacco saltato: nessuna creatura può attaccare (prova).", -1, true)
 	var prima := tavolo.storia._riquadri_disegnati
 	var avvisi_prima := tavolo.storia._avvisi_combattimento_disegnati
 	tavolo._ridisegna()
@@ -832,6 +832,7 @@ func _verifica_prova_a_4() -> Array:
 	if not CartaVista.parole_ricevute(prodigio).is_empty() or CartaVista.voce_interna("Protection: red") \
 			or CartaVista.voce_interna("Ward 2") or not CartaVista.voce_interna("etbCounter:P1P1:X"):
 		errori.append("voci interne di Forge nello zoom: %s" % str(CartaVista.parole_ricevute(prodigio)))
+	errori.append_array(_verifica_attacco_saltato())
 	errori.append_array(_verifica_parole_chiave())
 	var radiazioni := TestiTavolo.descrizione_effetto({"Name": "Radiation"})
 	if radiazioni.get("tipo") != "radiazioni" or not String(radiazioni.get("spiegazione")).contains("macina"):
@@ -840,6 +841,29 @@ func _verifica_prova_a_4() -> Array:
 		errori.append("carta senza testo stampato: lo zoom non usa il testo delle abilità")
 	if TestiTavolo.conta_segnalini(["RAD", "RAD", "POISON"], "RAD") != 2 or TestiTavolo.conta_segnalini({"RAD": 4}, "RAD") != 4:
 		errori.append("segnalini radiazione contati male")
+	return errori
+
+
+## Registro del beta tester del 20/12/2026: Blor non poteva attaccare per Promise of Loyalty e il gioco non lo diceva.
+func _verifica_attacco_saltato() -> Array:
+	var errori: Array = []
+	var s := StatoPartita.new()
+	s.oggetti = {"carta:7": {"CurrentState": 0}, "statoCarta:112": {"Name": "Blor the Impervious"}, "giocatore:3": {"Name": "IA 3"}}
+	for caso in [
+		[{"carta": 7, "altre": 0, "avversario": 3, "cause": ["Promise of Loyalty"]}, "Blor the Impervious non può attaccare IA 3 (Promise of Loyalty)."],
+		[{"carta": 7, "altre": 1, "avversario": null, "cause": ["Moat", "Peacekeeper"]}, "Blor the Impervious e un'altra creatura non possono attaccare (Moat, Peacekeeper)."],
+		[{"carta": 7, "altre": 2, "avversario": null, "cause": ["Blor the Impervious"]}, "Blor the Impervious e altre 2 creature non possono attaccare."],
+	]:
+		var detto := Cronistoria.perche_niente_attacco(s, 0, caso[0])
+		if detto != caso[1]:
+			errori.append("attacco saltato: «%s» invece di «%s»" % [detto, caso[1]])
+	# L'avviso resta quello anche quando il turno dopo aggiunge tante voci in fretta
+	var storia := Cronistoria.new()
+	storia._aggiungi(1, -1, "Attacco saltato: prova.", -1, true)
+	for i in 20:
+		storia._aggiungi(1, 1, "gioca Island", -1)
+	if storia.ultimo_avviso().get("testo") != "Attacco saltato: prova.":
+		errori.append("avviso dell'attacco saltato perso dopo altre voci")
 	return errori
 
 

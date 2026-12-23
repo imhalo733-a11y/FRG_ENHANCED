@@ -1,5 +1,6 @@
 package frg.bridge;
 
+import com.google.gson.JsonObject;
 import forge.game.Game;
 import forge.game.GameView;
 import forge.game.event.GameEvent;
@@ -46,6 +47,7 @@ public final class GuiPonte extends ProtocolGuiGame {
      */
     private static final Object STATO = new Object();
 
+    private final JsonRemote remote;
     private final Supplier<Game> partitaInCorso;
     private volatile IGameController spettatore;
     private volatile PlayerView io;
@@ -55,6 +57,7 @@ public final class GuiPonte extends ProtocolGuiGame {
 
     public GuiPonte(final JsonRemote remote, final Supplier<Game> partitaInCorso) {
         super(remote);
+        this.remote = remote;
         this.partitaInCorso = partitaInCorso;
         remote.collegaPartita(this::getGameView);
         remote.getRichieste().collegaFonte(this::fonteInRisoluzione);
@@ -83,7 +86,20 @@ public final class GuiPonte extends ProtocolGuiGame {
     @Override
     public void handleGameEvents(final List<GameEvent> eventi) {
         synchronized (STATO) {
+            // Prima dell'aggiornamento: il client lo racconta appena vede che l'attacco è passato
+            spiegaAttaccoSaltato(eventi);
             super.handleGameEvents(eventi);
+        }
+    }
+
+    private void spiegaAttaccoSaltato(final List<GameEvent> eventi) {
+        try {
+            final JsonObject motivo = AttaccoSaltato.negliEventi(eventi, partitaInCorso.get(), io);
+            if (motivo != null) {
+                remote.invia("attaccoSaltato", motivo);
+            }
+        } catch (final RuntimeException e) {
+            System.err.println("[ponte] motivo dell'attacco saltato non calcolato: " + e);
         }
     }
 
