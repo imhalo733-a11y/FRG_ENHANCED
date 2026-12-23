@@ -104,6 +104,8 @@ class FugheFraPersoneTest {
         final HostedMatch match = new HostedMatch();
         final List<Posto> posti = tavolo(match, Ponte.caricaMazzo("Faceless Menace [C19] [2019]"),
                 Ponte.caricaMazzo("Deadly Disguise [MKC] [2024]"));
+        // Vita alta: con 40 un pilota a volte moriva al turno 11, prima del controllo del turno 12 (CI del 23/12/2026)
+        posti.forEach(p -> p.registrato.setStartingLife(400));
         apri(match, posti, 7);
         final Game partita = match.getGame();
         int coperteViste = 0;
@@ -244,6 +246,13 @@ class FugheFraPersoneTest {
      * a faccia in giù e aspetta che l'altro prema OK, tenendo fermo il thread dell'interfaccia anche per la prova dopo.
      */
     private static void chiudi(final List<Posto> posti, final Posto chi, final Game partita) throws InterruptedException {
+        // Rispondono e basta: una carta cliccata mentre si chiude apre una domanda a cui nessuno risponde più,
+        // e il thread dell'interfaccia resta fermo anche per la prova dopo
+        for (final Posto p : posti) {
+            synchronized (p.pilota) {
+                p.pilota.passaSoltanto = true;
+            }
+        }
         posti.forEach(p -> p.pilota.riprendi());
         if (!partita.isGameOver()) {
             chi.comandi.ricevi(PilotaProva.messaggio("comando", PilotaProva.comando("abbandona", -1)));
