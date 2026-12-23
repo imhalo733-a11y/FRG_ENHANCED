@@ -184,9 +184,15 @@ func prendi(tipo: String, id: int) -> Dictionary:
 	return oggetti.get("%s:%d" % [tipo, id], {})
 
 
+var _chiave_partita := ""  # la si cerca una volta sola: partita() si chiama centinaia di volte a ogni ridisegno
+
+
 func partita() -> Dictionary:
+	if oggetti.has(_chiave_partita):
+		return oggetti[_chiave_partita]
 	for k in oggetti:
 		if String(k).begins_with("partita:"):
+			_chiave_partita = k
 			return oggetti[k]
 	return {}
 

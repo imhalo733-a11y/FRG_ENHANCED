@@ -2,6 +2,17 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.52 — 23/12/2026
+
+**Il tavolo pesa meno sui PC deboli, con la stessa grafica**, dopo la prova del responsabile sul portatile.
+
+- **Si rifà solo ciò che cambia.** Prima a ogni mossa il tavolo si buttava via e si rifaceva tutto, anche se era cambiata una carta sola. Ora le carte, le pile e i ritratti uguali a prima restano dove sono. Aggiornare il tavolo costa dal 35 al 50% di tempo in meno a 2 giocatori e dal 40 al 65% in meno a 4.
+- **Il piano in prospettiva, la parte più pesante per la scheda video, si ridipinge circa il 40% di volte in meno**: solo se ci è cambiato qualcosa sopra, non quando cambia la mano o vola una carta.
+- **La grafica è identica**: le schermate di due partite vere, a 2 e a 4 giocatori, hanno zero pixel diversi dalla versione di prima. Unica differenza: il cartellino rosso dei danni ora finisce sempre di pulsare, prima poteva fermarsi a metà.
+- Le partite di prova confrontano spesso il tavolo con uno rifatto da capo: se un pezzo resta indietro, la prova fallisce.
+
+Numeri misurati nel cloud (4 core, partite registrate con seme 7, vecchia e nuova versione alternate). Sul portatile non è ancora misurato.
+
 ## 0.7.0-alpha.50 — 23/12/2026
 
 **Lo zip per Windows si estrae in circa un terzo del tempo.**
