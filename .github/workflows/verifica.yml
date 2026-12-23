@@ -135,7 +135,10 @@ jobs:
       - name: Ponte - solo scaricamento delle dipendenze per la cache (push su main)
         if: steps.cosa.outputs.modo == 'cache' && steps.m2.outputs.cache-hit != 'true'
         working-directory: bridge
-        run: mvn -B -DskipTests package
+        # Anche copy-dependencies, che usa solo il pacchetto: senza, ogni zip dipenderebbe da Maven Central in quel momento
+        run: >
+          mvn -B -DskipTests package dependency:copy-dependencies
+          -DincludeScope=runtime -DoutputDirectory=target/librerie
 
       - name: Ponte - compilazione, prove delle richieste e partita IA contro IA
         if: steps.cosa.outputs.modo == 'completa'
