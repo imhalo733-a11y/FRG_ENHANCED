@@ -17,6 +17,7 @@ import forge.item.IPaperCard;
 import forge.model.FModel;
 import forge.player.LobbyPlayerHuman;
 import forge.util.MyRandom;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -52,6 +53,15 @@ class FugheFraPersoneTest {
         NumeriCarte numeri;
     }
 
+    /** I posti della prova in corso: una prova fallita a metà non deve lasciare una partita accesa sotto quella dopo. */
+    private static final List<Posto> APERTI = new ArrayList<>();
+
+    @AfterEach
+    void fermaIPiloti() {
+        APERTI.forEach(p -> p.pilota.chiudi());
+        APERTI.clear();
+    }
+
     private static List<Posto> tavolo(final HostedMatch match, final Deck... mazzi) {
         final List<Posto> posti = new ArrayList<>();
         for (int i = 0; i < mazzi.length; i++) {
@@ -71,6 +81,7 @@ class FugheFraPersoneTest {
             p.registrato = RegisteredPlayer.forCommander(mazzi[i]);
             p.registrato.setPlayer(new LobbyPlayerHuman("Giocatore " + (i + 1)));
             posti.add(p);
+            APERTI.add(p);
         }
         return posti;
     }

@@ -26,6 +26,8 @@ final class PilotaProva {
     private static final long CALMA_MS = 15;
     /** Se un comando non ha cambiato niente (clic che Forge rifiuta) ci riprova con un'altra mossa. */
     private static final long RIPROVA_MS = 400;
+    /** Dopo quanti «Auto» sullo stesso pagamento annulla, come il pilota del client. */
+    private static final int AUTO_A_VUOTO = 5;
 
     private final Consumer<String> uscita;
     private final ScheduledExecutorService filo = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -45,10 +47,13 @@ final class PilotaProva {
     volatile boolean fermo;
 
     private JsonObject pulsanti;
+    private JsonObject prompt = new JsonObject();
     private JsonObject selezione;
     private JsonObject richiesta;
     private boolean inAttesa = true;
     private final Set<String> provate = new HashSet<>();
+    private String pagamento = "";
+    private int okInPagamento;
 
     PilotaProva(final Consumer<String> uscita) {
         this.uscita = uscita;
@@ -78,7 +83,10 @@ final class PilotaProva {
                 pulsanti = d;
                 inAttesa = false;
             }
-            case "prompt" -> inAttesa = false;
+            case "prompt" -> {
+                prompt = d;
+                inAttesa = false;
+            }
             case "selezione" -> selezione = d;
             case "attesa" -> inAttesa = true;
             case "richiesta", "assegnaDanno", "dividi" -> {
@@ -169,6 +177,17 @@ final class PilotaProva {
                 if (provate.add(turno + ":" + fase + ":bersaglio:" + b)) {
                     return comando("giocatore".equals(b.get("rif").getAsString()) ? "giocatore" : "carta", b.get("id").getAsInt());
                 }
+            }
+        }
+        // «Auto» che non riesce a pagare tiene acceso il pulsante: senza un limite il pilota lo preme per sempre
+        // (CI del 23/12/2026: 9152 volte su Nature's Lore, la partita ferma al turno 9).
+        if (ok && annulla && prompt.has("pagamento")) {
+            final String quale = turno + "|" + fase + "|" + testo(prompt, "testo");
+            okInPagamento = quale.equals(pagamento) ? okInPagamento + 1 : 1;
+            pagamento = quale;
+            if (okInPagamento > AUTO_A_VUOTO) {
+                okInPagamento = 0;
+                return comando("annulla", -1);
             }
         }
         return ok ? comando("ok", -1) : annulla ? comando("annulla", -1) : null;

@@ -29,6 +29,8 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 | `script/mazzi_utente.gd` | Schermata «Mazzi»: i tuoi mazzi come pile di carte, il dettaglio di quello scelto, copia di un precostruito |
 | `script/elenco_mazzi.gd` | L'elenco di mazzi che scorre, con miniature e colori, usato da «Nuova partita» e «Copia un precostruito» |
 | `script/editor_mazzo.gd` e `script/versioni_carta.gd` | L'editor dei mazzi e la finestra che sceglie la versione grafica di una carta |
+| `script/riuso.gd` | Tiene i pezzi del tavolo uguali a prima fra un ridisegno e l'altro (vedi «Si rifà solo ciò che cambia») |
+| `script/tempi.gd` | Misura quanto è fluido il gioco su questo PC e lo manda al registro della partita |
 | `script/pilota_automatico.gd` | Solo per la prova della CI: gioca al posto della persona usando gli stessi comandi dei clic |
 
 ## Cosa mostra
