@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Menu e mazzi nello stile del tavolo 3D</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700;800&amp;family=Alegreya+Sans:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0b0806}
+a{color:#e2c27e}a:hover{color:#f4c98a}
+.g{font-family:Alegreya,Georgia,serif;font-weight:700;color:#f6ecd6}
+.box{background:rgba(18,12,8,.88);border:1px solid #6e5532;border-radius:10px;box-sizing:border-box}
+.p{height:44px;box-sizing:border-box;padding:0 18px;border-radius:22px;border:1px solid #8a6c3c;background:#17110c;color:#e2c27e;font:500 16px 'Alegreya Sans','Segoe UI',sans-serif;cursor:pointer;white-space:nowrap}
+.p:hover{background:#33261a}.p.on{background:#e2c27e;color:#17110c;border-color:#e2c27e;font-weight:700}.p.rosso{color:#f0a58a;border-color:#a8624c}.p:disabled{opacity:.45;cursor:default}
+.seg{display:flex}.seg .p{border-radius:0;margin-left:-1px;height:38px;padding:0 13px}.seg .p:first-child{border-radius:19px 0 0 19px}.seg .p:last-child{border-radius:0 19px 19px 0}
+.voce button[title]{opacity:0}.voce:hover{background:rgba(226,194,126,.1)}.voce:hover button[title],.voce button[title]:focus-visible{opacity:1}
+.vai{width:300px;height:66px;box-sizing:border-box;border-radius:33px;border:2px solid #f4c98a;background:#c4621f;color:#fff7ea;font:800 25px/1.05 Alegreya,Georgia,serif;box-shadow:0 0 0 3px #17110c,0 0 24px rgba(232,140,60,.5);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.vai:hover{background:#d9782f}.vai small{font:500 15px 'Alegreya Sans','Segoe UI',sans-serif;color:#ffe9cf;max-width:264px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vai:disabled{background:#33261a;border-color:#8a6c3c;color:#cdbd9c;box-shadow:0 0 0 3px #17110c;cursor:default}.vai:disabled small{color:#cdbd9c}
+.campo{height:44px;box-sizing:border-box;padding:0 16px;border-radius:8px;border:1px solid #8a6c3c;background:#0e0906;color:#f1e6cf;font:400 16px 'Alegreya Sans','Segoe UI',sans-serif}.campo::placeholder{color:#b5a585}
+.riga{display:flex;align-items:center;width:100%;box-sizing:border-box;border:1px solid transparent;border-radius:8px;background:none;color:#f1e6cf;font:400 16px 'Alegreya Sans','Segoe UI',sans-serif;text-align:left;cursor:pointer}.riga:hover{background:#33261a}.riga:disabled{opacity:.42;cursor:default}
+.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scorri{overflow-y:auto;scrollbar-color:#8a6c3c transparent;scrollbar-width:thin}
+.carta{position:relative;width:12em;height:16.8em;box-sizing:border-box;border:.32em solid;border-radius:.6em;background:#f1e7cf;color:#17110c;display:flex;flex-direction:column;overflow:hidden;font-family:'Alegreya Sans','Segoe UI',sans-serif;text-align:left}
+.carta b{flex:1;min-width:0;font-size:1.02em;font-weight:700}.carta .nm{display:flex;align-items:center;gap:.3em;height:1.9em;padding:0 .45em}.carta svg.arte{width:100%;height:7.4em;display:block;flex:none}.carta .tp{padding:.25em .5em;font-size:.86em;color:#3a2e22}.carta .rg{height:.32em;margin:.42em .6em 0;background:#cdbf9f;border-radius:.2em}
+.mana{width:1.15em;height:1.15em;flex:none;display:block}
+.tondo{width:28px;height:28px;padding:0;border-radius:50%;border:1px solid #8a6c3c;background:#17110c;color:#e2c27e;font:700 17px/1 'Alegreya Sans',sans-serif;cursor:pointer;flex:none}.tondo:hover{background:#33261a}
+.scelta{position:absolute;width:270px;height:356px;padding:0;border:0;background:none;cursor:pointer;color:#17110c}
+.scelta>span{display:flex;flex-direction:column;width:270px;height:356px;box-sizing:border-box;border-radius:12px;border:3px solid #6e5532;background:#f1e7cf;overflow:hidden;text-align:left;box-shadow:0 8px 16px rgba(0,0,0,.6);transition:transform .18s cubic-bezier(.2,.8,.3,1),box-shadow .18s ease,border-color .18s ease}
+.scelta:hover,.scelta:focus-visible{z-index:9;outline:none}
+.scelta.tappa{z-index:10}.scelta:hover>span,.scelta:focus-visible>span{transform:rotate(15deg);border-color:#e2c27e;box-shadow:0 0 0 3px #e2c27e,0 18px 30px rgba(0,0,0,.7)}
+button:focus-visible,input:focus-visible{outline:3px solid #f4c98a;outline-offset:2px}
+.scelta.tappa>span{transform:rotate(90deg)!important;border-color:#e2c27e;box-shadow:0 0 0 3px #e2c27e,0 18px 30px rgba(0,0,0,.7)}
+@media (prefers-reduced-motion:reduce){.scelta>span{transition:none}}
+</style>
+</helmet>
+<div ref="{{cornice}}" style="{{corniceStile}}"><div style="{{fuoriStile}}"><div style="{{scalaStile}}">
+<div style="width:1440px;height:960px;position:relative;overflow:hidden;background:#0b0806;color:#f1e6cf;font:400 16px/1.35 'Alegreya Sans','Segoe UI',sans-serif">
+
+<!-- disegni riusati: simboli di mana del gioco e illustrazioni segnaposto (nel gioco: Scryfall) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="m-N" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.2" fill="#c9c3b6" stroke="#17110c" stroke-opacity=".45" stroke-width="1.2"></circle></symbol>
+<symbol id="m-W" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.2" fill="#f3efe2" stroke="#17110c" stroke-opacity=".45" stroke-width="1.2"></circle><circle cx="12" cy="12" r="4" fill="#7a6a3a"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" stroke="#7a6a3a" stroke-width="1.8"></path></symbol>
+<symbol id="m-U" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.2" fill="#7fb0d9" stroke="#17110c" stroke-opacity=".45" stroke-width="1.2"></circle><path d="M12 4C15 8 17.5 11 17.5 14.5a5.5 5.5 0 0 1-11 0C6.500 11 9 8 12 4Z" fill="#1d3a5a"></path></symbol>
+<symbol id="m-B" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.2" fill="#8a8290" stroke="#17110c" stroke-opacity=".45" stroke-width="1.2"></circle><path d="M14 5a7.500 7.500 0 1 0 5 10.500A6.500 6.500 0 0 1 14 5Z" fill="#2a242e"></path></symbol>
+<symbol id="m-R" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.2" fill="#e0735d" stroke="#17110c" stroke-opacity=".45" stroke-width="1.2"></circle><path d="M12 3.500c3.500 4 6 6.500 6 10.500a6 6 0 0 1-12 0c0-2 1-4 3-6 .5 1.500 1.500 2.500 2.500 2.500.8-2 .8-4 .5-7Z" fill="#5a1d12"></path></symbol>
+<symbol id="m-G" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.2" fill="#6fae6f" stroke="#17110c" stroke-opacity=".45" stroke-width="1.2"></circle><path d="M5 19C5 10 11 5 19.500 4.500 19.500 13 14 19 5 19Z" fill="#1d4a22"></path></symbol>
+<symbol id="s-G" viewBox="0 0 200 140" preserveAspectRatio="xMidYMid slice"><rect width="200" height="140" fill="#b9cf9a"></rect><circle cx="148" cy="38" r="17" fill="#eef0c4"></circle><path d="M0 92 40 60 82 88 128 52 200 90V140H0Z" fill="#7da06a"></path><path d="M0 140V96l12-30 12 30 10-40 14 44 12-26 13 32 14-52 16 52 12-30 14 32 12-46 15 48 12-28 13 30 9-22V140Z" fill="#3f6a35"></path><path d="M0 140v-16q50-16 100-6t100-8v30Z" fill="#274a24"></path></symbol>
+<symbol id="s-R" viewBox="0 0 200 140" preserveAspectRatio="xMidYMid slice"><rect width="200" height="140" fill="#e9a26a"></rect><path d="M84 40q-20-26 8-34 34-8 40 14 6 14-14 20Z" fill="#8f4a3a"></path><path d="M18 140 84 40h26L186 140Z" fill="#7d3222"></path><path d="M84 40h26l-7 26 13 24-9 50H92l5-46-12-24Z" fill="#ffc45e"></path><path d="M0 140v-26l36-14 40 22 60-16 64 20v14Z" fill="#4a1d15"></path></symbol>
+<symbol id="s-U" viewBox="0 0 200 140" preserveAspectRatio="xMidYMid slice"><rect width="200" height="140" fill="#a9cbe2"></rect><path d="M96 86 124 28l12 22 10-10 26 46Z" fill="#5f86a6"></path><path d="M124 28l12 22-14 8-9-7Z" fill="#eaf3f8"></path><path d="M0 84q25-12 50 0t50 0 50 0 50 0v56H0Z" fill="#3a6ea5"></path><path d="M0 106q25-12 50 0t50 0 50 0 50 0v34H0Z" fill="#26507e"></path></symbol>
+<symbol id="s-B" viewBox="0 0 200 140" preserveAspectRatio="xMidYMid slice"><rect width="200" height="140" fill="#6d5c7c"></rect><circle cx="132" cy="50" r="28" fill="#e6dccb"></circle><path d="M0 140V92l30 8 8-52 6 0 6 40 18-6 4-22 5 0 3 34 40 6 48-10 32 12v38Z" fill="#30263a"></path><path d="M0 140v-18q60-10 110 0t90-4v22Z" fill="#1b1522"></path></symbol>
+<symbol id="s-W" viewBox="0 0 200 140" preserveAspectRatio="xMidYMid slice"><rect width="200" height="140" fill="#f0dca6"></rect><circle cx="100" cy="64" r="26" fill="#fff6d8"></circle><path d="M78 92V56l8-10 8 10v12h12V46l8-12 8 12v46Z" fill="#a98b55"></path><path d="M0 92q50-18 100-4t100-6v58H0Z" fill="#cdae66"></path><path d="M0 116q60-14 110 0t90-6v30H0Z" fill="#96793e"></path></symbol>
+<symbol id="s-C" viewBox="0 0 200 140" preserveAspectRatio="xMidYMid slice"><rect width="200" height="140" fill="#a59a86"></rect><circle cx="100" cy="66" r="40" fill="none" stroke="#e8ddc2" stroke-width="13"></circle><circle cx="100" cy="66" r="40" fill="none" stroke="#6b614f" stroke-width="3"></circle><circle cx="100" cy="26" r="10" fill="#d9a441"></circle><path d="M0 118h200v22H0Z" fill="#665c4b"></path></symbol>
+<symbol id="s-L" viewBox="0 0 200 140" preserveAspectRatio="xMidYMid slice"><rect width="200" height="140" fill="#d6c39a"></rect><path d="M0 84 56 38l34 28 38-42 72 60v56H0Z" fill="#94846a"></path><path d="M0 100q70-20 200 2v38H0Z" fill="#5f5442"></path></symbol>
+<symbol id="v-gioca" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice"><rect width="160" height="120" fill="#2a1c11"></rect><path d="M44 30h72l30 66H14Z" fill="#4a2f1c"></path><path d="M49 37h62l23 52H26Z" fill="#3a3428" stroke="#c9a35a" stroke-width="2"></path><path d="M70 41h20l2 13H68ZM36 56h15l-5 20H29ZM109 56h15l7 20h-17Z" fill="#c9a35a"></path><path d="M66 64h28l3 22H63Z" fill="#c4621f" stroke="#f4c98a" stroke-width="2"></path></symbol>
+<symbol id="v-mazzi" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice"><rect width="160" height="120" fill="#24301f"></rect><g stroke="#17110c" stroke-width="2"><rect x="66" y="30" width="50" height="70" rx="5" fill="#8a6c3c"></rect><rect x="60" y="25" width="50" height="70" rx="5" fill="#b8904f"></rect><rect x="54" y="20" width="50" height="70" rx="5" fill="#3b2a1a" stroke="#e2c27e" stroke-width="3"></rect></g><circle cx="79" cy="55" r="12" fill="none" stroke="#e2c27e" stroke-width="3"></circle></symbol>
+<symbol id="v-impostazioni" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice"><rect width="160" height="120" fill="#1f2a36"></rect><g stroke="#e2c27e" stroke-width="11"><path d="M80 20v80M40 60h80M51.700 31.700l56.600 56.600M108.300 31.700 51.700 88.300"></path></g><circle cx="80" cy="60" r="27" fill="#c9a35a"></circle><circle cx="80" cy="60" r="12" fill="#1f2a36"></circle></symbol>
+<symbol id="v-esci" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice"><rect width="160" height="120" fill="#2b1613"></rect><path d="M52 104V46a28 28 0 0 1 56 0v58Z" fill="#f4c98a"></path><path d="M52 104V46a28 28 0 0 1 34-27v85Z" fill="#6b3a20" stroke="#17110c" stroke-width="2"></path><circle cx="77" cy="64" r="3.500" fill="#e2c27e"></circle><path d="M20 104h120" stroke="#c9a35a" stroke-width="4"></path></symbol>
+</defs></svg>
+
+<div style="position:absolute;left:0;top:0;width:1440px;height:900px;overflow:hidden;background:radial-gradient(ellipse at 50% 18%,#3a2818 0%,#1d140d 55%,#120d09 100%)">
+
+<!-- ================= MENU ================= -->
+<sc-if value="{{inMenu}}" hint-placeholder-val="{{ true }}">
+<h1 class="g" style="position:absolute;left:40px;top:26px;margin:0;font-weight:800;font-size:60px;line-height:1">FRG Enhanced</h1>
+<div style="position:absolute;left:42px;top:94px;font-size:18px"><span style="color:#e2c27e">di Daniele Diciolla</span></div>
+<button class="p" style="position:absolute;right:28px;top:28px" onClick="{{apri.riconoscimenti}}">Riconoscimenti</button>
+<div style="position:absolute;left:32px;top:738px;width:1050px;height:92px;display:flex;align-items:center;gap:20px">
+<sc-if value="{{ultima}}" hint-placeholder-val="{{ true }}"><svg style="width:126px;height:88px;border-radius:8px;border:2px solid #e2c27e;flex:none" aria-hidden="true"><use href="#s-G"></use></svg><div><div style="color:#e2c27e;font-size:17px">Ultima partita</div><div class="g" style="font-size:28px;line-height:1.15">Elfi di Ezuri</div></div></sc-if>
+
+</div>
+<sc-for list="{{voci}}" as="v" hint-placeholder-count="4">
+<button class="{{v.c}}" style="{{v.stile}}" onClick="{{v.fai}}"><span><span style="display:flex;justify-content:space-between;align-items:center;height:70px;flex:none;padding:0 18px"><span class="g" style="color:#17110c;font-size:34px;font-weight:800">{{v.nome}}</span></span><span style="{{v.fondo}}"><svg style="display:block;width:100%;height:200px;flex:none" aria-hidden="true"><use href="{{v.segno}}"></use></svg></span></span></button>
+</sc-for>
+<div style="position:absolute;left:32px;top:876px;font-size:14px;line-height:18px;color:#bdad8c;white-space:nowrap">Progetto gratuito, non affiliato a Wizards of the Coast.</div>
+</sc-if>
+
+<!-- ================= TESTATA DELLE ALTRE SCHERMATE ================= -->
+<sc-if value="{{conTestata}}" hint-placeholder-val="{{ false }}">
+<div style="position:absolute;left:32px;top:28px;display:flex;align-items:center;gap:20px"><button class="p" onClick="{{indietro}}">{{indietroTesto}}</button><h1 class="g" style="margin:0;font-weight:800;font-size:36px;line-height:44px">{{titolo}}</h1></div>
+</sc-if>
+
+<!-- ================= NUOVA PARTITA ================= -->
+<sc-if value="{{inNuova}}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{scegliendo}}" hint-placeholder-val="{{ true }}">
+<div style="position:absolute;right:28px;top:31px;display:flex;align-items:center;gap:12px"><div class="seg"><sc-for list="{{formati}}" as="f" hint-placeholder-count="2"><button class="{{f.c}}" onClick="{{f.fai}}">{{f.n}}</button></sc-for></div><sc-if value="{{commander}}" hint-placeholder-val="{{ true }}"><span style="margin-left:14px">Avversari</span><div class="seg"><sc-for list="{{quanti}}" as="f" hint-placeholder-count="3"><button class="{{f.c}}" onClick="{{f.fai}}">{{f.n}}</button></sc-for></div></sc-if></div>
+<sc-if value="{{commander}}" hint-placeholder-val="{{ true }}">
+<section style="{{elencoStile}}">
+<div class="g" style="font-size:26px;line-height:34px">{{perTitolo}}</div>
+<input class="campo" style="width:100%" aria-label="Cerca un mazzo" placeholder="Cerca" value="{{cercaP}}" onChange="{{cambiaP}}">
+<div style="display:flex;align-items:center;justify-content:space-between;padding:0 20px"><sc-for list="{{filtriColore}}" as="c" hint-placeholder-count="5"><button aria-label="{{c.nome}}" title="{{c.nome}}" style="{{c.stile}}" onClick="{{c.fai}}"><svg width="28" height="28" aria-hidden="true"><use href="{{c.href}}"></use></svg></button></sc-for></div>
+<div class="scorri" style="flex:1;min-height:0;margin-right:-8px;padding-right:6px">
+<sc-for list="{{elenco}}" as="m" hint-placeholder-count="10"><button class="riga" style="{{m.stile}}" disabled="{{m.spento}}" onClick="{{m.fai}}"><svg style="width:58px;height:42px;border-radius:4px;flex:none" aria-hidden="true"><use href="{{m.arte}}"></use></svg><span style="flex:1;min-width:0"><span class="t" style="display:block;font-weight:700;font-size:17px">{{m.nome}}</span><sc-if value="{{m.sotto}}" hint-placeholder-val="{{ false }}"><span class="t" style="display:block;font-size:15px;color:#ffb877">{{m.sotto}}</span></sc-if></span><span style="display:flex;gap:3px;font-size:17px"><sc-for list="{{m.mana}}" as="x" hint-placeholder-count="2"><svg class="mana" aria-hidden="true"><use href="{{x.h}}"></use></svg></sc-for></span></button></sc-for>
+<sc-if value="{{nessuno}}" hint-placeholder-val="{{ false }}"><p style="padding:0 8px">Nessun mazzo trovato.</p></sc-if>
+</div>
+</section>
+</sc-if>
+<div style="position:absolute;left:508px;top:96px;width:904px;display:flex;flex-direction:column;gap:12px"><sc-for list="{{righe}}" as="o" hint-placeholder-count="4">
+<div style="{{o.stile}}"><button aria-label="{{o.scegliEt}}" style="{{o.anello}}" disabled="{{o.fermo}}" onClick="{{o.scegli}}">{{o.sigla}}</button>
+<div style="{{o.quadro}}"><sc-if value="{{o.arte}}" hint-placeholder-val="{{ false }}"><svg style="width:100%;height:100%;display:block" aria-hidden="true"><use href="{{o.arte}}"></use></svg></sc-if><sc-if value="{{o.ignoto}}" hint-placeholder-val="{{ true }}">?</sc-if></div>
+<div style="flex:1;min-width:0"><div class="g t" style="font-size:26px;line-height:1.2">{{o.mazzo}}</div><sc-if value="{{o.com}}" hint-placeholder-val="{{ false }}"><div class="t" style="font-size:18px;color:#cdbd9c">{{o.com}}</div></sc-if><div style="{{o.sotto}}"><sc-for list="{{o.mana}}" as="x" hint-placeholder-count="2"><svg class="mana" aria-hidden="true"><use href="{{x.h}}"></use></svg></sc-for></div></div>
+<sc-if value="{{o.ia}}" hint-placeholder-val="{{ true }}"><div class="seg" style="width:210px;flex:none"><button class="{{o.cCaso}}" style="flex:1" onClick="{{o.caso}}">A caso</button><button class="{{o.cScegli}}" style="flex:1" onClick="{{o.scegli}}">Scegli</button></div></sc-if>
+<sc-if value="{{o.cambia}}" hint-placeholder-val="{{ false }}"><button class="p" style="flex:none" onClick="{{o.scegli}}">Cambia</button></sc-if></div>
+</sc-for></div>
+<sc-if value="{{semplici}}" hint-placeholder-val="{{ false }}">
+<section class="box" style="position:absolute;left:32px;top:96px;width:440px;box-sizing:border-box;padding:18px 22px;font-size:19px">Una partita veloce con mazzi già pronti, solo terre e creature.</section>
+</sc-if>
+</sc-if>
+<sc-if value="{{avviata}}" hint-placeholder-val="{{ false }}">
+<div class="box" style="position:absolute;left:470px;top:380px;width:500px;box-sizing:border-box;padding:40px 32px;text-align:center;border-color:#c9a35a"><div class="g" style="font-size:36px;color:#e2c27e">Preparo la partita…</div></div>
+</sc-if>
+</sc-if>
+
+<!-- ================= I MIEI MAZZI ================= -->
+<sc-if value="{{inMazzi}}" hint-placeholder-val="{{ false }}">
+<input class="campo" style="position:absolute;left:780px;top:28px;width:300px" aria-label="Cerca un mazzo" placeholder="Cerca" value="{{cercaM}}" onChange="{{cambiaM}}">
+<div class="box" style="position:absolute;left:32px;top:96px;width:1048px;height:772px;box-sizing:border-box;padding:0"><div class="scorri" style="position:absolute;inset:6px;box-sizing:border-box;padding:30px 28px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px 12px;align-content:start">
+<div style="height:326px;display:flex;flex-direction:column;align-items:center;gap:14px"><button style="width:178px;height:151px;border-radius:12px;border:2px dashed #b8904f;background:rgba(0,0,0,.3);color:#f1e6cf;font:500 18px/1.2 'Alegreya Sans',sans-serif;cursor:pointer" onClick="{{nuovoMazzo}}"><span class="g" style="display:block;font-size:40px;line-height:1;color:#e2c27e">+</span>Nuovo mazzo</button><button style="width:178px;height:75px;border-radius:12px;border:2px dashed #b8904f;background:rgba(0,0,0,.3);color:#f1e6cf;font:500 18px/1.2 'Alegreya Sans',sans-serif;cursor:pointer" onClick="{{apri.copia}}">Copia un precostruito</button></div>
+<sc-for list="{{mazzi}}" as="m" hint-placeholder-count="5">
+<button style="height:326px;padding:0;border:0;background:none;color:#f1e6cf;font:400 16px/1.25 'Alegreya Sans',sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;position:relative" onClick="{{m.fai}}" onDoubleClick="{{m.modifica}}">
+<span class="carta" style="{{m.carta}}"><span class="nm"><b class="t">{{m.com}}</b></span><svg class="arte" aria-hidden="true"><use href="{{m.arte}}"></use></svg><span class="tp">Creatura leggendaria</span><span class="rg"></span><span class="rg"></span></span>
+<sc-if value="{{m.manca}}" hint-placeholder-val="{{ false }}"><span style="{{m.disco}}">{{m.n}}</span></sc-if>
+<span class="g t" style="{{m.titolo}}">{{m.nome}}</span>
+<span style="display:flex;align-items:center;gap:4px;font-size:17px;margin-top:3px"><sc-for list="{{m.mana}}" as="x" hint-placeholder-count="2"><svg class="mana" aria-hidden="true"><use href="{{x.h}}"></use></svg></sc-for></span>
+</button></sc-for>
+<sc-if value="{{vuoto}}" hint-placeholder-val="{{ false }}"><p style="grid-column:2 / 5;font-size:19px;margin:36px 30px;max-width:520px">Non hai ancora mazzi.</p></sc-if>
+</div></div>
+<sc-if value="{{conMazzo}}" hint-placeholder-val="{{ true }}">
+<section class="box" style="position:absolute;right:28px;top:96px;width:300px;height:634px;padding:20px;display:flex;flex-direction:column;gap:12px">
+<div><div class="g" style="font-size:29px;line-height:1.08">{{sel.nome}}</div><div style="font-size:17px;margin-top:4px">{{sel.com}}</div></div>
+<div style="display:flex;align-items:center;gap:5px;font-size:20px"><sc-for list="{{sel.mana}}" as="x" hint-placeholder-count="2"><svg class="mana" aria-hidden="true"><use href="{{x.h}}"></use></svg></sc-for></div>
+<sc-if value="{{sel.avviso}}" hint-placeholder-val="{{ false }}"><div style="{{sel.avvisoStile}}">{{sel.avviso}}</div></sc-if>
+<div style="margin-top:6px;color:#e2c27e">Curva di mana</div>
+<div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;align-items:end;text-align:center;font-size:15px"><sc-for list="{{sel.curva}}" as="b" hint-placeholder-count="8"><div>{{b.n}}<div style="{{b.stile}}"></div><span style="color:#cdbd9c">{{b.c}}</span></div></sc-for></div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 16px;margin-top:6px"><sc-for list="{{sel.tipi}}" as="t" hint-placeholder-count="6"><div style="display:flex;justify-content:space-between"><span style="color:#cdbd9c">{{t.t}}</span><b>{{t.n}}</b></div></sc-for></div>
+</section></sc-if>
+</sc-if>
+
+<!-- ================= EDITOR ================= -->
+<sc-if value="{{inEditor}}" hint-placeholder-val="{{ false }}">
+<div style="position:absolute;left:32px;top:28px;display:flex;align-items:center;gap:16px"><button class="p" onClick="{{esciEditor}}">‹ Mazzi</button><input class="campo g" style="width:380px;font:700 24px Alegreya,Georgia,serif" aria-label="Nome del mazzo" value="{{nomeMazzo}}" onChange="{{rinomina}}"></div>
+<div style="position:absolute;right:28px;top:28px;display:flex;align-items:center;gap:10px"><button class="p" onClick="{{copiaLista}}">{{copiaTesto}}</button><button class="p" onClick="{{apri.incolla}}">Incolla lista</button><button class="p" style="width:44px;padding:0" aria-label="Comandi" title="Comandi" onClick="{{apri.comandi}}">?</button></div>
+<input class="campo" style="position:absolute;left:32px;top:96px;width:944px" aria-label="Cerca nel catalogo" placeholder="Cerca" value="{{cercaC}}" onChange="{{cambiaC}}">
+<div class="seg" style="position:absolute;left:33px;top:150px"><sc-for list="{{tipi}}" as="f" hint-placeholder-count="8"><button class="{{f.c}}" style="padding:0 16px" onClick="{{f.fai}}">{{f.n}}</button></sc-for></div>
+<div class="scorri" style="position:absolute;left:28px;top:200px;width:960px;height:560px;padding:4px;overflow-x:hidden;box-sizing:border-box;display:grid;grid-template-columns:repeat(7,124px);gap:12px;align-content:start">
+<sc-for list="{{catalogo}}" as="c" hint-placeholder-count="21"><button title="{{c.nome}}" style="padding:0;border:0;background:none;cursor:pointer;position:relative;width:124px;height:174px" onClick="{{c.piu}}" onContextMenu="{{c.meno}}" onPointerDown="{{c.giu}}" onPointerUp="{{su}}" onPointerLeave="{{su}}"><span class="carta" style="{{c.carta}}"><span class="nm"><b class="t">{{c.nome}}</b></span><svg class="arte" aria-hidden="true"><use href="{{c.arte}}"></use></svg><span class="tp t">{{c.tipoNome}}</span><span style="display:flex;gap:2px;padding:.2em .5em;font-size:1.25em"><sc-for list="{{c.mana}}" as="x" hint-placeholder-count="2"><svg class="mana" viewBox="0 0 24 24" aria-hidden="true"><use href="{{x.h}}"></use><text x="12" y="17.500" text-anchor="middle" font-size="16" font-weight="700" fill="#1b1b1f">{{x.n}}</text></svg></sc-for></span></span><sc-if value="{{c.q}}" hint-placeholder-val="{{ false }}"><span class="g" style="position:absolute;right:-5px;bottom:-5px;min-width:34px;height:34px;box-sizing:border-box;border-radius:17px;background:#17110c;border:2px solid #e2c27e;font-size:18px;line-height:29px;text-align:center">{{c.q}}</span></sc-if></button></sc-for>
+<sc-if value="{{catVuoto}}" hint-placeholder-val="{{ false }}"><p style="grid-column:1 / 8;font-size:17px">Nessuna carta trovata.</p></sc-if>
+</div>
+<div class="box" style="position:absolute;left:32px;top:772px;width:944px;height:100px;padding:8px 16px;display:flex;gap:16px;align-items:center">
+<div style="color:#e2c27e;font-size:17px;margin-right:8px">Curva di mana</div>
+<div style="display:flex;gap:4px;align-items:flex-end"><sc-for list="{{curva}}" as="b" hint-placeholder-count="8"><button aria-label="{{b.et}}" style="{{b.stile}}" onClick="{{b.fai}}"><span style="{{b.barra}}"></span><span style="line-height:20px">{{b.c}}</span></button></sc-for></div>
+<div style="flex:1"></div>
+<sc-if value="{{piuPagine}}" hint-placeholder-val="{{ true }}"><div style="display:flex;align-items:center;gap:8px;white-space:nowrap"><button class="tondo" style="width:36px;height:36px" aria-label="Pagina prima" disabled="{{si}}">‹</button><span>1 di {{pagine}}</span><button class="tondo" style="width:36px;height:36px" aria-label="Pagina dopo">›</button></div></sc-if>
+</div>
+<section class="box" style="position:absolute;right:28px;top:96px;width:412px;height:{{altoLista}};padding:12px;display:flex;flex-direction:column;gap:6px">
+<div style="{{comStile}}"><sc-if value="{{haCom}}" hint-placeholder-val="{{ true }}"><svg style="width:86px;height:64px;border-radius:5px;flex:none" aria-hidden="true"><use href="{{comArte}}"></use></svg></sc-if><div style="flex:1;min-width:0"><div style="color:#e2c27e;font-size:15px">Comandante</div><div class="g t" style="font-size:19px">{{comNome}}</div><div style="display:flex;gap:3px;align-items:center;font-size:16px"><sc-for list="{{comMana}}" as="x" hint-placeholder-count="3"><svg class="mana" viewBox="0 0 24 24" aria-hidden="true"><use href="{{x.h}}"></use><text x="12" y="17.500" text-anchor="middle" font-size="16" font-weight="700" fill="#1b1b1f">{{x.n}}</text></svg></sc-for></div></div><sc-if value="{{haCom}}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:5px"><button class="p" style="height:30px;padding:0 12px" onClick="{{cambiaCom}}">{{cambiaTesto}}</button><button class="p" style="height:30px;padding:0 12px;font-size:15px" onClick="{{apri.versioni}}">CMR ▾</button></div></sc-if></div>
+<div class="scorri" style="flex:1;min-height:0">
+<sc-for list="{{gruppi}}" as="g" hint-placeholder-count="3"><div><div style="color:#e2c27e;font-weight:700;padding:8px 6px 2px">{{g.t}} ({{g.n}})</div>
+<sc-for list="{{g.righe}}" as="r" hint-placeholder-count="8"><div class="voce" style="display:flex;align-items:center;gap:6px;height:30px;padding:0 4px 0 0"><b style="width:20px;color:#e2c27e;text-align:right">{{r.quante}}</b><span class="t" style="flex:1;min-width:0">{{r.nome}}</span><span style="display:flex;gap:1px;font-size:15px"><sc-for list="{{r.mana}}" as="x" hint-placeholder-count="2"><svg class="mana" viewBox="0 0 24 24" aria-hidden="true"><use href="{{x.h}}"></use><text x="12" y="17.500" text-anchor="middle" font-size="16" font-weight="700" fill="#1b1b1f">{{x.n}}</text></svg></sc-for></span><button title="Cambia la versione" style="width:52px;height:24px;padding:0;border-radius:12px;border:1px solid #6e5532;background:none;color:#cdbd9c;font:500 14px 'Alegreya Sans',sans-serif;cursor:pointer" onClick="{{r.ver}}">{{r.set}} ▾</button><button class="tondo" style="width:26px;height:26px" aria-label="Togli" onClick="{{r.meno}}">−</button><button class="tondo" style="width:26px;height:26px" aria-label="Aggiungi" onClick="{{r.piu}}">+</button></div></sc-for><sc-if value="{{g.alt}}" hint-placeholder-val="{{ false }}"><div style="padding:2px 6px 2px 32px;font-size:15px;color:#a8987a">{{g.alt}}</div></sc-if></div></sc-for>
+</div></section>
+<div style="{{discoGrande}}"><span class="g" style="font-size:33px;font-weight:800;line-height:1">{{totale}}</span><span style="font-size:15px;line-height:1">di 100</span></div>
+<sc-if value="{{legalita}}" hint-placeholder-val="{{ false }}"><div class="box" style="{{legalitaStile}}">{{legalita}}</div></sc-if>
+</sc-if>
+
+<!-- ================= AVANTI: sempre nello stesso punto, come «Passa» ================= -->
+<sc-if value="{{conAzioni}}" hint-placeholder-val="{{ true }}">
+<div style="position:absolute;right:28px;top:750px;width:300px;display:flex;flex-direction:column;gap:10px">
+<button class="vai" disabled="{{vaiSpento}}" onClick="{{vai}}">{{vaiTesto}}</button>
+<div style="display:flex;gap:8px"><sc-for list="{{seconde}}" as="b" hint-placeholder-count="1"><button class="{{b.c}}" style="flex:1;padding:0 6px" disabled="{{b.spento}}" onClick="{{b.fai}}">{{b.t}}</button></sc-for></div>
+</div></sc-if>
+
+<!-- ================= CARTA INGRANDITA ================= -->
+<sc-if value="{{zoom}}" hint-placeholder-val="{{ false }}"><div style="position:absolute;left:1020px;top:180px;z-index:20;filter:none"><div class="carta" style="{{zoom.carta}}"><div class="nm"><b class="t">{{zoom.nome}}</b><sc-for list="{{zoom.mana}}" as="x" hint-placeholder-count="2"><svg class="mana" viewBox="0 0 24 24" aria-hidden="true"><use href="{{x.h}}"></use><text x="12" y="17.500" text-anchor="middle" font-size="16" font-weight="700" fill="#1b1b1f">{{x.n}}</text></svg></sc-for></div><svg class="arte" aria-hidden="true"><use href="{{zoom.arte}}"></use></svg><div class="tp">{{zoom.tipoNome}}</div><div class="tp"></div></div></div></sc-if>
+
+<!-- ================= FINESTRE: una sola forma, quella della pausa ================= -->
+<sc-if value="{{fin}}" hint-placeholder-val="{{ false }}">
+<div style="position:absolute;inset:0;background:rgba(8,5,3,.76);display:flex;align-items:center;justify-content:center;z-index:30">
+<div role="dialog" aria-label="{{fin.t}}" style="{{fin.stile}}">
+<div class="g" style="font-size:30px;color:#e2c27e;text-align:center">{{fin.t}}</div>
+<sc-if value="{{fin.impostazioni}}" hint-placeholder-val="{{ false }}"><div style="display:flex;flex-direction:column;gap:20px"><sc-for list="{{opzioni}}" as="o" hint-placeholder-count="3"><div style="display:flex;align-items:center;gap:20px"><div style="flex:1"><div style="font-weight:700;font-size:19px">{{o.t}}</div><div style="color:#cdbd9c">{{o.d}}</div></div><div class="seg"><sc-for list="{{o.voci}}" as="v" hint-placeholder-count="3"><button class="{{v.c}}" onClick="{{v.fai}}">{{v.n}}</button></sc-for></div></div></sc-for><div style="display:flex;align-items:center;gap:20px"><div style="flex:1"><div style="font-weight:700;font-size:19px">Carte</div><div style="color:#cdbd9c">Circa 6 GB</div></div><button class="p">Scarica tutte</button></div></div></sc-if>
+<sc-if value="{{fin.comandi}}" hint-placeholder-val="{{ false }}"><div style="display:grid;grid-template-columns:auto 1fr;gap:12px 28px;font-size:18px"><b>Clic</b><span>Aggiungi</span><b>Tasto destro</b><span>Togli</span><b>Tieni premuto</b><span>Ingrandisci</span><b>Maiusc e clic</b><span>10 terre base</span></div></sc-if>
+<sc-if value="{{fin.riconoscimenti}}" hint-placeholder-val="{{ false }}"><div style="display:flex;flex-direction:column;gap:12px"><sc-for list="{{crediti}}" as="c" hint-placeholder-count="7"><div style="display:flex;gap:18px"><div class="g" style="width:190px;flex:none;font-size:18px">{{c.t}}</div><div style="flex:1">{{c.d}}</div></div></sc-for><div style="color:#cdbd9c">Progetto gratuito e non ufficiale: non è affiliato a Wizards of the Coast, a Scryfall né al team di Forge. Licenze complete nella cartella gioco\LICENZE.</div></div></sc-if>
+<sc-if value="{{fin.copia}}" hint-placeholder-val="{{ false }}"><input class="campo" style="width:100%" aria-label="Cerca un precostruito" placeholder="Cerca" value="{{cercaP}}" onChange="{{cambiaP}}"><div class="scorri" style="height:400px"><sc-for list="{{precostruiti}}" as="m" hint-placeholder-count="7"><button class="riga" style="height:56px;gap:12px;padding:0 8px" onClick="{{m.copia}}"><svg style="width:58px;height:42px;border-radius:4px;flex:none" aria-hidden="true"><use href="{{m.arte}}"></use></svg><span style="flex:1;min-width:0"><b class="t" style="display:block;font-size:17px">{{m.nome}}</b><span style="color:#cdbd9c">{{m.com}}</span></span><span style="display:flex;gap:3px;font-size:17px"><sc-for list="{{m.mana}}" as="x" hint-placeholder-count="2"><svg class="mana" aria-hidden="true"><use href="{{x.h}}"></use></svg></sc-for></span></button></sc-for></div></sc-if>
+<sc-if value="{{fin.versioni}}" hint-placeholder-val="{{ false }}"><input class="campo" style="width:100%" aria-label="Cerca un set" placeholder="Cerca un set"><div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px"><sc-for list="{{stampe}}" as="s" hint-placeholder-count="6"><button style="padding:0;border:0;background:none;color:#f1e6cf;font:400 15px/1.25 'Alegreya Sans',sans-serif;cursor:pointer;text-align:left" onClick="{{s.fai}}"><span class="carta" style="{{s.carta}}"><span class="nm"><b class="t">{{fin.carta}}</b></span><svg class="arte" aria-hidden="true"><use href="{{fin.arte}}"></use></svg><span class="rg"></span><span class="rg"></span></span><b class="t" style="display:block;margin-top:10px;font-size:16px">{{s.set}}</b><span style="color:#cdbd9c">{{s.d}}</span></button></sc-for></div></sc-if>
+<sc-if value="{{fin.testo}}" hint-placeholder-val="{{ false }}"><div style="font-size:18px;text-align:center;white-space:pre-line">{{fin.testo}}</div></sc-if>
+<div style="display:flex;justify-content:center;gap:14px;margin-top:6px"><sc-if value="{{fin.no}}" hint-placeholder-val="{{ false }}"><button class="p" style="min-width:170px;height:50px;border-radius:25px;font-size:18px" onClick="{{chiudi}}">{{fin.no}}</button></sc-if><sc-if value="{{fin.si}}" hint-placeholder-val="{{ true }}"><button class="{{fin.siC}}" style="{{fin.siS}}" onClick="{{fin.fai}}">{{fin.si}}</button></sc-if></div>
+</div></div></sc-if>
+</div>
+
+<!-- ================= COMANDI DEL MOCKUP, fuori dal gioco ================= -->
+<div style="position:absolute;left:0;top:900px;width:1440px;height:60px;box-sizing:border-box;border-top:2px solid #33261a;padding:0 32px;display:flex;align-items:center;gap:10px;font-size:16px"><span style="color:#cdbd9c;margin-right:6px">Solo nel mockup, vai a</span><sc-for list="{{schermi}}" as="f" hint-placeholder-count="4"><button class="{{f.c}}" style="height:40px;border-radius:6px" onClick="{{f.fai}}">{{f.n}}</button></sc-for><span style="flex:1"></span><sc-for list="{{stati}}" as="f" hint-placeholder-count="2"><button class="{{f.c}}" style="height:40px;border-radius:6px" onClick="{{f.fai}}">{{f.n}}</button></sc-for></div>
+</div>
+</div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+const K={W:'#cdbb8c',U:'#3a6ea5',B:'#5b4b66',R:'#b0482c',G:'#4c7a3c',C:'#857a68',M:'#b08a3c',L:'#6d6250'};
+const NC={W:'bianco',U:'blu',B:'nero',R:'rosso',G:'verde'};
+const POSTI={tu:['111,194,79','#2d4a2a'],sx:['91,155,224','#24384f'],su:['240,223,168','#4f4630'],dx:['232,96,58','#4f2418']};
+const MIEI=[
+ {id:'ez',nome:'Elfi di Ezuri',com:'Ezuri, Renegade Leader',costo:'1GG',col:'G',n:100,curva:[0,14,19,14,8,4,2,2],tipi:[36,38,7,5,8,6]},
+ {id:'yu',nome:'Ninja nell’ombra',com:'Yuriko, the Tiger’s Shadow',costo:'1UB',col:'UB',n:100,curva:[1,17,20,12,6,4,2,3],tipi:[34,31,8,14,8,5]},
+ {id:'la',nome:'Nido di draghi',com:'Lathliss, Dragon Queen',costo:'4RR',col:'R',n:97,curva:[0,6,14,11,9,10,8,3],tipi:[35,28,12,9,8,5]},
+ {id:'wy',nome:'Arm for Battle',com:'Wyleth, Soul of Steel',costo:'1RW',col:'RW',n:100,curva:[1,8,21,16,8,3,0,2],tipi:[40,12,16,22,4,6]},
+ {id:'ad',nome:'Marcia di Adeline',com:'Adeline, Resplendent Cathar',costo:'1WW',col:'W',n:100,curva:[0,11,21,18,8,4,1,1],tipi:[35,37,9,7,5,7]}];
+const PRE=[['Draconic Dissent','CLB',2022,'Firkraag, Cunning Instigator','UR'],['Planar Portal','AFC',2021,'Prosper, Tome-Bound','BR'],['Draconic Rage','AFC',2021,'Vrondiss, Rage of Ancients','RG'],['Silverquill Statement','C21',2021,'Breena, the Demagogue','WB'],['Prismari Performance','C21',2021,'Zaffai, Thunder Conductor','UR'],['Witherbloom Witchcraft','C21',2021,'Willowdusk, Essence Seer','BG'],['Lorehold Legacies','C21',2021,'Osgir, the Reconstructor','RW'],['Quantum Quandrix','C21',2021,'Adrix and Nev, Twincasters','GU'],['Elven Empire','KHC',2021,'Lathril, Blade of the Elves','BG'],['Phantom Premonition','KHC',2021,'Ranar the Ever-Watchful','WU'],['Reap the Tides','CMR',2020,'Aesi, Tyrant of Gyre Strait','GU'],['Arcane Maelstrom','C20',2020,'Kalamax, the Stormsire','URG'],['Symbiotic Swarm','C20',2020,'Kathril, Aspect Warper','WBG']].map(p=>({id:p[0],nome:p[0],set:p[1],anno:p[2],com:p[3],col:p[4],costo:p[4],n:100,pre:1}));
+const TI=['Terre','Creature','Artefatti','Istantanei','Stregonerie','Incantesimi'];
+const L=(tipo,s)=>s.split('|').map(x=>{const a=x.split(';');return{tipo,nome:a[0],costo:a[1]||'',q:+(a[2]||1),set:'CMR'};});
+const MAZZO=[...L('Creature','Brass Squire;3|Danitha Capashen, Paragon;2W|Dualcaster Mage;1RR|Flickerwisp;1WW|Ironclad Slayer;2W|Kor Cartographer;3W|Odric, Lunarch Marshal;3W|Oreskos Explorer;1W|Relic Seeker;1W|Sram, Senior Edificer;1W|Tiana, Ship’s Caretaker;3RW'),
+ ...L('Istantanei','Abrade;1R|Boros Charm;RW|Comet Storm;XRR|Condemn;W|Dawn Charm;1W|Deflecting Palm;RW|Disenchant;1W'),
+ ...L('Artefatti','Sol Ring;1|Arcane Signet;2|Swiftfoot Boots;2'),...L('Terre','Command Tower|Mountain;;13|Plains;;13')];
+const RESTO=51,GRUPPI=['Creature','Istantanei','Stregonerie','Artefatti','Incantesimi','Terre'];
+const CAT=[...L('Artefatti','Sol Ring;1|Arcane Signet;2|Swiftfoot Boots;2|Lightning Greaves;2|Skullclamp;1|Sunforger;3'),...L('Creature','Puresteel Paladin;WW|Stoneforge Mystic;1W|Esper Sentinel;W|Goblin Guide;R|Sram, Senior Edificer;1W|Flickerwisp;1WW'),...L('Istantanei','Swords to Plowshares;W|Path to Exile;W|Lightning Helix;RW|Boros Charm;RW|Chaos Warp;2R'),...L('Stregonerie','Wrath of God;2WW|Blasphemous Act;8R'),...L('Incantesimi','Smothering Tithe;3W|Land Tax;W'),...L('Terre','Command Tower|Mountain|Plains')];
+const mana=c=>(String(c).match(/\d+|[A-Z]/g)||[]).map(x=>NC[x]?{h:'#m-'+x,n:''}:{h:'#m-N',n:x});
+const valore=c=>(String(c).match(/\d+|[A-Z]/g)||[]).reduce((s,x)=>s+(/\d/.test(x)?+x:x==='X'?0:1),0);
+const colore=c=>{const l=[...new Set(String(c).replace(/[^WUBRG]/g,''))];return l.length>1?'M':l[0]||'C';};
+const arte=(c,tipo)=>tipo==='Terre'?'#s-L':'#s-'+(colore(c)==='M'?String(c).replace(/[^WUBRG]/g,'')[0]:colore(c));
+const NTIPO={Creature:'Creatura',Istantanei:'Istantaneo',Stregonerie:'Stregoneria',Artefatti:'Artefatto',Incantesimi:'Incantesimo',Terre:'Terra'};
+class Component extends DCLogic {
+  constructor(p){super(p);this.state={s:'menu',ultima:true,fin:null,avv:3,per:'tu',tu:'ez',ie:[null,null,null],cp:'',col:{},formato:'c',avviata:false,sel:'ez',cm:'',vuoto:false,tipo:'Tutte',costo:null,cc:'',mazzo:MAZZO.map(x=>({...x})),mod:false,nuovo:false,cambiaCom:false,nomeM:'Arm for Battle',com:'Wyleth, Soul of Steel',copiata:false,zoom:null,opz:[0,0,0],ver:0,k:1,grande:false};this.cornice=e=>{this.el=e;};}
+  componentDidMount(){this.mis=()=>{if(!this.el)return;const w=this.el.clientWidth,h=this.el.clientHeight;if(w&&h&&(w!==this.w||h!==this.h)){this.w=w;this.h=h;this.setState({w,h});}};this.mis();if(window.ResizeObserver&&this.el){this.ro=new ResizeObserver(this.mis);this.ro.observe(this.el);}}
+  componentWillUnmount(){if(this.ro)this.ro.disconnect();clearTimeout(this.tm);clearTimeout(this.tt);}
+  renderVals(){
+    const S=this.state,set=o=>this.setState(o),vaiA=s=>()=>set({s,fin:null,avviata:false,per:'tu',cp:'',zoom:null});
+    const p=(n,on,fai)=>({n,c:'p'+(on?' on':''),fai});
+    const inMenu=S.s==='menu',inNuova=S.s==='nuova',inMazzi=S.s==='mazzi',inEditor=S.s==='editor';
+    const comm=S.formato==='c',avv=inMenu?3:(comm?S.avv:1);
+    const tutti=[...MIEI,...PRE],trova=id=>tutti.find(m=>m.id===id);
+    // il tavolo: stessi posti e stessi colori della partita
+    const lati=avv===1?['su']:avv===2?['sx','dx']:['sx','su','dx'];
+    const rgb=(l,a)=>`rgba(${POSTI[l][0]},${a})`;
+    const attivo=l=>S.per==='tu'?l==='tu':lati[S.per]===l;
+    const anello=(l,d,on)=>`width:${d}px;height:${d}px;padding:0;flex:none;box-sizing:border-box;border-radius:50%;border:3px solid ${on?rgb(l,1):'#c9a35a'};background:${POSTI[l][1]};box-shadow:0 0 0 2px #17110c${on?`,0 0 22px ${rgb(l,.75)}`:''};display:flex;align-items:center;justify-content:center;font:800 ${Math.round(d*.31)}px Alegreya,Georgia,serif;color:#f6ecd6;cursor:${S.avviata||!comm?'default':'pointer'}`;
+    const tu=trova(S.tu),faccia=(em,c,extra)=>`font-size:${em}px;border-color:${K[c]};${extra||''}`;
+    const riga=(l,i)=>{const io=i<0,m=!comm?{nome:io?'Rosso semplice':'Bianco semplice',com:io?'Mountain, Raging Goblin, Gray Ogre':'Creature senza abilità',col:io?'R':'W',n:40}:io?tu:S.ie[i]&&trova(S.ie[i]),on=comm&&!S.avviata&&attivo(l),sc=!io&&S.per===i,vuoto=!m&&sc,sigla=io?'Tu':avv===1?'IA':'IA '+(i+1);
+      return{sigla,ia:comm&&!io,cambia:comm&&io&&S.per!=='tu',fermo:!comm,scegliEt:io?'Scegli il tuo mazzo':'Scegli il mazzo di '+sigla,anello:anello(l,78,on),
+      stile:`height:138px;box-sizing:border-box;display:flex;align-items:center;gap:20px;padding:0 22px;border-radius:10px;background:${on?`linear-gradient(90deg,${rgb(l,.2)},${rgb(l,.05)}),`:''}rgba(18,12,8,.88);border:2px solid ${on?rgb(l,1):'#4d3b24'}`.replace(/background:(linear.*?\)),rgba\(18,12,8,\.88\)/,'background:$1,linear-gradient(#120c08,#120c08)'),
+      quadro:`width:142px;height:100px;box-sizing:border-box;flex:none;border-radius:8px;overflow:hidden;border:2px ${vuoto?'dashed #b8904f':m?'solid #e2c27e':'solid #6e5532'};background:${vuoto?'rgba(0,0,0,.35)':'#3b2a1a'};display:flex;align-items:center;justify-content:center;font:800 46px Alegreya,Georgia,serif;color:#e2c27e`,
+      arte:m?arte(m.col):'',ignoto:!m,sotto:`display:${m?'flex':'none'};align-items:center;gap:4px;font-size:19px;height:26px;margin-top:3px`,mana:m?mana(m.col):[],mazzo:m?m.nome:vuoto&&!S.avviata?'Scegli un mazzo':'Mazzo a caso',com:m&&comm?m.com:'',
+      cCaso:'p'+(!m&&!sc?' on':''),cScegli:'p'+(m||sc?' on':''),caso:()=>{const ie=[...S.ie];ie[i]=null;set({ie,per:'tu'});},scegli:()=>set({per:io?'tu':i})};};
+    const righe=[riga('tu',-1),...lati.map(riga)];
+    const perL=S.per==='tu'?'tu':lati[S.per]||'tu';
+    const filtra=(l,q)=>l.filter(m=>(m.nome+' '+m.com+' '+(m.set||'')).toLowerCase().includes(q.trim().toLowerCase()));
+    const visibili=filtra(S.per==='tu'?tutti:PRE,S.cp).filter(m=>Object.keys(S.col).every(c=>!S.col[c]||m.col.includes(c)));
+    const elenco=visibili.map(m=>{const suo=S.ie.slice(0,avv).indexOf(m.id),mia=S.tu===m.id,l=mia?'tu':suo>=0?lati[suo]:null;
+      return{nome:m.nome,arte:arte(m.col),mana:mana(m.col),spento:false,
+      sotto:m.n===100?'':`mancano ${100-m.n} carte`,
+      stile:`height:58px;gap:12px;padding:0 10px 0 8px;margin-bottom:2px;${l?`border:2px solid ${rgb(l,1)};background:${rgb(l,.12)}`:''}`,
+      fai:()=>{if(S.per==='tu')set({tu:m.id});else{const ie=[...S.ie];ie[S.per]=m.id;set({ie});}}};});
+    const filtriColore=['W','U','B','R','G'].map(c=>({href:'#m-'+c,nome:'Solo i mazzi con il '+NC[c],fai:()=>set({col:{...S.col,[c]:!S.col[c]}}),stile:`width:38px;height:38px;padding:3px;border-radius:50%;cursor:pointer;background:${S.col[c]?'#33261a':'none'};border:2px solid ${S.col[c]?'#e2c27e':'transparent'};box-sizing:border-box`}));
+    // i miei mazzi
+    const miei=S.vuoto?[]:filtra(MIEI,S.cm);
+    const mazzi=miei.map(m=>{const on=S.sel===m.id,ok=m.n===100;return{nome:m.nome,com:m.com,arte:arte(m.col),mana:mana(m.col),n:m.n,
+      carta:faccia(14.8,colore(m.col),`box-shadow:${on?'0 0 0 4px #e2c27e,':''}5px 5px 0 ${on?'2px ':''}#1a120c,6px 6px 0 ${on?'3px ':''}#8a6c3c,11px 11px 0 #1a120c,12px 12px 0 1px #8a6c3c,0 0 ${on?30:0}px rgba(226,194,126,.5);transform:translateX(-5px)`),
+      disco:`position:absolute;left:50%;margin-left:52px;top:210px;width:54px;height:54px;box-sizing:border-box;border-radius:50%;background:#17110c;border:3px solid ${ok?'#c9a35a':'#f2994a'};font:800 21px/47px Alegreya,Georgia,serif;color:${ok?'#f6ecd6':'#ffc48c'};text-align:center`,
+      titolo:`font-size:21px;margin-top:22px;max-width:225px;color:${on?'#e2c27e':'#f6ecd6'}`,manca:!ok,
+      fai:()=>set({sel:m.id}),modifica:()=>this.apriEditor(m)};});
+    const sm=MIEI.find(m=>m.id===S.sel),conMazzo=!S.vuoto,mx=Math.max(...sm.curva),ok=sm.n===100;
+    const med=c=>(c.reduce((s,n,i)=>s+n*i,0)/c.reduce((s,n)=>s+n,0)).toFixed(1).replace('.',',');
+    const sel={nome:sm.nome,com:sm.com,mana:mana(sm.col),
+      avviso:ok?'':`Mancano ${100-sm.n} carte`,
+      avvisoStile:`padding:9px 14px;border-radius:8px;border:1px solid ${ok?'#6fc24f':'#f2994a'};color:${ok?'#c4ecae':'#ffc48c'};background:${ok?'rgba(111,194,79,.12)':'rgba(242,153,74,.12)'}`,
+      curva:sm.curva.map((n,i)=>({n,c:i===7?'7+':i,stile:`height:${Math.max(2,Math.round(n/mx*92))}px;background:#c9a35a;border-radius:3px 3px 0 0`})),tipi:sm.tipi.map((n,i)=>({n,t:TI[i]}))};
+    // editor
+    const qd=n=>{const v=S.mazzo.find(x=>x.nome===n);return v?v.q:0;};
+    const cambia=(c,d)=>{let mz=S.mazzo.map(x=>({...x})),v=mz.find(x=>x.nome===c.nome);if(v)v.q=Math.max(0,v.q+d);else if(d>0)mz.push({...c,q:d});set({mazzo:mz.filter(x=>x.q>0),mod:true,copiata:false});};
+    const somma=S.mazzo.reduce((s,x)=>s+x.q,0),totale=S.nuovo?somma+(S.com?1:0):somma+RESTO+1;
+    const delta=[0,0,0,0,0,0,0,0];const conta=(l,k)=>l.forEach(x=>{if(x.tipo!=='Terre')delta[Math.min(7,valore(x.costo))]+=k*x.q;});conta(S.mazzo,1);if(!S.nuovo)conta(MAZZO,-1);
+    const cv=(S.nuovo?[0,0,0,0,0,0,0,0]:MIEI[3].curva).map((n,i)=>Math.max(0,n+delta[i])),cmx=Math.max(1,...cv);
+    const extra={Creature:0,Istantanei:15,Stregonerie:4,Artefatti:13,Incantesimi:6,Terre:13};
+    const gruppi=GRUPPI.map(t=>{const r=S.mazzo.filter(x=>x.tipo===t);const n=r.reduce((s,x)=>s+x.q,0)+(S.nuovo?0:extra[t]);const alt=S.nuovo?0:extra[t];return{t,n,alt:alt?(r.length?`e altre ${alt}`:`${alt} carte`):'',righe:r.map(x=>({quante:x.q>1?x.q:'',nome:x.nome,set:x.set,mana:mana(x.costo),meno:()=>cambia(x,-1),piu:()=>cambia(x,1),ver:()=>set({fin:'versioni',vc:x,ver:0})}))};}).filter(g=>g.n);
+    const senza=S.nuovo&&!S.com,sceglie=S.cambiaCom||senza;
+    const COMS=L('Creature','Wyleth, Soul of Steel;1RW|Adeline, Resplendent Cathar;1WW|Lathliss, Dragon Queen;4RR|Ezuri, Renegade Leader;1GG|Yuriko, the Tiger’s Shadow;1UB');
+    const cat=(sceglie?COMS:CAT).filter(c=>(sceglie||S.tipo==='Tutte'||c.tipo===S.tipo)&&(S.costo===null||(c.tipo!=='Terre'&&Math.min(7,valore(c.costo))===S.costo))&&c.nome.toLowerCase().includes(S.cc.trim().toLowerCase()));
+    const vista=(c,em,x)=>({nome:c.nome,arte:arte(c.costo,c.tipo),mana:mana(c.costo),tipoNome:NTIPO[c.tipo],carta:faccia(em,c.tipo==='Terre'?'L':colore(c.costo),x)});
+    const catalogo=cat.map(c=>({...vista(c,10.333),q:sceglie?0:qd(c.nome),
+      piu:e=>{if(this.tenuta){this.tenuta=false;return;}if(sceglie)set({com:c.nome,comC:c.costo,cambiaCom:false,mod:true});else cambia(c,e&&e.shiftKey&&/^(Mountain|Plains)$/.test(c.nome)?10:1);},
+      meno:e=>{e&&e.preventDefault&&e.preventDefault();cambia(c,-1);},
+      giu:()=>{this.tenuta=false;clearTimeout(this.tm);this.tm=setTimeout(()=>{this.tenuta=true;this.setState({zoom:vista(c,27,'box-shadow:0 0 0 4px #17110c,0 20px 40px rgba(0,0,0,.8)')});},380);}}));
+    const okE=totale===100&&!senza,comC=S.comC||'1RW';
+    // finestre
+    const chiudi=()=>set({fin:null}),lar=w=>`width:${w}px;max-height:860px;box-sizing:border-box;background:#120c08;border:1px solid #c9a35a;border-radius:10px;padding:24px 32px 28px;display:flex;flex-direction:column;gap:18px`;
+    const F={impostazioni:{t:'Opzioni',w:640,impostazioni:1,si:'Chiudi'},riconoscimenti:{t:'Riconoscimenti',w:900,riconoscimenti:1,si:'Chiudi'},comandi:{t:'Comandi',w:520,comandi:1,si:'Chiudi'},copia:{t:'Copia un precostruito',w:720,copia:1,no:'Chiudi'},
+      versioni:{t:S.vc?S.vc.nome:S.com,w:1080,versioni:1,carta:S.vc?S.vc.nome:S.com,arte:S.vc?arte(S.vc.costo,S.vc.tipo):arte(comC),no:'Annulla',si:'Usa',fai:()=>set({fin:null,mod:true})},
+      elimina:{t:`Elimini «${sm.nome}»?`,w:560,testo:'Non si può annullare.',no:'Tienilo',si:'Elimina',rosso:1},
+      esci:{t:'Esci senza salvare?',w:560,no:'Resta',si:'Esci',rosso:1,fai:vaiA('mazzi')},
+      incolla:{t:'Lista incollata',w:640,testo:'1 carta non riconosciuta: Sol Rign',si:'Ho capito'}};
+    let fin=null;if(S.fin){const f=F[S.fin];fin={impostazioni:0,comandi:0,riconoscimenti:0,copia:0,versioni:0,testo:'',no:'',si:'',...f,stile:lar(f.w),fai:f.fai||chiudi,siC:f.rosso?'p rosso':'vai',siS:`width:auto;min-width:200px;height:50px;border-radius:25px;padding:0 26px;font-size:${f.rosso?18:21}px`};}
+    const apri={};Object.keys(F).forEach(k=>apri[k]=()=>set({fin:k,vc:null,cp:'',ver:0}));
+    const OP=[['Animazioni','',['Normali','Veloci','Spente']],['Suoni','',['Normali','Bassi','Spenti']],['Passa da solo','Quando non puoi giocare niente',['Sì','No']]];
+    const opzioni=OP.map((o,i)=>({t:o[0],d:o[1],voci:o[2].map((n,j)=>p(n,S.opz[i]===j,()=>{const z=[...S.opz];z[i]=j;set({opz:z});}))}));
+    const crediti=[['Gioco','Ideato e diretto da Daniele Diciolla. © 2026 Daniele Diciolla, tutti i diritti riservati: schermate, tavolo, editor dei mazzi, animazioni e simboli di mana.'],['Motore delle regole','Forge, del team di Forge, licenza GPL-3.0. Anche la parte che collega Forge al gioco è GPL-3.0.'],['Illustrazioni','Scaricate da Scryfall mentre giochi. Magic: The Gathering, nomi, testi e illustrazioni delle carte appartengono a Wizards of the Coast.'],['Suoni','Kenney Vleugels (kenney.nl), licenza CC0.'],['Trame del tavolo','ambientCG e Poly Haven, licenza CC0.'],['Caratteri','Alegreya e Alegreya Sans (Huerta Tipográfica), SIL Open Font License 1.1.'],['Motore grafico','Godot Engine (godotengine.org), licenza MIT.']].map(c=>({t:c[0],d:c[1]}));
+    const stampe=[['Commander 2021','2021'],['Commander Legends','2020'],['Commander 2020','2020'],['Commander 2019','2019'],['Commander 2018','2018'],['Commander 2017','2017']].map((s,i)=>({set:s[0],d:s[1],fai:()=>set({ver:i}),carta:faccia(12.8,S.vc?(S.vc.tipo==='Terre'?'L':colore(S.vc.costo)):colore(comC),`filter:saturate(${[1,.55,1.35,.8,.3,1.1][i]}) brightness(${[1,1,.92,1.04,1,.86][i]});${S.ver===i?'box-shadow:0 0 0 4px #e2c27e':''}`)}));
+    // la mano del menu
+    const V=[['Gioca','v-gioca','#2a1c11',vaiA('nuova')],['Mazzi','v-mazzi','#24301f',vaiA('mazzi')],['Opzioni','v-impostazioni','#1f2a36',apri.impostazioni],['Esci','v-esci','#2b1613',()=>{}]];
+    const voci=V.map((v,i)=>({nome:v[0],segno:'#'+v[1],fondo:`flex:1;display:flex;align-items:center;background:${v[2]}`,c:'scelta'+(S.tap===i?' tappa':''),stile:`left:${114+i*314}px;top:216px`,
+      fai:()=>{if(S.tap!=null)return;set({tap:i});clearTimeout(this.tt);this.tt=setTimeout(()=>{set({tap:null});v[3]();},i===3?500:190);}}));
+    // il pulsante arancio
+    const contro=avv===1?'contro 1 IA':`contro ${avv} IA`,manca=S.per!=='tu'&&!S.ie[S.per];
+    let vai=[],seconde=[];const b=(t,fai,c,spento)=>({t,fai,c:'p'+(c||''),spento:!!spento});
+    if(inMenu)vai=S.ultima?['Gioca di nuovo','Elfi di Ezuri contro 3 IA',()=>set({s:'nuova',avviata:true,avv:3,formato:'c'})]:['Gioca','scegli mazzo e avversari',vaiA('nuova')];
+    if(inNuova)vai=['Inizia la partita',comm&&manca?'scegli il mazzo di '+(avv===1?'IA':'IA '+(S.per+1)):comm?contro:'mazzi semplici',()=>set({avviata:true}),comm&&manca];
+    if(inMazzi){vai=['Gioca','con '+sm.nome,()=>set({s:'nuova',tu:sm.id,per:'tu',avviata:false})];seconde=[b('Modifica',()=>this.apriEditor(sm)),b('Duplica',()=>{}),b('Elimina',apri.elimina,' rosso')];}
+    if(inEditor){vai=['Salva',S.mod?'modifiche non salvate':S.nuovo?'non ancora salvato':'tutto salvato',()=>set({mod:false}),!S.mod&&!S.nuovo];seconde=[b('Annulla modifiche',()=>set({mazzo:S.nuovo?[]:MAZZO.map(x=>({...x})),mod:false,com:S.nuovo?'':'Wyleth, Soul of Steel',comC:null,cambiaCom:false}),'')].slice(S.mod?0:1);}
+    const stati=inMenu?[p('Con l’ultima partita',S.ultima,()=>set({ultima:true})),p('Prima volta',!S.ultima,()=>set({ultima:false}))]:inNuova?[p('Mentre prepara la partita',S.avviata,()=>set({avviata:!S.avviata}))]:inMazzi?[p('Nessun mazzo',S.vuoto,()=>set({vuoto:!S.vuoto}))]:[p('Mazzo nuovo',S.nuovo,()=>S.nuovo?this.apriEditor(MIEI[3]):this.apriEditor(null))];
+    const k=S.w?(S.grande?1:Math.min(1.6,S.w/1440,S.h/960)):1;
+    if(k<.999||S.grande)stati.unshift(p('Grandezza vera',S.grande,()=>set({grande:!S.grande})));
+    return{cornice:this.cornice,corniceStile:`width:100%;height:100vh;min-height:320px;overflow:${S.grande?'auto':'hidden'};background:#0b0806;display:flex`,fuoriStile:`width:${1440*k}px;height:${960*k}px;margin:auto;flex:none;overflow:hidden`,scalaStile:`width:1440px;height:960px;transform:scale(${k});transform-origin:0 0`,inMenu,inNuova,inMazzi,inEditor,righe,ultima:S.ultima,voci,apri,chiudi,fin,opzioni,crediti,stampe,
+      conTestata:(inNuova&&!S.avviata)||inMazzi,titolo:inNuova?'Nuova partita':'Mazzi',indietro:vaiA('menu'),indietroTesto:'‹ Menu',
+      scegliendo:!S.avviata,avviata:S.avviata,commander:comm,semplici:!comm,formati:[p('Commander',comm,()=>set({formato:'c'})),p('Mazzi semplici',!comm,()=>set({formato:'s',per:'tu'}))],quanti:[1,2,3].map(n=>p(n,S.avv===n,()=>set({avv:n,per:'tu'}))),
+      elencoStile:`position:absolute;left:32px;top:96px;width:440px;height:772px;box-sizing:border-box;border-radius:10px;background:rgba(18,12,8,.88);border:2px solid ${rgb(perL,.85)};padding:16px;display:flex;flex-direction:column;gap:12px`,
+      perTitolo:S.per==='tu'?'Il tuo mazzo':avv===1?'Mazzo dell’avversario':'Mazzo di IA '+(S.per+1),cercaP:S.cp,cambiaP:e=>set({cp:e.target.value}),filtriColore,elenco,nessuno:!elenco.length,
+      cercaM:S.cm,cambiaM:e=>set({cm:e.target.value}),mazzi,vuoto:S.vuoto,conMazzo,sel,nuovoMazzo:()=>this.apriEditor(null),precostruiti:filtra(PRE,S.cp).map(m=>({nome:m.nome,com:m.com,arte:arte(m.col),mana:mana(m.col),copia:()=>this.apriEditor({...m})})),
+      nomeMazzo:S.nomeM,rinomina:e=>set({nomeM:e.target.value,mod:true}),esciEditor:S.mod?apri.esci:vaiA('mazzi'),copiaLista:()=>set({copiata:true}),copiaTesto:S.copiata?'Lista copiata':'Copia lista',
+      cercaC:S.cc,cambiaC:e=>set({cc:e.target.value}),tipi:['Tutte','Creature','Istantanei','Stregonerie','Artefatti','Incantesimi','Planeswalker','Terre'].map(t=>p(t,S.tipo===t,()=>set({tipo:t}))),conta:sceglie?'Scegli il comandante':S.tipo==='Tutte'&&S.costo===null&&!S.cc?'13.019 carte':`${cat.length} carte`,piuPagine:S.tipo==='Tutte'&&S.costo===null&&!S.cc&&!sceglie,pagine:S.tipo==='Tutte'&&S.costo===null&&!S.cc&&!sceglie?620:1,catalogo,catVuoto:!cat.length,su:()=>{clearTimeout(this.tm);if(S.zoom)set({zoom:null});},zoom:S.zoom,
+      medio:cv.some(n=>n)?med(cv):'0',curva:cv.map((n,i)=>({c:i===7?'7+':i,et:`Costo ${i===7?'7 o più':i}: ${n} carte nel mazzo`,fai:()=>set({costo:S.costo===i?null:i}),stile:`width:38px;height:82px;padding:0;border:0;border-radius:6px;background:${S.costo===i?'#e2c27e':'rgba(0,0,0,.35)'};color:${S.costo===i?'#17110c':'#f1e6cf'};font:700 16px 'Alegreya Sans',sans-serif;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-end;align-items:center`,barra:`width:28px;height:${Math.max(2,Math.round(n/cmx*54))}px;background:${S.costo===i?'#c4621f':'#c9a35a'};border-radius:3px 3px 0 0`})),
+      si:true,
+      comStile:`display:flex;align-items:center;gap:12px;padding:8px;border-radius:12px;border:3px ${senza?'dashed':'solid'} #e2c27e;background:rgba(226,194,126,.09);${sceglie?'box-shadow:0 0 18px rgba(226,194,126,.6)':''}`,comNome:senza?'Scegli una carta':S.com,comArte:senza?'#s-C':arte(comC),comMana:senza?[]:mana(comC),haCom:!senza,cambiaCom:()=>set({cambiaCom:!S.cambiaCom}),cambiaTesto:S.cambiaCom?'Annulla':'Cambia',
+      gruppi,nuovo:S.nuovo&&!S.mazzo.length,totale,discoGrande:`position:absolute;left:1000px;top:744px;width:84px;height:84px;box-sizing:border-box;border-radius:50%;background:#17110c;border:4px solid ${okE?'#6fc24f':'#f2994a'};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px`,
+      legalita:'', // nel gioco: solo i problemi che non si vedono già, come una carta fuori dai colori del comandante
+      altoLista:'638px',legalitaStile:`position:absolute;right:28px;top:690px;width:412px;height:44px;line-height:42px;padding:0 14px;border-color:${okE?'#6fc24f':'#f2994a'};color:${okE?'#c4ecae':'#ffc48c'}`,
+      conAzioni:!(inMenu&&!S.ultima)&&!S.avviata&&!(inMazzi&&S.vuoto),vaiTesto:vai[0],vai:vai[2],vaiSpento:!!vai[3],seconde,
+      schermi:[p('Menu',inMenu,vaiA('menu')),p('Nuova partita',inNuova,vaiA('nuova')),p('Mazzi',inMazzi,vaiA('mazzi')),p('Editor',inEditor,()=>this.apriEditor(MIEI[3]))],stati};
+  }
+  apriEditor(m){const v=!m;this.setState({s:'editor',fin:null,zoom:null,nuovo:v,mazzo:v?[]:MAZZO.map(x=>({...x})),mod:!!(m&&m.pre),nomeM:v?'Nuovo mazzo':m.nome,com:v?'':m.com,comC:v?null:m.costo,cambiaCom:false,tipo:'Tutte',costo:null,cc:'',copiata:false});}
+}
+</script>
+</body>
+</html>

@@ -272,3 +272,24 @@ static func tema() -> Theme:
 	t.set_color("font_placeholder_color", "LineEdit", Color(TAVOLO_TESTO_TENUE, 0.7))
 	t.set_color("caret_color", "LineEdit", OTTONE_CHIARO)
 	return t
+
+
+# --- Menu, «Nuova partita» e mazzi nello stile del tavolo 3D (Issue #124, docs/mockup/menu.dc.html) ---
+const SFONDO_MEZZO := Color("#1d140d")  ## la stanza a metà fra il centro caldo e i bordi, dietro i menu
+const PERGAMENA := Color("#f1e7cf")  ## la fascia col nome delle carte del menu
+const PULSANTE_LUCE := Color("#33261a")  ## pulsante scuro o riga di un elenco sotto il mouse
+const CAMPO_FONDO := Color("#0e0906")  ## campi da scrivere e gruppi di scelte
+const MENU_GIOCA := Color("#2a1c11")  ## fondo del disegno di «Gioca»
+const MENU_MAZZI := Color("#24301f")  ## fondo del disegno di «Mazzi»
+const MENU_OPZIONI := Color("#1f2a36")  ## fondo del disegno di «Opzioni»
+const MENU_ESCI := Color("#2b1613")  ## fondo del disegno di «Esci»
+const MENU_PORTA := Color("#6b3a20")  ## il battente della porta di «Esci»
+const MENU_AVVISO := Color("#ffb877")  ## avvisi scritti sullo sfondo dei menu
+
+const MENU_TITOLO := 60  ## il nome del gioco nel menu
+const MENU_CARTA := 34  ## il nome sulle carte del menu
+const MENU_FINESTRA := 32  ## titolo di una finestra
+const MENU_MAZZO := 28  ## il mazzo dell'ultima partita
+const MENU_VOCE := 19  ## il nome di una riga dentro una finestra
+const MENU_TESTO := 16  ## testo e pulsanti dei menu
+const MENU_PIEDE := 14  ## la riga in fondo al menu

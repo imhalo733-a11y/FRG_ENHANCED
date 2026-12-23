@@ -563,8 +563,7 @@ func _su_messaggio(m: Dictionary) -> void:
 		if _prova:
 			_connessione.chiudi()
 		else:
-			# Fase 7: il ponte resta acceso per un'altra partita. Si salva l'esito per il menu.
-			_salva_esito()
+			# Fase 7: il ponte resta acceso per un'altra partita
 			if _torna_al_menu:
 				get_tree().reload_current_scene()
 				return
@@ -7779,9 +7778,9 @@ func _apri_menu() -> void:
 	_menu.gioca.connect(func() -> void: _apri_nuova_partita(_dati_mazzi))
 	_menu.gioca_di_nuovo.connect(func(d: Dictionary) -> void:
 		if not _connessione.invia("nuovaPartita", d):
-			_menu.avvisa("Ponte non collegato: riavvia con GIOCA.bat")
+			_menu.avvisa("Il gioco non risponde: chiudilo e riaprilo.")
 		else:
-			_menu.avvisa("Preparo la partita…"))
+			_menu.attendi("Preparo la partita…"))
 	_menu.mazzi.connect(_apri_mazzi_utente)
 	_menu.scarica_tutte_attivo = _scarica_tutte_attivo()
 	_menu.scarica_tutte.connect(func(attiva: bool) -> void:
@@ -7796,14 +7795,14 @@ func _apri_menu() -> void:
 		_connessione.invia("precaricaMazzi", {})
 		if _scarica_tutte_attivo():
 			_connessione.invia("tutteLeCarte", {})
-	_menu.impostazione.connect(func(quale: String) -> void:
+	_menu.impostazione.connect(func(quale: String, valore: String) -> void:
 		match quale:
 			"animazioni":
-				Movimenti.prossima()
+				Movimenti.scegli(valore)
 			"suoni":
-				Suoni.prossima()
+				Suoni.scegli(valore)
 			"priorita":
-				priorita_automatica = not priorita_automatica
+				priorita_automatica = valore == "si"
 				_salva_priorita()
 		_menu.valori_impostazioni = _valori_impostazioni())
 	add_child(_menu)
@@ -7815,7 +7814,7 @@ func _apri_menu() -> void:
 		# Paternità (LICENZE.md): il nome dell'autore nel menu e «Riconoscimenti» con i crediti dovuti
 		var autore := _menu.get_node_or_null("autore") as Label
 		if autore == null or not autore.text.contains(Menu.AUTORE):
-			_errori_menu.append("menu iniziale: manca «Client di %s»" % Menu.AUTORE)
+			_errori_menu.append("menu iniziale: manca «di %s»" % Menu.AUTORE)
 		for dovuto in [Menu.AUTORE, "Forge", "GPL-3.0", "Scryfall", "Wizards of the Coast", "Kenney"]:
 			if not _menu.testo_riconoscimenti().contains(dovuto):
 				_errori_menu.append("Riconoscimenti: manca «%s»" % dovuto)
@@ -7838,7 +7837,26 @@ func _apri_menu() -> void:
 			await _prova_editor_mazzi()
 			_apri_menu()
 			return
-		_menu.gioca.emit()
+		await _prova_carta_gioca()
+
+
+## Il pilota preme la carta «Gioca» con il mouse vero: sotto il puntatore la carta si inclina di 15 gradi e la zona
+## che sente il mouse resta ferma; al clic si tappa e si apre «Nuova partita».
+func _prova_carta_gioca() -> void:
+	var carta := _menu.get_node("voce_gioca") as Menu.Carta
+	var zona := carta.get_global_rect()
+	await _premi_vero(carta, true)
+	await get_tree().create_timer(0.3).timeout
+	if absf(carta.gradi() - Menu.Carta.MEZZO_TAP) > 0.5 or carta.get_global_rect() != zona:
+		_errori_menu.append("menu iniziale: «Gioca» sotto il mouse sta a %.1f gradi, zona %s invece di %s" % [
+			carta.gradi(), carta.get_global_rect(), zona])
+	await _premi_vero(carta, false)
+	for _i in 20:
+		if _nuova_partita != null:
+			return
+		await get_tree().create_timer(0.05).timeout
+	_errori_menu.append("menu iniziale: il clic su «Gioca» non apre «Nuova partita»")
+	_menu.gioca.emit()
 
 
 ## «Scarica tutte le carte», salvato in impostazioni.cfg: resta acceso finché il giocatore non lo spegne.
@@ -7856,9 +7874,9 @@ func _salva_scarica_tutte(attiva: bool) -> void:
 
 func _valori_impostazioni() -> Dictionary:
 	return {
-		"animazioni": String(Movimenti.NOMI[Movimenti.scelta]),
-		"suoni": String(Suoni.NOMI[Suoni.scelta]),
-		"priorita": "Automatica" if priorita_automatica else "Completa",
+		"animazioni": Movimenti.scelta,
+		"suoni": Suoni.scelta,
+		"priorita": "si" if priorita_automatica else "no",
 	}
 
 
@@ -7948,16 +7966,7 @@ func _pausa_esci() -> void:
 	get_tree().quit()
 
 
-## Per il menu: com'è andata, dal punto di vista del giocatore.
-func _salva_esito() -> void:
-	if stato.miei.is_empty():
-		return
-	var vincitore := String(stato.fine.get("vincitore", ""))
-	var mio := String(stato.giocatore(stato.io()).get("Name", ""))
-	Menu.salva_esito(vincitore != "" and vincitore == mio, _numero(stato.partita().get("Turn")))
-
-
-## Dopo «Inizia la partita»: la scelta, con titolo, comandante, colori e illustrazione per il menu.
+## Dopo «Inizia la partita»: la scelta, con titolo e illustrazione per il menu.
 func _ricorda_scelta(d: Dictionary) -> void:
 	if _prova:
 		return
@@ -7968,11 +7977,10 @@ func _ricorda_scelta(d: Dictionary) -> void:
 		if String(v.get("nome", "")) == nome:
 			voce = v
 	if String(d.get("formato", "")) == "semplici":
-		Menu.salva_scelta(d, String(_dati_mazzi.get("semplici", {}).get("tu", "Mazzi semplici")), "", "R", "")
+		Menu.salva_scelta(d, String(_dati_mazzi.get("semplici", {}).get("tu", "Mazzi semplici")), "")
 	else:
 		var titolo := String(voce.get("titolo", nome))
-		Menu.salva_scelta(d, titolo, ", ".join(PackedStringArray(voce.get("comandanti", []))), String(voce.get("colori", "")),
-			String(voce.get("comandante", {}).get("Scryfall", "")))
+		Menu.salva_scelta(d, titolo, String(voce.get("comandante", {}).get("Scryfall", "")))
 
 
 # ---------------------------------------------------------------- «I miei mazzi» ed editor (Fase 7, Issue #22)
