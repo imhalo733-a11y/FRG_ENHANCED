@@ -223,6 +223,8 @@ Contrasto verificato (WCAG, testo normale almeno **4,5:1**) sul fondo dove il co
 
 Regola: **un significato, un colore.** Il giallo dell'evidenziatore vuol dire solo «puoi agire»: non si usa per decorare. Se serve un significato nuovo, si aggiunge un token con il suo nome, qui e in `stile.gd`, nella stessa PR.
 
+Schermate online (Issue #138): `MENU_ONLINE` `#16302f` è il fondo dei disegni di «Online» e di «Entra», `CERALACCA_BORDO` `#7d3222` il bordo del sigillo sulla busta. I quattro posti usano i colori dei giocatori del tavolo 3D.
+
 ### 4.2 Mana: non cambia
 
 Le icone di mana approvate il 09/12/2026 (sole, goccia, luna, fiamma, foglia, rombo) e i loro colori **non cambiano con lo stile**: sono informazione di gioco, non decorazione. Stanno in `mana.gd` (l'altro file ammesso dal controllo CI).

@@ -5,7 +5,7 @@
 
 ## Trasporto
 
-- WebSocket su `localhost`. Il ponte è il server, il client Godot si collega.
+- WebSocket su `localhost`. Il ponte è il server, il client Godot si collega. Online un amico si collega al ponte di chi ospita su un'altra porta, con gli stessi messaggi cifrati (vedi «Tavolo online»).
 - Un messaggio JSON per frame, codifica UTF-8.
 - In una partita fra più persone (Fase 9, dalla 0.7.0-alpha.51) ogni collegamento occupa un posto: riceve solo i messaggi del suo giocatore, con la sua numerazione `n`, e comanda solo lui. A posti finiti o a partita cominciata il ponte chiude il collegamento con il codice **4001**. Chi si scollega abbandona.
 
@@ -131,6 +131,41 @@ Sempre dalla 0.7.0-alpha.26, mentre aspetta la scelta, il ponte risponde a due m
 Dalla 0.6.0-alpha.2 (Fase 7) il ponte non si chiude a fine partita: dopo `fine` manda di nuovo `mazzi` e aspetta un'altra `nuovaPartita`, finché il client resta collegato. Se il client si scollega e si ricollega entro 20 secondi (per esempio ricaricandosi per tornare al menu), il ponte gli rimanda `mazzi`; se non torna, il ponte si chiude. Per uscire il client si scollega; per tornare al menu a metà partita manda il comando `abbandona` (che ora sblocca anche le richieste in attesa, come la mano iniziale) e aspetta `fine`.
 
 Un nome che non è nell'elenco, o un formato sconosciuto, non apre niente: il ponte manda `messaggio` con `errore: true` e aspetta un'altra scelta. Se il client si scollega prima di scegliere, il ponte si chiude senza partita.
+
+## Tavolo online (Fase 9, Issue #138)
+
+`mazzi` porta anche `versione`, la versione del ponte: chi ospita e gli amici devono avere la stessa.
+
+**Dal client di chi ospita al suo ponte**, al posto di `nuovaPartita`:
+
+| `tipo` | `dati` |
+| --- | --- |
+| `ospita` | `{"nome": "Dani"}`: apre il tavolo |
+| `tavoloAvversari` | `{"n": 1-3}`: quanti posti oltre al tuo |
+| `tavoloPosto` | `{"posto": 1, "chi": "amico"\|"ia", "mazzo": "<nome>"}`: posto libero per un amico, o IA (`mazzo` vuoto = a caso) |
+| `tavoloTogli` | `{"posto": 1}`: manda via l'amico di quel posto |
+| `tavoloMazzo` | `{"nome": "<nome>", "origine": ""\|"utente"}`: il mazzo di chi ospita |
+| `tavoloInizia` | `{}`: rifiutato finché qualcuno non è pronto |
+| `tavoloChiudi` | `{}`: chiude il tavolo; il ponte torna a mandare `mazzi` |
+
+**Dal client di un amico al ponte di chi ospita:** `entra` `{"nome": "Marco", "versione": "…"}` una volta sola, poi `pronto` `{"mazzo": {"comandanti": [voci], "carte": [voci]}}` (le voci come nell'editor) e `nonPronto` `{}`. A partita cominciata, `comando` e `risposta` come sempre.
+
+**Dal ponte a ognuno, a ogni cambiamento:** `tavolo`, **senza `n`** (non fa parte di una partita: il client azzera la numerazione).
+
+```json
+{ "io": 0, "iniziata": false,
+  "posti": [ { "chi": "ospite", "nome": "Dani", "pronto": true,
+               "mazzo": { "comandante": { "Name": "…" }, "comandanti": ["…"], "colori": "RW" } },
+             { "chi": "amico", "nome": "Marco", "pronto": false, "mazzo": null },
+             { "chi": "libero", "nome": "", "pronto": false, "mazzo": null } ],
+  "invito": "CGS6-…", "raggiungibile": true, "completo": true }
+```
+
+`chi` è `ospite`, `amico`, `ia` o `libero`. Del mazzo di un altro si sa solo il comandante, e solo quando è pronto. `invito`, `raggiungibile` (il router ha aperto la porta, o c'è Tailscale) e `completo` (l'invito ha già l'indirizzo pubblico) li riceve solo chi ospita.
+
+**Il canale cifrato.** Appena collegati, ognuno manda 16 byte a caso (frame binario, prima l'amico). Dalla chiave dell'invito e dai due sali nascono quattro chiavi (cifra e firma, una coppia per direzione). Ogni messaggio dopo è un frame binario: IV di 16 byte, testo in AES-256-CBC, firma HMAC-SHA256 di contatore, IV e testo cifrato. Dentro, il primo byte dice se il resto è testo (0) o gzip (1, solo da chi ospita). I dettagli esatti sono in `Cifra.java` e `cifra_online.gd`, che la partita `online` prova uno contro l'altro.
+
+**Chiusure:** 4001 tavolo pieno o partita cominciata, 4002 versione diversa, 4003 chiave sbagliata, 4004 tolto da chi ospita, 4005 tavolo chiuso.
 
 ## Editor dei mazzi (Fase 7, Issue #22)
 

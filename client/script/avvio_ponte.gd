@@ -18,12 +18,15 @@ const CONFIGURAZIONE := "ponte.cfg"
 const CARTELLA_REGISTRI := "registri"
 ## All'uscita durante una partita: quanto aspettare che il ponte abbandoni e chiuda il registro prima di fermarlo
 const ATTESA_CHIUSURA_MS := 3000
+const SALUTI_MS := 1500
 ## Se il ponte si chiude prima del collegamento si aspetta ancora un attimo prima di dirlo
 const TOLLERANZA_MS := 3000
 const RIQUADRO := Rect2(400, 360, 640, 180)
 
 ## La cartella del pacchetto (quella di GIOCA.exe).
 var cartella := ""
+## Vero quando gli amici sono al tavolo di questo PC (Fase 9): prima di spegnere il ponte gli si dà il tempo di salutarli.
+var ci_sono_amici := func() -> bool: return false
 var _connessione: Connessione
 var _pid := -1
 var _avvio_ms := 0
@@ -178,7 +181,8 @@ func chiudi_ponte() -> void:
 	if _connessione != null:
 		_connessione.chiudi()
 	var fine := Time.get_ticks_msec() + ATTESA_CHIUSURA_MS
-	while OS.is_process_running(_pid) and Time.get_ticks_msec() < fine and _registro_aperto():
+	var saluti := Time.get_ticks_msec() + (SALUTI_MS if ci_sono_amici.call() else 0)
+	while OS.is_process_running(_pid) and Time.get_ticks_msec() < fine and (Time.get_ticks_msec() < saluti or _registro_aperto()):
 		if _connessione != null:
 			_connessione.aggiorna()
 		OS.delay_msec(50)

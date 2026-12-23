@@ -21,7 +21,7 @@ import java.util.function.Consumer;
  * Con un posto solo (tutte le partite contro l'IA) resta com'era: ogni client collegato vale per quel posto, così un
  * client che si ricarica può tornare anche prima che il vecchio collegamento sia caduto.
  */
-final class ServerProtocollo extends WebSocketServer {
+final class ServerProtocollo extends WebSocketServer implements Posti {
 
     /** Codice di chiusura (4000-4999: riservati alle applicazioni) per chi non trova un posto. */
     static final int NESSUN_POSTO = 4001;
@@ -53,8 +53,8 @@ final class ServerProtocollo extends WebSocketServer {
         }
     }
 
-    /** Un messaggio per chi occupa quel posto, e per nessun altro. Se il posto è vuoto il messaggio va perso. */
-    void invia(final int posto, final String json) {
+    @Override
+    public void invia(final int posto, final String json) {
         if (posti.length == 1) {
             broadcast(json);
             return;
@@ -73,8 +73,9 @@ final class ServerProtocollo extends WebSocketServer {
         invia(0, json);
     }
 
-    /** Chi riceve i messaggi del client di quel posto (sul thread del WebSocket). */
-    void suMessaggio(final int posto, final Consumer<String> r) {
+    /** I messaggi arrivano sul thread del WebSocket. */
+    @Override
+    public void suMessaggio(final int posto, final Consumer<String> r) {
         posti[posto].ricevitore = r;
     }
 
@@ -82,8 +83,8 @@ final class ServerProtocollo extends WebSocketServer {
         suMessaggio(0, r);
     }
 
-    /** Cosa fare quando il client di quel posto si scollega. */
-    void suChiusura(final int posto, final Runnable r) {
+    @Override
+    public void suChiusura(final int posto, final Runnable r) {
         posti[posto].allaChiusura = r;
     }
 
@@ -134,8 +135,8 @@ final class ServerProtocollo extends WebSocketServer {
         return n;
     }
 
-    /** Vero se il client di quel posto è ancora collegato. */
-    boolean presente(final int posto) {
+    @Override
+    public boolean presente(final int posto) {
         return posti[posto].client != null;
     }
 
