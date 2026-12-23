@@ -1,6 +1,7 @@
 package frg.bridge;
 
 import forge.game.Game;
+import forge.game.event.GameEvent;
 import forge.game.phase.PhaseType;
 import forge.gamemodes.match.YieldUpdate;
 import forge.localinstance.properties.ForgePreferences;
@@ -14,6 +15,7 @@ import forge.interfaces.IGameController;
 import forge.trackable.TrackableCollection;
 import forge.util.ThreadUtil;
 
+import java.util.List;
 import java.util.function.Supplier;
 
 /**
@@ -61,6 +63,28 @@ public final class GuiPonte extends ProtocolGuiGame {
     /** Il controllo dello spettatore: OK mette in pausa, Annulla cambia velocità (InputPlaybackControl di Forge). */
     public IGameController getSpettatore() {
         return spettatore;
+    }
+
+    /**
+     * Forge aggiorna il client da un filo solo, ma a fine partita ce ne sono tre: quello di gioco, quello
+     * dell'interfaccia (finishGame) e il ponte che chiude. Insieme rompevano l'elenco degli oggetti già mandati
+     * (DeltaSyncManager: ConcurrentModificationException, Issue #111). Un aggiornamento alla volta. Qui dentro non si
+     * aspetta mai una risposta del client, quindi nessuno resta fermo.
+     */
+    private final Object unAggiornamentoAllaVolta = new Object();
+
+    @Override
+    public void updateGameView() {
+        synchronized (unAggiornamentoAllaVolta) {
+            super.updateGameView();
+        }
+    }
+
+    @Override
+    public void handleGameEvents(final List<GameEvent> eventi) {
+        synchronized (unAggiornamentoAllaVolta) {
+            super.handleGameEvents(eventi);
+        }
     }
 
     // Da spettatore Forge collega anche il suo gestore di eventi locale (FControlGameEventHandler),
