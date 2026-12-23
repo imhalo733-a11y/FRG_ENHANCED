@@ -152,7 +152,7 @@ class FugheFraPersoneTest {
     /**
      * I casi in cui Forge sa una cosa e la scrive in un posto dove la vedrebbero tutti: una carta manifestata dal
      * grimorio, una esiliata a faccia in giù da un effetto che se la ricorda, una creatura scoperta che viene girata,
-     * una carta del campo che torna in mano.
+     * una carta del campo che torna in mano, scoperta o a faccia in giù.
      */
     @Test
     @Timeout(value = 4, unit = TimeUnit.MINUTES)
@@ -187,13 +187,31 @@ class FugheFraPersoneTest {
             girata.updateStateForView();
             final Card tornata = metti(pb, "Serra Angel");
             partita.getAction().moveToHand(tornata, null);
-            fatte.set(new Card[] {manifestata, nascosta, girata});
+            final Card daRiprendere = pb.getZone(ZoneType.Library).getCards().stream()
+                    .filter(c -> a.spia.segreta(c.getName())).findFirst().orElseThrow().manifest(pb, null, AbilityKey.newMap());
+            fatte.set(new Card[] {manifestata, nascosta, girata, daRiprendere});
         });
         attendi("le carte coperte", 20, () -> fatte.get() != null);
+        // Una carta coperta che lascia il campo si rivela a tutti (regola 708.9): segreta fino a quel momento, poi non più
+        final Card ripresa = fatte.get()[3];
+        final String nomeRipresa = ripresa.getPaperCard().getName();
+        assertTrue(a.spia.segreta(nomeRipresa), "finché è coperta sul campo è un segreto: " + nomeRipresa);
+        final int richieste = richieste(a);
+        final CountDownLatch mostrata = new CountDownLatch(1);
+        partita.getAction().invoke(() -> {
+            partita.getAction().moveToHand(ripresa, null);
+            mostrata.countDown(); // Forge aspetta l'OK dell'altro prima di arrivare qui
+        });
+        attendi("la spia che sa della carta uscita coperta: " + nomeRipresa, 20, () -> !a.spia.segreta(nomeRipresa));
+        assertTrue(a.spia.segreta(fatte.get()[1].getPaperCard().getName()), "quella coperta in esilio resta un segreto");
+        // Il ponte fa una domanda alla volta: se la pausa ha lasciato all'altro una domanda aperta, la carta arriva solo
+        // dopo la sua risposta. Aspettarla con i piloti fermi bloccava la prova (CI del 23/12/2026)
         // Due turni senza giocare: con Swords to Plowshares un pilota esiliava la manifestata, che lasciando il campo si
         // scopre a tutti come da regole, e la prova la credeva una fuga (CI del 23/12/2026)
         posti.forEach(p -> p.pilota.passaSoltanto = true);
         posti.forEach(p -> p.pilota.riprendi());
+        assertTrue(mostrata.await(20, TimeUnit.SECONDS), "Forge ha mostrato la carta e l'altro ha risposto");
+        assertTrue(richieste(a) > richieste, "l'altro ha ricevuto la carta da guardare");
         final int turno = partita.getPhaseHandler().getTurn();
         attendi("altri due turni", 90, () -> partita.getPhaseHandler().getTurn() >= turno + 2 || partita.isGameOver());
         for (final Posto p : posti) {
@@ -232,6 +250,12 @@ class FugheFraPersoneTest {
         chiudi(posti, b, partita);
         fatte.get()[1].turnFaceDown(true); // com'era mentre Forge la mostrava: subito dopo la gira
         assertEquals(List.of(), fughe(match, a, mazzoA, mazzoB, rivelata), "a partita finita la vedono tutti");
+    }
+
+    private static int richieste(final Posto p) {
+        synchronized (p.pilota) {
+            return p.pilota.perTipo.getOrDefault("richiesta", 0);
+        }
     }
 
     /** Che cosa direbbe la spia se a questa persona arrivasse adesso quel messaggio. */
