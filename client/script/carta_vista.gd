@@ -314,6 +314,22 @@ static func intera(stato: Dictionary, misura: Vector2 = GRANDE) -> Control:
 	return radice
 
 
+## Le immagini con cui si disegna adesso la carta (numeri delle trame, 0 se manca): quando ne arriva una, la carta va rifatta.
+static func immagini_di(stato: Dictionary, tutta: bool) -> Array:
+	var percorso := _testo_di(stato.get("Scryfall"))
+	if illustrazioni == null or percorso == "":
+		return []
+	var r: Array = []
+	if tutta:
+		var t := trama_intera(stato)
+		if t != null:
+			return [t.get_instance_id()]
+		r.append(0)
+	var arte: Texture2D = illustrazioni.sul_pc(percorso) if tutta else illustrazioni.trama(percorso)
+	r.append(arte.get_instance_id() if arte != null else 0)
+	return r
+
+
 ## L'immagine della carta intera se è già sul PC; intanto la chiede (arriva col segnale «pronta»).
 static func trama_intera(stato: Dictionary) -> Texture2D:
 	var percorso := _testo_di(stato.get("Scryfall"))
