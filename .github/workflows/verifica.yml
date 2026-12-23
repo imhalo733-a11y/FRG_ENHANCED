@@ -209,6 +209,22 @@ jobs:
           grep -q "PROVA CLIENT OK" godot-umano.log
           ! grep -E "SCRIPT ERROR|Parse Error|Informazione nascosta" godot-umano.log
 
+      - name: Client - due persone nella stessa partita, un client per ognuna (Fase 9)
+        if: steps.cosa.outputs.modo == 'completa'
+        run: |
+          (cd bridge && mvn -B -q exec:java -Dexec.args="--seme 7 --umani 2 --porta 8771 --attesa-client 300 --durata-max 600" > ../ponte-due.log 2>&1 &)
+          for i in 1 2; do
+            timeout 600 "$GODOT" --headless --path client -- --prova --animazioni=spente --indirizzo=ws://127.0.0.1:8771 > "godot-due-$i.log" 2>&1 &
+          done
+          wait
+          grep "\[ponte\] Mazzi\|\[ponte\] Client\|\[ponte\] Esito" ponte-due.log || true
+          grep -q "2 persone e 0 IA" ponte-due.log
+          for i in 1 2; do
+            grep -v "^\[client\] comando" "godot-due-$i.log" | tail -n 12
+            grep -q "PROVA CLIENT OK" "godot-due-$i.log"
+            ! grep -E "SCRIPT ERROR|Parse Error|Informazione nascosta" "godot-due-$i.log" || exit 1
+          done
+
       - name: Client - partita Commander con due mazzi precostruiti di Forge, giocata dal pilota (Fase 5)
         if: steps.cosa.outputs.modo == 'completa'
         run: |
@@ -276,6 +292,9 @@ jobs:
           tail -n 60 godot-prova.log || true
           tail -n 80 ponte-umano.log || true
           tail -n 80 godot-umano.log || true
+          tail -n 60 ponte-due.log || true
+          tail -n 60 godot-due-1.log || true
+          tail -n 60 godot-due-2.log || true
           tail -n 80 ponte-commander.log || true
           tail -n 80 godot-commander.log || true
           tail -n 80 ponte-tavolo4.log || true

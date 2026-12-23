@@ -7,6 +7,7 @@
 
 - WebSocket su `localhost`. Il ponte è il server, il client Godot si collega.
 - Un messaggio JSON per frame, codifica UTF-8.
+- In una partita fra più persone (Fase 9, dalla 0.7.0-alpha.49) ogni collegamento occupa un posto: riceve solo i messaggi del suo giocatore, con la sua numerazione `n`, e comanda solo lui. A posti finiti o a partita cominciata il ponte chiude il collegamento con il codice **4001**. Chi si scollega abbandona.
 
 ## Busta
 
@@ -123,7 +124,7 @@ Quando il ponte parte senza mazzi (`GIOCA.bat`), appena il client si collega man
 
 Dopo la scelta, prima della partita, il ponte manda **`precarica`** con `illustrazioni`: i percorsi Scryfall (stessa forma della proprietà `Scryfall`) delle carte del tuo mazzo, senza doppioni e senza id di carte. Il client li scarica in anticipo; non dice niente del mazzo dell'avversario.
 
-Dalla 0.7.0-alpha.26, in una partita Commander, subito dopo il ponte manda anche **`precaricaAvversari`**, nella stessa forma: le carte dei mazzi delle IA in un elenco unico, in ordine di nome, senza id e senza dire di chi è ogni carta (richiesta del responsabile, 16/12/2026). Non rivela il grimorio né le carte coperte, solo quali carte ci sono nei mazzi precostruiti delle IA, che sono liste pubbliche riconoscibili dal comandante. In una partita fra persone (Fase 9) va tolto.
+(Non fra più persone: il mazzo degli altri è segreto.) Dalla 0.7.0-alpha.26, in una partita Commander, subito dopo il ponte manda anche **`precaricaAvversari`**, nella stessa forma: le carte dei mazzi delle IA in un elenco unico, in ordine di nome, senza id e senza dire di chi è ogni carta (richiesta del responsabile, 16/12/2026). Non rivela il grimorio né le carte coperte, solo quali carte ci sono nei mazzi precostruiti delle IA, che sono liste pubbliche riconoscibili dal comandante. In una partita fra persone (Fase 9) va tolto.
 
 Sempre dalla 0.7.0-alpha.26, mentre aspetta la scelta, il ponte risponde a due messaggi per scaricare immagini in sottofondo: **`precaricaMazzi`** (`{}`) → `precaricaMazzi` con `illustrazioni`, le carte di tutti i mazzi del giocatore; **`tutteLeCarte`** (`{}`) → `tutteLeCarte` con `illustrazioni`, una stampa su carta per nome di tutto il catalogo (lo stesso dell'editor, circa 33.000 percorsi con i retri delle carte a due facce). Per le carte che si girano (Transform, Modal) c'è anche il percorso del retro.
 
@@ -166,7 +167,7 @@ Stessa busta, senza `n`: `{ "v": 1, "tipo": …, "dati": { … } }`.
 | `comando` | `{"azione": "ok"}` / `{"azione": "annulla"}` | `selectButtonOk` / `selectButtonCancel` |
 | `comando` | `{"azione": "attaccaConTutti"}` | `alphaStrike` |
 | `comando` | `{"azione": "mana", "colore": "R"}` | `useMana`: mana dalla riserva (W, U, B, R, G, C) |
-| `comando` | `{"azione": "abbandona"}` | `concede` |
+| `comando` | `{"azione": "abbandona"}` | `concede`. Fra più persone `fine` arriva subito a chi abbandona, gli altri continuano |
 | `comando` | `{"azione": "passaggioAutomatico", "attivo": true}` | `applyYieldUpdate(SetYieldPref(YIELD_AUTO_PASS_NO_ACTIONS))` (dalla 0.3.0-alpha.7): con `true` Forge passa da solo la priorità quando il giocatore non ha niente da giocare; vale solo per questo giocatore e per questa partita. Il client lo manda appena la partita c'è e a ogni cambio dell'interruttore |
 | `risposta` | `{"richiesta": 3, "scelte": [0]}` | risposta a una `richiesta`: indici delle opzioni |
 | `risposta` | `{"richiesta": 4, "danni": [2, 2]}` | risposta ad `assegnaDanno`, nell'ordine di `proposta` |
@@ -236,6 +237,10 @@ Forge invia tutto e lascia all'interfaccia la scelta di cosa mostrare (rischio R
 ```json
 { "tipo": "carta", "id": 55, "proprieta": { "Owner": 1, "Controller": 1, "Zone": "Hand", "GamePieceType": "CARD", "FacedownImageKey": "t:hidden", "Sickness": true, "Nascosta": true } }
 ```
+
+**Creature a faccia in giù** (dalla 0.7.0-alpha.49). Chi può guardarla la riceve intera. Gli altri ricevono la carta senza `Nascosta`, con `Facedown: true` e le proprietà di una creatura in gioco (tappata, danno, segnalini, combattimento), più il solo `statoCarta` a faccia in giù (`CurrentState` 1: la 2/2). `AlternateState` e lo stato 0, che dicono che carta è, non partono. In esilio a faccia in giù una carta altrui è `Nascosta`.
+
+**Proprietà che non partono**: a nessuno `Remembered`, `PaperCardBackup`, `Dependencies` (testi interni di Forge, con nomi di altre carte); solo al giocatore stesso `HasAvailableActions` e `Flashback`.
 
 Con un giocatore umano (Fase 4) vale il suo punto di vista: la sua mano arriva scoperta, la mano dell'avversario e tutti i grimori coperti. Da spettatore tutte le mani sono coperte.
 

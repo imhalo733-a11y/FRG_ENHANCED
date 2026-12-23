@@ -6,12 +6,13 @@
 
 Il ponte avvia Forge senza finestre, gli fa giocare una partita, e manda tutto quello che succede al client grafico come messaggi JSON su una connessione WebSocket locale. Toglie i dati che il giocatore non deve vedere. Dalla Fase 4 fa anche il viaggio inverso: riceve i clic e le scelte del giocatore e li consegna a Forge.
 
-## Due modalità
+## Le modalità
 
 | Avvio | Partita | Uso |
 | --- | --- | --- |
 | `AVVIA_PONTE.bat` (nessuna opzione) | **Tu contro l'IA**: «Rosso semplice» (Mountain, Raging Goblin, Gray Ogre) contro «Bianco semplice» (Plains, Savannah Lions, Pearled Unicorn) | Giocare (Fase 4) |
 | `AVVIA_PONTE.bat --spettatore --veloce` | IA contro IA, il client guarda | Prove delle Fasi 2 e 3 |
+| `AVVIA_PONTE.bat --umani 2` | Più persone nella stessa partita, ognuna con il suo client, sullo stesso PC (dalla 0.7.0-alpha.49) | Prove della Fase 9 |
 
 ## I pezzi
 
@@ -22,7 +23,8 @@ Il ponte avvia Forge senza finestre, gli fa giocare una partita, e manda tutto q
 | `JsonRemote.java` | Riceve ogni messaggio di Forge e lo trasforma nel JSON di `protocol/README.md` | Il traduttore |
 | `FiltroVisibilita.java` | Decide quali carte il client può conoscere; delle altre manda solo i dati pubblici | Il croupier che non mostra le carte coperte |
 | `JsonValori.java` | Conversione dei singoli valori di Forge in JSON | Il dizionario del traduttore |
-| `ServerProtocollo.java` | Il server WebSocket su `127.0.0.1`: solo questo PC può collegarsi | Il cavo |
+| `ServerProtocollo.java` | Il server WebSocket su `127.0.0.1`: solo questo PC può collegarsi. Fra più persone dà un posto a ogni client | Il cavo |
+| `Persona.java` | Una persona seduta a una partita fra più persone: il suo posto, la sua interfaccia di Forge, il suo filtro, i suoi comandi, la sua uscita (dalla 0.7.0-alpha.49) | La sedia al tavolo |
 | `Ponte.java` | Il programma: prepara Forge, apre il server, aspetta il client, avvia la partita, chiude | L'interruttore generale |
 | `RichiesteBloccanti.java` | Le domande di Forge che fermano la partita («quale abilità?», «sì o no?», «come dividi il danno?»): le trasforma in un elenco di opzioni, aspetta la risposta del client, la controlla e la riconsegna a Forge | Il cameriere che porta la domanda al tavolo e torna con l'ordinazione giusta |
 | `ComandiClient.java` | I clic del giocatore (carta, ritratto, OK, Annulla, attacca con tutti) diventano i comandi di Forge, eseguiti sul thread giusto | Il volante e i pedali |
@@ -41,6 +43,26 @@ Il ponte avvia Forge senza finestre, gli fa giocare una partita, e manda tutto q
    - se non può vederla, manda solo proprietario, controllore, zona e poche proprietà pubbliche, con `"Nascosta": true`;
    - lo stato di una carta coperta (nome, costo, testo) non esce mai.
 4. Il messaggio JSON parte sul WebSocket con la sua busta `{v, n, tipo, dati}`.
+
+Di una carta il client può avere tre viste (`FiltroVisibilita.Vista`, dalla 0.7.0-alpha.49):
+
+| Vista | Quando | Cosa arriva |
+| --- | --- | --- |
+| Intera | La può guardare | Tutto, tranne tre testi interni di Forge che nominano altre carte (`Remembered`, `PaperCardBackup`, `Dependencies`) |
+| Dorso | Creatura a faccia in giù di un altro, in campo o in pila | La 2/2 coperta: forza, segnalini, tappata, combattimento. Mai che carta è |
+| Nascosta | Mano e grimorio altrui, esilio a faccia in giù | Solo i dati pubblici, con `"Nascosta": true` |
+
+## Più persone nella stessa partita (Fase 9, Issue #132)
+
+Forge sa già giocare con più persone: basta dargli un'interfaccia per ognuna. Il ponte ne crea una per client, con il suo filtro. Niente è in comune tranne la partita.
+
+- **Posti.** Ogni client prende il primo posto libero; quando ci sono tutti si chiudono gli ingressi. Chi arriva dopo viene chiuso fuori con il codice 4001: al posto di un altro ne vedrebbe la mano.
+- **Chi se ne va perde.** Forge aspetta per sempre la risposta di chi non c'è più (`InputQueue` si libera solo a partita finita). Il ponte lo fa arrendere e fa cadere ogni domanda rivolta a lui; per lui arriva subito `fine`, gli altri continuano. Se non resta nessuna persona, la partita si chiude.
+- **Cosa non sa l'altro.** Oltre alle carte: se hai qualcosa da giocare adesso (`HasAvailableActions`), quali carte puoi giocare fuori dalla mano (`Flashback`), l'elenco delle carte del tuo mazzo (`precaricaAvversari`, che contro le IA resta).
+
+**Le prove.** `FugheFraPersoneTest` gioca partite fra due persone con mazzi pieni di creature coperte. Una spia confronta ogni messaggio con la partita vera di Forge e fallisce se nomina una carta che l'altro tiene nascosta. Controprova del 23/12/2026: togliendo dal filtro, una per volta, le tre protezioni nuove (dorso, testi interni, dati solo miei), la prova fallisce ogni volta. `PartitaFraPersoneTest` usa collegamenti veri: partita intera, terzo client respinto, chi si scollega, chi abbandona con un'IA al tavolo. Nella `Verifica` due client Godot giocano l'uno contro l'altro.
+
+Per provarlo a mano: il ponte con `--umani 2`, poi due client Godot.
 
 ## Il percorso di un clic (Fase 4)
 
@@ -128,7 +150,7 @@ mvn -B exec:java -Dexec.mainClass=frg.bridge.ClientProva   # finestra 2: il clie
 ```
 
 Senza `--spettatore` il ponte apre una partita Umano contro IA e serve il client Godot. Dalla 0.4.0-alpha.6, senza `--mazzo-umano` né `--mazzo-ia`, il ponte manda al client l'elenco dei mazzi Commander precostruiti (messaggio `mazzi`, letto in meno di un secondo) e aspetta la scelta della schermata «Nuova partita» (`nuovaPartita`): è il modo normale di giocare con `GIOCA.bat`. Il mazzo «a caso» dell'avversario cambia a ogni partita. Dalla 0.5.0-alpha.5 la schermata sceglie anche quanti avversari (da 1 a 3, `avversari` e `ie` in `nuovaPartita`): con più di uno si gioca Commander a più giocatori, come con `--avversari`. Dalla 0.4.0-alpha.8 anche il mescolamento cambia: senza `--seme` il ponte sceglie un seme a caso e lo scrive all'avvio («Seme della partita: …»); con `--seme N` la partita si rigioca uguale (la CI usa `--seme 7`). Vale per l'1 contro 1: con quattro giocatori lo stesso seme non basta (la stessa partita fra quattro IA con seme 7 è finita al turno 82 in locale e al 58 nella CI). Dalla 0.6.0-alpha.1 (Fase 7), mentre aspetta la scelta, il ponte risponde anche all'editor dei mazzi (`EditorMazzi`, messaggi in `protocol/README.md`): elenca, apre, cerca, controlla e salva i mazzi Commander del giocatore nella cartella dell'editor di Forge, e la schermata può scegliere uno di questi come tuo mazzo (`"origineTu": "utente"`). Prima della partita il ponte manda anche `precarica`, i percorsi delle illustrazioni del tuo mazzo. Con l'umano il ponte spegne l'elenco iniziale di Forge delle carte che l'IA gioca male (`setWarnAboutAICards(false)`): mostrava carte del grimorio dell'avversario.
-Opzioni del ponte, con `-Dexec.args="..."`: `--spettatore`, `--porta 8765`, `--seme N` (predefinito: a caso dalla 0.4.0-alpha.8; prima era sempre 7), `--veloce` (solo spettatore), `--attesa-client 600` (secondi di attesa del client), `--durata-max` (secondi; 3600 da spettatore, 4 ore con l'umano), `--avversari 1-3` (dalla Fase 6: con 2 o 3 si gioca a Commander contro più IA), `--mazzo-umano` e `--mazzo-ia` (dalla Fase 5; `--mazzo-ia` accetta più nomi separati da `;`; saltano la schermata «Nuova partita»: un file `.dck` di Forge oppure il nome di un mazzo Commander precostruito di Forge, per esempio `'Arm for Battle [CMR] [2020]'`, cercato in `forge/forge-gui/res/quest/commanderprecons`; se entrambi hanno un comandante si gioca con le regole Commander; senza, i due mazzi semplici della Fase 4).
+Opzioni del ponte, con `-Dexec.args="..."`: `--spettatore`, `--porta 8765`, `--seme N` (predefinito: a caso dalla 0.4.0-alpha.8; prima era sempre 7), `--veloce` (solo spettatore), `--attesa-client 600` (secondi di attesa del client), `--durata-max` (secondi; 3600 da spettatore, 4 ore con l'umano), `--avversari 1-3` (dalla Fase 6: con 2 o 3 si gioca a Commander contro più IA), `--umani 2-4` (dalla Fase 9: quante persone, ognuna con il suo client; `--avversari` allora parte da 0, in tutto al massimo 4 giocatori, e `--mazzo-umano` accetta più nomi separati da `;`), `--mazzo-umano` e `--mazzo-ia` (dalla Fase 5; `--mazzo-ia` accetta più nomi separati da `;`; saltano la schermata «Nuova partita»: un file `.dck` di Forge oppure il nome di un mazzo Commander precostruito di Forge, per esempio `'Arm for Battle [CMR] [2020]'`, cercato in `forge/forge-gui/res/quest/commanderprecons`; se entrambi hanno un comandante si gioca con le regole Commander; senza, i due mazzi semplici della Fase 4).
 Con `-Dfrg.registro=partita.jsonl` sul client di prova, ogni messaggio ricevuto finisce in un file, una riga per messaggio.
 
 ## Limiti noti (da affrontare nelle fasi successive)
@@ -136,6 +158,6 @@ Con `-Dfrg.registro=partita.jsonl` sul client di prova, ogni messaggio ricevuto 
 - **Richiesta a cui risponde ancora Forge**: solo `manipulateCardList`, che arriva soltanto con un'impostazione di Forge che il ponte non usa. Il ponte la segnala (`richiestaNonGestita`) e dà a Forge la scelta predefinita; la prova del client fallisce se arriva. Le altre tre della Issue #36 hanno una forma propria dalla 0.5.0-alpha.2 (vedi `protocol/README.md`): `dividi` per `assignGenericAmount`; `order` con un minimo e un massimo per i sottoinsiemi (che non sono rari: «Profetizza 2» passa da lì, come stremare, arruolare e «scegli fino a N carte» da una zona nascosta); il numero oltre 9 di `getInteger` («Altro…» con `numero`) e `showInputDialog` senza voci.
 - **Visibilità con giocatori veri.** Con un giocatore umano si usa la regola di Forge (`canBeShownToAny`): verificata in Fase 4 su mano e grimori; rivelazioni e carte guardate restano da verificare in Fase 5.
 - **Una partita per avvio, salvo con «Nuova partita».** Da spettatore o con i mazzi da riga di comando, finita la partita il ponte si chiude. Con la schermata «Nuova partita» (`GIOCA.bat`), dalla 0.6.0-alpha.2 il ponte resta acceso: dopo `fine` rimanda `mazzi` e aspetta un'altra scelta, finché il client resta collegato (o si ricollega entro 20 secondi); ogni partita ha un seme nuovo, scritto nel registro. Il client della 0.5 si scollega a fine partita, quindi sul PC non cambia niente finché non arriva il menu.
-- **Carte a faccia in giù in campo** (morph, manifestazione): coperte per intero; i dati pubblici di queste carte (forza 2/2) andranno aggiunti.
-- **Id e ordine dei mazzi.** Gli id delle carte seguono l'ordine con cui Forge crea i mazzi: in teoria un client potrebbe dedurre qualcosa dall'id di una carta coperta. È lo stesso limite del gioco in rete di Forge; da valutare se rimescolare gli id nel ponte.
+- **Fra più persone (Fase 9).** Gli effetti che fanno giocare il turno di un altro (Mindslaver) non sono provati fra due persone. Chi ospita ha sul suo PC la partita intera e il registro con le carte coperte: deve essere una persona di cui ci si fida. Chi si scollega non può rientrare.
+- **Id e ordine dei mazzi.** Gli id delle carte seguono l'ordine con cui Forge crea i mazzi: un client modificato potrebbe dedurne l'ordine del grimorio, suo e altrui. È lo stesso limite del gioco in rete di Forge. Contro l'IA non importa; fra persone si chiude rimescolando gli id per ogni client (Issue #132, prossimo passo).
 - **Cartella di Forge condivisa.** Il ponte usa la stessa cartella utente di un Forge installato sullo stesso PC (cache delle immagini comprese). Crea le cartelle se mancano e non salva preferenze; dalla 0.6.0-alpha.1 scrive però i mazzi Commander salvati dall'editor, nella stessa cartella `decks/commander` dell'editor di Forge (voluto: Forge li vede). Non sovrascrive un mazzo senza conferma. Le prove usano una cartella temporanea.

@@ -26,6 +26,7 @@ import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 /**
  * Converte valori di Forge in JSON secondo protocol/README.md.
@@ -78,22 +79,15 @@ final class JsonValori {
         return r;
     }
 
-    /** Proprietà di un oggetto vivo, nella forma di rete di Forge. */
-    static JsonObject proprietaComplete(final TrackableObject o) {
+    /** Proprietà di un oggetto vivo, nella forma di rete di Forge: solo quelle ammesse. */
+    static JsonObject proprieta(final TrackableObject o, final Predicate<TrackableProperty> ammessa) {
         final JsonObject p = new JsonObject();
         for (final Map.Entry<TrackableProperty, Object> e : effettive(o).entrySet()) {
-            p.add(e.getKey().name(), daRete(e.getKey(), versoRete(e.getKey(), e.getValue())));
+            if (ammessa.test(e.getKey())) {
+                p.add(e.getKey().name(), daRete(e.getKey(), versoRete(e.getKey(), e.getValue())));
+            }
         }
         ImmaginiScryfall.aggiungi(p);
-        return p;
-    }
-
-    /** Proprietà già nella forma di rete (come arrivano in un DeltaPacket). */
-    static JsonObject proprietaDiRete(final Map<TrackableProperty, Object> props) {
-        final JsonObject p = new JsonObject();
-        for (final Map.Entry<TrackableProperty, Object> e : props.entrySet()) {
-            p.add(e.getKey().name(), daRete(e.getKey(), e.getValue()));
-        }
         return p;
     }
 

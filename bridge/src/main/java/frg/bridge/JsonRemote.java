@@ -39,7 +39,7 @@ public final class JsonRemote implements IRemote {
     private final RichiesteBloccanti richieste =
             new RichiesteBloccanti(this::invia, filtro::visibile, () -> invia("azioneNonValida", new JsonObject()));
     private volatile Supplier<GameView> partita = () -> null;
-    private volatile Telemetria telemetria;
+    private volatile Telemetria.Canale telemetria;
     private volatile java.util.function.BiFunction<String, Integer, JsonObject> pagamento = (t, c) -> null;
     private volatile java.util.function.IntFunction<String> annullare = c -> null;
 
@@ -63,7 +63,7 @@ public final class JsonRemote implements IRemote {
     }
 
     /** Il registro della partita, che riceve in breve ogni messaggio inviato (13/12/2026). */
-    void collegaTelemetria(final Telemetria t) {
+    void collegaTelemetria(final Telemetria.Canale t) {
         this.telemetria = t;
     }
 
@@ -207,7 +207,7 @@ public final class JsonRemote implements IRemote {
         busta.addProperty("tipo", tipo);
         busta.add("dati", dati);
         uscita.accept(gson.toJson(busta));
-        final Telemetria t = telemetria;
+        final Telemetria.Canale t = telemetria;
         if (t != null) {
             t.inviato(n, tipo, dati);
         }
