@@ -195,11 +195,18 @@ class FugheFraPersoneTest {
         final String nomeRipresa = ripresa.getPaperCard().getName();
         assertTrue(a.spia.segreta(nomeRipresa), "finché è coperta sul campo è un segreto: " + nomeRipresa);
         final int richieste = richieste(a);
-        partita.getAction().invoke(() -> partita.getAction().moveToHand(ripresa, null));
-        attendi("Forge che mostra la carta ripresa", 20, () -> richieste(a) > richieste);
-        assertFalse(a.spia.segreta(nomeRipresa), "uscita dal campo l'hanno vista tutti: " + nomeRipresa);
+        final CountDownLatch mostrata = new CountDownLatch(1);
+        partita.getAction().invoke(() -> {
+            partita.getAction().moveToHand(ripresa, null);
+            mostrata.countDown(); // Forge aspetta l'OK dell'altro prima di arrivare qui
+        });
+        attendi("la spia che sa della carta uscita coperta: " + nomeRipresa, 20, () -> !a.spia.segreta(nomeRipresa));
         assertTrue(a.spia.segreta(fatte.get()[1].getPaperCard().getName()), "quella coperta in esilio resta un segreto");
+        // Il ponte fa una domanda alla volta: se la pausa ha lasciato all'altro una domanda aperta, la carta arriva solo
+        // dopo la sua risposta. Aspettarla con i piloti fermi bloccava la prova (CI del 23/12/2026)
         posti.forEach(p -> p.pilota.riprendi());
+        assertTrue(mostrata.await(20, TimeUnit.SECONDS), "Forge ha mostrato la carta e l'altro ha risposto");
+        assertTrue(richieste(a) > richieste, "l'altro ha ricevuto la carta da guardare");
         final int turno = partita.getPhaseHandler().getTurn();
         attendi("altri due turni", 90, () -> partita.getPhaseHandler().getTurn() >= turno + 2 || partita.isGameOver());
         for (final Posto p : posti) {
