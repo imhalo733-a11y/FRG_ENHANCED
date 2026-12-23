@@ -18,7 +18,7 @@ const CARTELLA_REGISTRI := "registri"
 const ATTESA_CHIUSURA_MS := 3000
 ## Se il ponte si chiude prima del collegamento si aspetta ancora un attimo prima di dirlo
 const TOLLERANZA_MS := 3000
-const RIQUADRO := Rect2(400, 330, 640, 220)
+const RIQUADRO := Rect2(400, 360, 640, 180)
 
 ## La cartella del pacchetto (quella di GIOCA.exe).
 var cartella := ""
@@ -48,13 +48,12 @@ static func cartella_pacchetto(argomenti: PackedStringArray) -> String:
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(Casa.tappetino(RIQUADRO))
-	_titolo = Ui.testo("", Stile.TESTO_L, Stile.CHIARO, true)
-	_titolo.position = RIQUADRO.position + Vector2(36, 34)
-	_titolo.size = Vector2(RIQUADRO.size.x - 72, 30)
+	add_child(Pezzi.riquadro(RIQUADRO, Stile.OTTONE))
+	_titolo = Pezzi.testo("", Stile.MENU_NOME, Stile.OTTONE_CHIARO, Stile.TITOLO)
+	_titolo.position = RIQUADRO.position + Vector2(36, 28)
+	_titolo.size = Vector2(RIQUADRO.size.x - 72, 38)
 	add_child(_titolo)
-	_testo = Ui.paragrafo("", Stile.TESTO_M, Stile.SPENTO,
-		Rect2(RIQUADRO.position + Vector2(36, 78), RIQUADRO.size - Vector2(72, 100)))
+	_testo = Pezzi.paragrafo("", Stile.MENU_RIGA, Stile.TAVOLO_TESTO, RIQUADRO.position + Vector2(36, 76), RIQUADRO.size.x - 72.0)
 	add_child(_testo)
 	visible = false
 
@@ -76,7 +75,7 @@ func avvia(dove: String, connessione: Connessione, extra: PackedStringArray) -> 
 	var java := _nativo(gioco.path_join(String(cfg.get_value("ponte", "java", ""))))
 	if not FileAccess.file_exists(java):
 		_mostra("Il pacchetto è incompleto",
-			"Non trovo Java nella cartella «gioco». Estrai di nuovo tutto lo zip in una cartella nuova e riprova. "
+			"Manca una parte del gioco. Estrai di nuovo tutto lo zip in una cartella nuova e riprova. "
 			+ "Se succede ancora, manda a Dani una foto di questa finestra.", true)
 		return
 	var argomenti := PackedStringArray()
@@ -91,12 +90,11 @@ func avvia(dove: String, connessione: Connessione, extra: PackedStringArray) -> 
 	print("[pacchetto] ponte avviato (pid %d): %s %s" % [_pid, java, " ".join(argomenti)])
 	if _pid < 0:
 		_mostra("Il gioco non riesce a partire",
-			"Windows non ha avviato il motore delle regole (Java, nella cartella «gioco»). Forse l'antivirus lo blocca: "
+			"Windows non ha avviato una parte del gioco. Forse l'antivirus la blocca: "
 			+ "prova a riaprire GIOCA.exe. Se succede ancora, manda a Dani una foto di questa finestra.", true)
 		return
-	_mostra("Preparo il tavolo…",
-		"Il motore delle regole (Forge) sta caricando tutte le carte: la prima volta può volerci un minuto, "
-		+ "poi è più veloce. Non chiudere la finestra.", false)
+	_mostra("Preparo il gioco…",
+		"La prima volta può volerci un minuto.", false)
 
 
 func _process(_delta: float) -> void:
@@ -123,12 +121,12 @@ func _process(_delta: float) -> void:
 	_avvisato = true
 	print("[pacchetto] il ponte si è chiuso (pid %d)" % _pid)
 	if _collegato_almeno_una_volta:
-		_mostra("Il motore delle regole si è chiuso",
-			"Forge si è fermato durante il gioco. Chiudi questa finestra e riapri GIOCA.exe. Poi manda a Dani "
+		_mostra("Il gioco si è fermato",
+			"Chiudi questa finestra e riapri GIOCA.exe. Poi manda a Dani "
 			+ "la cartella «registri» che trovi accanto a GIOCA.exe: dentro ci sono il registro della partita e ponte-avvio.log.", true)
 	else:
-		_mostra("Il motore delle regole non è partito",
-			"Forge si è chiuso prima di cominciare. Chiudi questa finestra e riapri GIOCA.exe. Se succede ancora, manda "
+		_mostra("Il gioco non è partito",
+			"Chiudi questa finestra e riapri GIOCA.exe. Se succede ancora, manda "
 			+ "a Dani il file «ponte-avvio.log» che trovi nella cartella «registri» accanto a GIOCA.exe.", true)
 
 
@@ -169,12 +167,12 @@ func _registro_aperto() -> bool:
 func _aggiorna_attesa() -> void:
 	var secondi := (Time.get_ticks_msec() - _avvio_ms) / 1000
 	if secondi >= 5:
-		_titolo.text = ("Preparo il tavolo… %d s" if secondi < 90 else "Ancora un momento… %d s") % secondi
+		_titolo.text = ("Preparo il gioco… %d s" if secondi < 90 else "Ancora un momento… %d s") % secondi
 
 
 func _mostra(titolo: String, testo: String, errore: bool) -> void:
 	_titolo.text = titolo
-	_titolo.add_theme_color_override("font_color", Stile.ROSSO_TESTO if errore else Stile.CHIARO)
+	_titolo.add_theme_color_override("font_color", Stile.MENU_AVVISO if errore else Stile.OTTONE_CHIARO)
 	_testo.text = testo
 	visible = true
 	if is_inside_tree():

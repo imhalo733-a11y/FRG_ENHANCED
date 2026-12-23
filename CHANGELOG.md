@@ -2,6 +2,20 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.47 — 23/12/2026
+
+**Editor dei mazzi nello stile del tavolo 3D e via il legno rimasto**, blocco 4 e ultimo della Issue #124 (mockup approvato dal responsabile, `docs/mockup/menu.dc.html`).
+
+- **Carte più grandi** nel catalogo, sette per riga. Il disco sulla carta dice quante copie ci sono già nel mazzo.
+- **La curva di mana è anche il filtro per costo**: si preme una barra e il catalogo mostra solo quel costo.
+- A destra il comandante in cornice d'oro e la lista del mazzo. Il numero di copie si vede solo se sono più d'una, la versione della carta solo con il mouse sulla riga.
+- **Un disco dice quante carte ci sono su 100**: verde quando il mazzo è pronto, arancio finché manca qualcosa. L'avviso scritto compare solo per i problemi che non si vedono già, per esempio una carta fuori dai colori del comandante.
+- «Salva» si accende solo se c'è qualcosa da salvare, «Annulla modifiche» compare solo se c'è qualcosa da annullare.
+- I comandi del mouse sono dietro «?». Le finestre (uscire senza salvare, nome già usato, lista incollata, versioni) hanno tutte la stessa forma; Esc chiude la finestra, non l'editor.
+- Passando alla scelta del comandante i filtri si azzerano: prima, con «Istantanei» acceso, non si trovava nessuno. «+» su una riga aggiunge sempre una copia, anche mentre si sceglie il comandante.
+- **Via il legno**: tolti `ui.gd`, `casa.gd`, le trame, il loro credito e i colori che nessuna schermata usava più. Menu di pausa e cartello d'avvio del pacchetto usano gli stessi pezzi delle altre schermate; il cartello d'avvio non parla più di «motore delle regole».
+- Corretto: ogni carta senza costo disegnata con la nostra cornice (le terre) lasciava in memoria un pezzetto mai liberato.
+
 ## 0.7.0-alpha.46 — 23/12/2026
 
 **Correzioni dalla prova del responsabile sul portatile** (partita a 2, schermo 1366×768, Issue #114).

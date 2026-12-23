@@ -4,9 +4,9 @@ Regole per disegnare l'interfaccia in modo coerente, dal menu al tavolo. Vale pe
 
 > **Stato:** direzione scelta dal responsabile il 10/12/2026: **«Tavolo di casa»** (sezione 3), con i caratteri «Penna a feltro» (Kalam + Source Sans 3). Si applica nella Fase 8 (Issue #68). Le tavole approvate sono sul canvas «FRG_ENHANCED — Stile: tre mondi», tavole CasaTavolo, CasaPezzi e CasaCaratteri.
 >
-> **Cambio di direzione (18-19/12/2026):** il responsabile vuole una grafica più bella partendo dal suo concept fantasy; «Tavolo di casa» non è più un vincolo e resta solo dove lo stile nuovo non è ancora arrivato. Il tavolo della partita passa per primo, in 3D (sezione 3bis, Issue #114); menu e mazzi dopo, con un loro mockup (Issue #124, dal 23/12/2026). Le regole delle sezioni 1, 2, 6 e 9 (token in `stile.gd`, controllo in CI, stati con una forma oltre al colore) valgono anche per lo stile nuovo.
+> **Cambio di direzione (18-19/12/2026):** il responsabile vuole una grafica più bella partendo dal suo concept fantasy; «Tavolo di casa» non è più un vincolo. Il tavolo della partita passa per primo, in 3D (sezione 3bis, Issue #114); menu e mazzi dopo, con un loro mockup (Issue #124, dal 23/12/2026). Le regole delle sezioni 1, 2, 6 e 9 (token in `stile.gd`, controllo in CI, stati con una forma oltre al colore) valgono anche per lo stile nuovo.
 >
-> **Decisione del 19/12/2026 (responsabile):** la grafica nuova è **identica al mockup** `docs/mockup/tavolo-3d.dc.html` («più moderna, più pulita, dà meno fastidio e fa risaltare la parte 3D»). Lo stile «Tavolo di casa» (carta a righe, tappetini di jeans, nastro di carta, evidenziatore giallo, segnapunti a quaderno, caratteri Kalam e Source Sans 3) **si abbandona**: dalla 0.7.0-alpha.40 il tavolo classico non esiste più; legno e tappetini restano solo in menu, «Nuova partita» e mazzi, finché non hanno il loro mockup. Quello che il mockup non mostra (finestre, cronistoria, menu) si disegna con le stesse forme: pannelli scuri, filo d'ottone, titoli in Alegreya.
+> **Decisione del 19/12/2026 (responsabile):** la grafica nuova è **identica al mockup** `docs/mockup/tavolo-3d.dc.html` («più moderna, più pulita, dà meno fastidio e fa risaltare la parte 3D»). Lo stile «Tavolo di casa» (carta a righe, tappetini di jeans, nastro di carta, evidenziatore giallo, segnapunti a quaderno, caratteri Kalam e Source Sans 3) **si abbandona**: dalla 0.7.0-alpha.40 il tavolo classico non esiste più; dalla 0.7.0-alpha.47 (Issue #124) sono nello stile nuovo anche menu, «Nuova partita», mazzi ed editor, e legno e tappetini non ci sono più. Quello che il mockup non mostra (finestre, cronistoria, menu) si disegna con le stesse forme: pannelli scuri, filo d'ottone, titoli in Alegreya.
 
 ## 1. La regola d'oro
 
@@ -36,7 +36,7 @@ Il client costruisce tutta l'interfaccia da codice GDScript (nessuna scena diseg
 
 1. **Primitivi** — la tavolozza grezza: `NOCE`, `NEOPRENE`, `EVIDENZIATORE`… Solo `stile.gd` li usa.
 2. **Semantici** — il significato: `FONDO_TAVOLO`, `TESTO`, `AZIONE`, `BERSAGLIO`, `PERICOLO`. **Le schermate usano solo questi.** Cambiare direzione di stile = cambiare a quale primitivo punta ciascun semantico, senza toccare le schermate.
-3. **Componenti** — i pezzi già pronti: `Stile.pulsante_azione()`, `Stile.pannello()`, `Stile.anello_bersaglio()`. Oggi `Ui` (in `ui.gd`) fa già in parte questo lavoro: diventa la base, non si butta.
+3. **Componenti** — i pezzi già pronti: `Pezzi.pulsante()`, `Pezzi.principale()`, `Pezzi.finestra()`… in `client/script/pezzi.gd` (dalla 0.7.0-alpha.47 al posto di `ui.gd` e `casa.gd`).
 
 È lo stesso metodo dei design system aperti (Material 3, Radix): si prende il **metodo**, non l'aspetto.
 
@@ -117,14 +117,9 @@ Due famiglie con licenza **SIL OFL 1.1** in `client/caratteri/`, con la licenza 
 
 Scartati: Shantell Sans e Atkinson Hyperlegible Next («un po' bambinesco», 10/12/2026).
 
-### 2.5 Trame di legno, tappetino e carta
+### 2.5 Trame
 
-Dalla 0.7.0-alpha.40 restano solo legno e tappetino, per le schermate dei menu; la carta è stata tolta. Scelte dal responsabile l'11/12/2026 dopo il confronto con le foto del gioco vero (canvas «Tavolo con trame vere»): tre foto con licenza **CC0** in `client/trame/`, fonti e procedura in `client/trame/FONTI.md`.
-
-- **Una fonte per materiale**: legno da ambientCG (Wood051, venatura calma, le scritte sul legno restano leggibili), tappetino da Poly Haven (tessuto denim, sembra un playmat), carta da ambientCG (Paper001; Poly Haven non ha carta).
-- **Dalla foto si prende solo la grana, mai il colore**: `strumenti/trame/tingi.py` porta ogni foto al grigio e la tinge con il colore del materiale in `stile.gd` (`LEGNO`, `TAPPETINO`, `FOGLIO`). Cambiare un colore in `stile.gd` richiede di rilanciare lo script.
-- Dove: il legno del tavolo, i tappetini (anche le finestre e i pannelli disegnati come tappetini), i fogli (segnapunti, «Tocca a te») e il nastro della fase. I riquadri a tinta piatta disegnati in `tavolo.gd` (blocchi degli avversari, cartoncini della pila) restano senza trama.
-- Se un file manca, quel pezzo si disegna come prima, a tinta piatta: il gioco non dipende dalle trame.
+Nessuna. Fino alla 0.7.0-alpha.45 legno e tappetini prendevano la grana da due foto CC0; con lo stile del tavolo 3D sono state tolte.
 
 ## 3. Direzione: «Tavolo di casa»
 
@@ -152,7 +147,7 @@ Scelta dal responsabile il 10/12/2026 fra tre mondi (I Tavolo di casa, II Astrol
 
 **Cosa non cambia:** layout del tavolo, misure delle carte, cornice delle carte (approvata il 07/12), icone e colori del mana.
 
-**Cosa si evita** (i segni tipici della grafica generata, vedi la skill in sezione 11): texture fotografiche pesanti o nei loro colori originali (le nostre trame danno solo la grana, sezione 2.5), ombre morbide grigie uguali dappertutto, etichette in MAIUSCOLO, carte-pannello tutte uguali, un solo colore acido su fondo nero.
+**Cosa si evita** (i segni tipici della grafica generata, vedi la skill in sezione 11): texture fotografiche, ombre morbide grigie uguali dappertutto, etichette in MAIUSCOLO, carte-pannello tutte uguali, un solo colore acido su fondo nero.
 
 
 ## 3bis. Direzione dal 19/12/2026: il tavolo 3D caldo
@@ -200,6 +195,7 @@ Scelta dal responsabile il 10/12/2026 fra tre mondi (I Tavolo di casa, II Astrol
 - **Un solo pulsante arancione per schermata**, quello per andare avanti, in basso a destra come «Passa»; gli altri sono scuri, tondi ai lati, con il filo d'ottone. Una scelta fra poche voci è un gruppo di pulsanti attaccati, quella accesa è d'ottone pieno.
 - **Una sola forma di finestra**: pannello scuro al centro, titolo d'ottone, pulsante arancione per chiudere.
 - **Carte del menu**: pergamena `#f1e7cf` con il nome in Alegreya, bordo `#6e5532`; sotto il mouse 15 gradi e bordo `#e2c27e`, al clic 90 gradi, 0,18 secondi.
+- **Forma e significato**: tondo = una persona o un numero; cornice d'oro = il comandante o la cosa scelta; tratteggio = un posto vuoto; arancio = qualcosa che manca.
 - **Taglie** `Stile.MENU_*`: più grandi di quelle del tavolo, perché qui lo spazio c'è.
 
 **Limite noto:** le carte in fondo al tavolo sono piccole; il nome e il testo si leggono con l'ingrandimento, che compare dal lato opposto alla carta toccata.
@@ -229,7 +225,7 @@ Regola: **un significato, un colore.** Il giallo dell'evidenziatore vuol dire so
 
 ### 4.2 Mana: non cambia
 
-Le icone di mana approvate il 09/12/2026 (sole, goccia, luna, fiamma, foglia, rombo) e i loro colori **non cambiano con lo stile**: sono informazione di gioco, non decorazione. Stanno in `mana.gd` (l'altro file ammesso dal controllo CI); `Ui.PALLINI` e `CartaVista.COLORI` li leggono da lì (PR #62).
+Le icone di mana approvate il 09/12/2026 (sole, goccia, luna, fiamma, foglia, rombo) e i loro colori **non cambiano con lo stile**: sono informazione di gioco, non decorazione. Stanno in `mana.gd` (l'altro file ammesso dal controllo CI).
 
 ### 4.3 Daltonismo
 

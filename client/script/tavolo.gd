@@ -1581,7 +1581,7 @@ func _segni_effetti_in_fila(id: int, dove: Vector2, largo: float) -> float:
 	var presi := false
 	for segno in _effetti_di(id):
 		var pillola := _pillola_effetto(segno)
-		var larga := Ui.larghezza(pillola.text, Stile.TESTO_XS) + 12.0
+		var larga := Pezzi.larghezza(pillola.text, Stile.TESTO_XS) + 12.0
 		if x > 0.0 and x + larga > largo:
 			x = 0.0
 			y += 22.0
@@ -1895,7 +1895,7 @@ func _disegna_fila() -> void:
 	var di := "tuo" if id == _basso and not stato.miei.is_empty() else "di " + _parola(stato.giocatore(id).get("Name"), "?")
 	var intestazione := "%s %s · %d carte, dalla più recente" % [NOMI_MUCCHI[zona], di, carte.size()]
 	var larga := maxf(24.0 + quante * (misura.x + 6.0) + (90.0 if carte.size() > massime else 0.0),
-		Ui.larghezza(intestazione, 12) + 28.0)
+		Pezzi.larghezza(intestazione, 12) + 28.0)
 	var alta := misura.y + 48.0
 	var pila := _posto_mucchio(id, zona)
 	var x := clampf(pila.x - 12.0, 8.0, LARGHEZZA - larga - 8.0)
@@ -6086,7 +6086,7 @@ static func _altezza_testo(t: String, taglia: int, largo: float) -> float:
 		return 0.0
 	var righe := 0
 	for pezzo in t.split("\n"):
-		righe += maxi(1, ceili(Ui.larghezza(pezzo, taglia) / maxf(largo, 1.0)))
+		righe += maxi(1, ceili(Pezzi.larghezza(pezzo, taglia) / maxf(largo, 1.0)))
 	return righe * taglia * 1.45
 
 
@@ -8401,13 +8401,15 @@ func _prova_copia_incolla(ed: EditorMazzo, comandante: String) -> void:
 	var esito := ed.ultimo_incolla()
 	if ed.comandanti() != [comandante] or ed.totale() != 100 or String(esito.get("comandanteDa", "")) != "intestazione" \
 			or esito.get("nonRiconosciute", []) != ["Carta Inventata FRG"] or esito.get("fuori", []) != ["Lightning Bolt"] \
-			or not ed.finestra_aperta().dialog_text.contains("Carta Inventata FRG"):
+			or not ed.testo_finestra().contains("Carta Inventata FRG") or not ed.testo_finestra().contains("Lightning Bolt"):
 		_errori_menu.append("incolla lista (sezione Commander): comandanti %s, %d carte, da %s, non riconosciute %s, fuori %s" % [
 			str(ed.comandanti()), ed.totale(), str(esito.get("comandanteDa")), str(esito.get("nonRiconosciute")), str(esito.get("fuori"))])
 	if _cartella_foto != "":
 		await _aspetta(func() -> bool: return not illustrazioni.occupata(), 10)
 		await _scatta("editor-incolla.png")
-	ed.finestra_aperta().hide()
+	await _clic_vero(ed.finestra_aperta().find_child("chiudi", true, false) as Control)
+	if ed.finestra_aperta() != null:
+		_errori_menu.append("incolla lista: «Chiudi» non chiude la finestra")
 	# Il giro completo: la lista copiata da qui, senza intestazioni, ha il comandante in prima riga
 	EditorMazzo.scrivi_appunti(copiata)
 	await _clic_vero(ed.find_child("incolla_lista", true, false) as Control)
@@ -8426,7 +8428,7 @@ func _prova_copia_incolla(ed: EditorMazzo, comandante: String) -> void:
 
 ## Scelta della versione grafica (16/12/2026), con clic veri: la sigla del set nella riga delle Pianure apre la
 ## finestra con la versione in uso già scelta e le immagini chieste solo per le carte che si vedono; un clic su
-## un'altra stampa e «Usa questa versione» la mettono nel mazzo; Esc chiude la finestra del comandante senza uscire
+## un'altra stampa e «Usa» la mettono nel mazzo; Esc chiude la finestra del comandante senza uscire
 ## dall'editor; «Copia lista» scrive la versione nuova e il salvataggio la tiene.
 func _prova_versioni(ed: EditorMazzo, comandante: String) -> void:
 	await get_tree().process_frame
@@ -8455,10 +8457,10 @@ func _prova_versioni(ed: EditorMazzo, comandante: String) -> void:
 	await _clic_vero(fv.cella(altra))
 	if fv.indice_scelto() != altra:
 		_errori_menu.append("versioni: il clic sulla stampa %d non la sceglie (%d)" % [altra, fv.indice_scelto()])
-	await _clic_vero(fv.get_node("usa") as Control)
+	await _clic_vero(fv.find_child("usa", true, false) as Control)
 	var nuova := {"set": String(stampe[altra].get("set")), "numero": String(stampe[altra].get("numero"))}
 	if ed.versioni_aperte() != null or ed.versione("Plains") != nuova or not ed.modificato():
-		_errori_menu.append("versioni: dopo «Usa questa versione» finestra %s, Pianure %s invece di %s" % [
+		_errori_menu.append("versioni: dopo «Usa» finestra %s, Pianure %s invece di %s" % [
 			str(ed.versioni_aperte() != null), str(ed.versione("Plains")), str(nuova)])
 		return
 	# Il comandante: la finestra si apre anche dal suo riquadro; il filtro dei set; Esc chiude solo la finestra
