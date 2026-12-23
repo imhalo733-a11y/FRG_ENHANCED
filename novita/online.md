@@ -8,3 +8,4 @@
 - Tutto quello che passa fra i due PC è cifrato con una chiave che sta nell'invito, nuova a ogni tavolo. L'invito contiene l'indirizzo internet di chi ospita: va mandato solo a chi si conosce, e non finisce mai nei registri.
 - Se chi ospita esce, la partita finisce per tutti. Un amico che si scollega perde e per ora non può rientrare.
 - **Corretto un blocco raro**: finendo di pagare una magia la partita poteva fermarsi per sempre, perché due parti del programma aggiornavano il gioco insieme.
+- **Corretto un altro blocco**: se un amico abbandonava con carte a faccia in giù sul tavolo, all'altro arrivavano due finestre insieme e ne vedeva una sola. Ora arrivano una dopo l'altra.

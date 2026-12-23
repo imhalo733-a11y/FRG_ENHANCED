@@ -136,7 +136,7 @@ class FugheFraPersoneTest {
             p.spia.fughe.forEach(f -> System.out.println("[test] FUGA " + f));
         }
         assertTrue(numeriControllati, "la partita è arrivata al turno 12");
-        chiudi(posti, partita);
+        chiudi(posti, posti.get(0), partita);
         for (final Posto p : posti) {
             assertEquals(List.of(), p.spia.fughe, "carte nascoste arrivate all'altra persona");
             assertTrue(p.spia.carteViste > 2, "la spia ha visto comparire carte dell'altro: il filtro non copre tutto");
@@ -209,17 +209,18 @@ class FugheFraPersoneTest {
         }
         final JsonObject inEsilio = a.pilota.oggetti.get("carta:" + a.numeri.perClient(fatte.get()[1].getId()));
         assertTrue(inEsilio.has("Nascosta"), "in esilio a faccia in giù è solo un dorso: " + inEsilio);
-        chiudi(posti, partita);
+        // Lascia chi ha le carte coperte: Forge le mostra all'altro da due thread insieme, e deve poter rispondere a tutti e due
+        chiudi(posti, b, partita);
     }
 
     /**
      * Uno abbandona e la partita si chiude. I piloti restano svegli fino in fondo: a fine partita Forge mostra le carte
      * a faccia in giù e aspetta che l'altro prema OK, tenendo fermo il thread dell'interfaccia anche per la prova dopo.
      */
-    private static void chiudi(final List<Posto> posti, final Game partita) throws InterruptedException {
+    private static void chiudi(final List<Posto> posti, final Posto chi, final Game partita) throws InterruptedException {
         posti.forEach(p -> p.pilota.riprendi());
         if (!partita.isGameOver()) {
-            posti.get(0).comandi.ricevi(PilotaProva.messaggio("comando", PilotaProva.comando("abbandona", -1)));
+            chi.comandi.ricevi(PilotaProva.messaggio("comando", PilotaProva.comando("abbandona", -1)));
         }
         attendi("la fine della partita", 20, partita::isGameOver);
         final CountDownLatch libero = new CountDownLatch(1);

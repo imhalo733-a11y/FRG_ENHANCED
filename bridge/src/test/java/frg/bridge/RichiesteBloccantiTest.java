@@ -75,6 +75,43 @@ class RichiesteBloccantiTest {
         assertEquals(1, c.richieste.getGestite());
     }
 
+    /**
+     * Due thread di Forge chiedono insieme alla stessa persona. Come nel gioco, il client ricorda solo l'ultima domanda
+     * arrivata e risponde a quella: la seconda deve aspettare la risposta alla prima.
+     */
+    @Test
+    @Timeout(20)
+    void dueDomandeInsiemeArrivanoUnaAllaVolta() throws Exception {
+        final AtomicInteger aperta = new AtomicInteger(-1);
+        final AtomicInteger coperte = new AtomicInteger();
+        final RichiesteBloccanti[] r = new RichiesteBloccanti[1];
+        r[0] = new RichiesteBloccanti((tipo, dati) -> {
+            if (aperta.getAndSet(dati.get("richiesta").getAsInt()) >= 0) {
+                coperte.incrementAndGet();
+            }
+        }, c -> true, () -> { });
+        final List<Thread> forge = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            final Thread t = new Thread(() -> r[0].rispondi(new GuiGameEvent(ProtocolMethod.getChoices,
+                    "Carte a faccia in giù", -1, -1, List.of("uno"), null, null)));
+            t.setDaemon(true);
+            t.start();
+            forge.add(t);
+        }
+        for (int giro = 0; giro < 100 && forge.stream().anyMatch(Thread::isAlive); giro++) {
+            Thread.sleep(50); // la persona ci mette un attimo a premere OK
+            final int numero = aperta.getAndSet(-1);
+            if (numero >= 0) {
+                final JsonObject ok = scelte();
+                ok.addProperty("richiesta", numero);
+                r[0].risposta(ok);
+            }
+        }
+        assertEquals(0, coperte.get(), "una domanda ne ha coperta un'altra ancora senza risposta");
+        assertTrue(forge.stream().noneMatch(Thread::isAlive), "Forge aspetta ancora una risposta");
+        assertEquals(2, r[0].getGestite());
+    }
+
     @Test
     @Timeout(10)
     void rispostaNonValidaRipeteLaRichiesta() {

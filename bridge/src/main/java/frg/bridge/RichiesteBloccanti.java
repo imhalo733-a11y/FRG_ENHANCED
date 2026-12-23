@@ -28,6 +28,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 
@@ -504,8 +505,29 @@ final class RichiesteBloccanti {
         return r;
     }
 
+    /**
+     * Una domanda alla volta: il client ne mostra una sola, e la seconda coprirebbe la prima, che resterebbe senza
+     * risposta per sempre. Succede quando uno abbandona con carte a faccia in giù sul tavolo: Forge le mostra all'altro
+     * dal thread di gioco e da quello dell'interfaccia insieme (Player.revealFaceDownCards).
+     */
+    private final ReentrantLock unaAllaVolta = new ReentrantLock();
+
     /** Manda la richiesta e blocca il thread di gioco fino alla risposta del client. */
     private JsonObject attendi(final String tipo, final JsonObject dati) {
+        try {
+            unaAllaVolta.lockInterruptibly();
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        }
+        try {
+            return mandaEAttendi(tipo, dati);
+        } finally {
+            unaAllaVolta.unlock();
+        }
+    }
+
+    private JsonObject mandaEAttendi(final String tipo, final JsonObject dati) {
         if (chiuso) {
             return null;
         }
