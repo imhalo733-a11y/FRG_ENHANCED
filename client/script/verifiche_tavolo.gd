@@ -646,7 +646,7 @@ func _verifica_testi_e_forza() -> Array:
 		["OK", "Concludi il turno", {"priorita": true, "attacco_contro": true}, "Vai ai blocchi", "Concludi il turno"],
 		["OK", "Concludi il turno", {"priorita": true, "pila": 2}, "Risolvi", "Concludi il turno"],
 		["OK", "Concludi il turno", {"priorita": true, "prossimo": "Fine turno"}, "Fine turno", ""],
-		["OK", "Concludi il turno", {"priorita": true, "prossimo": "Vai all'attacco"}, "Vai all'attacco", "Concludi il turno"],
+		["OK", "Concludi il turno", {"priorita": true, "prossimo": "Vai all'attacco"}, "Vai all'attacco", "Concludi senza attaccare"],
 		["OK", "Annulla", {"annullare": "effetto", "testo": "Scegli 1 carta da scartare."}, "OK", "Non scartare"],
 		["OK", "Annulla", {"annullare": "effetto", "testo": "Scegli una carta"}, "OK", "Salta"],
 		["OK", "Annulla", {"annullare": "magia", "testo": "Scegli 1 carta da scartare."}, "OK", "Annulla il lancio"],
@@ -769,6 +769,11 @@ func _verifica_prova_a_4() -> Array:
 	var vista_dopo := finta in tavolo.voli._in_transito(giocatori)
 	p["Phase"] = fase_vera
 	tavolo.voli._transito_dal.erase(finta)
+	for da in VoliTavolo.PRIMA_DEL_LANCIO:
+		tavolo.voli._zona_prima[finta] = {"zona": da, "chi": chi}
+		if finta not in tavolo.voli._in_transito(giocatori):
+			errori.append("carta lanciata da «%s»: durante il pagamento non si vede nella pila" % da)
+		tavolo.voli._transito_dal.erase(finta)
 	tavolo.stato.oggetti["carta:%d" % finta] = {"Zone": "Stack", "Controller": fuori, "Owner": fuori}
 	var vista_fuori := finta in tavolo.voli._in_transito(giocatori)
 	# Issue #99 e #102: la richiesta resta quella di prima anche quando il suo giocatore ha perso (Forge non ne manda
@@ -846,6 +851,7 @@ func _verifica_prova_a_4() -> Array:
 			or CartaVista.voce_interna("Ward 2") or not CartaVista.voce_interna("etbCounter:P1P1:X"):
 		errori.append("voci interne di Forge nello zoom: %s" % str(CartaVista.parole_ricevute(prodigio)))
 	errori.append_array(_verifica_attacco_saltato())
+	errori.append_array(_verifica_dall_esilio())
 	errori.append_array(_verifica_parole_chiave())
 	var radiazioni := TestiTavolo.descrizione_effetto({"Name": "Radiation"})
 	if radiazioni.get("tipo") != "radiazioni" or not String(radiazioni.get("spiegazione")).contains("macina"):
@@ -854,6 +860,28 @@ func _verifica_prova_a_4() -> Array:
 		errori.append("carta senza testo stampato: lo zoom non usa il testo delle abilità")
 	if TestiTavolo.conta_segnalini(["RAD", "RAD", "POISON"], "RAD") != 2 or TestiTavolo.conta_segnalini({"RAD": 4}, "RAD") != 4:
 		errori.append("segnalini radiazione contati male")
+	return errori
+
+
+## Partita del responsabile del 23/12/2026: le due carte esiliate da Dragonhawk si potevano giocare e non si notava.
+func _verifica_dall_esilio() -> Array:
+	var errori: Array = []
+	var s := StatoPartita.new()
+	s.oggetti = {"carta:5": {"Zone": "Exile"}, "carta:6": {"Zone": "Library"}, "carta:22": {"Zone": "Exile"}}
+	s.applica({"n": 1, "tipo": "dallEsilio", "dati": {"giocabili": [{"carta": 5, "scadenza": "questoTurno"},
+			{"carta": 6, "scadenza": "questoTurno"}, {"carta": 22, "scadenza": ""}]}})
+	if s.giocabili_dall_esilio() != [5, 22]:
+		errori.append("carte giocabili dall'esilio: %s invece di [5, 22]" % str(s.giocabili_dall_esilio()))
+	s.applica({"n": 2, "tipo": "dallEsilio", "dati": {"giocabili": []}})
+	if not s.giocabili_dall_esilio().is_empty():
+		errori.append("carte giocabili dall'esilio rimaste dopo la scadenza")
+	for caso in [
+		[[], ""], [["questoTurno", "questoTurno"], "solo in questo turno"], [["ancheProssimoTurno"], "anche nel prossimo turno"],
+		[["finoAlProssimoTurno"], "fino al prossimo turno"], [[""], ""],
+		[["questoTurno", ""], "alcune solo in questo turno"], [["ancheProssimoTurno", ""], ""],
+	]:
+		if TestiTavolo.testo_scadenza(caso[0]) != caso[1]:
+			errori.append("scadenza dall'esilio: «%s» invece di «%s»" % [TestiTavolo.testo_scadenza(caso[0]), caso[1]])
 	return errori
 
 

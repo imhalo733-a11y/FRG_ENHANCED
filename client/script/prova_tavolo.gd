@@ -354,7 +354,7 @@ func _controlla_scritte() -> void:
 ## Prova: durante il pagamento la carta lanciata deve essere nella pila, non sparita.
 func _controlla_pagamento(giocatori: Array, transito: Array) -> void:
 	var c := TestiTavolo._numero(tavolo.stato.prompt.get("carta"), -1)
-	if not tavolo._prova or c < 0 or not tavolo.voli._zona_prima.has(c) or String(tavolo.voli._zona_prima[c]["zona"]) not in ["Hand", "Command"]:
+	if not tavolo._prova or c < 0 or not tavolo.voli._zona_prima.has(c) or String(tavolo.voli._zona_prima[c]["zona"]) not in VoliTavolo.PRIMA_DEL_LANCIO:
 		return
 	for g in giocatori:
 		for z in VoliTavolo.ZONE:

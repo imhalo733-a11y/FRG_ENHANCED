@@ -1,5 +1,6 @@
 package frg.bridge;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import forge.game.Game;
 import forge.game.GameView;
@@ -62,6 +63,8 @@ public final class GuiPonte extends ProtocolGuiGame {
     private Input pagamentoVisto;
     /** Il pagamento che di sicuro non si può fare: i suoi pulsanti non sono partiti, e non partirà nemmeno il testo. */
     private InputPayMana pagamentoImpossibile;
+    /** L'ultimo elenco mandato delle carte giocabili dall'esilio ({@link DallEsilio}). */
+    private JsonArray dallEsilio = new JsonArray();
 
     public GuiPonte(final JsonRemote remote, final Supplier<Game> partitaInCorso) {
         super(remote);
@@ -105,6 +108,7 @@ public final class GuiPonte extends ProtocolGuiGame {
         synchronized (STATO) {
             // Prima dell'aggiornamento: il client lo racconta appena vede che l'attacco è passato
             spiegaAttaccoSaltato(eventi);
+            mandaDallEsilio();
             super.handleGameEvents(eventi);
         }
     }
@@ -120,9 +124,35 @@ public final class GuiPonte extends ProtocolGuiGame {
         }
     }
 
+    /** Le carte che puoi giocare dall'esilio, solo quando l'elenco o una scadenza cambia. */
+    private void mandaDallEsilio() {
+        try {
+            final Game g = partitaInCorso.get();
+            final PlayerView mio = io;
+            if (g == null || mio == null) {
+                return;
+            }
+            for (final forge.game.player.Player p : g.getPlayers()) {
+                if (p.getId() == mio.getId()) {
+                    final JsonArray carte = DallEsilio.calcola(p);
+                    if (!carte.equals(dallEsilio)) {
+                        dallEsilio = carte;
+                        final JsonObject dati = new JsonObject();
+                        dati.add("giocabili", carte);
+                        remote.invia("dallEsilio", dati);
+                    }
+                    return;
+                }
+            }
+        } catch (final RuntimeException e) {
+            System.err.println("[ponte] carte giocabili dall'esilio non calcolate: " + e);
+        }
+    }
+
     @Override
     public void setGameView(final GameView stato) {
         synchronized (STATO) {
+            dallEsilio = new JsonArray(); // il client riparte da zero con lo stato completo
             super.setGameView(stato);
         }
     }

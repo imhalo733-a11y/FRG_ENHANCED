@@ -15,6 +15,7 @@ const NOMI_SEGNALINI := {"P1P1": "+1/+1", "M1M1": "−1/−1", "LOYALTY": "Fedel
 	"POISON": "Veleno", "INCARNATION": "Incarnazione", "VELOCITY": "Velocità", "DOOM": "Fato", "EGG": "Uovo"}
 const NOMI_COLORI := {"W": "bianco", "U": "blu", "B": "nero", "R": "rosso", "G": "verde", "C": "incolore"}
 const FINE_TURNO := "Fine turno"
+const ALL_ATTACCO := "Vai all'attacco"
 ## Come si dice no a un effetto facoltativo, secondo che cosa chiede Forge.
 const RINUNCE := {"scarta": "Non scartare", "acrifica": "Non sacrificare", "esilia": "Non esiliare"}
 
@@ -205,6 +206,9 @@ static func etichette_pulsanti(ok: String, annulla: String, c: Dictionary) -> Di
 			# Nell'ultima fase i due pulsanti direbbero la stessa cosa: ne resta uno
 			if r["ok"] == FINE_TURNO and annulla == "Concludi il turno":
 				r["annulla"] = ""
+			# Con una creatura pronta il pulsante piccolo dice che cosa perdi (mockup approvato il 23/12/2026)
+			elif r["ok"] == ALL_ATTACCO and annulla == "Concludi il turno":
+				r["annulla"] = "Concludi senza attaccare"
 		return r
 	if annulla == "Annulla":
 		match String(c.get("annullare", "")):
@@ -227,10 +231,28 @@ static func prossimo_passo(fase: String, mio_turno: bool, attacco_possibile: boo
 	if fase == "COMBAT_DECLARE_BLOCKERS" and attaccanti:
 		return "Vai ai danni"
 	if mio_turno and fase in ["MAIN1", "COMBAT_BEGIN"] and attacco_possibile:
-		return "Vai all'attacco"
+		return ALL_ATTACCO
 	if mio_turno and fase == "MAIN2":
 		return FINE_TURNO
 	return "Avanti"
+
+
+## Fino a quando si possono giocare le carte dall'esilio (le scadenze di DallEsilio, nel ponte). Vuoto se non c'è un
+## turno da dire, o se le carte ne hanno di diverse e nessuna finisce adesso.
+static func testo_scadenza(scadenze: Array) -> String:
+	if scadenze.is_empty():
+		return ""
+	var uguali := scadenze.all(func(s: String) -> bool: return s == scadenze[0])
+	if not uguali:
+		return "alcune solo in questo turno" if "questoTurno" in scadenze else ""
+	match String(scadenze[0]):
+		"questoTurno":
+			return "solo in questo turno"
+		"ancheProssimoTurno":
+			return "anche nel prossimo turno"
+		"finoAlProssimoTurno":
+			return "fino al prossimo turno"
+	return ""
 
 
 ## L'ultima frase delle istruzioni di attacco e blocco, secondo la scritta del pulsante principale.
