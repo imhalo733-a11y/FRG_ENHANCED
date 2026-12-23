@@ -289,6 +289,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	var piano_dipinto := _piano.sveglio()  # nel fotogramma appena disegnato, prima che questo cambi qualcosa
 	if not _mouse_premuto and not schermate._mazzi_in_attesa.is_empty():
 		var arrivate := schermate._mazzi_in_attesa
 		schermate._mazzi_in_attesa = []
@@ -336,7 +337,8 @@ func _process(delta: float) -> void:
 			prova._prova_riuso()
 		_manda_controllo()
 	_manda_errori()
-	_tempi.fotogramma(stato.giocatori().size() >= 2 and not stato.e_finita(), _piano.sveglio())
+	_tempi.fotogramma(stato.giocatori().size() >= 2 and not stato.e_finita(), piano_dipinto,
+			TestiTavolo._numero(stato.partita().get("Turn")), str(stato.partita().get("Phase", "")))
 	if _tempi.da_mandare():
 		_manda_tempi()
 

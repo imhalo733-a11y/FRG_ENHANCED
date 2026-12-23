@@ -48,7 +48,9 @@ const TRAMA_MINIMA := 2.0
 
 ## Il disegno del piano che cambia a ogni ridisegno: i controlli figli usano i punti del piano.
 var radice: Control
-var _fondo: Control  # legno e panno, disegnati una volta sola
+var _fondo: Control  # legno e panno
+var _vista_fondo: SubViewport  # dove legno e panno si dipingono una volta sola
+var _fondo_pronto: TextureRect  # quel dipinto, copiato in fondo al piano
 var _vista_piano: SubViewport
 var _vista_3d: SubViewport
 var _immagine: TextureRect
@@ -58,7 +60,9 @@ var _tavola: MeshInstance3D
 var _scala_piano := 1.0  # pixel della trama del piano per punto del piano
 var _sveglio_fino_ms := 0  # fino a quando il piano si ridisegna
 var _sopra_prima: Array = []  # che cosa c'era sul piano all'ultimo ridisegno (sveglia_se_cambiato)
+var _sveglio_alle_ms := 0  # quando è stata l'ultima sveglia
 var _sveglio_da_disegno := 0  # quanti fotogrammi erano già disegnati all'ultima sveglia
+var _acceso := false  # il prossimo fotogramma ridipinge il piano
 var _animazioni: Array = []  # le animazioni in corso sul piano (segui)
 var _mouse_piano := FUORI  # ultimo punto del piano passato al disegno
 
@@ -91,9 +95,8 @@ func _init() -> void:
 	_vista_piano.transparent_bg = true
 	_vista_piano.disable_3d = true
 	_vista_piano.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_prepara_fondo()
 	add_child(_vista_piano)
-	_fondo = _legno_e_panno()
-	_vista_piano.add_child(_fondo)
 	radice = Control.new()
 	radice.name = "Radice"
 	radice.size = MISURA
@@ -148,6 +151,37 @@ func _ready() -> void:
 	_disegna_se_visibile()
 
 
+## Copia i pixel come sono, trasparenza compresa: mescolarli con il vuoto sotto cambierebbe i bordi sfumati del legno.
+const COPIA := "shader_type canvas_item;\nrender_mode unshaded, blend_disabled;\nvoid fragment() {\n\tCOLOR = texture(TEXTURE, UV);\n}\n"
+
+
+## Legno e panno non cambiano mai, ma coprono tutto il piano a strati: ridipinti con le carte costavano più delle carte
+## stesse. Si dipingono una volta in una vista loro e il piano ne copia i pixel, identici (23/12/2026).
+## La vista sta prima di quella del piano: Godot dipinge le viste sorelle in ordine, nello stesso fotogramma.
+func _prepara_fondo() -> void:
+	_vista_fondo = SubViewport.new()
+	_vista_fondo.name = "VistaFondo"
+	_vista_fondo.transparent_bg = true
+	_vista_fondo.disable_3d = true
+	_vista_fondo.gui_disable_input = true
+	_vista_fondo.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(_vista_fondo)
+	_fondo = _legno_e_panno()
+	_vista_fondo.add_child(_fondo)
+	_fondo_pronto = TextureRect.new()
+	_fondo_pronto.name = "FondoPronto"
+	_fondo_pronto.texture = _vista_fondo.get_texture()
+	_fondo_pronto.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_fondo_pronto.stretch_mode = TextureRect.STRETCH_SCALE
+	_fondo_pronto.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_fondo_pronto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var copia := ShaderMaterial.new()
+	copia.shader = Shader.new()
+	copia.shader.code = COPIA
+	_fondo_pronto.material = copia
+	_vista_piano.add_child(_fondo_pronto)
+
+
 func _punta_telecamera() -> void:
 	_telecamera.position = Vector3(FUGA.x, -FUGA.y, DISTANZA)
 	_telecamera.size = SCHERMO.y * _telecamera.near / DISTANZA
@@ -161,11 +195,10 @@ func cambia_larghezza() -> void:
 	_stanza.size = SCHERMO
 	_immagine.size = SCHERMO
 	radice.size = MISURA
-	_vista_piano.remove_child(_fondo)
+	_vista_fondo.remove_child(_fondo)
 	_fondo.queue_free()
 	_fondo = _legno_e_panno()
-	_vista_piano.add_child(_fondo)
-	_vista_piano.move_child(_fondo, 0)
+	_vista_fondo.add_child(_fondo)
 	(_tavola.mesh as QuadMesh).size = MISURA
 	_tavola.transform = trasformazione_tavola()
 	_punta_telecamera()
@@ -259,7 +292,11 @@ func _imposta_scala(scala: float, trama: float) -> void:
 	_scala_piano = trama
 	_vista_piano.size = Vector2i((MISURA * trama).round())
 	_vista_piano.oversampling_override = trama
+	_vista_fondo.size = _vista_piano.size
+	_vista_fondo.oversampling_override = trama
 	_fondo.scale = Vector2.ONE * trama
+	_fondo_pronto.size = Vector2(_vista_piano.size)
+	_vista_fondo.render_target_update_mode = SubViewport.UPDATE_ONCE
 	radice.scale = Vector2.ONE * trama
 	sveglia()
 
@@ -638,8 +675,11 @@ func _gui_input(evento: InputEvent) -> void:
 	_vista_piano.push_input(e, true)
 	# Un movimento sopra la stessa carta non cambia il disegno; un suggerimento invece compare dopo mezzo secondo
 	var sotto := _vista_piano.gui_get_hovered_control()
-	if not e is InputEventMouseMotion or sotto != prima or (sotto != null and sotto.get_tooltip() != ""):
+	if not e is InputEventMouseMotion or (sotto != null and sotto.get_tooltip() != "") \
+			or (prima != null and sotto != prima and prima.get_tooltip() != ""):
 		sveglia(800)
+	elif sotto != prima:
+		sveglia(0)
 	accept_event()
 
 
@@ -652,12 +692,16 @@ func _notification(cosa: int) -> void:
 
 ## Il piano è la parte più pesante del disegno (una trama grande più la scena 3D): si ridisegna solo quando può
 ## essere cambiato, non a ogni fotogramma (prova del responsabile del 23/12/2026 su un portatile lento).
-## Lo chiama chi cambia qualcosa sul piano; resta sveglio «ms» millisecondi e almeno FOTOGRAMMI_SVEGLIO fotogrammi.
-## Da solo si sveglia con il mouse sul piano, mentre c'è un'animazione sul piano (segui), e comunque ogni CONTROLLO_MS:
-## una modifica dimenticata si vede in ritardo, mai persa.
+## Lo chiama chi cambia qualcosa sul piano. Con 0 il piano si ridipinge una volta sola, nel prossimo fotogramma: basta,
+## perché Godot dipinge nello stesso fotogramma prima il piano, poi la scena 3D, poi lo schermo (fino alla 0.7.0-alpha.57
+## erano tre, due per niente). Con «ms» si ridipinge a ogni fotogramma per quel tempo, per chi cambia anche dopo.
+## Da solo si sveglia con il mouse sul piano, mentre c'è un'animazione sul piano (segui), e ogni CONTROLLO_MS se intanto
+## si è disegnato qualcosa: una modifica dimenticata si vede in ritardo, mai persa.
 func sveglia(ms := 200) -> void:
-	_sveglio_fino_ms = maxi(_sveglio_fino_ms, Time.get_ticks_msec() + ms)
+	if ms > 0:
+		_sveglio_fino_ms = maxi(_sveglio_fino_ms, Time.get_ticks_msec() + ms)
 	_sveglio_da_disegno = Engine.get_frames_drawn()
+	_sveglio_alle_ms = Time.get_ticks_msec()
 	_disegna_se_visibile()
 
 
@@ -691,8 +735,6 @@ func _animato() -> bool:
 	return _animazioni.any(func(a: Array) -> bool: return contiene(a[1]))
 
 
-## Due fotogrammi per portare il disegno del piano nella scena 3D, uno di riserva.
-const FOTOGRAMMI_SVEGLIO := 3
 const CONTROLLO_MS := 1000
 
 
@@ -700,26 +742,39 @@ func _process(_delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	var ora := Time.get_ticks_msec()
-	if _animato() or ora > _sveglio_fino_ms + CONTROLLO_MS:
-		sveglia(0)
-	elif sveglio() and ora > _sveglio_fino_ms and Engine.get_frames_drawn() >= _sveglio_da_disegno + FOTOGRAMMI_SVEGLIO:
-		_disegna(false)
+	var disegnati := Engine.get_frames_drawn()
+	if _animato() or ora < _sveglio_fino_ms:
+		_sveglio_alle_ms = ora
+		_sveglio_da_disegno = disegnati
+		_disegna(SubViewport.UPDATE_ALWAYS)
+	elif _acceso and disegnati > _sveglio_da_disegno:
+		_disegna(SubViewport.UPDATE_DISABLED)  # il piano è stato ridipinto
+	elif not _acceso and ora > _sveglio_alle_ms + CONTROLLO_MS and disegnati > _sveglio_da_disegno + 1:
+		sveglia(0)  # dopo l'ultima volta si è disegnato altro: se qualcuno ha dimenticato di svegliare il piano, si vede qui
 
 
+## Il prossimo fotogramma ridipinge il piano?
 func sveglio() -> bool:
-	return _vista_piano.render_target_update_mode == SubViewport.UPDATE_ALWAYS
+	return _acceso
 
 
 ## Nascosto (menu, «Nuova partita», mazzi) il piano non si disegna: niente lavoro in più per la scheda video.
 func _disegna_se_visibile() -> void:
-	_disegna(is_inside_tree() and is_visible_in_tree())
+	if not (is_inside_tree() and is_visible_in_tree()):
+		_disegna(SubViewport.UPDATE_DISABLED)
+	elif not _acceso or _vista_piano.render_target_update_mode != SubViewport.UPDATE_ALWAYS:
+		_disegna(SubViewport.UPDATE_ONCE)
 
 
-func _disegna(acceso: bool) -> void:
-	var modo := SubViewport.UPDATE_ALWAYS if acceso else SubViewport.UPDATE_DISABLED
-	if _vista_piano.render_target_update_mode != modo:
-		_vista_piano.render_target_update_mode = modo
-		_vista_3d.render_target_update_mode = modo
+func _disegna(modo: SubViewport.UpdateMode) -> void:
+	_acceso = modo != SubViewport.UPDATE_DISABLED
+	# Dopo un UPDATE_ONCE Godot smette da solo: spegnere di nuovo farebbe disegnare un fotogramma in più per niente
+	if not _acceso and _vista_piano.render_target_update_mode == SubViewport.UPDATE_ONCE and is_visible_in_tree():
+		return
+	if _vista_piano.render_target_update_mode == modo and modo != SubViewport.UPDATE_ONCE:
+		return
+	_vista_piano.render_target_update_mode = modo
+	_vista_3d.render_target_update_mode = modo
 
 
 ## Il mouse è andato su un pannello sopra il tavolo: per il disegno del piano è uscito da ogni carta.
