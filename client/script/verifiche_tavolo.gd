@@ -943,7 +943,7 @@ func _verifica_entrata() -> Array:
 		entrate._process(0.5)
 		urti._process(0.5)
 	if int(suoni.conteggio["comandante"]) != prima + 1:
-		errori.append("comandante: il tonfo è suonato %d volte" % (int(suoni.conteggio["comandante"]) - prima))
+		errori.append("comandante: il suo suono è partito %d volte" % (int(suoni.conteggio["comandante"]) - prima))
 	if not entrate._entrate.is_empty() or entrate.is_processing() or urti.is_processing() or tavolo._piano.scossa() != Vector2.ZERO:
 		errori.append("comandante: l'entrata non finisce o il tavolo resta spostato")
 	if tavolo._viste[c].modulate.a < 1.0 or tavolo.voli._in_volo.has(c):
@@ -954,13 +954,13 @@ func _verifica_entrata() -> Array:
 	entrate.svuota()
 	if tavolo._viste[c].modulate.a < 1.0 or tavolo.voli._in_volo.has(c):
 		errori.append("comandante: entrata interrotta, la carta vera resta invisibile")
-	# Lo stesso colpo da 5 e da 12: il primo non scuote il tavolo, il secondo sì, una volta, e ha il suo tonfo
+	# Lo stesso colpo da 5 e da 12: il primo non scuote il tavolo, il secondo sì, una volta, e spacca la pietra
 	var g: int = tavolo.stato.giocatori()[0]
 	for danno in [5, 12]:
 		colpi.svuota()
 		urti.svuota()
 		suoni._ultimo.clear()
-		var tonfi := int(suoni.conteggio["tonfo"])
+		var spaccate := int(suoni.conteggio["pietra"])
 		colpi._danni.append({"da": c, "a": g, "giocatore": true, "quanto": danno, "scontro": true})
 		colpi.vita(g, -danno)
 		colpi.parti()
@@ -968,8 +968,8 @@ func _verifica_entrata() -> Array:
 		for i in 12:
 			colpi._process(0.05)
 			urtati = maxi(urtati, urti._urti.size())
-		if urtati != (1 if danno == 12 else 0) or int(suoni.conteggio["tonfo"]) - tonfi != urtati:
-			errori.append("un colpo da %d: urti sul tavolo %d, tonfi %d" % [danno, urtati, int(suoni.conteggio["tonfo"]) - tonfi])
+		if urtati != (1 if danno == 12 else 0) or int(suoni.conteggio["pietra"]) - spaccate != urtati:
+			errori.append("un colpo da %d: urti sul tavolo %d, spaccate %d" % [danno, urtati, int(suoni.conteggio["pietra"]) - spaccate])
 	# Il tavolo si ridisegna a metà dello slancio (il turno va avanti): l'attacco si vede lo stesso, e la carta torna a posto
 	colpi.svuota()
 	var fermo: Vector2 = Colpi._riposo(tavolo._viste[c])[0]

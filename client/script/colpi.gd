@@ -196,8 +196,8 @@ func _batti() -> void:
 			continue
 		fatti.append(dove)
 		tavolo._urti.colpisci(Rect2(dove - misura / 2.0, misura), 0.0, c["peso"], -1 if c["giocatore"] else _in_cima(c["id"]))
-	tavolo._suoni.suona("danno", arrivati[0]["peso"])
-	tavolo._suoni.suona("tonfo", arrivati[0]["peso"])
+	tavolo._suoni.suona("danno")
+	tavolo._suoni.suona("pietra", arrivati[0]["peso"])
 
 
 ## Un colpo sullo stesso bersaglio mentre il numero di prima si legge ancora si somma a quello.

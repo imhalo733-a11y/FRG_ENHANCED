@@ -1,8 +1,8 @@
 ## Una carta pesante arriva in campo (chiesto dal responsabile il 24/12/2026). Si alza sopra il suo posto, resta sospesa un
-## istante e cade: più pesa (peso.gd), più sale, più il tavolo sente il colpo (urti.gd) e più il tonfo è basso.
+## istante e cade: più pesa (peso.gd), più sale, più il tavolo sente il colpo (urti.gd) e più la pietra che si spacca è forte e bassa.
 ##
 ## Il comandante lanciato si riconosce anche quando è piccolo («si deve sentire che il Commander viene giocato»): il tavolo si
-## abbassa di luce, il suo suono ha un'eco di bronzo, dai bordi saltano faville del suo colore, il panno si crepa d'oro
+## abbassa di luce, entra con corni, tromboni e archi, dai bordi saltano faville del suo colore, il tavolo si crepa d’oro
 ## tutto intorno per un momento e un contorno d'oro si spegne piano. Se torna in campo in un altro modo (esiliato e rimesso) vale quanto la sua grandezza: a ogni turno stancherebbe.
 ##
 ## Uguale per tutti i giocatori. Non ferma mai il gioco. Il tempo è contato in fotogrammi disegnati, come in colpi.gd.
@@ -148,7 +148,7 @@ func _process(delta: float) -> void:
 				cadute.append(e)
 		if e["caduta"] and (not e["comandante"] or e["t"] >= e["colpo"] + maxf(LUCE, CREPE_FINE)):
 			_togli(c)
-	# Cadute insieme, un tonfo solo: quello della più pesante, e il comandante prima di tutte
+	# Cadute insieme, un suono solo: quello della più pesante, e il comandante prima di tutte
 	if not cadute.is_empty():
 		cadute.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			return a["comandante"] if a["comandante"] != b["comandante"] else a["peso"] > b["peso"])
@@ -159,7 +159,11 @@ func _process(delta: float) -> void:
 
 
 func _suona(peso: float, comandante: bool) -> void:
-	tavolo._suoni.suona("comandante" if comandante else "tonfo", peso)
+	# Il comandante è musica: sempre alla sua altezza, se no stona
+	if comandante:
+		tavolo._suoni.suona("comandante")
+	else:
+		tavolo._suoni.suona("pietra", peso)
 
 
 func _in_campo(c: int) -> bool:
@@ -213,7 +217,7 @@ func _atterra(c: int, e: Dictionary) -> void:
 
 
 ## Le crepe attorno alla carta «c», come tratti [da, a, quando si apre (0-1), spessore] sullo schermo. Partono dai bordi, vanno a
-## zig zag, si assottigliano e qualcuna si divide. Sono nel panno: dove c'è una carta o una pila passano sotto e non si vedono.
+## zig zag, si assottigliano e qualcuna si divide. Sono nel tavolo: dove c'è una carta o una pila passano sotto e non si vedono.
 func _crepa(c: int, forma: Rect2, giro: float) -> Array:
 	var sopra: Array[Rect2] = []
 	for id in tavolo._viste:
@@ -238,7 +242,7 @@ func _ramo(tratti: Array, sopra: Array[Rect2], centro: Vector2, giro: float, da:
 		var a := centro + p.rotated(giro)
 		var b := centro + q.rotated(giro)
 		var u := (fatta + i * PASSO_CREPA) / lunga
-		if Rect2(Vector2.ZERO, Piano3D.MISURA).grow(-Piano3D.LEGNO).has_point(b) and not sopra.any(func(r: Rect2) -> bool: return r.has_point(a) or r.has_point(b)):
+		if Rect2(Vector2.ZERO, Piano3D.MISURA).grow(-TemaTavolo.SPONDA).has_point(b) and not sopra.any(func(r: Rect2) -> bool: return r.has_point(a) or r.has_point(b)):
 			tratti.append([Piano3D.sullo_schermo(a), Piano3D.sullo_schermo(b), u, lerpf(2.6, 0.7, u) * Piano3D.scala_in(b)])
 		p = q
 		if i == bivio and seme < CREPE and Urti.caso(seme, 16.0) > 0.35:
@@ -246,7 +250,7 @@ func _ramo(tratti: Array, sopra: Array[Rect2], centro: Vector2, giro: float, da:
 			_ramo(tratti, sopra, centro, giro, p, verso + lato, u * lunga, lunga * 0.9, seme + CREPE)
 
 
-## Un solco scuro con dentro un filo d'oro: il solco le fa sembrare nel panno e non disegnate sopra.
+## Un solco scuro con dentro un filo d'oro: il solco le fa sembrare nel tavolo e non disegnate sopra.
 func _crepe(e: Dictionary, dopo: float) -> void:
 	if dopo >= CREPE_FINE:
 		return

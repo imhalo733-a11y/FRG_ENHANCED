@@ -9,7 +9,7 @@ extends Node
 const SCELTE := ["normali", "bassi", "spenti"]
 const NOMI := {"normali": "Normali", "bassi": "Bassi", "spenti": "Spenti"}
 const FILE := "user://impostazioni.cfg"
-const ELENCO := ["pesca", "gioca", "gioca_ia", "tappa", "attacco", "danno", "muore", "comandante", "tonfo"]
+const ELENCO := ["pesca", "gioca", "gioca_ia", "tappa", "attacco", "danno", "muore", "comandante", "pietra"]
 ## Intervallo minimo fra due suoni uguali (ms). L'attacco suona a ogni nuova freccia (anche se
 ## riselezioni lo stesso attaccante); le frecce che compaiono insieme fanno un colpo solo.
 const PAUSA_MS := {"attacco": 250}

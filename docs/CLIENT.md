@@ -126,9 +126,9 @@ Mockup approvato: tavole «Combattimento con le frecce» e «Animazioni di gioco
 | Combattimento | Freccia di luce **arancio** dall'attaccante al giocatore che attacca; se l'attacco è bloccato, l'arancio e il **rosso** del bloccante si scontrano su uno scudo. Niente scritte sulle frecce (tolte il 07/12/2026 dopo la prima prova: confondevano con i nomi delle carte). Gli attaccanti avanzano verso il centro, i bloccanti si mettono davanti all'attaccante. Sulla vita, il danno in arrivo | 0,2 s per freccia, una dopo l'altra |
 | Lanci una magia | Vola dalla mano alla pila e ci resta mentre paghi; se annulli torna in mano | 0,25 s |
 | Giochi una carta | Vola dalla mano (o dalla pila) al suo posto, con un alone dorato che sfuma | 0,25 s, alone 1 s |
-| Entra una creatura con forza o costituzione da 6 in su | Si alza sopra il suo posto e cade: tonfo, il tavolo trema, le carte vicine sobbalzano, polvere. Più è grande, più si sente, fino a 12 | da 0,35 a 0,65 s |
-| Entra un comandante lanciato | Lo stesso, qualunque grandezza abbia, più i segni suoi: il tavolo si scurisce un attimo, crepe d'oro sul panno, faville del suo colore, eco di bronzo | 0,65 s + 1,5 s |
-| Una creatura colpisce per 6 danni o più | Arretra, parte di colpo e il tavolo trema dove arriva; fendente e numero più grandi, tonfo | fino a 0,4 s + 1,3 s |
+| Entra una creatura con forza o costituzione da 6 in su | Si alza sopra il suo posto e cade: pietra che si spacca, il tavolo trema, le carte vicine sobbalzano, polvere. Più è grande, più si sente, fino a 12 | da 0,35 a 0,65 s |
+| Entra un comandante lanciato | Lo stesso, qualunque grandezza abbia, più i segni suoi: il tavolo si scurisce un attimo, crepe d'oro sul tavolo, faville del suo colore, un ingresso di corni, tromboni e archi | 0,65 s + 1,5 s |
+| Una creatura colpisce per 6 danni o più | Arretra, parte di colpo e il tavolo trema dove arriva; fendente e numero più grandi, pietra che si spacca | fino a 0,4 s + 1,3 s |
 | L'IA gioca una carta | Esce coperta e va dritta nella pila, dove si gira in grande (se non passa dalla pila si gira al centro del tavolo), poi va al suo posto con un alone rosso che resta finché non agisci. Un clic salta l'attesa | 1 s circa |
 | Tappare, stappare | La carta ruota; tappata è un po' più scura | 0,15 s |
 | Pescare | La carta vola dal grimorio alla mano | 0,25 s |

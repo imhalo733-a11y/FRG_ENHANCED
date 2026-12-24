@@ -18,11 +18,13 @@ Dal 0.3.0-alpha.6 l'attacco è un fendente di lama (RPG Audio) al posto del vent
 
 Niente suoni di MTG Arena, neanche rifatti a orecchio.
 
-## Suoni fatti da noi
+## Suoni montati da noi
 
-Generati con un programma, da onde e rumore, senza registrazioni né campioni di altri (24/12/2026). Ogg Vorbis, 44,1 kHz.
+Montati il 24/12/2026 sovrapponendo registrazioni **CC0 1.0** di altri, tagliate, cambiate di altezza e con un'eco. Ogg Vorbis, 44,1 kHz.
 
-| File | Quando suona | SHA-256 |
-| --- | --- | --- |
-| `tonfo.ogg` | una creatura da 6 in su tocca il tavolo o colpisce | `c09bb60d590fce28c6c081112e8d660360e61a5585c92221cf38e2a13e46847d` |
-| `comandante.ogg` | un comandante lanciato tocca il tavolo: lo stesso tonfo con un'eco di bronzo | `94179a52eb1a6551224b021efe599eeeb2c4bca9bb39e5c413d207e8d273ea7d` |
+| File | Quando suona | Da che cosa è fatto | SHA-256 |
+| --- | --- | --- | --- |
+| `pietra.ogg` | una creatura da 6 in su tocca il tavolo o colpisce | Kenney, Impact Sounds (`impactMining_000`-`004`, `footstep_concrete_000`-`004`) e Sci-fi Sounds (`explosionCrunch_002`); OpenGameArt (`ground_slam-2`, `ground_slam-5`); un soffio di rumore calcolato | `a1697f44ae1b01c3a210174aa3fd6561bdd769114f5f61068b759ef7730dadcd` |
+| `comandante.ogg` | un comandante lanciato tocca il tavolo | orchestra VSCO 2 Community Edition di Sam Gossner / Versilian Studios: corni, tromboni, tuba, violoncelli, violini; sotto, la pietra della riga sopra | `f9e9ebab0f9c534627f483826adbc8209b91603b47b42d9162195d6ae9b82863` |
+
+Le note le abbiamo scelte noi: non è la musica di nessuno. Le registrazioni vengono da copie su npm, perché i siti originali non sono raggiungibili dall'ambiente cloud: `game-sound-effects` 0.2 (Kenney e OpenGameArt; i nomi `ground_slam` sono i suoi), `@minicut/music-samples-1` e `-2` 1.0.0 (VSCO). La licenza CC0 è quella dichiarata nei pacchetti.
