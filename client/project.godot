@@ -23,6 +23,13 @@ window/size/viewport_height=900
 window/stretch/mode="canvas_items"
 window/stretch/aspect="keep_height"
 
+[importer_defaults]
+
+texture={
+"compress/mode": 1,
+"compress/lossy_quality": 0.92
+}
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"

@@ -69,7 +69,8 @@ gioca_spettatore() {
 gioca_umano() {
   ponte umano 8766 --durata-max 900
   client umano 8766 900 --prova-mazzi=semplici
-  c_e "$PROVE/umano/ponte.log" "Nuova partita: mazzi semplici" && finita umano
+  c_e "$PROVE/umano/ponte.log" "Nuova partita: mazzi semplici" &&
+  c_e "$PROVE/umano/client.log" "tavolo dipinto: immagini a posto, pietra e legno si scambiano dalle Opzioni" && finita umano
 }
 
 # Fase 9: due persone nella stessa partita, un client per ognuna (client.log e client-2.log)

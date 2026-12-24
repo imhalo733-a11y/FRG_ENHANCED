@@ -347,9 +347,10 @@ func _ferma_carte(ferme: bool) -> void:
 func _costruisci_impostazioni() -> void:
 	const LARGO := 640.0
 	const MARGINE := 32.0
-	_apri_finestra("impostazioni", Pezzi.finestra("Opzioni", Vector2(LARGO, 524), _chiudi_finestra))
+	_apri_finestra("impostazioni", Pezzi.finestra("Opzioni", Vector2(LARGO, 592), _chiudi_finestra))
 	var p := Pezzi.pannello(_finestra)
 	var righe := [
+		["tavolo", "Tavolo", "", TemaTavolo.SCELTE.map(func(t: String) -> Array: return [t, TemaTavolo.NOMI[t]])],
 		["schermo", "Schermo intero", "Anche con il tasto F11", [["si", "Sì"], ["no", "No"]]],
 		["animazioni", "Animazioni", "", [["normali", "Normali"], ["veloci", "Veloci"], ["spente", "Spente"]]],
 		["suoni", "Suoni", "", [["normali", "Normali"], ["bassi", "Bassi"], ["spenti", "Spenti"]]],
