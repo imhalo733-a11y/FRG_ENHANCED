@@ -27,6 +27,7 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 | `script/combattimento_tavolo.gd` | Frecce, fila degli attaccanti, riassunto del combattimento, e i clic con cui scegli chi attacca e chi blocca |
 | `script/voli_tavolo.gd` | I movimenti: carte che volano, aloni, vita che cambia, suoni delle carte tappate |
 | `script/colpi.gd` | I danni che si vedono: creature che si scagliano, fendenti e fiammate, il lampo rosso, il numero sulla carta o sul ritratto |
+| `script/peso.gd`, `script/entrate.gd`, `script/urti.gd` | Quanto pesa una carta; la carta pesante e il comandante che cadono sul tavolo; il tavolo che trema |
 | `script/pila_tavolo.gd` | La pila al centro del tavolo |
 | `script/azioni_tavolo.gd` | La colonna in basso a destra: fase, richiesta di Forge, pulsanti, mana in riserva; l'annuncio di fine partita |
 | `script/campo_tavolo.gd` | I riquadri dei giocatori sul piano: carte in campo, mucchi, carte attaccate, zona di comando, grimorio, cimitero, esilio, segnalini e danno |
@@ -124,6 +125,9 @@ Mockup approvato: tavole «Combattimento con le frecce» e «Animazioni di gioco
 | Combattimento | Freccia di luce **arancio** dall'attaccante al giocatore che attacca; se l'attacco è bloccato, l'arancio e il **rosso** del bloccante si scontrano su uno scudo. Niente scritte sulle frecce (tolte il 07/12/2026 dopo la prima prova: confondevano con i nomi delle carte). Gli attaccanti avanzano verso il centro, i bloccanti si mettono davanti all'attaccante. Sulla vita, il danno in arrivo | 0,2 s per freccia, una dopo l'altra |
 | Lanci una magia | Vola dalla mano alla pila e ci resta mentre paghi; se annulli torna in mano | 0,25 s |
 | Giochi una carta | Vola dalla mano (o dalla pila) al suo posto, con un alone dorato che sfuma | 0,25 s, alone 1 s |
+| Entra una creatura con forza o costituzione da 6 in su | Si alza sopra il suo posto e cade: tonfo, il tavolo trema, le carte vicine sobbalzano, polvere. Più è grande, più si sente, fino a 12 | da 0,35 a 0,65 s |
+| Entra un comandante lanciato | Lo stesso, qualunque grandezza abbia, più i segni suoi: il tavolo si scurisce un attimo, crepe d'oro sul panno, faville del suo colore, eco di bronzo | 0,65 s + 1,5 s |
+| Una creatura colpisce per 6 danni o più | Arretra, parte di colpo e il tavolo trema dove arriva; fendente e numero più grandi, tonfo | fino a 0,4 s + 1,3 s |
 | L'IA gioca una carta | Esce coperta e va dritta nella pila, dove si gira in grande (se non passa dalla pila si gira al centro del tavolo), poi va al suo posto con un alone rosso che resta finché non agisci. Un clic salta l'attesa | 1 s circa |
 | Tappare, stappare | La carta ruota; tappata è un po' più scura | 0,15 s |
 | Pescare | La carta vola dal grimorio alla mano | 0,25 s |
@@ -137,6 +141,10 @@ Mockup approvato: tavole «Combattimento con le frecce» e «Animazioni di gioco
 Come funziona, in breve: a ogni ridisegno il tavolo ricorda dove si trovava ogni carta e in quale zona. Se una carta ha cambiato posto, il disegno nuovo parte dal posto vecchio e scivola a quello nuovo (`voli_tavolo.gd`, `_muovi`). Se ha cambiato zona, una copia vola su un livello a parte mentre la carta vera resta invisibile fino all'arrivo (`_vola`). Le frecce (senza scritte né tratteggi, decisione del 07/12/2026) sono disegnate da `frecce.gd` con i dati del combattimento che manda il ponte; la velocità sta in `movimenti.gd`.
 
 **I colpi** (`colpi.gd`, 23/12/2026) nascono dagli eventi `GameEventCardDamaged` e `GameEventPlayerDamaged` del ponte (chi, a chi, quanto) e dalla vita che cambia. Tutti quelli arrivati insieme partono insieme, quindi dieci danni durano quanto uno; due di fila sullo stesso bersaglio si sommano. Si disegnano sopra il tavolo; il piano si ridipinge solo mentre le creature si scagliano, e il loro tempo avanza al massimo di 66 ms per fotogramma: su un PC che si blocca si vedono dopo, interi. La creatura morta resta sul piano con `Piano3D.saluta`.
+
+**Il peso** (`peso.gd`, 24/12/2026) è una scala sola, da 0 a 1: fino a 5 non cambia niente, da 6 comincia, a 12 è al massimo (soglia scelta dal responsabile). All'entrata conta il più alto fra forza e costituzione, in combattimento il danno fatto. `entrate.gd` fa cadere la carta e disegna i segni del comandante, `urti.gd` fa tremare il tavolo. Più colpi insieme fanno un tremore e un suono solo, e volano al massimo quattro carte pesanti alla volta. Il tremore sposta l'immagine già dipinta: il piano si ridipinge solo mentre le carte vicine sobbalzano. Un comandante che torna in campo senza essere lanciato vale quanto la sua grandezza.
+
+Lo slancio di chi attacca è contato in `colpi.gd` e non in un Tween della carta: un ridisegno a metà (il turno che va avanti subito dopo i danni) lo fermava, e l'attacco a volte non si vedeva.
 
 I testi delle richieste e le etichette dei pulsanti sono quelli di Forge, in italiano: alcuni restano in inglese perché la traduzione di Forge non è completa («Alpha Strike»). Dalla 0.4.0-alpha.8 il client accorda al singolare «1 carte» («Poni 1 carta in fondo al tuo grimorio»), che Forge lascia al plurale.
 
@@ -162,7 +170,7 @@ Nella prova automatica il pilota gioca con *Automatica* e il client controlla, a
 
 Mockup «Suoni base» approvato il 07/12/2026. Sei gesti hanno un suono breve: pescare, giocare una carta (un suono un po' diverso per l'IA), tappare, attaccare (un fendente di lama a ogni attaccante dichiarato, anche se lo togli e lo rimetti; le frecce che compaiono insieme fanno un colpo solo), perdere vita, una creatura che muore. Due suoni uguali ravvicinati ne fanno uno solo, quindi pagare con tre terre fa un solo tocco. I suoni partono anche con le animazioni spente.
 
-**Suoni**, accanto ad Animazioni, passa tra *Normali*, *Bassi* (metà volume) e *Spenti*; la scelta resta salvata sul PC. I file sono in `client/suoni/`, tutti di Kenney con licenza CC0: fonti e impronte in `client/suoni/FONTI.md`.
+**Suoni**, accanto ad Animazioni, passa tra *Normali*, *Bassi* (metà volume) e *Spenti*; la scelta resta salvata sul PC. I file sono in `client/suoni/`, di Kenney con licenza CC0, più due fatti da noi per le carte pesanti e il comandante: fonti e impronte in `client/suoni/FONTI.md`.
 
 ## Regole del tavolo a più giocatori (Fase 6)
 

@@ -1,6 +1,6 @@
 # Suoni del tavolo: fonti e licenze
 
-Tutti i suoni sono di **Kenney Vleugels (kenney.nl)**, licenza **Creative Commons Zero (CC0 1.0)**: uso libero, anche commerciale, senza obbligo di citazione (la citiamo lo stesso). Testo della licenza: <https://creativecommons.org/publicdomain/zero/1.0/>.
+I suoni della tabella sono di **Kenney Vleugels (kenney.nl)**, licenza **Creative Commons Zero (CC0 1.0)**: uso libero, anche commerciale, senza obbligo di citazione (la citiamo lo stesso). Testo della licenza: <https://creativecommons.org/publicdomain/zero/1.0/>.
 
 | File | Quando suona | Pacchetto Kenney | File originale | SHA-256 |
 | --- | --- | --- | --- | --- |
@@ -17,3 +17,12 @@ Provenienza: kenney.nl non è raggiungibile dall'ambiente cloud di sviluppo, qui
 Dal 0.3.0-alpha.6 l'attacco è un fendente di lama (RPG Audio) al posto del ventaglio di carte (Casino Audio `cardFan1.ogg`), bocciato alla prova perché non faceva pensare a un attacco. Rispetto al mockup approvato: il tocco del tappare da UI Audio invece che da Interface Sounds. Stessa licenza.
 
 Niente suoni di MTG Arena, neanche rifatti a orecchio.
+
+## Suoni fatti da noi
+
+Generati con un programma, da onde e rumore, senza registrazioni né campioni di altri (24/12/2026). Ogg Vorbis, 44,1 kHz.
+
+| File | Quando suona | SHA-256 |
+| --- | --- | --- |
+| `tonfo.ogg` | una creatura da 6 in su tocca il tavolo o colpisce | `c09bb60d590fce28c6c081112e8d660360e61a5585c92221cf38e2a13e46847d` |
+| `comandante.ogg` | un comandante lanciato tocca il tavolo: lo stesso tonfo con un'eco di bronzo | `94179a52eb1a6551224b021efe599eeeb2c4bca9bb39e5c413d207e8d273ea7d` |

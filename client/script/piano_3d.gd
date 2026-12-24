@@ -719,6 +719,15 @@ func segui(animazione: Tween, nodo: Node) -> void:
 	_animazioni.append([animazione, nodo])
 
 
+## Il tavolo trema (urti.gd): si sposta l'immagine già dipinta, il piano non si ridipinge.
+func scuoti(di: Vector2) -> void:
+	_immagine.position = di
+
+
+func scossa() -> Vector2:
+	return _immagine.position
+
+
 ## «nodo» sta sul piano, fra le carte del tavolo o fra quelle appena morte.
 func sul_disegno(nodo: Node) -> bool:
 	return contiene(nodo) or nodo.get_parent() == _caduti

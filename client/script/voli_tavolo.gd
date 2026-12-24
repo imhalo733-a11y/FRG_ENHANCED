@@ -21,7 +21,7 @@ var _rivelazioni: Array = []
 var _voli_attivi: Dictionary = {}
 var _volo_fino: Dictionary = {}
 var _tap_prima := {}
-var _conteggio_animazioni := {"gioca": 0, "pesca": 0, "tappa": 0, "rivela": 0, "freccia": 0, "danno": 0, "cimitero": 0, "pila": 0, "colpo": 0, "morte": 0}
+var _conteggio_animazioni := {"gioca": 0, "pesca": 0, "tappa": 0, "rivela": 0, "freccia": 0, "danno": 0, "cimitero": 0, "pila": 0, "colpo": 0, "morte": 0, "comandante": 0}
 var _nelle_zone: Dictionary = {}  # carta → {"zona", "chi"}, per _firma_zone
 var _firma_zone: Array = []
 
@@ -49,6 +49,8 @@ func _centro_carta(id: int) -> Vector2:
 func _muovi(vista: Control, id: int) -> void:
 	if _in_volo.has(id):
 		vista.modulate.a = 0.0
+		return
+	if tavolo._colpi.continua(id, vista):
 		return
 	if not tavolo._attuale.has(id) or Movimenti.spente():
 		return
@@ -142,7 +144,6 @@ func _cambio_vita(id: int, vita_ora: int, stile: StyleBoxFlat) -> bool:
 		if differenza < 0:
 			_scossa_fino[id] = ora + VITA_ROSSA_MS
 			_conta("danno")
-			tavolo._suoni.suona("danno")
 	_vita_prima[id] = vita_ora
 	var fino := int(_scossa_fino.get(id, 0))
 	if ora < fino:
@@ -191,9 +192,19 @@ func _movimenti_di_zona(giocatori: Array, transito: Array) -> void:
 	for c in adesso:
 		var prima: Variant = _zona_prima.get(c)
 		_zona_prima[c] = adesso[c]
+		if not primo and prima == null and String(adesso[c]["zona"]) == "Battlefield" and tavolo.stato.carta(c).get("Token") == true:
+			_nasce(c)
+			continue
 		if primo or prima == null or String(prima["zona"]) == String(adesso[c]["zona"]):
 			continue
 		_cambio_zona(c, String(prima["zona"]), String(adesso[c]["zona"]), int(adesso[c]["chi"]))
+
+
+## Una pedina nasce già in campo. Compare e basta, come sempre, salvo quando è pesante: allora cade sul tavolo da sopra il suo
+## posto. Le pedine uguali di un mucchio stanno in una carta sola, e cadono una volta sola.
+func _nasce(c: int) -> void:
+	if tavolo._viste.has(c) and tavolo._dove.has(c):
+		tavolo._entrate.entra(c, tavolo._dove[c]["pos"], tavolo._dove[c]["misura"], false)
 
 
 ## In che zona sta ogni carta e di chi è. A quattro sono centinaia di carte: si rifà solo se qualcuna si è mossa.
@@ -268,14 +279,21 @@ func _cambio_zona(c: int, da: String, a: String, chi: int) -> void:
 			_vola(c, partenza, arrivo["pos"], 0.0, arrivo["misura"], false, false)
 	elif a == "Battlefield":
 		_conta("gioca")
-		tavolo._suoni.suona("gioca" if mio else "gioca_ia")
+		var comandante := tavolo._entrate.e_comandante(c, da)
+		if comandante:
+			_conta("comandante")
+		var misura_prima: Vector2 = tavolo._dove_prima[c]["misura"] if tavolo._dove_prima.has(c) else CartaVista.GRANDE
+		# Una carta pesante cade, e il tonfo arriva quando tocca il tavolo (entrate.gd)
+		var cade := tavolo._entrate.entra(c, partenza, misura_prima, comandante)
+		if not cade:
+			tavolo._suoni.suona("gioca" if mio else "gioca_ia")
 		if mio:
 			_alone[c] = {"fino": Time.get_ticks_msec() + 1300, "colore": Stile.CHIARO}
 		else:
 			# Resta finché non agisci; da spettatore sfuma dopo 4 secondi
 			_alone[c] = {"fino": 0 if tavolo.stato.io() >= 0 else Time.get_ticks_msec() + 4000, "colore": Stile.PENNA_ROSSA_CHIARA}
 		tavolo._da_ridisegnare = true
-		if tavolo._dove.has(c):
+		if not cade and tavolo._dove.has(c):
 			var arrivo: Dictionary = tavolo._dove[c]
 			_vola(c, partenza, arrivo["pos"], arrivo["rot"], arrivo["misura"], da == "Hand" and not mio and not terra, false)
 	elif a == "Exile" and c in tavolo.stato.giocabili_dall_esilio():

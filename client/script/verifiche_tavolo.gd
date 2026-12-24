@@ -885,6 +885,112 @@ func _verifica_dall_esilio() -> Array:
 	return errori
 
 
+## La scala del peso (peso.gd), con la soglia scelta dal responsabile il 24/12/2026: fino a un 5/5 non si sente, da 6 in su sì.
+func _verifica_peso() -> Array:
+	var errori: Array = []
+	var prima := 0.0
+	for n in 20:
+		var p := Peso.da_numero(n)
+		if (n <= 5 and p != 0.0) or (n >= 6 and p <= 0.0) or p < prima or p > 1.0:
+			errori.append("il peso di %d è %.2f" % [n, p])
+		prima = p
+	for caso in [
+		[{"Type": "Creature", "Power": 5, "Toughness": 5}, false], [{"Type": "Creature", "Toughness": 12}, true],
+		[{"Type": "Creature", "Power": 10, "Toughness": 1}, true], [{"Type": "Land"}, false], [{}, false],
+		[{"Type": "Artifact Vehicle", "Power": 8, "Toughness": 8}, false],
+	]:
+		if (Peso.di_carta(caso[0]) > 0.0) != caso[1]:
+			errori.append("il peso di %s è %.2f" % [str(caso[0]), Peso.di_carta(caso[0])])
+	return errori
+
+
+## Il comandante che entra: la carta sospesa sta tutta nello schermo, resiste ai fotogrammi lenti, tocca il tavolo una volta
+## sola con il suo suono, ridà la carta vera e lascia il tavolo fermo dov'era. Poi un colpo pesante in combattimento.
+func _verifica_entrata() -> Array:
+	var errori: Array = []
+	var entrate := tavolo._entrate
+	var urti := tavolo._urti
+	var colpi := tavolo._colpi
+	var suoni := tavolo._suoni
+	entrate.svuota()
+	urti.svuota()
+	colpi.svuota()
+	tavolo.voli._in_volo.clear()
+	tavolo.voli._voli_attivi.clear()
+	suoni._ultimo.clear()
+	var prima := int(suoni.conteggio["comandante"])
+	var in_campo := tavolo._viste.keys().filter(func(id: int) -> bool: return entrate._in_campo(id) and not tavolo.stato.stato_carta(id).is_empty())
+	if Movimenti.spente() or in_campo.is_empty():
+		entrate._suona(1.0, true)
+		entrate._suona(1.0, false)
+		return errori
+	var schermo := Rect2(Vector2.ZERO, Vector2(Schermo.largo, Schermo.BASE.y))
+	for posto in [Vector2.ZERO, schermo.size, Vector2(schermo.size.x, 0), schermo.size / 2.0]:
+		var r := Rect2(Entrate.sospesa_in(posto) - Entrate.IN_ALTO / 2.0, Entrate.IN_ALTO)
+		if not schermo.encloses(r):
+			errori.append("comandante sospeso fuori dallo schermo: %s" % str(r))
+	var c: int = in_campo[0]
+	if not entrate.entra(c, Vector2(200, 200), CartaVista.GRANDE, true):
+		errori.append("il comandante non è entrato")
+		return errori
+	if tavolo._viste[c].modulate.a > 0.0:
+		errori.append("comandante: la carta vera si vede già mentre la copia vola")
+	for i in 5:
+		entrate._process(0.5)
+	if entrate._entrate.is_empty() or entrate._entrate[c]["caduta"]:
+		errori.append("comandante: cinque fotogrammi lenti hanno consumato l'entrata")
+	for i in 60:
+		entrate._process(0.5)
+		urti._process(0.5)
+	if int(suoni.conteggio["comandante"]) != prima + 1:
+		errori.append("comandante: il tonfo è suonato %d volte" % (int(suoni.conteggio["comandante"]) - prima))
+	if not entrate._entrate.is_empty() or entrate.is_processing() or urti.is_processing() or tavolo._piano.scossa() != Vector2.ZERO:
+		errori.append("comandante: l'entrata non finisce o il tavolo resta spostato")
+	if tavolo._viste[c].modulate.a < 1.0 or tavolo.voli._in_volo.has(c):
+		errori.append("comandante: la carta vera resta invisibile")
+	# Interrotta a metà (partita nuova): la carta vera torna subito
+	entrate.entra(c, Vector2(200, 200), CartaVista.GRANDE, true)
+	entrate._process(0.05)
+	entrate.svuota()
+	if tavolo._viste[c].modulate.a < 1.0 or tavolo.voli._in_volo.has(c):
+		errori.append("comandante: entrata interrotta, la carta vera resta invisibile")
+	# Lo stesso colpo da 5 e da 12: il primo non scuote il tavolo, il secondo sì, una volta, e ha il suo tonfo
+	var g: int = tavolo.stato.giocatori()[0]
+	for danno in [5, 12]:
+		colpi.svuota()
+		urti.svuota()
+		suoni._ultimo.clear()
+		var tonfi := int(suoni.conteggio["tonfo"])
+		colpi._danni.append({"da": c, "a": g, "giocatore": true, "quanto": danno, "scontro": true})
+		colpi.vita(g, -danno)
+		colpi.parti()
+		var urtati := 0
+		for i in 12:
+			colpi._process(0.05)
+			urtati = maxi(urtati, urti._urti.size())
+		if urtati != (1 if danno == 12 else 0) or int(suoni.conteggio["tonfo"]) - tonfi != urtati:
+			errori.append("un colpo da %d: urti sul tavolo %d, tonfi %d" % [danno, urtati, int(suoni.conteggio["tonfo"]) - tonfi])
+	# Il tavolo si ridisegna a metà dello slancio (il turno va avanti): l'attacco si vede lo stesso, e la carta torna a posto
+	colpi.svuota()
+	var fermo: Vector2 = Colpi._riposo(tavolo._viste[c])[0]
+	colpi._danni.append({"da": c, "a": g, "giocatore": true, "quanto": 1, "scontro": true})
+	colpi.vita(g, -1)
+	colpi.parti()
+	colpi._process(0.05)
+	tavolo._ridisegna()
+	for i in 4:
+		colpi._process(0.05)
+	if (tavolo._viste[c] as Control).position.distance_to(fermo) < 20.0:
+		errori.append("un ridisegno ha fermato la creatura che attacca")
+	for i in 40:
+		colpi._process(0.05)
+	if (tavolo._viste[c] as Control).position.distance_to(Colpi._riposo(tavolo._viste[c])[0]) > 0.5 or not colpi._slanci.is_empty():
+		errori.append("la creatura che attacca non torna al suo posto")
+	colpi.svuota()
+	urti.svuota()
+	return errori
+
+
 ## Registro del beta tester del 20/12/2026: Blor non poteva attaccare per Promise of Loyalty e il gioco non lo diceva.
 func _verifica_colpi() -> Array:
 	if Movimenti.spente():

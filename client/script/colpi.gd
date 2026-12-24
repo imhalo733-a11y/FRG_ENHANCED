@@ -19,6 +19,9 @@ const IMPATTO := 0.085  # resta un attimo a contatto
 const RITORNO := 0.265  # e torna al suo posto
 const FIAMMA := 0.385  # la fiammata da chi colpisce a chi è colpito
 const FENDENTE := 0.41
+## Una creatura pesante (peso.gd) ci mette fino a tanto in più, per prendere la rincorsa, e arretra di tanti punti
+const RINCORSA := 0.14
+const INDIETRO := 34.0
 const LINGUE := 18  # le macchie di fuoco di una fiammata
 const SCOPPIO := 0.145  # il numero arriva grande e si ferma alla sua misura
 const LAMPO := 0.48  # il rosso sulla carta o attorno al ritratto
@@ -33,12 +36,17 @@ const FIAMME_MASSIME := 16
 ## Di quanto si sovrappongono due carte che si scontrano, in punti del piano: si devono toccare (chiesto dal
 ## responsabile il 23/12/2026)
 const CONTATTO := 22.0
+## Due colpi pesanti più vicini di così, in punti del piano, sono un urto solo
+const VICINI := 220.0
 
 var tavolo: Tavolo
 var _danni: Array = []  # eventi di Forge arrivati dopo l'ultimo disegno: {da, a, giocatore, quanto, scontro}
 var _vite: Dictionary = {}  # giocatore -> quanto è cambiata la sua vita dall'ultimo disegno
 var _fiamme: Array = []  # {da, a, colore, t}
-var _scatti: Array = []  # i movimenti delle creature che si scagliano
+## creatura che si scaglia -> {t, durata, peso, strada, posto, giro}: «posto» e «giro» sono dove sta da ferma. Si contano qui e
+## non in un Tween della carta: un ridisegno del tavolo a metà (il turno che va avanti) lo fermava e l'attacco non si vedeva
+## (trovato il 24/12/2026)
+var _slanci: Dictionary = {}
 var _cadute: Dictionary = {}  # creatura appena morta -> la sua carta ferma sul piano (voli_tavolo.gd, _muore)
 static var _bagliore: GradientTexture2D  # una macchia di luce che sfuma verso il bordo
 ## chiave -> {id, giocatore, quanto, t, centro, forma, fendenti}: «t» è il tempo dal colpo, negativo finché deve arrivare
@@ -76,10 +84,8 @@ func vita(id: int, differenza: int) -> void:
 
 
 func svuota() -> void:
-	for t: Tween in _scatti:
-		if t.is_valid():
-			t.custom_step(10.0)  # le carte tornano al loro posto
-	_scatti.clear()
+	for id in _slanci.keys():
+		_fine_slancio(id)
 	_danni.clear()
 	_vite.clear()
 	_fiamme.clear()
@@ -94,8 +100,15 @@ func parti() -> void:
 	if _danni.is_empty() and _vite.is_empty():
 		return
 	if Movimenti.spente():
+		if _vite.values().any(func(v: int) -> bool: return v < 0):
+			tavolo._suoni.suona("danno")
 		svuota()
 		return
+	var pesi := _pesi()
+	# Chi si scontra arriva addosso nello stesso istante: il tempo è quello del più pesante, che prima prende la rincorsa
+	var piu_pesante: float = pesi.values().max() if not pesi.is_empty() else 0.0
+	var scatto := SCATTO + RINCORSA * piu_pesante
+	var urti := {}  # chiave del bersaglio -> il peso della creatura più pesante che lo colpisce
 	var attese := {}  # chiave del bersaglio -> quanto ci mette il colpo ad arrivare
 	var fendenti := {}  # chiave del bersaglio -> da che parte arrivano le creature che lo colpiscono
 	var viste := {}
@@ -116,12 +129,13 @@ func parti() -> void:
 		var nuova := not viste.has(quale)
 		viste[quale] = true
 		if d["scontro"] and tavolo._attuale.get(da, {}).get("piano", false):
-			attese[chiave] = maxf(float(attese.get(chiave, 0.0)), SCATTO)
+			attese[chiave] = maxf(float(attese.get(chiave, 0.0)), scatto)
+			urti[chiave] = maxf(float(urti.get(chiave, 0.0)), float(pesi.get(da, 0.0)))
 			if not fendenti.has(chiave):
 				fendenti[chiave] = []
 			if nuova and (fendenti[chiave] as Array).size() < 3:
 				fendenti[chiave].append((arrivo - partenza).angle())
-			_scaglia(da, a, giocatore, arrivo)
+			_scaglia(da, a, giocatore, arrivo, scatto, float(pesi.get(da, 0.0)))
 		else:
 			attese[chiave] = FIAMMA
 			if nuova and _fiamme.size() < FIAMME_MASSIME:
@@ -136,11 +150,14 @@ func parti() -> void:
 			per_posto[posto] = id
 	for posto in per_posto:
 		var id: int = per_posto[posto]
-		_aggiungi("c%d" % id, id, false, -int(per_carta[id]), attese.get("c%d" % id, 0.0), fendenti.get("c%d" % id, []))
+		_aggiungi("c%d" % id, id, false, -int(per_carta[id]), attese.get("c%d" % id, 0.0), fendenti.get("c%d" % id, []), urti.get("c%d" % id, 0.0))
 		tavolo.voli._conta("colpo")
 	for id in _vite:
 		if int(_vite[id]) != 0:
-			_aggiungi("g%d" % id, id, true, int(_vite[id]), attese.get("g%d" % id, 0.0), fendenti.get("g%d" % id, []))
+			_aggiungi("g%d" % id, id, true, int(_vite[id]), attese.get("g%d" % id, 0.0), fendenti.get("g%d" % id, []), urti.get("g%d" % id, 0.0))
+			# Un colpo pesante suona quando arriva (_batti); gli altri subito, come sempre
+			if int(_vite[id]) < 0 and float(urti.get("g%d" % id, 0.0)) <= 0.0:
+				tavolo._suoni.suona("danno")
 	_danni.clear()
 	_vite.clear()
 	_cadute.clear()
@@ -151,8 +168,40 @@ func parti() -> void:
 	queue_redraw()
 
 
+## Quanto pesa il colpo di ogni creatura in combattimento: conta tutto il danno che fa, anche diviso fra più bersagli.
+func _pesi() -> Dictionary:
+	var danni := {}
+	for d in _danni:
+		if d["scontro"]:
+			danni[d["da"]] = int(danni.get(d["da"], 0)) + int(d["quanto"])
+	var pesi := {}
+	for da in danni:
+		pesi[da] = Peso.da_numero(danni[da])
+	return pesi
+
+
+## I colpi pesanti appena arrivati battono sul tavolo: dove si toccano le carte, o sul bordo davanti al ritratto. Più colpi
+## vicini ne fanno uno, e tutti insieme un suono solo, quello del più pesante.
+func _batti() -> void:
+	var arrivati := _colpi.values().filter(func(c: Dictionary) -> bool: return not c["battuto"] and c["t"] >= 0.0)
+	if arrivati.is_empty():
+		return
+	arrivati.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["peso"] > b["peso"])
+	var fatti: Array = []
+	for c in arrivati:
+		c["battuto"] = true
+		var misura := CampoTavolo.COMANDO_3D
+		var dove := Piano3D.sul_piano(c["centro"]).clamp(misura / 2.0, Piano3D.MISURA - misura / 2.0)
+		if fatti.any(func(p: Vector2) -> bool: return p.distance_to(dove) < VICINI):
+			continue
+		fatti.append(dove)
+		tavolo._urti.colpisci(Rect2(dove - misura / 2.0, misura), 0.0, c["peso"], -1 if c["giocatore"] else _in_cima(c["id"]))
+	tavolo._suoni.suona("danno", arrivati[0]["peso"])
+	tavolo._suoni.suona("tonfo", arrivati[0]["peso"])
+
+
 ## Un colpo sullo stesso bersaglio mentre il numero di prima si legge ancora si somma a quello.
-func _aggiungi(chiave: String, id: int, giocatore: bool, quanto: int, attesa: float, fendenti: Array) -> void:
+func _aggiungi(chiave: String, id: int, giocatore: bool, quanto: int, attesa: float, fendenti: Array, peso := 0.0) -> void:
 	var centro := _centro(id, giocatore)
 	if centro == Vector2.INF:
 		return
@@ -160,17 +209,20 @@ func _aggiungi(chiave: String, id: int, giocatore: bool, quanto: int, attesa: fl
 	if _colpi.has(chiave) and signi(int(_colpi[chiave]["quanto"])) == signi(quanto):
 		quanto += int(_colpi[chiave]["quanto"])
 		t = 0.0
-	_colpi[chiave] = {"id": id, "giocatore": giocatore, "quanto": quanto, "t": t, "centro": centro,
+		if peso > 0.0:
+			t = -attesa  # il numero vecchio aspetta il colpo pesante, che si deve vedere arrivare
+	_colpi[chiave] = {"peso": peso, "battuto": peso <= 0.0, "id": id, "giocatore": giocatore, "quanto": quanto, "t": t, "centro": centro,
 			"fendenti": fendenti, "caduta": _cadute.get(id), "adesso": PackedVector2Array(),
 			"forma": PackedVector2Array() if giocatore else _forma_di_prima(id)}
 
 
 ## La creatura si scaglia addosso al bersaglio e torna dov'era. Se anche il bersaglio la colpisce si vengono incontro e si
-## toccano a metà strada. Si muove la carta vera sul piano: se il tavolo si ridisegna intanto, voli_tavolo.gd (_muovi)
-## la riporta al suo posto da dov'è arrivata.
-func _scaglia(id: int, bersaglio: int, giocatore: bool, verso: Vector2) -> void:
+## toccano a metà strada. Si muove la carta vera sul piano, anche se il tavolo si ridisegna intanto (continua).
+func _scaglia(id: int, bersaglio: int, giocatore: bool, verso: Vector2, durata: float, peso: float) -> void:
+	if not _cadute.has(id):
+		id = _in_cima(id)
 	var carta := _carta_vera(id)
-	if carta == null or (carta.has_meta("scaglia") and (carta.get_meta("scaglia") as Tween).is_valid()):
+	if carta == null or _slanci.has(id):
 		return
 	var mia := _ingombro(carta)
 	var altra := null if giocatore else _carta_vera(bersaglio)
@@ -184,24 +236,77 @@ func _scaglia(id: int, bersaglio: int, giocatore: bool, verso: Vector2) -> void:
 		var fine := Piano3D.sul_piano(verso).clamp(mia.size / 2.0, Piano3D.MISURA - mia.size / 2.0)
 		strada = fine - mia.get_center()
 	var riposo := _riposo(carta)
-	var fermo: Vector2 = riposo[0]
 	CampoTavolo._ferma_moto(carta)
-	var scatto := Movimenti.durata(SCATTO)
-	var t := carta.create_tween()
 	# (se si stava già spostando, perché la fila si stringe quando una creatura muore, parte da dov'è)
-	t.tween_property(carta, "rotation", riposo[1], scatto)
-	t.parallel().tween_property(carta, "scale", Vector2.ONE, scatto)
-	t.parallel().tween_property(carta, "position", fermo + strada, scatto).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.tween_interval(Movimenti.durata(IMPATTO))
-	t.tween_property(carta, "position", fermo, Movimenti.durata(RITORNO)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	# Il movimento lo porta avanti _process: così il rosso e il numero restano attaccati alla carta (Godot muove i Tween
-	# dopo aver disegnato questo livello) e vale anche qui PASSO_MASSIMO
-	t.pause()
-	_scatti.append(t)
-	carta.set_meta("scaglia", t)
-	carta.set_meta("moto", t)
-	carta.set_meta("arrivo", riposo)
-	tavolo._piano.segui(t, carta)
+	_slanci[id] = {"t": 0.0, "durata": durata, "peso": peso, "strada": strada, "posto": carta.position, "giro": carta.rotation, "caduta": _cadute.get(id)}
+	carta.set_meta("slancio", riposo)
+	carta.scale = Vector2.ONE
+
+
+## Il tavolo si è ridisegnato mentre la creatura «id» si scaglia: il suo posto da ferma può essere cambiato, lo slancio continua.
+## Dice se la creatura si sta scagliando.
+func continua(id: int, vista: Control) -> bool:
+	if not _slanci.has(id) or not tavolo._piano.contiene(vista):
+		return false
+	vista.set_meta("slancio", [vista.position, vista.rotation])
+	_metti_slancio(vista, _slanci[id])
+	return true
+
+
+## La carta dov'è in questo momento dello slancio. Una creatura pesante prima arretra, poi parte di colpo; le altre vanno dritte.
+func _metti_slancio(carta: Control, s: Dictionary) -> void:
+	var t: float = s["t"]
+	var strada: Vector2 = s["strada"]
+	var durata: float = s["durata"]
+	var rincorsa := durata * 0.45 if s["peso"] > 0.0 else 0.0
+	var indietro: Vector2 = -strada.normalized() * INDIETRO * float(s["peso"])
+	var fuori := Vector2.ZERO
+	if t < rincorsa:
+		fuori = indietro * (1.0 - pow(1.0 - t / rincorsa, 2.0))
+	elif t < durata:
+		fuori = indietro.lerp(strada, pow((t - rincorsa) / (durata - rincorsa), 3.0 if rincorsa > 0.0 else 2.0))
+	elif t < durata + IMPATTO:
+		fuori = strada
+	else:
+		fuori = strada * pow(1.0 - minf(1.0, (t - durata - IMPATTO) / RITORNO), 3.0)
+	carta.position = s["posto"] + fuori
+	carta.rotation = s["giro"]
+
+
+func _avanza_slanci(passo: float) -> void:
+	for id in _slanci.keys():
+		var s: Dictionary = _slanci[id]
+		var carta := _carta_che_scaglia(id, s)
+		s["t"] += passo
+		if carta == null or not carta.has_meta("slancio") or s["t"] >= s["durata"] + IMPATTO + RITORNO:
+			_fine_slancio(id)
+			continue
+		# Il posto da fermo può cambiare a metà (la fila si stringe, la carta si stappa): ci si arriva scivolando
+		var riposo: Array = carta.get_meta("slancio")
+		var parte := minf(1.0, passo * 14.0)
+		s["posto"] = (s["posto"] as Vector2).lerp(riposo[0], parte)
+		s["giro"] = lerpf(s["giro"], riposo[1], parte)
+		_metti_slancio(carta, s)
+	if not _slanci.is_empty():
+		tavolo._piano.sveglia(0)
+
+
+## Quella in campo, o la copia ferma se la creatura è morta nello scontro. null se non c'è più.
+func _carta_che_scaglia(id: int, s: Dictionary) -> Control:
+	if s["caduta"] == null:
+		return _carta_vera(id)
+	return s["caduta"] as Control if is_instance_valid(s["caduta"]) else null
+
+
+func _fine_slancio(id: int) -> void:
+	var carta := _carta_che_scaglia(id, _slanci[id])
+	_slanci.erase(id)
+	if carta != null and carta.has_meta("slancio"):
+		var riposo: Array = carta.get_meta("slancio")
+		carta.position = riposo[0]
+		carta.rotation = riposo[1]
+		carta.remove_meta("slancio")
+		tavolo._piano.sveglia(0)
 
 
 ## La carta di «id» sul piano: quella in campo, o quella appena morta che non è ancora volata via. null se non c'è.
@@ -216,6 +321,8 @@ func _carta_vera(id: int) -> Control:
 
 ## Dove sta una carta a movimento finito: [posizione, giro].
 static func _riposo(carta: Control) -> Array:
+	if carta.has_meta("slancio"):
+		return carta.get_meta("slancio")
 	if carta.has_meta("moto") and (carta.get_meta("moto") as Tween).is_valid() and carta.has_meta("arrivo"):
 		return carta.get_meta("arrivo")
 	return [carta.position, carta.rotation]
@@ -301,10 +408,7 @@ func _process(delta: float) -> void:
 	# Il primo fotogramma porta ancora il tempo speso prima di partire
 	var passo := 0.0 if _appena_partiti else minf(delta, PASSO_MASSIMO) / maxf(0.01, Movimenti.durata(1.0))
 	_appena_partiti = false
-	for t: Tween in _scatti:
-		if t.is_valid():
-			t.custom_step(passo * Movimenti.durata(1.0))
-	_scatti = _scatti.filter(func(t: Tween) -> bool: return t.is_valid())
+	_avanza_slanci(passo)
 	for f in _fiamme:
 		f["t"] += passo
 	_fiamme = _fiamme.filter(func(f: Dictionary) -> bool: return f["t"] < FIAMMA)
@@ -319,7 +423,8 @@ func _process(delta: float) -> void:
 				c["centro"] = _mezzo(forma)
 		if c["t"] >= FINE:
 			_colpi.erase(k)
-	if _fiamme.is_empty() and _colpi.is_empty() and _scatti.is_empty():
+	_batti()
+	if _fiamme.is_empty() and _colpi.is_empty() and _slanci.is_empty():
 		set_process(false)
 	queue_redraw()
 
@@ -386,15 +491,17 @@ func _fendenti(c: Dictionary) -> void:
 	var forma: PackedVector2Array = c["forma"]
 	if not forma.is_empty():
 		lungo = clampf(absf(forma[0].x - forma[forma.size() / 2].x) * 0.85, 34.0, 74.0)
+	var grosso := 1.0 + 0.7 * float(c["peso"])
+	lungo *= grosso
 	var aperto := clampf(t / 0.08, 0.0, 1.0)
 	var alfa := 1.0 - clampf((t - 0.1) / (FENDENTE - 0.1), 0.0, 1.0)
 	var k := 0
 	for giro: float in c["fendenti"]:
 		# Di traverso rispetto alla direzione da cui arriva il colpo
 		var asse := Vector2.from_angle(giro + PI * 0.32 + k * 0.75)
-		_taglio(c["centro"], asse, lungo, 13.0, aperto, Color(Stile.BLOCCO_ETICHETTA, alfa))
-		_taglio(c["centro"], asse, lungo * 0.94, 8.0, aperto, Color(Stile.COMBATTIMENTO, alfa))
-		_taglio(c["centro"], asse, lungo * 0.86, 4.0, aperto, Color(Stile.FLUSSO, alfa))
+		_taglio(c["centro"], asse, lungo, 13.0 * grosso, aperto, Color(Stile.BLOCCO_ETICHETTA, alfa))
+		_taglio(c["centro"], asse, lungo * 0.94, 8.0 * grosso, aperto, Color(Stile.COMBATTIMENTO, alfa))
+		_taglio(c["centro"], asse, lungo * 0.86, 4.0 * grosso, aperto, Color(Stile.FLUSSO, alfa))
 		for n in 6:
 			var via := Vector2.from_angle(giro + (n - 2.5) * 0.36)
 			var lontano := lungo * (0.35 + 0.2 * ((n * 7) % 5)) * sqrt(t / FENDENTE)
@@ -426,7 +533,7 @@ func _lampo(c: Dictionary, forza: float) -> void:
 		# Un anello rosso che si allarga dal ritratto
 		var raggio: float = tavolo.ritratti._diametri.get(c["id"], RitrattiTavolo.ANELLO_3D) / 2.0
 		draw_circle(c["centro"], raggio, Color(Stile.ROSSO, 0.55 * forza))
-		draw_arc(c["centro"], raggio + 34.0 * (1.0 - forza), 0.0, TAU, 40, Color(Stile.BLOCCO, forza), 3.0 + 7.0 * forza, true)
+		draw_arc(c["centro"], raggio + (34.0 + 40.0 * float(c["peso"])) * (1.0 - forza), 0.0, TAU, 40, Color(Stile.BLOCCO, forza), 3.0 + 7.0 * forza, true)
 		return
 	var forma: PackedVector2Array = c["adesso"]
 	if forma.size() < 4:
@@ -439,7 +546,7 @@ func _numero(c: Dictionary) -> void:
 	var t: float = c["t"]
 	var perde := int(c["quanto"]) < 0
 	var alfa := 1.0 - clampf((t - FERMO) / (FINE - FERMO), 0.0, 1.0)
-	var scala := lerpf(1.7, 1.0, ease(clampf(t / SCOPPIO, 0.0, 1.0), 0.5))
+	var scala := lerpf(1.7 + 1.1 * float(c["peso"]), 1.0, ease(clampf(t / SCOPPIO, 0.0, 1.0), 0.5))
 	var r := riquadro_numero(c)
 	var testo := _testo(int(c["quanto"]))
 	var taglia := _taglia(c)
