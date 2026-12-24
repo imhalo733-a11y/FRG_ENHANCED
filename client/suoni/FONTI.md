@@ -25,6 +25,6 @@ Montati il 24/12/2026 sovrapponendo registrazioni **CC0 1.0** di altri, tagliate
 | File | Quando suona | Da che cosa è fatto | SHA-256 |
 | --- | --- | --- | --- |
 | `pietra.ogg` | una creatura da 6 in su tocca il tavolo o colpisce | Kenney, Impact Sounds (`impactMining_000`-`004`, `footstep_concrete_000`-`004`) e Sci-fi Sounds (`explosionCrunch_002`); OpenGameArt (`ground_slam-2`, `ground_slam-5`); un soffio di rumore calcolato | `a1697f44ae1b01c3a210174aa3fd6561bdd769114f5f61068b759ef7730dadcd` |
-| `comandante.ogg` | un comandante lanciato tocca il tavolo | orchestra VSCO 2 Community Edition di Sam Gossner / Versilian Studios: corni, tromboni, tuba, violoncelli, violini; sotto, la pietra della riga sopra | `f9e9ebab0f9c534627f483826adbc8209b91603b47b42d9162195d6ae9b82863` |
+| `comandante.ogg` | un comandante lanciato tocca il tavolo | orchestra VSCO 2 Community Edition di Sam Gossner / Versilian Studios: corni, tromboni, tuba e violoncelli, in minore (versione «cupa», scelta dal responsabile); sotto, la pietra della riga sopra | `3119a91f6208731e7fc7be10234c4f762392790dcdbafac3a570f7cff3512626` |
 
 Le note le abbiamo scelte noi: non è la musica di nessuno. Le registrazioni vengono da copie su npm, perché i siti originali non sono raggiungibili dall'ambiente cloud: `game-sound-effects` 0.2 (Kenney e OpenGameArt; i nomi `ground_slam` sono i suoi), `@minicut/music-samples-1` e `-2` 1.0.0 (VSCO). La licenza CC0 è quella dichiarata nei pacchetti.

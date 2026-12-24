@@ -2,7 +2,7 @@
 ## istante e cade: più pesa (peso.gd), più sale, più il tavolo sente il colpo (urti.gd) e più la pietra che si spacca è forte e bassa.
 ##
 ## Il comandante lanciato si riconosce anche quando è piccolo («si deve sentire che il Commander viene giocato»): il tavolo si
-## abbassa di luce, entra con corni, tromboni e archi, dai bordi saltano faville del suo colore, il tavolo si crepa d’oro
+## abbassa di luce, entra con ottoni bassi e violoncelli, dai bordi saltano faville del suo colore, il tavolo si crepa d’oro
 ## tutto intorno per un momento e un contorno d'oro si spegne piano. Se torna in campo in un altro modo (esiliato e rimesso) vale quanto la sua grandezza: a ogni turno stancherebbe.
 ##
 ## Uguale per tutti i giocatori. Non ferma mai il gioco. Il tempo è contato in fotogrammi disegnati, come in colpi.gd.
