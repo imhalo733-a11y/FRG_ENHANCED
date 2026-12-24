@@ -21,6 +21,9 @@ var prompt: Dictionary = {}
 var pulsanti: Dictionary = {}
 ## {carte, min, max, bersagli, scelte, agibili}
 var selezione: Dictionary = {}
+## Le carte che puoi giocare dall'esilio, dal ponte: id → scadenza («questoTurno», «ancheProssimoTurno»,
+## «finoAlProssimoTurno» o vuota)
+var dall_esilio: Dictionary = {}
 ## Richiesta bloccante in attesa di risposta: i dati del messaggio più "tipo" («richiesta», «assegnaDanno» o «dividi»)
 var richiesta: Dictionary = {}
 ## Il motore aspetta l'avversario (awaitNextInput di Forge)
@@ -55,6 +58,7 @@ func applica(m: Dictionary) -> void:
 			oggetti.clear()
 			eventi.clear()
 			fine = {}
+			dall_esilio = {}
 			_azzera_richieste()
 			for o in dati.get("oggetti", []):
 				_sostituisci(o)
@@ -86,6 +90,10 @@ func applica(m: Dictionary) -> void:
 		"selezione":
 			selezione = dati
 			versione_richieste += 1
+		"dallEsilio":
+			dall_esilio = {}
+			for g in dati.get("giocabili", []):
+				dall_esilio[int(g.get("carta", -1))] = String(g.get("scadenza", ""))
 		"attesa":
 			in_attesa = true
 			versione_richieste += 1
@@ -240,6 +248,12 @@ func zona(id_giocatore: int, nome: String) -> Array:
 		for id in elenco:
 			r.append(int(id))
 	return r
+
+
+## Le carte in esilio (tuo o di altri) che hai il permesso di giocare, nell'ordine in cui sono arrivate. L'elenco del
+## ponte arriva un attimo prima delle carte: conta solo chi in esilio c'è già.
+func giocabili_dall_esilio() -> Array:
+	return dall_esilio.keys().filter(func(id: int) -> bool: return carta(id).get("Zone") == "Exile")
 
 
 func pila() -> Array:

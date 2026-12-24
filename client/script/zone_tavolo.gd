@@ -126,6 +126,9 @@ func _rifai(tieni_scorrimento: bool) -> void:
 	via.name = "chiudi"
 	via.pressed.connect(chiudi)
 	fondo.add_child(via)
+	# Scattano quando premi, non quando lasci: se una carta cambia zona nel mezzo la finestra si rifà e il clic si perdeva
+	for b in persone.get_children() + zone.get_children() + [via]:
+		(b as BaseButton).action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 
 	_scorri = ScrollContainer.new()
 	Pezzi.fai_scorrevole(_scorri, Rect2(MARGINE - 6.0, 66, AREA.size.x - MARGINE * 2.0 + 18.0, AREA.size.y - 78.0))

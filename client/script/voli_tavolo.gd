@@ -6,6 +6,7 @@ extends RefCounted
 var tavolo: Tavolo
 
 const ZONE := ["Hand", "Library", "Battlefield", "Graveyard", "Exile", "Command"]
+const PRIMA_DEL_LANCIO: Array[String] = ["Hand", "Command", "Exile", "Graveyard"]  # da dove si lancia una carta
 ## id carta -> {zona, chi}: zona all'ultimo ridisegno (resta anche quando la carta è sulla pila)
 var _zona_prima: Dictionary = {}
 var _transito_dal: Dictionary = {}  # carta in lancio → «turno|fase» in cui è stata vista in lancio la prima volta
@@ -213,7 +214,7 @@ func _carte_nelle_zone(giocatori: Array) -> Dictionary:
 	return _nelle_zone
 
 
-## Carte uscite dalla mano o dalla pila e ora sulla pila di Forge: lanciate, anche durante il pagamento.
+## Carte uscite da dove si lanciano, o dalla pila, e ora sulla pila di Forge: lanciate, anche durante il pagamento.
 func _in_transito(giocatori: Array) -> Array:
 	var nelle_zone := _carte_nelle_zone(giocatori)
 	# Mentre paghi, Forge ha già tolto la carta dalla mano ma la segna sulla pila solo a
@@ -229,7 +230,7 @@ func _in_transito(giocatori: Array) -> Array:
 			_transito_dal.erase(c)
 	var r: Array = []
 	for c in _zona_prima:
-		if nelle_zone.has(c) or String(_zona_prima[c]["zona"]) not in ["Hand", "Pila", "Command"]:
+		if nelle_zone.has(c) or String(_zona_prima[c]["zona"]) not in PRIMA_DEL_LANCIO + ["Pila"]:
 			continue
 		if TestiTavolo._parola(tavolo.stato.carta(c).get("Zone")) != "Stack" and c != in_lancio:
 			continue
@@ -277,6 +278,11 @@ func _cambio_zona(c: int, da: String, a: String, chi: int) -> void:
 		if tavolo._dove.has(c):
 			var arrivo: Dictionary = tavolo._dove[c]
 			_vola(c, partenza, arrivo["pos"], arrivo["rot"], arrivo["misura"], da == "Hand" and not mio and not terra, false)
+	elif a == "Exile" and c in tavolo.stato.giocabili_dall_esilio():
+		# La puoi giocare: vola accanto alla mano e resta lì (_mano_ventaglio)
+		if tavolo._dove.has(c):
+			var arrivo: Dictionary = tavolo._dove[c]
+			_vola(c, partenza, arrivo["pos"], 0.0, arrivo["misura"], false, false)
 	elif a == "Hand" and da == "Library":
 		_conta("pesca")
 		tavolo._suoni.suona("pesca")

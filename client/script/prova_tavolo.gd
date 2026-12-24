@@ -234,6 +234,16 @@ func _prova_zone(io: int) -> void:
 			viste += _controlla_zona(g, zona)
 			if tavolo._cartella_foto != "":
 				await _scatta("zone-%d-%s.png" % [g, zona.to_lower()])
+	# Partita di prova del 24/12/2026: una creatura muore mentre tieni premuto «Esilio», la finestra si rifà e il clic
+	# andava perso
+	tavolo.zone.apri(io, "Graveyard")
+	var esilio: Control = _pezzo_zone("quali/scelta_Exile")
+	var punto := esilio.get_global_rect().get_center()
+	await _premi_punto(punto, true)
+	tavolo.zone._rifai(true)
+	await _premi_punto(punto, false)
+	if tavolo.zone._zona != "Exile":
+		_errori_menu.append("cimitero ed esilio: il clic si perde se la finestra si rifà mentre premi")
 	_controlla_zona_giocabile(io)
 	await _tasto_vero(KEY_SPACE)
 	if not tavolo.zone.aperta():
@@ -354,7 +364,7 @@ func _controlla_scritte() -> void:
 ## Prova: durante il pagamento la carta lanciata deve essere nella pila, non sparita.
 func _controlla_pagamento(giocatori: Array, transito: Array) -> void:
 	var c := TestiTavolo._numero(tavolo.stato.prompt.get("carta"), -1)
-	if not tavolo._prova or c < 0 or not tavolo.voli._zona_prima.has(c) or String(tavolo.voli._zona_prima[c]["zona"]) not in ["Hand", "Command"]:
+	if not tavolo._prova or c < 0 or not tavolo.voli._zona_prima.has(c) or String(tavolo.voli._zona_prima[c]["zona"]) not in VoliTavolo.PRIMA_DEL_LANCIO:
 		return
 	for g in giocatori:
 		for z in VoliTavolo.ZONE:
@@ -734,8 +744,10 @@ func _clic_vero(c: Control, maiusc := false, tasto := MOUSE_BUTTON_LEFT) -> void
 	if c == null:
 		_errori_menu.append("clic vero: controllo mancante")
 		return
-	await _premi_vero(c, true, maiusc, tasto)
-	await _premi_vero(c, false, maiusc, tasto)
+	# Il mouse si lascia dove si è premuto: il pulsante intanto può essersi spostato o non esserci più
+	var punto := c.get_global_rect().get_center()
+	await _premi_punto(punto, true, maiusc, tasto)
+	await _premi_punto(punto, false, maiusc, tasto)
 
 
 func _premi_vero(c: Control, giu: bool, maiusc := false, tasto := MOUSE_BUTTON_LEFT) -> void:

@@ -6,6 +6,8 @@ var tavolo: Tavolo
 
 ## Tavolo 3D: la tua mano a ventaglio come nel mockup, carte intere di 124×172 che escono dal bordo basso dello
 ## schermo, sovrapposte di 22 punti e girate attorno a un punto sotto la mano (da -11 a +11 gradi con sei carte).
+## A sinistra, staccate, le carte che puoi giocare dall'esilio (mockup approvato il 23/12/2026): la scritta «Esilio 2»
+## da sola non bastava a farle notare. Accese come le altre quando le puoi giocare adesso.
 ## Centrata sullo schermo come nel mockup, ma fra il tuo ritratto e la colonna di «Passa»: se il cartellino è largo
 ## (danni da più comandanti) la mano si sposta a destra, e con tante carte si stringe. Il ventaglio non va mai oltre
 ## ±11 gradi (come nel mockup). Passando sopra una carta, si alza e si ingrandisce (_ventaglio_al_mouse).
@@ -18,6 +20,9 @@ const MANO_3D_Y := 760.0
 const MANO_3D_STACCO := 56.0
 const MANO_3D_LARGA := 720.0  # oltre, le carte si sovrappongono di più (il mockup ne ha sei in 640 punti)
 const MANO_3D_PASSO := 102.0  # mockup: carte di 124 sovrapposte di 22
+const MANO_3D_FRA_GRUPPI := 24.0  # fra le carte dall'esilio e la mano, che non si coprono mai
+const MANO_3D_SCRITTA := Vector2(170, 21)  # «Dall'esilio» e la scadenza, a sinistra delle carte
+const MANO_3D_SCRITTA_STACCO := 40.0  # le carte girate sporgono verso la scritta
 const MANO_3D_ANGOLO := 4.4  # gradi fra una carta e la seguente
 const MANO_3D_ANGOLO_MAX := 11.0
 const MANO_3D_ALZATA := Vector2(0, -70)  # mockup: translateY(-70px) scale(1.3)
@@ -32,22 +37,31 @@ func _init(t: Tavolo) -> void:
 
 
 func _mano_ventaglio(io: int, sinistra: float) -> void:
-	var carte := tavolo.stato.zona(io, "Hand")
+	var fuori := tavolo.stato.giocabili_dall_esilio()
+	var carte := fuori + tavolo.stato.zona(io, "Hand")
 	var n := carte.size()
 	if n == 0:
 		return
 	var destra := AzioniTavolo.PASSA_3D.position.x - MANO_3D_STACCO
 	var largo := minf(destra - sinistra, MANO_3D_LARGA)
 	var passo := MANO_3D_PASSO if n < 2 else minf(MANO_3D_PASSO, (largo - MANO_3D.x) / (n - 1))
+	var salto := 0.0  # quanto si spostano in più le carte della mano, dopo quelle dall'esilio
+	if not fuori.is_empty():
+		sinistra += MANO_3D_SCRITTA.x + MANO_3D_SCRITTA_STACCO - MANO_3D_STACCO
+		largo = minf(destra - sinistra, MANO_3D_LARGA)
+		passo = MANO_3D_PASSO if n < 2 else minf(MANO_3D_PASSO, (largo - MANO_3D.x) / (n - 1))
+		if fuori.size() < n:
+			passo = MANO_3D_PASSO if n < 3 else minf(MANO_3D_PASSO, (largo - 2.0 * MANO_3D.x - MANO_3D_FRA_GRUPPI) / (n - 2))
+			salto = MANO_3D.x + MANO_3D_FRA_GRUPPI - passo
 	var angolo := MANO_3D_ANGOLO if n < 2 else minf(MANO_3D_ANGOLO, 2.0 * MANO_3D_ANGOLO_MAX / (n - 1))
-	var totale := passo * (n - 1) + MANO_3D.x
+	var totale := passo * (n - 1) + salto + MANO_3D.x
 	var x0 := clampf(MANO_3D_CENTRO_X, sinistra + totale / 2.0, maxf(sinistra + totale / 2.0, destra - totale / 2.0)) \
 			- totale / 2.0
 	for i in n:
 		var c: int = carte[i]
 		var k := i - (n - 1) / 2.0
 		# Le carte ai lati scendono un poco, di più quanto più sono girate (mockup: 3, 11 e 26 punti a 2, 6,5 e 11 gradi)
-		var dove := Vector2(x0 + i * passo, MANO_3D_Y + 2.0 + 0.2 * k * angolo * k * angolo)
+		var dove := Vector2(x0 + i * passo + (salto if i >= fuori.size() else 0.0), MANO_3D_Y + 2.0 + 0.2 * k * angolo * k * angolo)
 		if c == _mano_alzata:
 			# La carta alzata resta alzata (_ventaglio_al_mouse la rimette su subito): nessun movimento dal posto di prima
 			tavolo._attuale.erase(c)
@@ -56,6 +70,21 @@ func _mano_ventaglio(io: int, sinistra: float) -> void:
 		if vista == null:
 			continue
 		_mano_3d.append({"vista": vista, "id": c, "pos": dove, "rot": vista.rotation, "indice": vista.get_index()})
+	if not fuori.is_empty():
+		var scadenza := TestiTavolo.testo_scadenza(fuori.map(func(c: int) -> String: return tavolo.stato.dall_esilio[c]))
+		_scritta_esilio("Dall'esilio", Stile.TESTO_M, Stile.GIOCABILE, Vector2(x0, MANO_3D_Y + 58.0))
+		if scadenza != "":
+			_scritta_esilio(scadenza, Stile.TESTO_S, Stile.TAVOLO_TESTO, Vector2(x0, MANO_3D_Y + 58.0 + MANO_3D_SCRITTA.y))
+
+
+## Una riga che finisce poco prima delle carte dall'esilio, girate dal ventaglio.
+func _scritta_esilio(testo: String, taglia: int, colore: Color, carte: Vector2) -> void:
+	var l := tavolo._testo(testo, taglia, colore)
+	l.name = "scritta_esilio"
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l.position = carte - Vector2(MANO_3D_SCRITTA.x + MANO_3D_SCRITTA_STACCO, 0)
+	l.size = MANO_3D_SCRITTA
+	tavolo._livello.add_child(l)
 
 
 ## Ogni fotogramma, col tavolo 3D: la carta della mano sotto il mouse si alza, si raddrizza e si ingrandisce (come

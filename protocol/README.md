@@ -49,6 +49,7 @@ Quando il motore aspetta un'azione libera (passare la priorità, dichiarare gli 
 | `tocca` | `alertUser` | vuoti: tocca al giocatore |
 | `azioneNonValida` | `flashIncorrectAction`, o risposta non valida | vuoti |
 | `attaccoSaltato` | del ponte: Forge salta la tua dichiarazione degli attacchi e una tua creatura stappata, non appena entrata e senza Defender è ferma per un altro motivo | `carta` (id della più forte), `altre` (quante altre sono ferme allo stesso modo), `avversario` (id se ne resta uno solo, altrimenti null), `cause` (nomi delle carte che la fermano, può essere vuoto). Arriva prima del `delta` di quella fase |
+| `dallEsilio` | del ponte: quali carte in esilio puoi giocare tu, anche se adesso non è il momento o manca il mana. Si manda solo quando l'elenco cambia, e sostituisce quello di prima | `giocabili`: elenco di `{carta, scadenza}`; `scadenza` è `questoTurno`, `finoAlProssimoTurno` (scade quando comincia il tuo prossimo turno), `ancheProssimoTurno` (fino alla fine del tuo prossimo turno) o vuota (nessuna scadenza, o dipende da altro) |
 | `messaggio` | `message`, `showErrorDialog` | `testo`, `titolo`, `errore` (sì/no); informativo, non blocca |
 
 Le etichette dei pulsanti sono quelle di Forge e cambiano con la situazione: «OK / Concludi il turno» con la priorità, «OK / Alpha Strike» nella dichiarazione degli attaccanti, «Auto / Annulla» nel pagamento del mana, «Tieni / Mulligan» all'inizio.

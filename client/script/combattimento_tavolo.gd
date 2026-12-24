@@ -492,10 +492,11 @@ func _etichette_combattimento_3d(posti: Array) -> void:
 		viste[int(p[0])] = Rect2(Vector2(p[1]) + (m - visto) / 2.0, visto)
 	for p in posti:
 		var c := int(p[0])
-		if tavolo.stato.carta(c).get("Attacking") != true:
+		var subito: bool = tavolo.stato.carta(c).get("Attacking") != true
+		if subito and not tavolo.azioni._puo_attaccare_subito(c):
 			continue
-		var testo := "bloccata" if bloccate.has(c) else ("passa" if dopo_i_blocchi else "attacca")
-		var l := CartaVista.cartellino(testo, Stile.TESTO_XS, Stile.BLOCCO_ETICHETTA if bloccate.has(c) else Stile.COMBATTIMENTO,
+		var testo := "può attaccare" if subito else ("bloccata" if bloccate.has(c) else ("passa" if dopo_i_blocchi else "attacca"))
+		var l := CartaVista.cartellino(testo, Stile.TESTO_S if subito else Stile.TESTO_XS, Stile.BLOCCO_ETICHETTA if bloccate.has(c) else Stile.COMBATTIMENTO,
 				Stile.TAVOLO_TESTO_FORTE if bloccate.has(c) else Stile.TAVOLO_INCHIOSTRO, Stile.RAGGIO, Vector2(7, 1))
 		# Come nel mockup, sotto la carta: mai sopra la sua forza e costituzione o il suo nome. Se lì sotto c'è
 		# un'altra carta (creature impilate a colonna) l'etichetta non si mette: la freccia dice già tutto.
@@ -506,10 +507,14 @@ func _etichette_combattimento_3d(posti: Array) -> void:
 			if altra != c and viste[altra].intersects(qui):
 				copre = true
 				break
-		if copre:
+		if copre and subito:
+			# Qui la scritta serve sempre: sta in mezzo alla carta, lontana dal nome e dalla forza
+			qui.position = carta.get_center() - l.size / 2.0
+		elif copre:
+			l.free()
 			continue
 		l.position = qui.position
-		l.name = "etichetta_combattimento"
+		l.name = "etichetta_puo_attaccare" if subito else "etichetta_combattimento"
 		tavolo._livello.add_child(l)
 
 

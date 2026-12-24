@@ -421,12 +421,26 @@ func _riserva_mana(id: int) -> void:
 
 ## Hai in campo almeno una creatura che può attaccare in questo turno.
 func _posso_attaccare() -> bool:
-	for id in tavolo.stato.zona(tavolo.stato.io(), "Battlefield"):
-		var c := tavolo.stato.carta(int(id))
-		if CartaVista.ha_forza(tavolo.stato.stato_carta(int(id))) and c.get("Tapped") != true \
-				and (c.get("Sickness") != true or Cronistoria.ha_rapidita(tavolo.stato.stato_carta(int(id)))):
-			return true
-	return false
+	return tavolo.stato.zona(tavolo.stato.io(), "Battlefield").any(_puo_attaccare)
+
+
+## Una creatura stappata, senza Defender, che c'era già o che ha rapidità.
+func _puo_attaccare(id: int) -> bool:
+	var c := tavolo.stato.carta(id)
+	var s := tavolo.stato.stato_carta(id)
+	return CartaVista.ha_forza(s) and c.get("Tapped") != true and not TestiTavolo.ha_parola_chiave(s, "DEFENDER") \
+			and (c.get("Sickness") != true or Cronistoria.ha_rapidita(s))
+
+
+## Una tua creatura arrivata in questo turno che può già attaccare, prima dell'attacco: sulla carta c'è scritto
+## (mockup approvato il 23/12/2026). Delle altre si sa, qui no: Hellkite Charger è rimasto fermo per un turno. Non
+## mentre dichiari gli attaccanti: lì sono gialle tutte quelle che possono, e la scritta su una sola confonderebbe.
+func _puo_attaccare_subito(id: int) -> bool:
+	var p := tavolo.stato.partita()
+	return p.get("Phase") in ["MAIN1", "COMBAT_BEGIN"] \
+			and tavolo.stato.io() >= 0 and TestiTavolo._numero(p.get("PlayerTurn"), -1) == tavolo.stato.io() \
+			and TestiTavolo._numero(tavolo.stato.carta(id).get("Controller"), -1) == tavolo.stato.io() \
+			and tavolo.stato.carta(id).get("Sickness") == true and _puo_attaccare(id)
 
 
 ## In combattimento ci sono attaccanti, tuoi o di un avversario.
