@@ -32,7 +32,10 @@ gioca lo stesso, con le carte senza disegno.
 Questa versione funziona fino al @SCADENZA@ compreso. Poi chiedi a Dani quella nuova:
 la estrai in una cartella nuova e ritrovi i tuoi mazzi e le tue impostazioni.
 
-Per uscire chiudi la finestra (o «Esci» nel menu): il gioco chiude tutto da solo.
+Il gioco parte a schermo intero. Con F11 passi alla finestra e torni indietro, con
+Alt+Tab vai agli altri programmi. La scelta c'è anche nel menu, in «Opzioni».
+
+Per uscire scegli «Esci» nel menu: il gioco chiude tutto da solo.
 Durante la partita il tasto Esc apre il menu di pausa: Torna a giocare, Menu
 principale (ti arrendi) o Esci dal gioco.
 

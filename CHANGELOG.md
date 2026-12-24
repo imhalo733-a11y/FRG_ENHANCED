@@ -2,6 +2,56 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.58 — 24/12/2026
+
+**Il danno si vede**, chiesto dal responsabile dopo la prova della 0.7.0-alpha.57.
+
+- Quando un giocatore perde vita, il numero compare grande sul suo ritratto, con un lampo rosso. Prima quello dell'avversario di fronte usciva subito dal bordo alto dello schermo.
+- Anche le creature colpite si accendono di rosso e mostrano quanto danno hanno preso. In combattimento chi colpisce si scaglia sul bersaglio e lascia un fendente; una magia lancia una fiammata del suo colore.
+- Una creatura che muore resta un attimo al suo posto prima di andare al cimitero. Adesso vale anche per le pedine, che prima sparivano e basta.
+- Sui PC lenti l'effetto si vede sempre intero, e tanti danni insieme durano quanto uno solo.
+
+**Si vede subito chi può attaccare e quali carte puoi giocare dall'esilio**, dalla partita del responsabile del 23/12/2026 (mockup approvati).
+
+- Una creatura arrivata in questo turno che può già attaccare, per esempio con rapidità, ha sotto la scritta «può attaccare».
+- Quando il pulsante grande dice «Vai all'attacco», quello piccolo dice «Concludi senza attaccare»: fa la stessa cosa di prima, ma si capisce che salti l'attacco.
+- Le carte che puoi giocare dall'esilio (Dragonhawk, Outpost Siege…) stanno accanto alla mano, a sinistra, con la scritta «Dall'esilio» e fino a quando: «solo in questo turno», «anche nel prossimo turno». Si giocano con un clic, come quelle in mano.
+- Corretto: una carta lanciata dall'esilio o dal cimitero spariva dallo schermo mentre la pagavi. Ora si vede nella pila.
+- Corretto: nella finestra di cimitero ed esilio un clic poteva andare perso, se in quel momento una carta cambiava zona.
+
+**Il gioco non dice più che le tue creature non possono attaccare quando potevano**, dalla partita del responsabile del 23/12/2026.
+
+- Con «Concludi il turno» l'attacco si salta. Se avevi una creatura pronta compariva lo stesso «nessuna tua creatura può attaccare adesso»: era falso. L'avviso ora esce solo quando nessuna poteva davvero attaccare.
+- Corretto: una creatura con rapidità scritta dopo un'altra parola («Flying, haste») era trattata come appena entrata, e il pulsante diceva «Avanti» invece di «Vai all'attacco».
+
+**Quando il tuo attacco salta, il gioco dice perché**, dai registri del beta tester.
+
+- L'avviso al centro del tavolo è più grande e nomina la carta che ferma la tua creatura, per esempio «Attacco saltato: Blor the Impervious non può attaccare IA 3 (Promise of Loyalty)».
+- Corretto: l'avviso spariva dopo un attimo se il turno dopo cominciava in fretta.
+
+**Due domande inutili in meno**, dal registro della partita del responsabile sulla alpha.57.
+
+- Il gioco non chiede più in che ordine mandare le carte in esilio: in esilio l'ordine non conta. Per cimitero e grimorio la domanda resta.
+- Quando un effetto chiede di pagare del mana che di sicuro non hai (Hellkite Charger con {5}{R}{R} e una sola terra), il gioco risponde «non pago» e va avanti. Se hai carte che danno più mana, o se il conto non è certo, la domanda arriva come prima.
+
+**Dividere un'orda fra più avversari, come in Arena**, dai registri del beta tester.
+
+- Le creature uguali restano un mucchio anche quando attaccano. Un clic sul numero prende tutto il mucchio, un clic sulla carta ne prende una; poi clicchi l'avversario. Ventotto pedine divise fra tre avversari: 23 clic invece di 31, 2 se vanno tutte allo stesso.
+- Per cambiare idea clicchi le creature che attaccano (una o tutto il mucchio) e poi un altro avversario: ci vanno solo quelle.
+- Ogni mucchio ha una sola freccia, sottile.
+
+**Il gioco parte a schermo intero**, chiesto dal responsabile dopo la prova della alpha.54.
+
+- Nelle Opzioni del menu c'è «Schermo intero», Sì o No. Il tasto F11 fa lo stesso in qualunque momento, anche a metà partita.
+- La scelta resta salvata per le volte dopo. Con Alt+Tab si passa agli altri programmi come sempre.
+- Se il gioco non riesce a partire, il cartello d'errore torna da solo in una finestra con la X per chiuderla.
+
+**Il tavolo pesa meno sulla scheda video, e si vede identico**, dopo la partita del responsabile con la 0.7.0-alpha.57 sul portatile (61 scatti al minuto, 39 con la alpha.54).
+
+- Il legno e il panno non cambiano mai, ma si ridipingevano a ogni movimento e costavano più di tutte le carte. Ora si dipingono una volta sola e si riusano.
+- Quando qualcosa cambia sul tavolo, il piano si ridipinge una volta invece di tre.
+- Il registro della partita dice a che ora sono stati i 12 scatti peggiori, in che turno e fase, e che cosa ha preso tempo: aggiornare il tavolo, leggere i messaggi, leggere le immagini, disegnare, o altro.
+
 ## 0.7.0-alpha.57 — 23/12/2026
 
 **Le tue magie e abilità si risolvono da sole**, senza premere «Risolvi» ogni volta: scelto dal responsabile dopo i registri del beta tester.
