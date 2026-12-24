@@ -1,6 +1,6 @@
 # Suoni del tavolo: fonti e licenze
 
-Tutti i suoni sono di **Kenney Vleugels (kenney.nl)**, licenza **Creative Commons Zero (CC0 1.0)**: uso libero, anche commerciale, senza obbligo di citazione (la citiamo lo stesso). Testo della licenza: <https://creativecommons.org/publicdomain/zero/1.0/>.
+I suoni della tabella sono di **Kenney Vleugels (kenney.nl)**, licenza **Creative Commons Zero (CC0 1.0)**: uso libero, anche commerciale, senza obbligo di citazione (la citiamo lo stesso). Testo della licenza: <https://creativecommons.org/publicdomain/zero/1.0/>.
 
 | File | Quando suona | Pacchetto Kenney | File originale | SHA-256 |
 | --- | --- | --- | --- | --- |
@@ -17,3 +17,15 @@ Provenienza: kenney.nl non è raggiungibile dall'ambiente cloud di sviluppo, qui
 Dal 0.3.0-alpha.6 l'attacco è un fendente di lama (RPG Audio) al posto del ventaglio di carte (Casino Audio `cardFan1.ogg`), bocciato alla prova perché non faceva pensare a un attacco. Rispetto al mockup approvato: il tocco del tappare da UI Audio invece che da Interface Sounds. Stessa licenza.
 
 Niente suoni di MTG Arena, neanche rifatti a orecchio.
+
+## Suoni montati da noi
+
+Montati il 24/12/2026 sovrapponendo registrazioni **CC0 1.0** di altri, tagliate, cambiate di altezza e con un'eco. Ogg Vorbis, 44,1 kHz.
+
+| File | Quando suona | Da che cosa è fatto | SHA-256 |
+| --- | --- | --- | --- |
+| `aria.ogg` | un attimo prima che una creatura da 6 in su tocchi il tavolo o colpisca | un fruscio di SFX Kit (Wyzowl), `whoosh-medium-hard` | `f538da52e3f754cc8d41e4a37998f7833b280965cc1bc0eff1cf45b130cc5f30` |
+| `schianto.ogg` | una creatura da 6 in su tocca il tavolo o colpisce | Kenney, RPG Audio (`doorClose_4`, `bookPlace1`, `bookPlace2`, `dropLeather`) e Impact Sounds (`impactPlank_medium_000`); OpenGameArt (`ground_slam-5`) | `9c1dab8d78c9ead619b76258fb2bd73e3a37abbfc2456c3cb284193f19f841f5` |
+| `comandante.ogg` | un comandante lanciato tocca il tavolo | orchestra VSCO 2 Community Edition di Sam Gossner / Versilian Studios: corni, tromboni, tuba e violoncelli, in minore (versione «cupa», scelta dal responsabile); sotto, colpi di Kenney (`impactMining_000`, `explosionCrunch_002`) e OpenGameArt (`ground_slam-2`) | `3119a91f6208731e7fc7be10234c4f762392790dcdbafac3a570f7cff3512626` |
+
+Le note le abbiamo scelte noi: non è la musica di nessuno. Le registrazioni vengono da copie su npm, perché i siti originali non sono raggiungibili dall'ambiente cloud: `game-sound-effects` 0.2 (Kenney e OpenGameArt; i nomi `ground_slam` sono i suoi), `@fastmotion/sfx` 0.7.0 (SFX Kit), `@minicut/music-samples-1` e `-2` 1.0.0 (VSCO). La licenza CC0 è quella dichiarata nei pacchetti.

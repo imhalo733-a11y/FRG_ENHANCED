@@ -9,7 +9,7 @@ Per questo le due parti possono avere licenze diverse.
 |---|---|---|---|
 | Client di gioco (schermate, tavolo, editor dei mazzi, animazioni, simboli di mana disegnati) | `client/` | **Tutti i diritti riservati** (`client/LICENZA.md`) | Daniele Diciolla |
 | Caratteri dentro il client | `client/caratteri/` | SIL Open Font License 1.1 (`client/caratteri/FONTI.md`) | Adobe; Indian Type Foundry |
-| Suoni dentro il client | `client/suoni/` | CC0 1.0, pubblico dominio (`client/suoni/FONTI.md`) | Kenney Vleugels |
+| Suoni dentro il client | `client/suoni/` | CC0 1.0, pubblico dominio (`client/suoni/FONTI.md`) | Kenney Vleugels, Sam Gossner (VSCO 2 CE), Wyzowl (SFX Kit), autori di OpenGameArt |
 | Tavoli dipinti dentro il client | `client/tavoli/` | Tutti i diritti riservati, come il client (`client/tavoli/FONTI.md`) | Daniele Diciolla |
 | Ponte Java fra Forge e il client | `bridge/` | GPL-3.0 (`COPYING`) | Daniele Diciolla |
 | Protocollo dei messaggi | `protocol/` | GPL-3.0 (`COPYING`) | Daniele Diciolla |

@@ -21,6 +21,8 @@ const BORDO_PIANO := 64.0
 const BORDO_RIQUADRO := 58.0
 ## La cornice d'ottone sporge dal riquadro
 const SPORGE := 18.0
+## Quanto è larga la sponda dipinta tutto intorno, in punti: le crepe del comandante si fermano lì (entrate.gd)
+const SPONDA := 27.0
 ## Dove sono dipinti i riquadri, per numero di giocatori: gli stessi di CampoTavolo quando lo schermo è largo
 ## LARGO_DIPINTO. Se un riquadro cambia posto le immagini vanno ridipinte (la prova del client lo controlla).
 const DIPINTI := {

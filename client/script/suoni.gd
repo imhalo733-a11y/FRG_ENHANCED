@@ -1,6 +1,6 @@
 ## Suoni base del tavolo (mockup «Suoni base», approvato il 07/12/2026, Issue #13).
 ##
-## Sei gesti, un suono breve ciascuno (fonti e licenze CC0 in client/suoni/FONTI.md).
+## Otto gesti, un suono breve ciascuno (fonti e licenze CC0 in client/suoni/FONTI.md).
 ## Volume: normali, bassi (metà) o spenti, salvato come le animazioni in user://impostazioni.cfg.
 ## Due suoni uguali ravvicinati ne fanno uno solo: tre terre tappate insieme fanno un tocco.
 class_name Suoni
@@ -9,11 +9,13 @@ extends Node
 const SCELTE := ["normali", "bassi", "spenti"]
 const NOMI := {"normali": "Normali", "bassi": "Bassi", "spenti": "Spenti"}
 const FILE := "user://impostazioni.cfg"
-const ELENCO := ["pesca", "gioca", "gioca_ia", "tappa", "attacco", "danno", "muore"]
+const ELENCO := ["pesca", "gioca", "gioca_ia", "tappa", "attacco", "danno", "muore", "comandante", "aria", "schianto"]
 ## Intervallo minimo fra due suoni uguali (ms). L'attacco suona a ogni nuova freccia (anche se
 ## riselezioni lo stesso attaccante); le frecce che compaiono insieme fanno un colpo solo.
 const PAUSA_MS := {"attacco": 250}
 const PAUSA_PREDEFINITA_MS := 120
+## Di quanti secondi «aria», l'aria spostata da una carta pesante che arriva, precede il suo «schianto»: è lunga così
+const ANTICIPO := 0.2
 
 static var scelta := "normali"
 
@@ -76,8 +78,9 @@ func caricati() -> int:
 	return _flussi.size()
 
 
-## Fa partire un suono, se il volume non è spento e non è appena suonato.
-func suona(nome: String) -> void:
+## Fa partire un suono, se il volume non è spento e non è appena suonato. «peso» da 0 a 1 (peso.gd): più pesa, più è forte e
+## basso; senza, il suono è quello di sempre.
+func suona(nome: String, peso := -1.0) -> void:
 	if not _flussi.has(nome):
 		return
 	var ora := Time.get_ticks_msec()
@@ -95,4 +98,8 @@ func suona(nome: String) -> void:
 			break
 	lettore.stream = _flussi[nome]
 	lettore.volume_db = -6.0 if scelta == "normali" else -12.0
+	lettore.pitch_scale = 1.0
+	if peso >= 0.0:
+		lettore.pitch_scale = lerpf(1.15, 0.92, peso)
+		lettore.volume_db += lerpf(-6.0, 3.0, peso)
 	lettore.play()

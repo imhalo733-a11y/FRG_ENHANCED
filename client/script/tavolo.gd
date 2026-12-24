@@ -92,6 +92,8 @@ var _pilota := PilotaAutomatico.new()
 ## Livello degli effetti: carte in volo, carte rivelate, numeri del danno. Non si cancella a ogni ridisegno.
 var _effetti: Control
 var _colpi: Colpi  # i danni che si vedono (colpi.gd)
+var _entrate: Entrate  # le carte pesanti e il comandante che entrano (entrate.gd)
+var _urti: Urti  # il tavolo che trema sotto un colpo (urti.gd)
 ## id carta -> vista disegnata nell'ultimo ridisegno
 var _viste: Dictionary = {}
 ## id carta -> {pos, rot, misura}: dove è stata disegnata l'ultima volta (resta anche se sparisce)
@@ -221,7 +223,11 @@ func _ready() -> void:
 	combattimento._mira = Frecce.new()
 	_effetti.add_child(combattimento._mira)
 	_colpi = Colpi.new(self)
+	_urti = Urti.new(self)
+	_effetti.add_child(_urti)
 	_effetti.add_child(_colpi)
+	_entrate = Entrate.new(self)
+	_effetti.add_child(_entrate)
 
 	_sopra = Control.new()
 	_sopra.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -381,6 +387,8 @@ func _su_messaggio(m: Dictionary) -> void:
 	if String(m.get("tipo", "")) == "statoCompleto":
 		_tempi = Tempi.new()
 		_colpi.svuota()
+		_entrate.svuota()
+		_urti.svuota()
 		storia._chiudi_cronistoria()
 	# Prova del 08/12/2026: l'elenco iniziale delle carte che l'IA gioca male non deve più arrivare
 	if _prova and String(m.get("tipo", "")) == "richiesta":

@@ -89,7 +89,7 @@ func _pilota_in_ciclo(azione: Dictionary) -> bool:
 ## Devono essere uguali nodo per nodo: se un pezzo non si è aggiornato, la prova fallisce e dice quale.
 func _prova_riuso() -> void:
 	_riuso_attesa -= 1
-	if _riuso_attesa > 0 or not tavolo.voli._in_volo.is_empty() or not tavolo.get_tree().get_processed_tweens().is_empty():
+	if _riuso_attesa > 0 or not tavolo.voli._in_volo.is_empty() or not tavolo._colpi._slanci.is_empty() or not tavolo.get_tree().get_processed_tweens().is_empty():
 		return  # a metà di un'animazione le due misure non cadono nello stesso istante
 	# Lo stesso per quello che si accende per un attimo: la vita rossa dopo un danno, la richiesta che lampeggia, gli avvisi
 	var ora := Time.get_ticks_msec()
@@ -650,6 +650,8 @@ func _concludi_prova() -> void:
 		errori.append_array(await tavolo.verifiche_finestre._verifica_pila())
 		errori.append_array(tavolo.verifiche._verifica_commander())
 		errori.append_array(tavolo.verifiche._verifica_colpi())
+		errori.append_array(tavolo.verifiche._verifica_peso())
+		errori.append_array(tavolo.verifiche._verifica_entrata())
 		errori.append_array(await tavolo.verifiche_finestre._verifica_mira())
 		errori.append_array(await tavolo.verifiche_finestre._verifica_mano_iniziale())
 		if tavolo._prova_mazzi != "":
@@ -679,7 +681,11 @@ func _concludi_prova() -> void:
 		if tavolo._suoni.caricati() != Suoni.ELENCO.size():
 			errori.append("suoni caricati %d su %d" % [tavolo._suoni.caricati(), Suoni.ELENCO.size()])
 		for nome in Suoni.ELENCO:
-			if int(tavolo._suoni.conteggio[nome]) == 0:
+			# L'aria spostata da una carta che cade: con le animazioni spente non cade niente, e non deve sentirsi
+			if nome == "aria" and Movimenti.spente():
+				if int(tavolo._suoni.conteggio[nome]) > 0:
+					errori.append("animazioni spente, ma l'aria di una carta che cade è suonata")
+			elif int(tavolo._suoni.conteggio[nome]) == 0:
 				errori.append("suono mai partito: %s" % nome)
 	errori.append_array(tavolo.verifiche._verifica_comandi_blocco())
 	errori.append_array(tavolo.verifiche._verifica_pilota_blocco_rifiutato())

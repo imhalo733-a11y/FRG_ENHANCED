@@ -84,6 +84,7 @@ const COMBATTIMENTO_CHIARO := Color("#ffe2b8")  ## la punta della freccia d'atta
 const BLOCCO := Color("#ff5a4e")  ## rosso del blocco: freccia del bloccante e contorno delle creature che si scontrano
 const BLOCCO_CHIARO := Color("#ffd0c8")  ## la punta della freccia del blocco
 const BLOCCO_ETICHETTA := Color("#a3241c")  ## fondo dell'etichetta «bloccata»
+const POLVERE := Color("#cdb995")  ## la polvere e l'urto sul panno quando entra un comandante
 const FLUSSO := Color("#fff6e6")  ## le scie di luce che corrono lungo le frecce
 const SCOPPIO := Color("#ff7a3c")  ## l'esplosione dietro lo scudo, fuori
 const SCOPPIO_CHIARO := Color("#ffb36b")  ## l'esplosione dietro lo scudo, dentro
