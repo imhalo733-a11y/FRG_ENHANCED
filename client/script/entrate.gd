@@ -1,5 +1,5 @@
 ## Una carta pesante arriva in campo (chiesto dal responsabile il 24/12/2026). Si alza sopra il suo posto, resta sospesa un
-## istante e cade: più pesa (peso.gd), più sale, più il tavolo sente il colpo (urti.gd) e più la pietra che si spacca è forte e bassa.
+## istante e cade: più pesa (peso.gd), più sale, più il tavolo sente il colpo (urti.gd) e più lo schianto è forte e basso.
 ##
 ## Il comandante lanciato si riconosce anche quando è piccolo («si deve sentire che il Commander viene giocato»): il tavolo si
 ## abbassa di luce, entra con ottoni bassi e violoncelli, dai bordi saltano faville del suo colore, il tavolo si crepa d’oro
@@ -78,7 +78,7 @@ func entra(c: int, da: Vector2, misura: Vector2, comandante: bool) -> bool:
 	voli._volo_fino[c] = maxi(Time.get_ticks_msec(), int(voli._volo_fino.get(c, 0))) + int(Movimenti.durata(salita + sospesa + CADUTA) * 1000)
 	(tavolo._viste[c] as Control).modulate.a = 0.0
 	_entrate[c] = {"t": 0.0, "salita": salita, "sospesa": sospesa, "colpo": salita + sospesa + CADUTA, "peso": peso,
-			"comandante": comandante, "carta": copia, "da": da + misura / 2.0, "scala": misura.x / IN_ALTO.x, "caduta": false,
+			"comandante": comandante, "carta": copia, "da": da + misura / 2.0, "scala": misura.x / IN_ALTO.x, "caduta": false, "aria": comandante,
 			"forma": Rect2(), "giro": 0.0, "colore": _colore(c), "crepe": []}
 	# Sopra le carte che stanno volando
 	get_parent().move_child(self, -1)
@@ -143,6 +143,9 @@ func _process(delta: float) -> void:
 		e["t"] += passo
 		if not e["caduta"]:
 			_vola(c, e)
+			if not e["aria"] and e["t"] >= e["colpo"] - Suoni.ANTICIPO / Movimenti.durata(1.0):
+				e["aria"] = true
+				tavolo._suoni.suona("aria", e["peso"])
 			if e["t"] >= e["colpo"]:
 				_atterra(c, e)
 				cadute.append(e)
@@ -163,7 +166,7 @@ func _suona(peso: float, comandante: bool) -> void:
 	if comandante:
 		tavolo._suoni.suona("comandante")
 	else:
-		tavolo._suoni.suona("pietra", peso)
+		tavolo._suoni.suona("schianto", peso)
 
 
 func _in_campo(c: int) -> bool:

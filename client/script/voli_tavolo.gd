@@ -283,7 +283,7 @@ func _cambio_zona(c: int, da: String, a: String, chi: int) -> void:
 		if comandante:
 			_conta("comandante")
 		var misura_prima: Vector2 = tavolo._dove_prima[c]["misura"] if tavolo._dove_prima.has(c) else CartaVista.GRANDE
-		# Una carta pesante cade, e la pietra si spacca quando tocca il tavolo (entrate.gd)
+		# Una carta pesante cade, e lo schianto arriva quando tocca il tavolo (entrate.gd)
 		var cade := tavolo._entrate.entra(c, partenza, misura_prima, comandante)
 		if not cade:
 			tavolo._suoni.suona("gioca" if mio else "gioca_ia")

@@ -183,6 +183,10 @@ func _pesi() -> Dictionary:
 ## I colpi pesanti appena arrivati battono sul tavolo: dove si toccano le carte, o sul bordo davanti al ritratto. Più colpi
 ## vicini ne fanno uno, e tutti insieme un suono solo, quello del più pesante.
 func _batti() -> void:
+	for c in _colpi.values():
+		if not c["aria"] and c["t"] >= -Suoni.ANTICIPO / Movimenti.durata(1.0):
+			c["aria"] = true
+			tavolo._suoni.suona("aria", c["peso"])
 	var arrivati := _colpi.values().filter(func(c: Dictionary) -> bool: return not c["battuto"] and c["t"] >= 0.0)
 	if arrivati.is_empty():
 		return
@@ -197,7 +201,7 @@ func _batti() -> void:
 		fatti.append(dove)
 		tavolo._urti.colpisci(Rect2(dove - misura / 2.0, misura), 0.0, c["peso"], -1 if c["giocatore"] else _in_cima(c["id"]))
 	tavolo._suoni.suona("danno")
-	tavolo._suoni.suona("pietra", arrivati[0]["peso"])
+	tavolo._suoni.suona("schianto", arrivati[0]["peso"])
 
 
 ## Un colpo sullo stesso bersaglio mentre il numero di prima si legge ancora si somma a quello.
@@ -211,7 +215,7 @@ func _aggiungi(chiave: String, id: int, giocatore: bool, quanto: int, attesa: fl
 		t = 0.0
 		if peso > 0.0:
 			t = -attesa  # il numero vecchio aspetta il colpo pesante, che si deve vedere arrivare
-	_colpi[chiave] = {"peso": peso, "battuto": peso <= 0.0, "id": id, "giocatore": giocatore, "quanto": quanto, "t": t, "centro": centro,
+	_colpi[chiave] = {"peso": peso, "battuto": peso <= 0.0, "aria": peso <= 0.0, "id": id, "giocatore": giocatore, "quanto": quanto, "t": t, "centro": centro,
 			"fendenti": fendenti, "caduta": _cadute.get(id), "adesso": PackedVector2Array(),
 			"forma": PackedVector2Array() if giocatore else _forma_di_prima(id)}
 

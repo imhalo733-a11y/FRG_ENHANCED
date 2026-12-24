@@ -9,11 +9,13 @@ extends Node
 const SCELTE := ["normali", "bassi", "spenti"]
 const NOMI := {"normali": "Normali", "bassi": "Bassi", "spenti": "Spenti"}
 const FILE := "user://impostazioni.cfg"
-const ELENCO := ["pesca", "gioca", "gioca_ia", "tappa", "attacco", "danno", "muore", "comandante", "pietra"]
+const ELENCO := ["pesca", "gioca", "gioca_ia", "tappa", "attacco", "danno", "muore", "comandante", "aria", "schianto"]
 ## Intervallo minimo fra due suoni uguali (ms). L'attacco suona a ogni nuova freccia (anche se
 ## riselezioni lo stesso attaccante); le frecce che compaiono insieme fanno un colpo solo.
 const PAUSA_MS := {"attacco": 250}
 const PAUSA_PREDEFINITA_MS := 120
+## Di quanti secondi «aria», l'aria spostata da una carta pesante che arriva, precede il suo «schianto»: è lunga così
+const ANTICIPO := 0.2
 
 static var scelta := "normali"
 
@@ -98,6 +100,6 @@ func suona(nome: String, peso := -1.0) -> void:
 	lettore.volume_db = -6.0 if scelta == "normali" else -12.0
 	lettore.pitch_scale = 1.0
 	if peso >= 0.0:
-		lettore.pitch_scale = lerpf(1.3, 0.85, peso)
+		lettore.pitch_scale = lerpf(1.15, 0.92, peso)
 		lettore.volume_db += lerpf(-6.0, 3.0, peso)
 	lettore.play()

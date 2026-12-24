@@ -681,7 +681,11 @@ func _concludi_prova() -> void:
 		if tavolo._suoni.caricati() != Suoni.ELENCO.size():
 			errori.append("suoni caricati %d su %d" % [tavolo._suoni.caricati(), Suoni.ELENCO.size()])
 		for nome in Suoni.ELENCO:
-			if int(tavolo._suoni.conteggio[nome]) == 0:
+			# L'aria spostata da una carta che cade: con le animazioni spente non cade niente, e non deve sentirsi
+			if nome == "aria" and Movimenti.spente():
+				if int(tavolo._suoni.conteggio[nome]) > 0:
+					errori.append("animazioni spente, ma l'aria di una carta che cade è suonata")
+			elif int(tavolo._suoni.conteggio[nome]) == 0:
 				errori.append("suono mai partito: %s" % nome)
 	errori.append_array(tavolo.verifiche._verifica_comandi_blocco())
 	errori.append_array(tavolo.verifiche._verifica_pilota_blocco_rifiutato())
