@@ -2,6 +2,22 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.59 — 24/12/2026
+
+**Le carte grosse pesano, e il comandante si sente entrare**, chiesto dal responsabile il 24/12/2026.
+
+- Quando lanci il comandante, la carta si alza, resta sospesa un attimo e cade: il tavolo trema, si crepa d'oro per un momento, saltano faville del suo colore, e suona un ingresso cupo di ottoni di due secondi. Vale anche per i comandanti degli avversari.
+- Le creature da 6 in su cadono sul tavolo con uno schianto, sempre più forte fino a 12. Fino a 5 non cambia niente.
+- Chi colpisce per 6 danni o più prende la rincorsa e fa tremare il tavolo.
+- Corretto: a volte la creatura che attaccava non si vedeva muovere, perché il turno andava avanti subito.
+
+**Il tavolo è dipinto a pennellate, e ne scegli uno fra due**, chiesto dal responsabile dopo aver provato i mockup.
+
+- **Pietra**: lastroni di pietra con le crepe riparate con l'ottone. **Legno**: assi di legno. Per tutti e due panno scuro sotto le carte e cornici d'ottone.
+- Si cambia con «Tavolo» nelle Opzioni, o dal menu di pausa anche a partita iniziata. La scelta resta salvata.
+- Al centro c'è una rosa dei venti intarsiata nel tavolo, con una punta lunga per ogni giocatore. Non si illumina mai.
+- Icone, bordi delle carte e pulsanti sono quelli di prima.
+
 ## 0.7.0-alpha.58 — 24/12/2026
 
 **Il danno si vede**, chiesto dal responsabile dopo la prova della 0.7.0-alpha.57.
