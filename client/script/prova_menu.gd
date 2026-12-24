@@ -347,6 +347,25 @@ func _prova_versioni(ed: EditorMazzo, comandante: String) -> void:
 	print("[client] prova editor: versione delle Pianure cambiata in %s #%s e salvata" % [nuova["set"], nuova["numero"]])
 
 
+## I due tavoli dipinti: le immagini combaciano con i riquadri, si parte dalla pietra, dalle Opzioni si passa al legno con
+## un clic e la scelta resta salvata.
+func _prova_tema_tavolo(menu: Menu) -> void:
+	var errori := tavolo.prova._errori_menu
+	var difetto := TemaTavolo.controlla()
+	if difetto != "":
+		errori.append("tavolo dipinto: " + difetto)
+	for tema: String in ["legno", "pietra"]:
+		menu.apri_impostazioni(true)
+		await tavolo.get_tree().process_frame
+		await tavolo.prova._clic_vero(menu.find_child("impostazione_tavolo", true, false).get_node("scelta_" + tema) as Control)
+		TemaTavolo.carica()
+		if TemaTavolo.scelta != tema or menu.valori_impostazioni.get("tavolo") != tema or not tavolo._piano.tema_dipinto().contains(tema):
+			errori.append("tavolo dipinto: «%s» nelle Opzioni non cambia il tavolo o non resta salvato" % TemaTavolo.NOMI[tema])
+		menu.apri_impostazioni(false)
+	if errori.is_empty():
+		print("[client] tavolo dipinto: immagini a posto, pietra e legno si scambiano dalle Opzioni")
+
+
 ## Lo schermo intero: acceso la prima volta, si cambia dalle Opzioni con un clic e con F11, e la scelta resta salvata.
 func _prova_schermo_intero(menu: Menu) -> void:
 	var errori := tavolo.prova._errori_menu

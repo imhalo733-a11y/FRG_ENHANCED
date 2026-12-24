@@ -9,7 +9,7 @@ signal torna
 signal menu_principale
 signal esci
 
-const RIQUADRO := Rect2(460, 210, 520, 460)
+const RIQUADRO := Rect2(460, 190, 520, 500)
 const LARGO := 340.0
 
 var _voci: Dictionary = {}
@@ -17,8 +17,8 @@ var _voci: Dictionary = {}
 
 ## «in_partita»: la partita è ancora in corso (la voce «Menu principale» dice che si abbandona).
 ## «con_menu»: c'è un menu principale a cui tornare (non nello spettatore IA contro IA).
-## «regolazioni»: le regolazioni della partita in una fila di pulsanti piccoli sotto «Torna a giocare»
-## (Animazioni, Suoni e Priorità). Ogni voce è [nome, azione]: un clic chiama l'azione, che cambia la regolazione e
+## «regolazioni»: le regolazioni della partita in pulsanti piccoli, due per riga, sotto «Torna a giocare»
+## (Animazioni, Suoni, Priorità e Tavolo). Ogni voce è [nome, azione]: un clic chiama l'azione, che cambia la regolazione e
 ## dice la scritta nuova del pulsante.
 ## «online»: "" contro le IA, «ospite» se il tavolo è tuo, «amico» se è di un altro.
 func costruisci(in_partita: bool, con_menu: bool, regolazioni: Array, online := "") -> void:
@@ -40,19 +40,19 @@ func costruisci(in_partita: bool, con_menu: bool, regolazioni: Array, online := 
 	var y := riquadro.position.y + 64.0
 	_voce("Torna a giocare", "oro", Vector2(x, y), torna)
 	y += 86.0
-	var largo := (riquadro.size.x - 48.0 - 8.0 * (regolazioni.size() - 1)) / regolazioni.size()
-	var xr := riquadro.position.x + 24.0
-	for r in regolazioni:
-		var b := Pezzi.pulsante(String(r[0]), Vector2(xr, y - 14.0), Vector2(largo, 32.0))
+	var largo := (riquadro.size.x - 48.0 - 8.0) / 2.0
+	for k in regolazioni.size():
+		var r: Array = regolazioni[k]
+		var b := Pezzi.pulsante(String(r[0]), Vector2(riquadro.position.x + 24.0 + (k % 2) * (largo + 8.0), y - 14.0), Vector2(largo, 32.0))
 		b.add_theme_font_size_override("font_size", Stile.TESTO_XS)
-		b.name = "regolazione_%d" % regolazioni.find(r)
+		b.name = "regolazione_%d" % k
 		b.clip_text = true
 		var azione: Callable = r[1]
 		b.pressed.connect(func() -> void: b.text = String(azione.call()))
 		add_child(b)
 		_voci[String(r[0]).get_slice(":", 0)] = b
-		xr += largo + 8.0
-	y += 40.0
+		if k % 2 == 1 or k == regolazioni.size() - 1:
+			y += 40.0
 	if con_menu:
 		_voce("Menu principale", "", Vector2(x, y), menu_principale)
 		var nota := Pezzi.paragrafo("La partita è finita." if not in_partita

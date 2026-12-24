@@ -119,7 +119,7 @@ Scartati: Shantell Sans e Atkinson Hyperlegible Next («un po' bambinesco», 10/
 
 ### 2.5 Trame
 
-Nessuna. Fino alla 0.7.0-alpha.45 legno e tappetini prendevano la grana da due foto CC0; con lo stile del tavolo 3D sono state tolte.
+Solo il tavolo dipinto (sezione 3bis), fatto da noi. Fino alla 0.7.0-alpha.45 legno e tappetini prendevano la grana da due foto CC0; con lo stile del tavolo 3D sono state tolte.
 
 ## 3. Direzione: «Tavolo di casa»
 
@@ -161,14 +161,15 @@ Scelta dal responsabile il 10/12/2026 fra tre mondi (I Tavolo di casa, II Astrol
 | Cosa | Colore | Note |
 | --- | --- | --- |
 | Sfondo intorno al tavolo | da `#3a2818` a `#120d09`, sfumato | sobrio, nessun disegno |
-| Bordo di legno del tavolo | `#4a2f1c`, filo `#2b1a0f` | |
-| Feltro | da `#3a3428` a `#211d17`, filo d'ottone `#b8904f` | |
+| Tavolo | dipinto a pennellate, in pietra o in legno (`client/tavoli/`) | dal 24/12/2026, al posto di legno e feltro a tinta unita |
 | Ottone (cornici, titoli) | `#c9a35a`, chiaro `#e2c27e` | anche il riquadro della zona di comando |
 | Testo chiaro | `#f1e6cf`, secondario `#cdbd9c` | |
 | Colori dei giocatori | Tu `#6fc24f`, primo avversario `#5b9be0`, secondo `#f0dfa8`, terzo `#e8603a` | bordo luminoso e ritratto di chi è di turno |
 | Attacco | arancio `#f2994a` | frecce e riquadro del difensore tratteggiato |
 | Blocco | rosso `#ff5a4e` | freccia del bloccante e contorno |
 | Pulsante principale | `#c4621f`, bordo `#f4c98a` | |
+
+**Il tavolo dipinto (24/12/2026).** Il responsabile ha approvato due tavoli e li vuole entrambi: pietra e ottone, legno e pietra. Regole: materiali che si riconoscono ma non realistici, pennellate visibili; ricco il tavolo, calmo e scuro il panno sotto le carte; niente colori saturi; il simbolo al centro (la rosa dei venti, una punta per ogni posto a tavola) è intarsiato a filo, senza bagliori, e non si accende quando si cala una carta. Icone, bordi delle carte e pulsanti non cambiano.
 
 **Caratteri:** Alegreya (titoli, nomi, numeri della vita, «Passa») e Alegreya Sans (testi), licenza OFL, nel client dalla 0.7.0-alpha.35 (`client/caratteri`, `Stile.TITOLO`, `Stile.TITOLO_NERO`; Alegreya Sans è il carattere di tutta la finestra).
 

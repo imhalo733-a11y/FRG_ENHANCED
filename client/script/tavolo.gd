@@ -144,6 +144,7 @@ func _ready() -> void:
 	var argomenti_ponte := PackedStringArray()
 	Movimenti.carica()
 	Suoni.carica()
+	TemaTavolo.carica()
 	Telemetria.installa()
 	schermate._carica_priorita()
 	for a in OS.get_cmdline_user_args():
@@ -606,6 +607,7 @@ func _tavolo_3d(giocatori: Array, io: int, transito: Array, iniziale: bool) -> v
 	combattimento._tieni_scelte_di_attacco(io)
 	var posti: Array = []
 	campo._calcola_attaccate(giocatori)
+	_piano.prepara_posti(mini(altri.size(), lati.size()) + 1)
 	_inizia_piano()
 	_riquadri_3d.clear()
 	for k in mini(altri.size(), lati.size()):
