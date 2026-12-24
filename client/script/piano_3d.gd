@@ -34,8 +34,6 @@ static var MISURA: Vector2:
 		return Vector2(1350.0 + Schermo.extra(), 1000)
 ## Il bordo vicino del piano sullo schermo: x del suo angolo sinistro, y (resta fermo quando il piano si inclina).
 const BORDO_VICINO := Vector2(45, 770)
-## Il legno attorno al panno, in punti del piano.
-const LEGNO := 27.0
 ## Il punto del piano dove finisce il mouse quando esce dal piano (sopra un pannello): lontano da ogni carta.
 const FUORI := Vector2(-100000, -100000)
 ## Pixel dello schermo per punto oltre i quali non si sale (4,8 = uno schermo 8K).
@@ -49,8 +47,9 @@ const TRAMA_MINIMA := 2.0
 ## Il disegno del piano che cambia a ogni ridisegno: i controlli figli usano i punti del piano.
 var radice: Control
 var _caduti: Control  # le creature appena morte, ferme al loro posto finché non volano via (saluta)
-var _fondo: Control  # legno e panno
-var _vista_fondo: SubViewport  # dove legno e panno si dipingono una volta sola
+var _fondo: Control  # il tavolo dipinto (tema_tavolo.gd)
+var _posti := 0  # per quanti giocatori sono i riquadri dipinti (0: nessuno, la partita non è ancora arrivata)
+var _vista_fondo: SubViewport  # dove il tavolo si dipinge una volta sola
 var _fondo_pronto: TextureRect  # quel dipinto, copiato in fondo al piano
 var _vista_piano: SubViewport
 var _vista_3d: SubViewport
@@ -156,12 +155,12 @@ func _ready() -> void:
 	_disegna_se_visibile()
 
 
-## Copia i pixel come sono, trasparenza compresa: mescolarli con il vuoto sotto cambierebbe i bordi sfumati del legno.
+## Copia i pixel come sono, trasparenza compresa: mescolarli con il vuoto sotto cambierebbe i bordi sfumati del tavolo.
 const COPIA := "shader_type canvas_item;\nrender_mode unshaded, blend_disabled;\nvoid fragment() {\n\tCOLOR = texture(TEXTURE, UV);\n}\n"
 
 
-## Legno e panno non cambiano mai, ma coprono tutto il piano a strati: ridipinti con le carte costavano più delle carte
-## stesse. Si dipingono una volta in una vista loro e il piano ne copia i pixel, identici (23/12/2026).
+## Il tavolo dipinto non cambia mentre si gioca, ma copre tutto il piano: ridipinto con le carte costava più delle carte
+## stesse. Si dipinge una volta in una vista sua e il piano ne copia i pixel, identici (23/12/2026).
 ## La vista sta prima di quella del piano: Godot dipinge le viste sorelle in ordine, nello stesso fotogramma.
 func _prepara_fondo() -> void:
 	_vista_fondo = SubViewport.new()
@@ -171,7 +170,7 @@ func _prepara_fondo() -> void:
 	_vista_fondo.gui_disable_input = true
 	_vista_fondo.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(_vista_fondo)
-	_fondo = _legno_e_panno()
+	_fondo = TemaTavolo.fondo(_posti)
 	_vista_fondo.add_child(_fondo)
 	_fondo_pronto = TextureRect.new()
 	_fondo_pronto.name = "FondoPronto"
@@ -193,17 +192,39 @@ func _punta_telecamera() -> void:
 	_telecamera.frustum_offset = Vector2(SCHERMO.x / 2.0 - FUGA.x, FUGA.y - SCHERMO.y / 2.0) * _telecamera.near / DISTANZA
 
 
-## La finestra ha cambiato forma (Schermo.largo): stanza, legno, panno, telecamera e trame alla larghezza nuova. Le
+func _rifai_fondo() -> void:
+	_vista_fondo.remove_child(_fondo)
+	_fondo.queue_free()
+	_fondo = TemaTavolo.fondo(_posti)
+	_vista_fondo.add_child(_fondo)
+
+
+## Il giocatore ha scelto l'altro tavolo: si cambia subito, anche a partita iniziata.
+func ridipingi_fondo() -> void:
+	_rifai_fondo()
+	_adatta_risoluzione()
+
+
+## Per la prova: il file dell'immagine che fa da tavolo.
+func tema_dipinto() -> String:
+	return (_fondo.get_child(0) as NinePatchRect).texture.resource_path
+
+
+## Quanti siedono al tavolo: i riquadri dipinti sono i loro. Si ridipinge solo se il numero è cambiato.
+func prepara_posti(giocatori: int) -> void:
+	if giocatori != _posti:
+		_posti = giocatori
+		ridipingi_fondo()
+
+
+## La finestra ha cambiato forma (Schermo.largo): stanza, tavolo dipinto, telecamera e trame alla larghezza nuova. Le
 ## carte e i riquadri li rimette a posto il ridisegno del tavolo.
 func cambia_larghezza() -> void:
 	size = SCHERMO
 	_stanza.size = SCHERMO
 	_immagine.size = SCHERMO
 	radice.size = MISURA
-	_vista_fondo.remove_child(_fondo)
-	_fondo.queue_free()
-	_fondo = _legno_e_panno()
-	_vista_fondo.add_child(_fondo)
+	_rifai_fondo()
 	(_tavola.mesh as QuadMesh).size = MISURA
 	_tavola.transform = trasformazione_tavola()
 	_punta_telecamera()
@@ -216,54 +237,6 @@ static func trasformazione_tavola() -> Transform3D:
 	var meta := MISURA.y / 2.0
 	return Transform3D(Basis(Vector3.RIGHT, -a),
 			Vector3(BORDO_VICINO.x + MISURA.x / 2.0, -(BORDO_VICINO.y - meta * cos(a)), -meta * sin(a)))
-
-
-## Il bordo di legno e il panno con il filo d'ottone, come nel mockup.
-static func _legno_e_panno() -> Control:
-	var c := Control.new()
-	c.name = "Fondo"
-	c.size = MISURA
-	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var legno := Panel.new()
-	var sl := StyleBoxFlat.new()
-	sl.bg_color = Stile.TAVOLO_LEGNO
-	sl.border_color = Stile.TAVOLO_LEGNO_FILO
-	sl.set_border_width_all(3)
-	sl.set_corner_radius_all(Stile.RAGGIO_TAVOLO)
-	legno.add_theme_stylebox_override("panel", sl)
-	legno.size = MISURA
-	legno.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.add_child(legno)
-	var panno := Panel.new()
-	var sp := StyleBoxFlat.new()
-	sp.bg_color = Stile.FELTRO
-	sp.border_color = Color(Stile.OTTONE, 0.85)
-	sp.set_border_width_all(2)
-	sp.set_corner_radius_all(Stile.RAGGIO_FELTRO)
-	sp.anti_aliasing_size = 1.5
-	panno.add_theme_stylebox_override("panel", sp)
-	panno.position = Vector2(LEGNO, LEGNO)
-	panno.size = MISURA - Vector2(LEGNO, LEGNO) * 2.0
-	panno.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panno.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
-	c.add_child(panno)
-	# La luce sul panno: più chiara al centro, sfuma verso i bordi
-	var luce := TextureRect.new()
-	var t := GradientTexture2D.new()
-	t.fill = GradientTexture2D.FILL_RADIAL
-	t.fill_from = Vector2(0.5, 0.55)
-	t.fill_to = Vector2(1.0, 1.05)
-	var g := Gradient.new()
-	g.set_color(0, Stile.FELTRO_LUCE)
-	g.set_color(1, Color(Stile.FELTRO_LUCE, 0.0))
-	t.gradient = g
-	luce.texture = t
-	luce.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	luce.stretch_mode = TextureRect.STRETCH_SCALE
-	luce.size = panno.size
-	luce.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panno.add_child(luce)
-	return c
 
 
 ## La scena 3D si disegna con i pixel veri della finestra, a qualunque risoluzione (così l'immagine arriva sullo
