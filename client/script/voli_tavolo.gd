@@ -304,19 +304,22 @@ func _cambio_zona(c: int, da: String, a: String, chi: int) -> void:
 		if comandante:
 			_conta("comandante")
 		var misura_prima: Vector2 = tavolo._dove_prima[c]["misura"] if tavolo._dove_prima.has(c) else CartaVista.GRANDE
-		# Una carta pesante cade, e lo schianto arriva quando tocca il tavolo (entrate.gd)
-		var cade := tavolo._entrate.entra(c, partenza, misura_prima, comandante)
-		if not cade:
-			tavolo._suoni.suona("gioca" if mio else "gioca_ia")
+		var suono := "gioca" if mio else "gioca_ia"
+		# Una carta dell'IA che arriva dalla mano senza passare dalla pila prima si mostra al centro
+		var mostra := da == "Hand" and not mio and not terra
+		# Si solleva e si posa; una carta pesante cade. Il suono arriva quando tocca il tavolo (entrate.gd)
+		var entra := tavolo._entrate.entra(c, partenza, misura_prima, comandante, "" if mostra else suono)
+		if not entra:
+			tavolo._suoni.suona(suono)
 		if mio:
 			_alone[c] = {"fino": Time.get_ticks_msec() + 1300, "colore": Stile.CHIARO}
 		else:
 			# Resta finché non agisci; da spettatore sfuma dopo 4 secondi
 			_alone[c] = {"fino": 0 if tavolo.stato.io() >= 0 else Time.get_ticks_msec() + 4000, "colore": Stile.PENNA_ROSSA_CHIARA}
 		tavolo._da_ridisegnare = true
-		if not cade and tavolo._dove.has(c):
+		if not entra and tavolo._dove.has(c):
 			var arrivo: Dictionary = tavolo._dove[c]
-			_vola(c, partenza, arrivo["pos"], arrivo["rot"], arrivo["misura"], da == "Hand" and not mio and not terra, false)
+			_vola(c, partenza, arrivo["pos"], arrivo["rot"], arrivo["misura"], mostra, false)
 	elif a == "Exile" and c in tavolo.stato.giocabili_dall_esilio():
 		# La puoi giocare: vola accanto alla mano e resta lì (_mano_ventaglio)
 		if tavolo._dove.has(c):

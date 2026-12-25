@@ -924,6 +924,48 @@ func _verifica_peso() -> Array:
 	return errori
 
 
+## Una carta leggera si solleva e si posa: più in alto del suo posto a metà strada, con il suo suono solo quando tocca il tavolo,
+## senza schianto né tremore. Una pedina leggera (senza suono) non si solleva.
+func _verifica_entrata_leggera(c: int) -> Array:
+	var errori: Array = []
+	var entrate := tavolo._entrate
+	var suoni := tavolo._suoni
+	var carta: Dictionary = tavolo.stato.stato_carta(c)
+	var vera := {}
+	for k in ["Power", "Toughness"]:
+		if carta.has(k):
+			vera[k] = carta[k]
+			carta[k] = 1
+	suoni._ultimo.clear()
+	tavolo._urti.svuota()
+	var tocchi := int(suoni.conteggio["gioca"])
+	var schianti := int(suoni.conteggio["schianto"])
+	if entrate.entra(c, Vector2(200, 700), ManoTavolo.MANO_3D, false):
+		errori.append("carta leggera: una pedina non deve sollevarsi")
+	if not entrate.entra(c, Vector2(200, 700), ManoTavolo.MANO_3D, false, "gioca"):
+		errori.append("carta leggera: non si è sollevata")
+	else:
+		var e: Dictionary = entrate._entrate[c]
+		e["t"] = e["salita"]
+		entrate._vola(c, e)
+		var posto := Piano3D.sullo_schermo((e["forma"] as Rect2).get_center())
+		var copia: Control = e["carta"]
+		var alta := posto.y - (copia.position.y + copia.size.y / 2.0)
+		# (vicino al bordo di sopra non c'è posto per salire tutta)
+		if alta < Entrate.LEGGERA_ALZATA - 1.0 and posto.y > 200.0:
+			errori.append("carta leggera: a metà sta %.0f punti sopra il suo posto" % alta)
+		if int(suoni.conteggio["gioca"]) != tocchi:
+			errori.append("carta leggera: il suono parte prima che tocchi il tavolo")
+		for i in 20:
+			entrate._process(0.05)
+		if int(suoni.conteggio["gioca"]) != tocchi + 1 or int(suoni.conteggio["schianto"]) != schianti or not tavolo._urti._urti.is_empty():
+			errori.append("carta leggera: suoni %d, schianti %d, urti %d" % [int(suoni.conteggio["gioca"]) - tocchi, int(suoni.conteggio["schianto"]) - schianti, tavolo._urti._urti.size()])
+		if not entrate._entrate.is_empty() or tavolo._viste[c].modulate.a < 1.0 or tavolo.voli._in_volo.has(c):
+			errori.append("carta leggera: la carta vera non torna")
+	carta.merge(vera, true)
+	return errori
+
+
 ## Il comandante che entra: la carta sospesa sta tutta nello schermo, resiste ai fotogrammi lenti, tocca il tavolo una volta
 ## sola con il suo suono, ridà la carta vera e lascia il tavolo fermo dov'era. Poi un colpo pesante in combattimento.
 func _verifica_entrata() -> Array:
@@ -976,6 +1018,7 @@ func _verifica_entrata() -> Array:
 	entrate.svuota()
 	if tavolo._viste[c].modulate.a < 1.0 or tavolo.voli._in_volo.has(c):
 		errori.append("comandante: entrata interrotta, la carta vera resta invisibile")
+	errori.append_array(_verifica_entrata_leggera(c))
 	# Lo stesso colpo da 5 e da 12: il primo non scuote il tavolo, il secondo sì, una volta, e ha il suo schianto, con l'aria prima
 	var g: int = tavolo.stato.giocatori()[0]
 	for danno in [5, 12]:
