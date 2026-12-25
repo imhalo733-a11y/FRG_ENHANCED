@@ -214,6 +214,11 @@ class RisoluzioneDaSolaTest {
         return pulsanti != null && System.currentTimeMillis() - ultimo > 200;
     }
 
+    private boolean okAttivo() {
+        final JsonObject p = pulsanti;
+        return p != null && p.getAsJsonObject("ok").get("attivo").getAsBoolean();
+    }
+
     private String ultimoPrompt() {
         return prompt.isEmpty() ? "" : prompt.get(prompt.size() - 1);
     }
@@ -249,7 +254,14 @@ class RisoluzioneDaSolaTest {
             assertTrue(System.currentTimeMillis() < fine, "mai arrivata la fase principale: " + ultimoPrompt());
             if (fermo()) {
                 ultimo = System.currentTimeMillis();
-                manda("ok", -1);
+                // Senza terre in mano «Automatica» passa tutto il turno e a fine turno si scarta: qui «ok» è spento e la
+                // prova restava ferma fino allo scadere (Verifica della PR #184, 25/12/2026)
+                if (ultimoPrompt().contains("da scartare") && !okAttivo()) {
+                    giocatore(match.getGame(), false).getCardsIn(ZoneType.Hand).stream().filter(c -> !c.isLand())
+                            .findFirst().ifPresent(c -> manda("carta", c.getId()));
+                } else {
+                    manda("ok", -1);
+                }
             }
             Thread.sleep(50);
         }
