@@ -78,6 +78,39 @@ func _verifica_mano_iniziale() -> Array:
 	return errori
 
 
+## Prova: le frecce d'attacco verso lo stesso bersaglio stanno in un ventaglio, con le punte vicine ma staccate, e non si
+## tagliano mai: di fronte e di fianco, con pochi e con tanti attaccanti. Un attaccante bloccato divide il gruppo.
+func _verifica_ventaglio() -> Array:
+	var errori: Array = []
+	for quanti in [1, 2, 5, 12]:
+		var partenze: Array = range(quanti).map(func(i: int) -> Vector2: return Vector2(100.0 + 80.0 * i, 500.0))
+		var x := StradeFrecce.arrivi_di_fronte(partenze.map(func(p: Vector2) -> float: return p.x), 40.0, 1300.0)
+		var lati := StradeFrecce.in_fila(200.0, quanti, StradeFrecce.PASSO_LATI, 0.0, 400.0)
+		var di_fronte: Array = []
+		var di_fianco: Array = []
+		for i in quanti:
+			di_fronte.append(StradeFrecce.strada(partenze[i], Vector2.UP, Vector2(x[i], 200.0), Vector2.UP))
+			di_fianco.append(StradeFrecce.strada(partenze[i], Vector2.UP, Vector2(60.0, 400.0 - lati[i]), Vector2.LEFT))
+			if i > 0 and (x[i] - x[i - 1] < StradeFrecce.PASSO - 0.1 or absf(x[i] - partenze[i].x) > StradeFrecce.SPOSTAMENTO + 0.1):
+				errori.append("ventaglio di %d frecce: la %d arriva a %.0f, la precedente a %.0f" % [quanti, i, x[i], x[i - 1]])
+		for strade in [di_fronte, di_fianco]:
+			for i in quanti:
+				for j in range(i + 1, quanti):
+					if _si_tagliano(strade[i], strade[j]):
+						errori.append("ventaglio di %d frecce: la %d e la %d si tagliano" % [quanti, i, j])
+	if StradeFrecce.vicini([1, 2, 3, 4, 5], [1, 2, 4, 5]) != [[1, 2], [4, 5]]:
+		errori.append("ventaglio: chi è bloccato non divide il gruppo")
+	return errori
+
+
+static func _si_tagliano(una: PackedVector2Array, altra: PackedVector2Array) -> bool:
+	for i in range(1, una.size()):
+		for j in range(1, altra.size()):
+			if Geometry2D.segment_intersects_segment(una[i - 1], una[i], altra[j - 1], altra[j]) != null:
+				return true
+	return false
+
+
 ## Prova: la freccia del bersaglio con dati fissi, sul tavolo vero di fine partita.
 ## Il velo non tocca mai l'illustrazione; il tratteggio alterna pieni e vuoti e finisce sulla punta.
 func _verifica_mira() -> Array:
