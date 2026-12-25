@@ -94,7 +94,7 @@ func _pilota_in_ciclo(azione: Dictionary) -> bool:
 ## Devono essere uguali nodo per nodo: se un pezzo non si è aggiornato, la prova fallisce e dice quale.
 func _prova_riuso() -> void:
 	_riuso_attesa -= 1
-	if _riuso_attesa > 0 or not tavolo.voli._in_volo.is_empty() or not tavolo._colpi._slanci.is_empty() or not tavolo.get_tree().get_processed_tweens().is_empty():
+	if _riuso_attesa > 0 or not tavolo.voli._in_volo.is_empty() or tavolo._colpi.in_fila() or not tavolo._colpi._slanci.is_empty() or not tavolo.get_tree().get_processed_tweens().is_empty():
 		return  # a metà di un'animazione le due misure non cadono nello stesso istante
 	# Lo stesso per quello che si accende per un attimo: la vita rossa dopo un danno, la richiesta che lampeggia, gli avvisi
 	var ora := Time.get_ticks_msec()
@@ -747,6 +747,7 @@ func _concludi_prova() -> void:
 		errori.append_array(await tavolo.verifiche_finestre._verifica_pila())
 		errori.append_array(tavolo.verifiche._verifica_commander())
 		errori.append_array(tavolo.verifiche._verifica_colpi())
+		errori.append_array(tavolo.verifiche._verifica_fila())
 		errori.append_array(tavolo.verifiche._verifica_peso())
 		errori.append_array(tavolo.verifiche._verifica_entrata())
 		errori.append_array(tavolo.verifiche_finestre._verifica_ventaglio())
