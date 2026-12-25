@@ -122,6 +122,7 @@ gioca_commander() {
   c_e "$c" "prova editor: «Prova nuova FRG» fatto con i clic, 100 carte, salvato" &&
   c_e "$c" "prova editor: copia e incolla della lista, comandante per primo" &&
   c_e "$c" "prova editor: versione delle Pianure cambiata in" &&
+  c_e "$c" "comandante .* lanciato trascinandolo con il mouse vero" &&
   c_e "$c" "finestra cambiata a partita iniziata: tavolo largo 1743 punti" &&
   tavolo_3d commander && finita commander
 }

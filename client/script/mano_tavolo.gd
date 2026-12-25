@@ -37,6 +37,7 @@ var _mano_alzata_vista := 0  # instance id della carta alzata: dopo un ridisegno
 ## la riga si gioca, come un clic; sotto la riga, sulla mano, torna al suo posto e non succede niente.
 const TRASCINA_DA := 9.0
 const TRASCINA_RIGA_Y := 705.0
+const COMANDO_INTORNO := 24.0  # lasciato qui attorno al suo posto, il comandante ci torna
 const TRASCINA_SCALA := 1.02
 const TRASCINA_GRADI := 9.0
 const TRASCINA_GRADI_PER_VELOCITA := 0.01  # gradi per punto al secondo
@@ -50,6 +51,7 @@ var _tira_prima := Vector2.ZERO  # il mouse al fotogramma prima, per l'inclinazi
 var _tira_scarto := Vector2.ZERO  # dal mouse al centro della carta: all'inizio è dove l'hai presa, poi va a zero
 var _tira_scala := 1.0
 var _tira_gradi := 0.0
+var _tira_copia: Control  # il comandante sta sul piano inclinato: a seguire il mouse è una copia, sopra il tavolo
 ## Carta lasciata sul tavolo -> {"centro", "fino", "copia"}: aspetta la risposta di Forge. Si vede la copia, sul livello degli
 ## effetti, perché fra quando Forge la toglie dalla mano e quando compare nella pila o in campo la carta vera non c'è
 var _lasciate: Dictionary = {}
@@ -228,11 +230,40 @@ func _mouse(evento: InputEventMouse) -> bool:
 	return false
 
 
+## La carta che si può prendere con il mouse: una del ventaglio, o il tuo comandante nella sua zona («comando»).
 func _voce(id: int) -> Dictionary:
 	for e in _mano_3d:
 		if int(e["id"]) == id and is_instance_valid(e["vista"]):
 			return e
+	if al_comando(id) and is_instance_valid(tavolo._viste.get(id)) and tavolo._piano.contiene(tavolo._viste[id]):
+		return {"vista": tavolo._viste[id], "id": id, "comando": true}
 	return {}
+
+
+func al_comando(id: int) -> bool:
+	return tavolo.stato.io() >= 0 and id in tavolo.stato.zona(tavolo.stato.io(), "Command")
+
+
+## Una carta intera della misura della mano, sopra il tavolo, con il centro in «centro».
+func _fai_copia(id: int, centro: Vector2, scala: float) -> Control:
+	var copia := CartaVista.intera(tavolo.stato.stato_carta(id), MANO_3D)
+	copia.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	copia.pivot_offset = MANO_3D / 2.0
+	copia.position = centro - MANO_3D / 2.0
+	copia.scale = Vector2.ONE * scala
+	tavolo._effetti.add_child(copia)
+	return copia
+
+
+## La carta vera non si vede finché si vede la sua copia. Se sta sul piano, chi chiama lo fa ridipingere.
+func _nascondi(e: Dictionary, nascosta: bool) -> void:
+	var v: Control = e["vista"]
+	v.modulate.a = 0.0 if nascosta else 1.0
+
+
+## Dove si vede il comandante nella sua zona, sullo schermo.
+func _posto_comando(id: int) -> Rect2:
+	return Rect2(tavolo._dove[id]["pos"], tavolo._dove[id]["misura"])
 
 
 func _comincia() -> void:
@@ -249,11 +280,20 @@ func _comincia() -> void:
 	CampoTavolo._ferma_moto(v)
 	_trascinata = true
 	tavolo.zoom._togli_dettaglio()
+	_tira_prima = _premuta_dove
+	if e.has("comando"):
+		var posto := _posto_comando(_premuta)
+		_tira_scarto = posto.get_center() - _premuta_dove
+		_tira_scala = posto.size.x / MANO_3D.x
+		_tira_gradi = 0.0
+		_tira_copia = _fai_copia(_premuta, posto.get_center(), _tira_scala)
+		_nascondi(e, true)
+		tavolo._piano.riposa()
+		return
 	_cambia_perno(v, v.size / 2.0)
 	_tira_scarto = v.position + v.size / 2.0 - _premuta_dove
 	_tira_scala = v.scale.x
 	_tira_gradi = v.rotation_degrees
-	_tira_prima = _premuta_dove
 
 
 ## Ogni fotogramma: la carta sta sotto il mouse, senza ritardo. Solo il punto da cui l'hai presa, la misura e
@@ -280,7 +320,7 @@ func _segui(delta: float) -> void:
 
 
 func _metti_sotto_il_mouse() -> void:
-	var v: Control = _voce(_premuta)["vista"]
+	var v: Control = _tira_copia if _tira_copia != null else _voce(_premuta)["vista"]
 	v.pivot_offset = v.size / 2.0
 	v.position = _tira_mouse + _tira_scarto - v.size / 2.0
 	v.scale = Vector2.ONE * _tira_scala
@@ -294,13 +334,15 @@ func _rimetti() -> void:
 	if _premuta >= 0 and (_voce(_premuta).is_empty() or not tavolo.stato.richiesta.is_empty()):
 		_annulla()
 	if _trascinata:
+		if _tira_copia != null:
+			_nascondi(_voce(_premuta), true)
 		_metti_sotto_il_mouse()
 	for id in _lasciate.keys():
 		var e := _voce(id)
 		if not tavolo.stato.richiesta.is_empty():
 			_torna(id)
 		elif not e.is_empty():
-			(e["vista"] as Control).modulate.a = 0.0
+			_nascondi(e, true)
 		elif tavolo.voli._disegnata(id) or tavolo.voli._nelle_zone.has(id):
 			_togli_lasciata(id)  # è arrivata nella pila, in campo o altrove: da qui la muove voli_tavolo.gd
 
@@ -319,7 +361,7 @@ func _lascia() -> void:
 		if not _voce(id).is_empty():
 			tavolo._clic_carta(id)
 		return
-	if _tira_mouse.y > TRASCINA_RIGA_Y:
+	if _tira_mouse.y > TRASCINA_RIGA_Y or (_tira_copia != null and _posto_comando(id).grow(COMANDO_INTORNO).has_point(_tira_mouse)):
 		_annulla()
 		return
 	if not _si_gioca():
@@ -330,14 +372,10 @@ func _lascia() -> void:
 		return
 	_premuta = -1
 	_trascinata = false
-	var copia := CartaVista.intera(tavolo.stato.stato_carta(id), MANO_3D)
-	copia.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	copia.pivot_offset = MANO_3D / 2.0
-	copia.position = _tira_mouse - MANO_3D / 2.0
-	copia.scale = Vector2.ONE * TRASCINA_SCALA
-	tavolo._effetti.add_child(copia)
+	_togli_tirata()
+	var copia := _fai_copia(id, _tira_mouse, TRASCINA_SCALA)
 	_lasciate[id] = {"centro": _tira_mouse, "fino": Time.get_ticks_msec() + LASCIATA_MS, "copia": copia}
-	(_voce(id)["vista"] as Control).modulate.a = 0.0
+	_nascondi(_voce(id), true)
 	tavolo._clic_carta(id)
 
 
@@ -347,7 +385,13 @@ func _si_gioca() -> bool:
 	return s.tocca_a_me() and s.richiesta.is_empty() and not s.scelta_sul_tavolo() and not s.prompt.has("pagamento")
 
 
-## La carta che trascini torna in mano e a Forge non si dice niente.
+func _togli_tirata() -> void:
+	if _tira_copia != null:
+		_tira_copia.queue_free()
+		_tira_copia = null
+
+
+## La carta che trascini torna in mano (o il comandante nella sua zona) e a Forge non si dice niente.
 func _annulla() -> void:
 	var id := _premuta
 	var era := _trascinata
@@ -360,8 +404,15 @@ func _annulla() -> void:
 func _torna(id: int) -> void:
 	var da: Dictionary = _lasciate.get(id, {})
 	_togli_lasciata(id)
+	var centro: Variant = da.get("centro")
+	if _tira_copia != null:
+		centro = _tira_copia.position + MANO_3D / 2.0
+	_togli_tirata()
 	var e := _voce(id)
 	if e.is_empty():
+		return
+	if e.has("comando"):
+		_rientra_al_comando(e, centro)
 		return
 	var v: Control = e["vista"]
 	if not da.is_empty():
@@ -376,11 +427,31 @@ func _torna(id: int) -> void:
 	_abbassa_carta(e)
 
 
+## Il comandante rientra: la copia si rimpicciolisce fino alla sua cornice, poi ricompare la carta vera.
+func _rientra_al_comando(e: Dictionary, centro: Variant) -> void:
+	var id := int(e["id"])
+	var mostra := func() -> void:
+		var v: Dictionary = _voce(id)
+		if not v.is_empty() and not fuori_posto(id):
+			_nascondi(v, false)
+			tavolo._piano.sveglia(0)
+	if centro == null or Movimenti.spente():
+		mostra.call()
+		return
+	var posto := _posto_comando(id)
+	var copia := _fai_copia(id, centro, TRASCINA_SCALA)
+	var t := copia.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.tween_property(copia, "position", posto.get_center() - MANO_3D / 2.0, Movimenti.durata(Stile.RAPIDO))
+	t.tween_property(copia, "scale", Vector2.ONE * (posto.size.x / MANO_3D.x), Movimenti.durata(Stile.RAPIDO))
+	t.chain().tween_callback(mostra)
+	t.tween_callback(copia.queue_free)
+
+
 ## Forge ha detto no, o ti chiede di nuovo che cosa fare («tocca»): le carte lasciate sul tavolo che sono ancora in mano ci
 ## tornano subito. Per una carta che non si può giocare Forge non dice niente, la rimette in mano e richiede.
 func _rifiutate() -> void:
 	for id in _lasciate.keys():
-		if id in tavolo.stato.zona(tavolo.stato.io(), "Hand") or id in tavolo.stato.giocabili_dall_esilio():
+		if id in tavolo.stato.zona(tavolo.stato.io(), "Hand") or al_comando(id) or id in tavolo.stato.giocabili_dall_esilio():
 			_torna(id)
 
 

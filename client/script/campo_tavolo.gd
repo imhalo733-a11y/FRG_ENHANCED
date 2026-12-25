@@ -581,8 +581,9 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2, intera := false, grad
 		vista.mouse_filter = Control.MOUSE_FILTER_STOP
 		tavolo.zoom._zoom_su(vista, id)
 		if not tavolo.stato.miei.is_empty():
-			# Una carta del ventaglio (ha il perno) si clicca o si trascina (mano_tavolo.gd): il clic vale quando il pulsante torna su
-			vista.gui_input.connect(tavolo.mano._premi_carta.bind(id) if perno.x >= 0.0 else tavolo._su_clic.bind(tavolo._clic_carta.bind(id)))
+			# Una carta del ventaglio (ha il perno) e il tuo comandante nella sua zona si cliccano o si trascinano (mano_tavolo.gd):
+			# il clic vale quando il pulsante torna su
+			vista.gui_input.connect(tavolo.mano._premi_carta.bind(id) if perno.x >= 0.0 or tavolo.mano.al_comando(id) else tavolo._su_clic.bind(tavolo._clic_carta.bind(id)))
 			vista.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		_segno_3d(vista, segno, misura)
 		_segnalini(vista, id, misura)

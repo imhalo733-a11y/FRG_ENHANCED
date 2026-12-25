@@ -58,8 +58,10 @@ var _mouse_3d_in_corso := false
 var _mouse_3d_prossimo_ms := 0
 var _mouse_3d_tentativi := 0
 var _mouse_3d_ultimo := ""
-## Prova della mano: la prima terra del pilota si trascina con il mouse vero, la seconda si gioca con un clic vero
+## Prova della mano: la prima terra del pilota si trascina con il mouse vero, la seconda si gioca con un clic vero. Il
+## comandante si trascina la prima volta che si lancia
 var _trascina_passo := 0
+var _comandante_trascinato := false
 var _trascina_in_corso := false
 
 
@@ -231,6 +233,33 @@ func _prova_trascina(id: int) -> void:
 		print("[client] mano: carta %d giocata %s con il mouse vero" % [id, "trascinandola" if _trascina_passo == 1 else "con un clic"])
 	else:
 		_errori_menu.append("mano: la carta %d resta in mano (passo %d)" % [id, _trascina_passo])
+	_trascina_in_corso = false
+
+
+## Il comandante con il mouse vero: rimesso nella sua cornice non deve dire niente a Forge; lasciato sul tavolo si lancia.
+func _prova_comandante(id: int) -> void:
+	var da := tavolo._piano.centro_sullo_schermo(tavolo.mano._voce(id)["vista"])
+	var campo := Vector2(Schermo.lato() + 640.0, 500.0)
+	var versione := tavolo.stato.versione_richieste
+	await _premi_punto(da, true)
+	await _trascina_a(da + Vector2(-20, -40))
+	await _trascina_a(campo)
+	tavolo._ridisegna()
+	await _trascina_a(campo + Vector2(30, 0))
+	if not tavolo.mano.trascina() or tavolo.mano._tira_copia == null or (tavolo.mano._voce(id)["vista"] as Control).modulate.a > 0.0:
+		_errori_menu.append("trascinare: il comandante non segue il mouse")
+	await _trascina_a(da)
+	await _premi_punto(da, false)
+	await tavolo.get_tree().create_timer(0.5).timeout
+	if not tavolo.mano.al_comando(id) or tavolo.stato.versione_richieste != versione or (tavolo.mano._voce(id)["vista"] as Control).modulate.a < 1.0:
+		_errori_menu.append("trascinare: rimettere il comandante nella sua zona non annulla")
+	await _premi_punto(da, true)
+	await _trascina_a(campo)
+	await _premi_punto(campo, false)
+	if await _aspetta(func() -> bool: return not tavolo.mano.al_comando(id) or not tavolo.stato.richiesta.is_empty(), 5.0):
+		print("[client] comandante %d lanciato trascinandolo con il mouse vero" % id)
+	else:
+		_errori_menu.append("trascinare: il comandante %d resta nella sua zona" % id)
 	_trascina_in_corso = false
 
 
@@ -487,6 +516,12 @@ func _guida_pilota(delta: float) -> void:
 	_versione_agita = tavolo.stato.versione_richieste
 	var azione := tavolo._pilota.decidi(tavolo.stato)
 	if _pilota_in_ciclo(azione):
+		return
+	if not _comandante_trascinato and not _mouse_3d_in_corso and String(azione.get("azione", "")) == "carta" and tavolo.mano._si_gioca() \
+			and tavolo.mano._voce(int(azione["id"])).has("comando"):
+		_comandante_trascinato = true
+		_trascina_in_corso = true
+		_prova_comandante.call_deferred(int(azione["id"]))
 		return
 	if _trascina_passo < 2 and not _mouse_3d_in_corso and String(azione.get("azione", "")) == "carta" and tavolo.mano._si_gioca() \
 			and not tavolo.mano._voce(int(azione["id"])).is_empty() and CartaVista.e_terra(tavolo.stato.stato_carta(int(azione["id"]))):
