@@ -169,6 +169,8 @@ Scelta dal responsabile il 10/12/2026 fra tre mondi (I Tavolo di casa, II Astrol
 | Blocco | rosso `#ff5a4e` | freccia del bloccante e contorno |
 | Pulsante principale | `#c4621f`, bordo `#f4c98a` | |
 
+**La schermata di caricamento (25/12/2026).** Il responsabile ha bocciato il tavolo vuoto con il riquadro nero e non vuole una barra: la rosa dei venti del tavolo si riempie di luce gialla, una punta alla volta in senso orario, sullo sfondo del menu. Qui la luce c'è perché dice a che punto è il caricamento; sul tavolo la rosa resta spenta. Una riga sola, «Preparo il gioco…», e dopo dieci secondi «La prima volta può volerci un minuto.».
+
 **Il tavolo dipinto (24/12/2026).** Il responsabile ha approvato due tavoli e li vuole entrambi: pietra e ottone, legno e pietra. Regole: materiali che si riconoscono ma non realistici, pennellate visibili; ricco il tavolo, calmo e scuro il panno sotto le carte; niente colori saturi; il simbolo al centro (la rosa dei venti, una punta per ogni posto a tavola) è intarsiato a filo, senza bagliori, e non si accende quando si cala una carta. Icone, bordi delle carte e pulsanti non cambiano.
 
 **Caratteri:** Alegreya (titoli, nomi, numeri della vita, «Passa») e Alegreya Sans (testi), licenza OFL, nel client dalla 0.7.0-alpha.35 (`client/caratteri`, `Stile.TITOLO`, `Stile.TITOLO_NERO`; Alegreya Sans è il carattere di tutta la finestra).

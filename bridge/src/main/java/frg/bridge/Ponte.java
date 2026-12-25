@@ -155,7 +155,7 @@ public final class Ponte {
         GuiBase.setInterface(new HeadlessGuiBase(assets.getPath() + File.separator, () -> SEGNAPOSTO.get()));
         // Preferenze solo in memoria: il ponte non salva preferenze nella cartella utente di Forge (solo i mazzi
         // dell'editor, Fase 7, nella cartella dei mazzi Commander di Forge)
-        FModel.initialize(null, prefs -> {
+        FModel.initialize(new Avvio(), prefs -> {
             prefs.setPref(FPref.ENFORCE_DECK_LEGALITY, false);
             prefs.setPref(FPref.UI_RECORD_REPLAYS, false);
             // Testi dei prompt in italiano (rischio R7); fasi e zone il client le traduce da sé
@@ -201,6 +201,7 @@ public final class Ponte {
         // Prima Forge traduceva i nomi solo nei suoi messaggi (e non per tutte le carte), mentre il tavolo li
         // mostrava in inglese. Così tavolo, pila, finestre e messaggi dicono lo stesso nome.
         CardTranslation.preloadTranslation("en-US", ForgeConstants.LANG_DIR);
+        Avvio.segna("regole");
     }
 
     /** Interfaccia della partita in corso: Forge la chiede alla base quando apre una partita da spettatore. */

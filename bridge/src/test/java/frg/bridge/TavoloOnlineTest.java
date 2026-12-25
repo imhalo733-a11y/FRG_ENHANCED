@@ -252,8 +252,9 @@ class TavoloOnlineTest {
         attendi("tutti pronti", 20, () -> ospite.tavolo.get("completo").getAsBoolean());
         ospite.mazzi = false;
         ospite.manda("tavoloInizia", "{}");
-        attendi("cinque turni", 150, () -> turno(pilota[0]) >= 5);
-        assertTrue(pilota[0].carteGiocate > 0 && ospite.pilota.carteGiocate > 0);
+        // I mazzi si mescolano a caso: con una mano senza terre in cinque turni qualcuno può non aver giocato ancora niente
+        attendi("cinque turni e una carta a testa", 150, () -> turno(pilota[0]) >= 5
+                && pilota[0].carteGiocate > 0 && ospite.pilota.carteGiocate > 0);
         assertTrue(amico.tavolo.get("iniziata").getAsBoolean());
 
         // L'amico se ne va: vince chi ospita, e il suo client torna alla scelta dei mazzi per un'altra partita
