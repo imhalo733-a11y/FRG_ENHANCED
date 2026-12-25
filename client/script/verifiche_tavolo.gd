@@ -177,7 +177,7 @@ func _verifica_illustrazioni() -> Array:
 		errori.append("illustrazione: lo zoom non mostra illustratore e copyright (%s)" % scritte)
 	zoom.free()
 	# Carta intera (16/12/2026): stesso percorso con «version=normal», file suo, immagine mai scurita; lo zoom
-	# intero aggiunge solo forza/costituzione di adesso e le parole chiave date da altre carte
+	# non scrive niente sopra la carta: sotto, forza e costituzione se sono cambiate e le parole date da altre carte
 	var tutta := Illustrazioni.intera(percorso)
 	if tutta != "prv/1/en?format=image&version=normal" or not Illustrazioni.valido(tutta):
 		errori.append("carta intera: percorso %s" % tutta)
@@ -217,9 +217,21 @@ func _verifica_illustrazioni() -> Array:
 	var scritte_tutto := ""
 	for l in zoom_tutto.find_children("*", "Label", true, false):
 		scritte_tutto += (l as Label).text + "|"
-	if not zoom_tutto.has_meta("intera") or not scritte_tutto.contains("2/2") or not scritte_tutto.contains("Da altre carte: Indestructible"):
+	if not zoom_tutto.has_meta("intera") or not scritte_tutto.contains("Adesso 2/2") or not scritte_tutto.contains("Da altre carte: Indestructible"):
 		errori.append("carta intera: lo zoom non dice forza e parole ricevute (%s)" % scritte_tutto)
+	for l in zoom_tutto.find_children("*", "Label", true, false):
+		if ((l as Label).get_parent() as Control).position.y < CartaVista.DETTAGLIO.y:
+			errori.append("carta intera: lo zoom scrive sopra la carta (%s)" % (l as Label).text)
+	if CartaVista.misura_dettaglio(zoom_tutto).y <= CartaVista.DETTAGLIO.y:
+		errori.append("carta intera: la misura dello zoom non conta la striscia sotto")
 	zoom_tutto.free()
+	# Con la forza stampata non si ripete niente: resta la carta e basta
+	var stampata := finta.duplicate()
+	stampata["ForzaStampata"] = "2/2"
+	var zoom_pulito := CartaVista.dettaglio(stampata)
+	if zoom_pulito.find_children("*", "Label", true, false).size() != 0:
+		errori.append("carta intera: lo zoom ripete la forza già stampata")
+	zoom_pulito.free()
 	var zoom_editor := CartaVista.dettaglio(con_parole, false)
 	if zoom_editor.find_children("*", "Label", true, false).size() != 0:
 		errori.append("carta intera: lo zoom dell'editor scrive sopra la carta")

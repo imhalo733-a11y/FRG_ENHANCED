@@ -7,6 +7,7 @@ import forge.ImageKeys;
 import forge.StaticData;
 import forge.card.CardEdition;
 import forge.card.CardSplitType;
+import forge.card.ICardFace;
 import forge.deck.Deck;
 import forge.deck.DeckSection;
 import forge.item.PaperCard;
@@ -39,8 +40,10 @@ final class ImmaginiScryfall {
     static final String PROPRIETA = "Scryfall";
     /** Nome dell'illustratore: Scryfall chiede di mostrarlo accanto al ritaglio dell'illustrazione. */
     static final String ARTISTA = "Artista";
-    private static final String[] NESSUNA = {"", ""};
-    /** Chiave → {percorso, illustratore} ("" = nessuno). Le carte di una partita sono poche. */
+    /** Forza e costituzione stampate, per esempio «3/3» o «2/2»: il client dice quelle di adesso solo se sono diverse. */
+    static final String FORZA_STAMPATA = "ForzaStampata";
+    private static final String[] NESSUNA = {"", "", ""};
+    /** Chiave → {percorso, illustratore, forza stampata} ("" = nessuno). Le carte di una partita sono poche. */
     private static final Map<String, String[]> MEMORIA = new ConcurrentHashMap<>();
 
     private ImmaginiScryfall() { }
@@ -60,7 +63,18 @@ final class ImmaginiScryfall {
             if (!dati[1].isEmpty()) {
                 proprieta.addProperty(ARTISTA, dati[1]);
             }
+            if (!dati[2].isEmpty()) {
+                proprieta.addProperty(FORZA_STAMPATA, dati[2]);
+            }
         }
+    }
+
+    /** «forza/costituzione» come sono scritte sulla faccia di una carta; "" se non le ha. */
+    private static String stampata(final ICardFace faccia) {
+        if (faccia == null || faccia.getPower() == null || faccia.getToughness() == null) {
+            return "";
+        }
+        return faccia.getPower() + "/" + faccia.getToughness();
     }
 
     /**
@@ -154,7 +168,8 @@ final class ImmaginiScryfall {
                 return NESSUNA;
             }
             final String artista = carta.getArtist() == null ? "" : carta.getArtist().trim();
-            return new String[]{ImageUtil.getScryfallDownloadUrl(carta, "", null, "en", true), artista};
+            return new String[]{ImageUtil.getScryfallDownloadUrl(carta, "", null, "en", true), artista,
+                    stampata(carta.getRules().getMainPart())};
         } catch (final RuntimeException e) {
             return NESSUNA;
         }
@@ -217,9 +232,18 @@ final class ImmaginiScryfall {
             }
             final String percorso = ImageUtil.getScryfallTokenDownloadUrl(numero, edizione.getTokensCode(), "en", faccia)
                     .replace("version=normal", "version=art_crop");
-            return new String[]{percorso, artista};
+            return new String[]{percorso, artista, faccia.isEmpty() ? stampataPedina(parti[0], parti[1]) : ""};
         } catch (final RuntimeException e) {
             return NESSUNA;
+        }
+    }
+
+    /** La forza stampata di una pedina; "" se Forge non la conosce: l'immagine resta comunque. */
+    private static String stampataPedina(final String nome, final String set) {
+        try {
+            return stampata(StaticData.instance().getAllTokens().getToken(nome, set).getRules().getMainPart());
+        } catch (final RuntimeException e) {
+            return "";
         }
     }
 
@@ -239,7 +263,8 @@ final class ImmaginiScryfall {
                 return NESSUNA;
             }
             final String artista = carta.getArtist() == null ? "" : carta.getArtist().trim();
-            return new String[]{ImageUtil.getScryfallDownloadUrl(carta, faccia, null, "en", true), artista};
+            return new String[]{ImageUtil.getScryfallDownloadUrl(carta, faccia, null, "en", true), artista,
+                    stampata(faccia.isEmpty() ? carta.getRules().getMainPart() : carta.getRules().getOtherPart())};
         } catch (final RuntimeException e) {
             return NESSUNA;
         }

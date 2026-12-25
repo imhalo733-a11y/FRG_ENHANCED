@@ -384,8 +384,9 @@ func _carta_che_chiede(r: Dictionary, riquadro: Control) -> void:
 		return  # non c'è posto (non succede con le finestre di oggi): meglio la finestra intera
 	var x := (Tavolo.LARGHEZZA - largo) / 2.0
 	riquadro.position.x = x + misura.x + STACCO_CARTA_CHE_CHIEDE
-	var y := clampf(riquadro.position.y + (riquadro.size.y - misura.y) / 2.0, 8.0, Tavolo.ALTEZZA - misura.y - 8.0)
 	var vista := CartaVista.dettaglio(s)
+	misura = CartaVista.misura_dettaglio(vista)
+	var y := clampf(riquadro.position.y + (riquadro.size.y - misura.y) / 2.0, 8.0, Tavolo.ALTEZZA - misura.y - 8.0)
 	vista.position = Vector2(x, y)
 	vista.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tavolo._livello.add_child(vista)
