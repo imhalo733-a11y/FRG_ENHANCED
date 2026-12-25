@@ -231,8 +231,7 @@ func _frecce() -> void:
 		return
 	var f := Frecce.new()
 	_frecce_disegnate.clear()
-	# Tavolo 3D: le frecce d'attacco arrivano sul bordo del riquadro di chi è attaccato, ognuna nel suo punto
-	var arrivi := _arrivi_attacco_3d(gruppi, sotto)
+	var strade := _arrivi_attacco_3d(gruppi, sotto)
 	for gruppo in gruppi:
 		var bloccanti := _bloccanti_di(gruppo)
 		var d: Variant = gruppo.get("difensore")
@@ -250,8 +249,8 @@ func _frecce() -> void:
 			# Attacco bloccato: resta solo la freccia azzurra del blocco, il danno non arriva al giocatore.
 			# Niente scritte sulle frecce: colore e direzione bastano, il danno in arrivo è sulla vita.
 			if bersaglio != Vector2.INF and bloccanti.is_empty():
-				if arrivi.has(a):
-					_aggiungi_freccia(f, "a%d" % a, ca, arrivi[a], "attacco", 0.0)
+				if strade.has(a):
+					_aggiungi_freccia(f, "a%d" % a, ca, bersaglio, "attacco", 0.0, strade[a])
 				else:
 					_aggiungi_freccia(f, "a%d" % a, ca, bersaglio, "attacco", 60.0)
 			for b in bloccanti:
@@ -339,60 +338,92 @@ func _attaccato(id: int) -> bool:
 	return false
 
 
-## Tavolo 3D: dove arriva la freccia di ogni attaccante non bloccato che va contro un giocatore (punti dello
-## schermo). Come nel mockup sul bordo del riquadro di chi è attaccato, dal lato verso il centro del tavolo, in punti
-## distribuiti lungo il bordo; ogni attaccante prende il punto che non fa incrociare la sua freccia con le altre.
+## Tavolo 3D: la strada della freccia di ogni attaccante non bloccato (punti dello schermo). Chi attacca lo stesso
+## giocatore o planeswalker forma un ventaglio che si stringe sul bordo del bersaglio (`strade_frecce.gd`).
 ## «sotto»: le creature coperte da quella in cima al loro mucchio, che non hanno una freccia.
 func _arrivi_attacco_3d(gruppi: Array, sotto := {}) -> Dictionary:
-	var per_difensore := {}  # giocatore → attaccanti
+	var per_bersaglio := {}  # "giocatore:id" o "carta:id" → attaccanti liberi
+	var tutti := {}  # chi attacca, anche bloccato → da dove parte (piano)
 	for gruppo in gruppi:
 		var d: Variant = gruppo.get("difensore")
-		if not (d is Dictionary and String(d.get("rif", "")) == "giocatore") or not _bloccanti_di(gruppo).is_empty():
-			continue
-		var did := int(d.get("id", -1))
-		if not tavolo._riquadri_3d.has(did):
-			continue
+		var libero := d is Dictionary and _bloccanti_di(gruppo).is_empty()
 		for a in Tavolo._ids(gruppo.get("attaccanti")):
-			if tavolo._dove.has(a) and not sotto.has(a):
-				if not per_difensore.has(did):
-					per_difensore[did] = []
-				per_difensore[did].append(a)
-	var arrivi := {}
-	for did in per_difensore:
-		var attaccanti: Array = per_difensore[did]
-		if tavolo._riquadri_3d.size() == 2:
-			# Uno di fronte all'altro: chi blocca sta davanti al suo attaccante, quindi chi passa va dritto davanti a
-			# sé e non attraversa lo scudo di uno scontro vicino
-			var r: Rect2 = tavolo._riquadri_3d[did][0]
-			for a in attaccanti:
-				var x := clampf(Piano3D.sul_piano(tavolo.voli._centro_carta(int(a))).x, r.position.x + 40.0, r.end.x - 40.0)
-				arrivi[a] = Piano3D.sullo_schermo(Vector2(x, r.position.y if String(tavolo._riquadri_3d[did][1]) == "giu" else r.end.y))
+			if not tavolo._dove.has(a) or sotto.has(a) or _lato_di(a) == "":
+				continue
+			tutti[a] = _davanti_alla_carta(a, StradeFrecce.AVANTI[_lato_di(a)])
+			if libero:
+				var chiave := "%s:%d" % [String(d.get("rif", "")), int(d.get("id", -1))]
+				if not per_bersaglio.has(chiave):
+					per_bersaglio[chiave] = []
+				per_bersaglio[chiave].append(a)
+	var strade := {}
+	for chiave in per_bersaglio:
+		var attaccanti: Array = per_bersaglio[chiave]
+		var id := int(chiave.get_slice(":", 1))
+		var bordo: Array  # [un capo, l'altro capo] del lato del bersaglio che guarda il centro del tavolo
+		var lato: String
+		if chiave.begins_with("giocatore:") and tavolo._riquadri_3d.has(id):
+			lato = String(tavolo._riquadri_3d[id][1])
+			bordo = _bordo_3d(tavolo._riquadri_3d[id][0], lato)
+		elif chiave.begins_with("carta:") and tavolo._dove.has(id) and _lato_di(id) != "":
+			lato = _lato_di(id)
+			var c := _davanti_alla_carta(id, StradeFrecce.AVANTI[lato])
+			var mezzo: Vector2 = (StradeFrecce.AVANTI[lato] as Vector2).orthogonal().abs() * CartaVista.PICCOLA.x / 2.0
+			bordo = [c - mezzo, c + mezzo]
+		else:
 			continue
-		var punti := punti_sul_bordo_3d(tavolo._riquadri_3d[did][0], String(tavolo._riquadri_3d[did][1]), attaccanti.size())
-		var partenze: Array = attaccanti.map(func(a): return tavolo.voli._centro_carta(int(a)))
-		var scelta := senza_incroci(partenze, punti)
-		for i in attaccanti.size():
-			arrivi[attaccanti[i]] = punti[scelta[i]]
-	return arrivi
+		var dentro: Vector2 = -StradeFrecce.AVANTI[lato]
+		var avanti: Vector2 = StradeFrecce.AVANTI[_lato_di(attaccanti[0])]
+		var arrivi := {}
+		if avanti == dentro and lato in ["giu", "su"]:
+			# Uno di fronte all'altro: ogni gruppo di vicini si stringe davanti a sé e non attraversa lo scudo di
+			# uno scontro, che sta davanti all'attaccante bloccato
+			var in_ordine: Array = tutti.keys()
+			in_ordine.sort_custom(func(x: int, y: int) -> bool: return tutti[x].x < tutti[y].x)
+			for vicini in StradeFrecce.vicini(in_ordine, attaccanti):
+				var x := StradeFrecce.arrivi_di_fronte(vicini.map(func(c): return tutti[c].x), bordo[0].x, bordo[1].x)
+				for i in vicini.size():
+					arrivi[vicini[i]] = Vector2(x[i], bordo[0].y)
+		else:
+			var lungo: float = (bordo[0] as Vector2).distance_to(bordo[1])
+			var passo := StradeFrecce.PASSO_LATI if lato in ["sx", "dx"] else StradeFrecce.PASSO
+			var punti := StradeFrecce.in_fila(lungo / 2.0, attaccanti.size(), passo, 0.0, lungo).map(
+					func(q: float) -> Vector2: return (bordo[0] as Vector2).move_toward(bordo[1], q))
+			var scelta := senza_incroci(attaccanti.map(func(c): return tutti[c]), punti)
+			for i in attaccanti.size():
+				arrivi[attaccanti[i]] = punti[scelta[i]]
+		for a in arrivi:
+			var linea := StradeFrecce.strada(tutti[a], avanti, arrivi[a], dentro)
+			for i in linea.size():
+				linea[i] = Piano3D.sullo_schermo(linea[i])
+			strade[a] = linea
+	return strade
 
 
-## «quanti» punti dello schermo lungo il lato del riquadro «r» (punti del piano) che guarda il centro del tavolo.
-static func punti_sul_bordo_3d(r: Rect2, lato: String, quanti: int) -> Array:
-	var punti: Array = []
-	for i in quanti:
-		var t := (i + 1.0) / (quanti + 1.0)
-		var p: Vector2
-		match lato:
-			"sx":
-				p = Vector2(r.end.x, lerpf(r.position.y + 170.0, r.end.y - 40.0, t))
-			"dx":
-				p = Vector2(r.position.x, lerpf(r.position.y + 170.0, r.end.y - 40.0, t))
-			"giu":
-				p = Vector2(lerpf(r.position.x + 60.0, r.end.x - 60.0, t), r.position.y)
-			_:
-				p = Vector2(lerpf(r.position.x + 60.0, r.end.x - 60.0, t), r.end.y)
-		punti.append(Piano3D.sullo_schermo(p))
-	return punti
+## Il lato del tavolo dove siede chi controlla la carta; vuoto se non ha un riquadro.
+func _lato_di(id: int) -> String:
+	var chi := TestiTavolo._numero(tavolo.stato.carta(id).get("Controller"), -1)
+	return String(tavolo._riquadri_3d[chi][1]) if tavolo._riquadri_3d.has(chi) else ""
+
+
+## Il punto del piano a metà del bordo della carta che guarda «avanti»: la freccia non copre il nome.
+func _davanti_alla_carta(id: int, avanti: Vector2) -> Vector2:
+	var misura: Vector2 = tavolo._dove[id]["misura"]
+	return Piano3D.sul_piano(tavolo.voli._centro_carta(id) + avanti * misura / 2.0)
+
+
+## I due capi, sul piano, del lato del riquadro «r» che guarda il centro del tavolo, senza gli angoli. Ai lati il pezzo
+## accanto alla fila del comandante non conta.
+static func _bordo_3d(r: Rect2, lato: String) -> Array:
+	var m := StradeFrecce.MARGINE
+	match lato:
+		"sx":
+			return [Vector2(r.end.x, r.position.y + 170.0), Vector2(r.end.x, r.end.y - m)]
+		"dx":
+			return [Vector2(r.position.x, r.position.y + 170.0), Vector2(r.position.x, r.end.y - m)]
+		"giu":
+			return [Vector2(r.position.x + m, r.position.y), Vector2(r.end.x - m, r.position.y)]
+	return [Vector2(r.position.x + m, r.end.y), Vector2(r.end.x - m, r.end.y)]
 
 
 ## Chi va dove senza incroci: a ogni partenza un arrivo diverso, scambiando due arrivi finché lo scambio accorcia
@@ -567,7 +598,8 @@ func _dimentica_frecce_tolte() -> void:
 			_frecce_inizio.erase(chiave)
 
 
-func _aggiungi_freccia(f: Frecce, chiave: String, da: Vector2, a: Vector2, tipo: String, margine: float) -> void:
+func _aggiungi_freccia(f: Frecce, chiave: String, da: Vector2, a: Vector2, tipo: String, margine: float,
+		linea := PackedVector2Array()) -> void:
 	var durata := int(Movimenti.durata(0.2) * 1000)
 	var inizio: int
 	_frecce_disegnate[chiave] = true
@@ -588,7 +620,7 @@ func _aggiungi_freccia(f: Frecce, chiave: String, da: Vector2, a: Vector2, tipo:
 			tavolo.prova._foto_una("frecce-blocco.png")  # il primo blocco, per vedere lo scontro con lo scudo
 	var dir := (a - da).normalized()
 	f.frecce.append({"da": da + dir * 40.0, "a": a - dir * margine, "tipo": tipo,
-		"inizio": inizio, "durata": durata})
+		"inizio": inizio, "durata": durata, "linea": linea})
 
 
 ## Le creature «quali» attaccano «d» (un giocatore o un planeswalker): Forge vuole prima il difensore come
