@@ -7,6 +7,7 @@ var tavolo: Tavolo
 
 var _centri_giocatore: Dictionary = {}
 var _diametri: Dictionary = {}  # giocatore -> quanto è largo il suo anello
+var _numeri_vita: Dictionary = {}  # giocatore -> la scritta nel suo disco della vita
 var _anelli_di_attacco := 0  # prova: quante volte si è disegnato l'anello sugli avversari attaccabili
 var _segni_effetti_visti := 0  # prova: segnalini di monarca, effetti ed emblemi disegnati
 ## Ritratti del tavolo 3D, con le misure del mockup: anello 72 e disco della vita 44 per gli avversari, 104 e 56 per
@@ -40,6 +41,11 @@ const MANO_COPERTA_LARGA := 150.0
 
 func _init(t: Tavolo) -> void:
 	tavolo = t
+
+
+## La vita da scrivere nel disco: mentre gli attaccanti colpiscono uno alla volta scende a ogni colpo (colpi.gd).
+func _vita(id: int) -> int:
+	return tavolo._colpi.vita_da_vedere(id, TestiTavolo._numero(tavolo.stato.giocatore(id).get("Life")))
 
 
 ## Ritratto, nome, vita e segnalini di un avversario, dritti sopra il tavolo accanto al suo riquadro.
@@ -166,7 +172,8 @@ static func _con_tassa(nome: String, tassa: String, largo: float, taglia: int) -
 func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 1.0, fine_destra := -1.0,
 		limite := INF, inizio_min := -INF) -> Rect2:
 	var sono_io := id == tavolo._basso and not tavolo.stato.miei.is_empty()
-	var fuori := tavolo.stato.eliminato(id)
+	# (chi è appena stato eliminato lo diventa quando il colpo arriva)
+	var fuori := tavolo.stato.eliminato(id) and not tavolo._colpi.aspetta_giocatore(id)
 	var d := (MIO_ANELLO_3D if grande else ANELLO_3D) * scala
 	var dv := (MIO_VITA_3D if grande else VITA_3D) * scala
 	var piccolo := scala < 1.0
@@ -233,14 +240,15 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 	var arte: Texture2D = null
 	if not comandanti_tutti.is_empty() and CartaVista.illustrazioni != null:
 		arte = CartaVista.illustrazioni.trama(TestiTavolo._parola(tavolo.stato.stato_carta(int(comandanti_tutti[0])).get("Scryfall")))
-	var vita_ora := TestiTavolo._numero(tavolo.stato.giocatore(id).get("Life"))
+	tavolo.voli._cambio_vita(id, TestiTavolo._numero(tavolo.stato.giocatore(id).get("Life")))
+	var vita_ora := _vita(id)
 	var danni_ricevuti := "" if fuori else _danni_ricevuti_3d(id)
-	# Tutto quello da cui dipende il ritratto (vedi riuso.gd). Mentre la vita è rossa (_cambio_vita) si rifà ogni volta.
+	# Tutto quello da cui dipende il ritratto (vedi riuso.gd). Mentre la vita è rossa (_vita_rossa) si rifà ogni volta.
 	var chiave: Array = [dove, grande, colore, scala, r_cart, nome_testo, righe.hash(), segno.get("brilla", false), segno["cerchio"],
 			segno["spunta"], di_turno, fuori, vita_ora, danni_ricevuti, tavolo.combattimento._danno_in_arrivo(id), tavolo.stato.zona(id, "Exile").size(),
 			tavolo.stato.miei.is_empty(), arte.get_instance_id() if arte != null else 0, tavolo._posti_mucchi.has(id)]
 	var nome_pezzo := "ritratto_%d" % id
-	if Time.get_ticks_msec() < int(tavolo.voli._scossa_fino.get(id, 0)) or (tavolo.voli._vita_prima.has(id) and int(tavolo.voli._vita_prima[id]) != vita_ora):
+	if Time.get_ticks_msec() < int(tavolo.voli._scossa_fino.get(id, 0)):
 		tavolo._riuso.lascia(nome_pezzo)
 	else:
 		var pezzo := tavolo._riuso.prendi(nome_pezzo, chiave, tavolo._livello)
@@ -324,7 +332,7 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 	var r_vita := Rect2(dove + Vector2(d + fuori_x - dv, d + fuori_y - dv), Vector2(dv, dv))
 	var disco := Piano3D.tondo(r_vita.get_center(), dv, Stile.TAVOLO_INCHIOSTRO, Stile.OTTONE, 3 if grande else 2)
 	tavolo._livello.add_child(disco)
-	var scossa := tavolo.voli._cambio_vita(id, vita_ora, disco.get_theme_stylebox("panel") as StyleBoxFlat)
+	var scossa := tavolo.voli._vita_rossa(id, disco.get_theme_stylebox("panel") as StyleBoxFlat)
 	var numero := tavolo._testo("—" if fuori else str(vita_ora),
 			Stile.TAVOLO_VITA_MIA if grande else (Stile.TESTO_L if piccolo else Stile.TAVOLO_SIGLA),
 			Stile.TAVOLO_DANNO if scossa else Stile.TAVOLO_TESTO_FORTE)
@@ -333,6 +341,7 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 	numero.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	numero.size = disco.size
 	disco.add_child(numero)
+	_numeri_vita[id] = numero
 	# Tutto il ritratto si clicca: bersaglio o difensore da attaccare
 	var tutto := Rect2(dove, Vector2(d, d)).merge(r_cart).merge(r_vita)
 	var area := Control.new()

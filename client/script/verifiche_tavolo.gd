@@ -177,7 +177,7 @@ func _verifica_illustrazioni() -> Array:
 		errori.append("illustrazione: lo zoom non mostra illustratore e copyright (%s)" % scritte)
 	zoom.free()
 	# Carta intera (16/12/2026): stesso percorso con «version=normal», file suo, immagine mai scurita; lo zoom
-	# intero aggiunge solo forza/costituzione di adesso e le parole chiave date da altre carte
+	# non scrive niente sopra la carta: sotto, forza e costituzione se sono cambiate e le parole date da altre carte
 	var tutta := Illustrazioni.intera(percorso)
 	if tutta != "prv/1/en?format=image&version=normal" or not Illustrazioni.valido(tutta):
 		errori.append("carta intera: percorso %s" % tutta)
@@ -217,9 +217,21 @@ func _verifica_illustrazioni() -> Array:
 	var scritte_tutto := ""
 	for l in zoom_tutto.find_children("*", "Label", true, false):
 		scritte_tutto += (l as Label).text + "|"
-	if not zoom_tutto.has_meta("intera") or not scritte_tutto.contains("2/2") or not scritte_tutto.contains("Da altre carte: Indestructible"):
+	if not zoom_tutto.has_meta("intera") or not scritte_tutto.contains("Adesso 2/2") or not scritte_tutto.contains("Da altre carte: Indestructible"):
 		errori.append("carta intera: lo zoom non dice forza e parole ricevute (%s)" % scritte_tutto)
+	for l in zoom_tutto.find_children("*", "Label", true, false):
+		if ((l as Label).get_parent() as Control).position.y < CartaVista.DETTAGLIO.y:
+			errori.append("carta intera: lo zoom scrive sopra la carta (%s)" % (l as Label).text)
+	if CartaVista.misura_dettaglio(zoom_tutto).y <= CartaVista.DETTAGLIO.y:
+		errori.append("carta intera: la misura dello zoom non conta la striscia sotto")
 	zoom_tutto.free()
+	# Con la forza stampata non si ripete niente: resta la carta e basta
+	var stampata := finta.duplicate()
+	stampata["ForzaStampata"] = "2/2"
+	var zoom_pulito := CartaVista.dettaglio(stampata)
+	if zoom_pulito.find_children("*", "Label", true, false).size() != 0:
+		errori.append("carta intera: lo zoom ripete la forza già stampata")
+	zoom_pulito.free()
 	var zoom_editor := CartaVista.dettaglio(con_parole, false)
 	if zoom_editor.find_children("*", "Label", true, false).size() != 0:
 		errori.append("carta intera: lo zoom dell'editor scrive sopra la carta")
@@ -450,14 +462,21 @@ func _verifica_cronistoria() -> Array:
 		return errori + ["cronistoria: niente carte scoperte per provare il riquadro"]
 	# Prova del 19/12/2026: a fine partita può esserci ancora un riquadro vero da leggere («1 di 2»): OK chiudeva
 	# quello e il riquadro della prova restava. Quelli veri si mettono da parte e tornano dopo la prova.
+	# Lo stesso per un messaggio di Forge arrivato negli ultimi secondi: sta allo stesso posto dell'avviso del combattimento
+	# saltato e viene prima, quindi l'avviso della prova non si disegnava (CI del 25/12/2026, partita online)
+	var messaggio_vero := tavolo._ultimo_avviso
+	tavolo._ultimo_avviso = ""
 	var veri: Array = tavolo._cronistoria.riquadri.duplicate()
 	tavolo._cronistoria.riquadri.clear()
 	tavolo._cronistoria.riquadri.append({"pila": -1, "fonte": fonte, "chi": TestiTavolo._numero(tavolo.stato.carta(fonte).get("Controller"), -1),
 		"verbo": "lancia", "carte": [bersaglio], "te": true,
 		"zone": {bersaglio: "Battlefield"}, "vita": TestiTavolo._numero(tavolo.stato.giocatore(io).get("Life")) + 3, "descrizione": ""})
-	tavolo._cronistoria._aggiungi(tavolo._giro(), -1, "Attacco saltato: nessuna creatura può attaccare (prova).", -1, true)
+	tavolo._cronistoria._avvisa_attacco(tavolo._giro(), "Blor the Impervious non può attaccare IA 3 (Promise of Loyalty).", false)
 	var prima := tavolo.storia._riquadri_disegnati
 	var avvisi_prima := tavolo.storia._avvisi_combattimento_disegnati
+	# Un messaggio di Forge arrivato negli ultimi secondi (nell'online, chi lascia la partita) sta nello stesso posto e viene
+	# prima: qui si prova l'altro (Verifica della PR #188, 25/12/2026)
+	tavolo._avviso_fino = 0
 	tavolo._ridisegna()
 	tavolo.storia._riquadro_bersaglio()
 	if tavolo.storia._riquadri_disegnati == prima:
@@ -474,6 +493,7 @@ func _verifica_cronistoria() -> Array:
 	if not tavolo._cronistoria.riquadri.is_empty():
 		errori.append("OK non ha chiuso il riquadro")
 	tavolo._cronistoria.riquadri.append_array(veri)
+	tavolo._ultimo_avviso = messaggio_vero
 	# Prova del 16/12/2026 (Spinerock Knoll): un'abilità che adesso non farebbe nulla si dice anche al centro
 	var prompt_prima := tavolo.stato.prompt
 	var pulsanti_prima := tavolo.stato.pulsanti
@@ -964,7 +984,8 @@ func _verifica_entrata() -> Array:
 		suoni._ultimo.clear()
 		var schianti := int(suoni.conteggio["schianto"])
 		var arie := int(suoni.conteggio["aria"])
-		colpi._danni.append({"da": c, "a": g, "giocatore": true, "quanto": danno, "scontro": true})
+		colpi._danni.append({"da": c, "a": g, "giocatore": true, "quanto": danno, "scontro": true, "di": c})
+		colpi.prepara()
 		colpi.vita(g, -danno)
 		colpi.parti()
 		var urtati := 0
@@ -977,7 +998,8 @@ func _verifica_entrata() -> Array:
 	# Il tavolo si ridisegna a metà dello slancio (il turno va avanti): l'attacco si vede lo stesso, e la carta torna a posto
 	colpi.svuota()
 	var fermo: Vector2 = Colpi._riposo(tavolo._viste[c])[0]
-	colpi._danni.append({"da": c, "a": g, "giocatore": true, "quanto": 1, "scontro": true})
+	colpi._danni.append({"da": c, "a": g, "giocatore": true, "quanto": 1, "scontro": true, "di": c})
+	colpi.prepara()
 	colpi.vita(g, -1)
 	colpi.parti()
 	colpi._process(0.05)
@@ -992,6 +1014,55 @@ func _verifica_entrata() -> Array:
 		errori.append("la creatura che attacca non torna al suo posto")
 	colpi.svuota()
 	urti.svuota()
+	return errori
+
+
+## Gli attaccanti colpiscono uno alla volta: mai due insieme, la vita scende a ogni colpo e alla fine è quella vera; tanti
+## attaccanti non durano più di FILA; chi è morto resta in campo fino al suo colpo e poi se ne va.
+func _verifica_fila() -> Array:
+	if Movimenti.spente():
+		return []
+	var errori: Array = []
+	var colpi := tavolo._colpi
+	var g: int = tavolo.stato.giocatori()[0]
+	for quanti in [1, 3, 20]:
+		colpi.svuota()
+		# Creature che non esistono: contano solo i tempi e la vita
+		for i in quanti:
+			colpi._danni.append({"da": -100 - i, "a": g, "giocatore": true, "quanto": 2, "scontro": true, "di": -100 - i})
+		colpi.prepara()
+		colpi.vita(g, -2 * quanti - 1)
+		if colpi.vita_da_vedere(g, 10) != 10 + 2 * quanti or int(colpi._vite.get(g, 0)) != -1:
+			errori.append("%d attaccanti: prima dei colpi la vita scritta è %d" % [quanti, colpi.vita_da_vedere(g, 10)])
+		var trattenuto := tavolo.create_tween()
+		trattenuto.tween_interval(60.0)
+		colpi.trattieni(-100 - quanti + 1, trattenuto)
+		colpi.parti()
+		var viste: Array = [colpi.vita_da_vedere(g, 10)]
+		var tempo := 0.0
+		while colpi.in_fila() and tempo < 10.0:
+			colpi._process(0.02 * Movimenti.durata(1.0))
+			tempo += 0.02
+			var ora := colpi.vita_da_vedere(g, 10)
+			if ora != viste[-1]:
+				if quanti <= 3 and viste[-1] - ora != 2:
+					errori.append("%d attaccanti: due colpi insieme, la vita passa da %d a %d" % [quanti, viste[-1], ora])
+				viste.append(ora)
+			if trattenuto.is_running() and ora != 10:
+				errori.append("%d attaccanti: chi muore se ne va prima del suo colpo" % quanti)
+				trattenuto.pause()
+		if viste[-1] != 10 or tempo > Colpi.FILA + 0.5 or not colpi._trattenuti.is_empty():
+			errori.append("%d attaccanti: la fila dura %.1f s e la vita finisce a %d" % [quanti, tempo, viste[-1]])
+		trattenuto.kill()
+	# Interrotta a metà (partita nuova): la vita è subito quella vera
+	colpi._danni.append({"da": -100, "a": g, "giocatore": true, "quanto": 2, "scontro": true, "di": -100})
+	colpi.prepara()
+	colpi.vita(g, -2)
+	colpi.svuota()
+	if colpi.vita_da_vedere(g, 10) != 10 or colpi.in_fila():
+		errori.append("la fila interrotta lascia la vita di prima")
+	tavolo.voli._scossa_fino.erase(g)
+	tavolo._ridisegna()
 	return errori
 
 
@@ -1067,11 +1138,17 @@ func _verifica_attacco_saltato() -> Array:
 			errori.append("attacco saltato con una creatura appena entrata: «%s» invece di «%s»" % [perche, caso[3]])
 	# L'avviso resta quello anche quando il turno dopo aggiunge tante voci in fretta
 	var storia := Cronistoria.new()
-	storia._aggiungi(1, -1, "Attacco saltato: prova.", -1, true)
+	storia._avvisa_attacco(1, "prova.", false)
 	for i in 20:
 		storia._aggiungi(1, 1, "gioca Island", -1)
 	if storia.ultimo_avviso().get("testo") != "Attacco saltato: prova.":
 		errori.append("avviso dell'attacco saltato perso dopo altre voci")
+	# Al centro il perché se a fermarla è una carta, niente se il motivo è ovvio (25/12/2026)
+	if storia.ultimo_avviso().get("al_centro") != "prova.":
+		errori.append("attacco saltato per una carta: al centro non c'è il perché")
+	storia._avvisa_attacco(2, "Shivan Dragon è appena entrata in campo.", true)
+	if not storia.ultimo_avviso().is_empty() or not String(storia.voci[-1].get("testo")).contains("Shivan Dragon"):
+		errori.append("attacco saltato per un motivo ovvio: c'è ancora un avviso al centro, o la cronistoria ha perso la frase intera")
 	return errori
 
 

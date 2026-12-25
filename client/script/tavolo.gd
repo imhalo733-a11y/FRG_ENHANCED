@@ -61,6 +61,7 @@ var _connessione: Connessione
 var _livello: Control
 var _stato_rete: Label
 var _da_ridisegnare := true
+var _in_sospeso: Array = []  # messaggi del ponte arrivati mentre gli attaccanti colpiscono uno alla volta
 var _attesa_ridisegno := 0.0
 var _prova := false
 ## Con --foto=cartella salva due immagini del tavolo (a metà e a fine partita), per la revisione grafica
@@ -350,7 +351,7 @@ func _process(delta: float) -> void:
 				str(stato.pulsanti).left(200), str(stato.richiesta).left(300)]
 			print("PROVA CLIENT FALLITA: la partita non è finita entro 15 minuti (" + dove + ")")
 			get_tree().quit(2)
-	if _prova and stato.io() >= 0 and not stato.e_finita():
+	if _prova and stato.io() >= 0 and not stato.e_finita() and not _colpi.in_fila() and _in_sospeso.is_empty():
 		prova._guida_pilota(delta)
 	var ora := Time.get_ticks_msec()
 	if _ridisegna_alle > 0 and ora >= _ridisegna_alle:
@@ -360,6 +361,7 @@ func _process(delta: float) -> void:
 		_lampeggio_fino = 0 if ora > _lampeggio_fino else _lampeggio_fino
 		_avviso_fino = 0 if ora > _avviso_fino else _avviso_fino
 		_da_ridisegnare = true
+	_consegna_sospesi()
 	combattimento._aggiorna_mira()
 	_attesa_ridisegno += delta
 	# Al massimo dieci ridisegni al secondo, anche se il ponte manda più messaggi
@@ -406,6 +408,20 @@ func _manda_errori() -> void:
 
 
 func _su_messaggio(m: Dictionary) -> void:
+	# Mentre gli attaccanti colpiscono uno alla volta il seguito aspetta: se no il turno dopo comincerebbe sotto di loro
+	if _colpi.in_fila() or not _in_sospeso.is_empty():
+		_in_sospeso.append(m)
+		return
+	_applica(m)
+
+
+## I messaggi arrivati durante la fila degli attaccanti, nell'ordine, fino alla fila seguente (attacco improvviso).
+func _consegna_sospesi() -> void:
+	while not _in_sospeso.is_empty() and not _colpi.in_fila():
+		_applica(_in_sospeso.pop_front())
+
+
+func _applica(m: Dictionary) -> void:
 	stato.applica(m)
 	if String(m.get("tipo", "")) == "tavolo":
 		return
@@ -534,6 +550,7 @@ func _ridisegna() -> void:
 				"schermo": Piano3D.rettangolo_sullo_schermo(Rect2(v.position, v.size), v.rotation).position if piano else v.position}
 			for m in _membri.get(id, []):
 				_attuale[m] = _attuale[id]
+	_colpi.prepara()
 	_ridisegna_livelli()
 	_colpi.parti()
 	# (l'indice serve a rimettere al suo posto una carta alzata: vale solo a disegno finito)
@@ -789,6 +806,13 @@ func _input(evento: InputEvent) -> void:
 	if evento is InputEventKey and evento.pressed and not evento.echo and evento.keycode == KEY_F11:
 		Schermo.scegli(not Schermo.pieno)
 		schermate._aggiorna_opzioni()
+		get_viewport().set_input_as_handled()
+		return
+	# Lo stesso per gli attaccanti in fila: un clic, o un tasto che manda avanti, e si passa subito al seguito
+	if _colpi.in_fila() and (evento is InputEventMouseButton and evento.pressed and evento.button_index == MOUSE_BUTTON_LEFT \
+			or evento is InputEventKey and evento.pressed and not evento.echo and evento.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]):
+		_colpi.svuota()
+		_da_ridisegnare = true
 		get_viewport().set_input_as_handled()
 		return
 	if voli._rivelazioni.is_empty():
