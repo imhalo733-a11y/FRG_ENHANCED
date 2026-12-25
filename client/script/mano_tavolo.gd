@@ -23,6 +23,7 @@ const MANO_3D_PASSO := 102.0  # mockup: carte di 124 sovrapposte di 22
 const MANO_3D_FRA_GRUPPI := 24.0  # fra le carte dall'esilio e la mano, che non si coprono mai
 const MANO_3D_SCRITTA := Vector2(170, 21)  # «Dall'esilio» e la scadenza, a sinistra delle carte
 const MANO_3D_SCRITTA_STACCO := 40.0  # le carte girate sporgono verso la scritta
+const MANO_3D_PERNO := Vector2(MANO_3D.x / 2.0, MANO_3D.y * 1.2)  # il punto attorno a cui gira il ventaglio
 const MANO_3D_ANGOLO := 4.4  # gradi fra una carta e la seguente
 const MANO_3D_ANGOLO_MAX := 11.0
 const MANO_3D_ALZATA := Vector2(0, -70)  # mockup: translateY(-70px) scale(1.3)
@@ -30,6 +31,28 @@ const MANO_3D_SCALA := 1.3
 var _mano_3d: Array = []  # le carte della mano disegnate: {"vista", "id", "pos", "rot", "indice"}
 var _mano_alzata := -1  # la carta della mano sotto il mouse, alzata
 var _mano_alzata_vista := 0  # instance id della carta alzata: dopo un ridisegno la carta nuova si alza subito
+
+## Trascinare una carta (chiesto dal responsabile il 25/12/2026), con le misure dei tavoli dipinti cliccabili che ha
+## approvato: sotto i 9 punti è un clic; la carta sta centrata sotto il mouse e si inclina verso dove va; lasciata sopra
+## la riga si gioca, come un clic; sotto la riga, sulla mano, torna al suo posto e non succede niente.
+const TRASCINA_DA := 9.0
+const TRASCINA_RIGA_Y := 705.0
+const TRASCINA_SCALA := 1.02
+const TRASCINA_GRADI := 9.0
+const TRASCINA_GRADI_PER_VELOCITA := 0.01  # gradi per punto al secondo
+## Lasciata sul tavolo, la carta aspetta lì che Forge la prenda; se Forge non lo fa entro questo tempo torna in mano
+const LASCIATA_MS := 2500
+var _premuta := -1  # la carta su cui il pulsante del mouse è giù
+var _premuta_dove := Vector2.ZERO
+var _trascinata := false  # la carta premuta si sta muovendo con il mouse
+var _tira_mouse := Vector2.ZERO  # dov'è il mouse, dall'ultimo evento
+var _tira_prima := Vector2.ZERO  # il mouse al fotogramma prima, per l'inclinazione
+var _tira_scarto := Vector2.ZERO  # dal mouse al centro della carta: all'inizio è dove l'hai presa, poi va a zero
+var _tira_scala := 1.0
+var _tira_gradi := 0.0
+## Carta lasciata sul tavolo -> {"centro", "fino", "copia"}: aspetta la risposta di Forge. Si vede la copia, sul livello degli
+## effetti, perché fra quando Forge la toglie dalla mano e quando compare nella pila o in campo la carta vera non c'è
+var _lasciate: Dictionary = {}
 
 
 func _init(t: Tavolo) -> void:
@@ -62,10 +85,11 @@ func _mano_ventaglio(io: int, sinistra: float) -> void:
 		var k := i - (n - 1) / 2.0
 		# Le carte ai lati scendono un poco, di più quanto più sono girate (mockup: 3, 11 e 26 punti a 2, 6,5 e 11 gradi)
 		var dove := Vector2(x0 + i * passo + (salto if i >= fuori.size() else 0.0), MANO_3D_Y + 2.0 + 0.2 * k * angolo * k * angolo)
-		if c == _mano_alzata:
-			# La carta alzata resta alzata (_ventaglio_al_mouse la rimette su subito): nessun movimento dal posto di prima
+		if fuori_posto(c):
+			# La carta alzata resta alzata (_ventaglio_al_mouse la rimette su subito): nessun movimento dal posto di prima.
+			# Lo stesso per quella che trascini (_rimetti)
 			tavolo._attuale.erase(c)
-		tavolo.campo._metti_carta(c, dove, MANO_3D, true, k * angolo, Vector2(MANO_3D.x / 2.0, MANO_3D.y * 1.2))
+		tavolo.campo._metti_carta(c, dove, MANO_3D, true, k * angolo, MANO_3D_PERNO)
 		var vista: Control = tavolo._viste.get(c)
 		if vista == null:
 			continue
@@ -92,6 +116,8 @@ func _scritta_esilio(testo: String, taglia: int, colore: Color, carte: Vector2) 
 ## finché il mouse sta su di lei o sul suo posto in basso: senza, sotto la carta alzata si scoprirebbe la vicina e
 ## le due si alzerebbero a turno. Sta sopra le altre anche per i clic.
 func _ventaglio_al_mouse() -> void:
+	if _trascinata:
+		return
 	if _mano_3d.is_empty():
 		_mano_alzata = -1
 		return
@@ -104,7 +130,7 @@ func _ventaglio_al_mouse() -> void:
 	if sopra < 0:
 		for i in range(_mano_3d.size() - 1, -1, -1):
 			var e: Dictionary = _mano_3d[i]
-			if is_instance_valid(e["vista"]) and ZoomTavolo.contiene_punto(e["vista"], mouse):
+			if not _lasciate.has(int(e["id"])) and is_instance_valid(e["vista"]) and ZoomTavolo.contiene_punto(e["vista"], mouse):
 				sopra = int(e["id"])
 				break
 	if sopra != _mano_alzata:
@@ -157,3 +183,209 @@ func _abbassa_carta(e: Dictionary) -> void:
 	v.set_meta("moto", t)
 	for k in arrivo:
 		t.tween_property(v, k, arrivo[k], Movimenti.durata(Stile.RAPIDO))
+
+
+# ---------------------------------------------------------------- trascinare
+
+## La carta non sta al suo posto nel ventaglio: alzata, trascinata o lasciata sul tavolo. Si rifà a ogni ridisegno.
+func fuori_posto(id: int) -> bool:
+	return id == _mano_alzata or (_trascinata and id == _premuta) or _lasciate.has(id)
+
+
+func trascina() -> bool:
+	return _trascinata
+
+
+## Il pulsante sinistro scende su una carta della mano: se il mouse si muove si trascina, altrimenti è un clic e vale
+## quando il pulsante torna su (_mouse).
+func _premi_carta(evento: InputEvent, id: int) -> void:
+	if evento is InputEventMouseButton and evento.pressed and evento.button_index == MOUSE_BUTTON_LEFT and not _lasciate.has(id):
+		_premuta = id
+		_premuta_dove = _tira_mouse
+
+
+## Tutti i movimenti e i clic del mouse passano prima di qui (Tavolo._input), non dalla carta: un ridisegno a metà la rifà, e
+## la carta nuova non saprebbe di essere stata premuta. Dice sì se il movimento è della carta trascinata: al tavolo sotto
+## non deve arrivare, se no ogni carta sfiorata ridipinge il piano, il lavoro più pesante sui PC deboli.
+func _mouse(evento: InputEventMouse) -> bool:
+	_tira_mouse = evento.position
+	if _premuta < 0:
+		return false
+	if evento is InputEventMouseMotion:
+		if not evento.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			_annulla()  # il pulsante è tornato su fuori dalla finestra
+			return false
+		if not _trascinata and evento.position.distance_to(_premuta_dove) >= TRASCINA_DA:
+			_comincia()
+		return _trascinata
+	var b := evento as InputEventMouseButton
+	if b.button_index == MOUSE_BUTTON_RIGHT and b.pressed and _trascinata:
+		_annulla()
+		return true
+	if b.button_index == MOUSE_BUTTON_LEFT and not b.pressed:
+		_lascia()
+	# Il pulsante che torna su arriva anche alla carta: Godot deve sapere che non è più premuta
+	return false
+
+
+func _voce(id: int) -> Dictionary:
+	for e in _mano_3d:
+		if int(e["id"]) == id and is_instance_valid(e["vista"]):
+			return e
+	return {}
+
+
+func _comincia() -> void:
+	var e := _voce(_premuta)
+	if e.is_empty():
+		_premuta = -1
+		return
+	var v: Control = e["vista"]
+	# Un'altra carta può essersi alzata intanto: torna giù
+	if _mano_alzata >= 0 and _mano_alzata != _premuta and not _voce(_mano_alzata).is_empty():
+		_abbassa_carta(_voce(_mano_alzata))
+	_mano_alzata = -1
+	_mano_alzata_vista = 0
+	CampoTavolo._ferma_moto(v)
+	_trascinata = true
+	tavolo.zoom._togli_dettaglio()
+	_cambia_perno(v, v.size / 2.0)
+	_tira_scarto = v.position + v.size / 2.0 - _premuta_dove
+	_tira_scala = v.scale.x
+	_tira_gradi = v.rotation_degrees
+	_tira_prima = _premuta_dove
+
+
+## Ogni fotogramma: la carta sta sotto il mouse, senza ritardo. Solo il punto da cui l'hai presa, la misura e
+## l'inclinazione arrivano piano.
+func _segui(delta: float) -> void:
+	var ora := Time.get_ticks_msec()
+	for id in _lasciate.keys():
+		if ora >= int(_lasciate[id]["fino"]):
+			_torna(id)
+	if not _trascinata:
+		return
+	var resta := 0.0 if Movimenti.spente() else exp(-18.0 * delta)
+	_tira_scarto = Vector2.ZERO if _tira_scarto.length() < 0.5 else _tira_scarto * resta
+	_tira_scala = lerpf(TRASCINA_SCALA, _tira_scala, resta)
+	var velocita := (_tira_mouse.x - _tira_prima.x) / maxf(delta, 0.001)
+	_tira_prima = _tira_mouse
+	var gradi := 0.0 if Movimenti.spente() else clampf(velocita * TRASCINA_GRADI_PER_VELOCITA, -TRASCINA_GRADI, TRASCINA_GRADI)
+	_tira_gradi = lerpf(gradi, _tira_gradi, resta)
+	if absf(_tira_gradi) < 0.05:
+		_tira_gradi = 0.0
+	if absf(_tira_scala - TRASCINA_SCALA) < 0.002:
+		_tira_scala = TRASCINA_SCALA
+	_metti_sotto_il_mouse()
+
+
+func _metti_sotto_il_mouse() -> void:
+	var v: Control = _voce(_premuta)["vista"]
+	v.pivot_offset = v.size / 2.0
+	v.position = _tira_mouse + _tira_scarto - v.size / 2.0
+	v.scale = Vector2.ONE * _tira_scala
+	v.rotation_degrees = _tira_gradi
+	v.z_index = 1  # sopra tutto il tavolo
+
+
+## Dopo un ridisegno le carte sono nuove o rimesse nel ventaglio: quella che trascini torna sotto il mouse.
+## Se la carta non è più in mano (Forge l'ha presa, o l'hai scartata) o si apre una domanda, si smette.
+func _rimetti() -> void:
+	if _premuta >= 0 and (_voce(_premuta).is_empty() or not tavolo.stato.richiesta.is_empty()):
+		_annulla()
+	if _trascinata:
+		_metti_sotto_il_mouse()
+	for id in _lasciate.keys():
+		var e := _voce(id)
+		if not tavolo.stato.richiesta.is_empty():
+			_torna(id)
+		elif not e.is_empty():
+			(e["vista"] as Control).modulate.a = 0.0
+		elif tavolo.voli._disegnata(id) or tavolo.voli._nelle_zone.has(id):
+			_togli_lasciata(id)  # è arrivata nella pila, in campo o altrove: da qui la muove voli_tavolo.gd
+
+
+func _togli_lasciata(id: int) -> void:
+	if _lasciate.has(id):
+		(_lasciate[id]["copia"] as Control).queue_free()
+		_lasciate.erase(id)
+
+
+## Il pulsante torna su: un clic, una carta giocata o una carta rimessa in mano.
+func _lascia() -> void:
+	var id := _premuta
+	if not _trascinata:
+		_premuta = -1
+		if not _voce(id).is_empty():
+			tavolo._clic_carta(id)
+		return
+	if _tira_mouse.y > TRASCINA_RIGA_Y:
+		_annulla()
+		return
+	if not _si_gioca():
+		# Forge aspetta altro (una carta da scartare, il mana, un avversario): la richiesta lampeggia, come per un clic sbagliato
+		_annulla()
+		tavolo._lampeggio_fino = Time.get_ticks_msec() + 600
+		tavolo._da_ridisegnare = true
+		return
+	_premuta = -1
+	_trascinata = false
+	var copia := CartaVista.intera(tavolo.stato.stato_carta(id), MANO_3D)
+	copia.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	copia.pivot_offset = MANO_3D / 2.0
+	copia.position = _tira_mouse - MANO_3D / 2.0
+	copia.scale = Vector2.ONE * TRASCINA_SCALA
+	tavolo._effetti.add_child(copia)
+	_lasciate[id] = {"centro": _tira_mouse, "fino": Time.get_ticks_msec() + LASCIATA_MS, "copia": copia}
+	(_voce(id)["vista"] as Control).modulate.a = 0.0
+	tavolo._clic_carta(id)
+
+
+## Posare una carta sul tavolo vuol dire giocarla, e se si può lo decide Forge. Non vuol dire scartarla o sceglierla: lì vale il clic.
+func _si_gioca() -> bool:
+	var s := tavolo.stato
+	return s.tocca_a_me() and s.richiesta.is_empty() and not s.scelta_sul_tavolo() and not s.prompt.has("pagamento")
+
+
+## La carta che trascini torna in mano e a Forge non si dice niente.
+func _annulla() -> void:
+	var id := _premuta
+	var era := _trascinata
+	_premuta = -1
+	_trascinata = false
+	if era:
+		_torna(id)
+
+
+func _torna(id: int) -> void:
+	var da: Dictionary = _lasciate.get(id, {})
+	_togli_lasciata(id)
+	var e := _voce(id)
+	if e.is_empty():
+		return
+	var v: Control = e["vista"]
+	if not da.is_empty():
+		# Riparte da dove si vedeva la copia
+		v.pivot_offset = v.size / 2.0
+		v.position = Vector2(da["centro"]) - v.size / 2.0
+		v.rotation = 0.0
+		v.scale = Vector2.ONE * TRASCINA_SCALA
+	v.modulate.a = 1.0
+	v.z_index = 0
+	_cambia_perno(v, MANO_3D_PERNO)
+	_abbassa_carta(e)
+
+
+## Forge ha detto no, o ti chiede di nuovo che cosa fare («tocca»): le carte lasciate sul tavolo che sono ancora in mano ci
+## tornano subito. Per una carta che non si può giocare Forge non dice niente, la rimette in mano e richiede.
+func _rifiutate() -> void:
+	for id in _lasciate.keys():
+		if id in tavolo.stato.zona(tavolo.stato.io(), "Hand") or id in tavolo.stato.giocabili_dall_esilio():
+			_torna(id)
+
+
+## Cambia il punto attorno a cui la carta gira e si ingrandisce, senza che si muova da dove si vede.
+static func _cambia_perno(v: Control, perno: Vector2) -> void:
+	var scarto := v.pivot_offset - perno
+	v.position += scarto - (scarto * v.scale).rotated(v.rotation)
+	v.pivot_offset = perno
