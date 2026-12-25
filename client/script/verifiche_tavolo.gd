@@ -177,7 +177,7 @@ func _verifica_illustrazioni() -> Array:
 		errori.append("illustrazione: lo zoom non mostra illustratore e copyright (%s)" % scritte)
 	zoom.free()
 	# Carta intera (16/12/2026): stesso percorso con «version=normal», file suo, immagine mai scurita; lo zoom
-	# intero aggiunge solo forza/costituzione di adesso e le parole chiave date da altre carte
+	# non scrive niente sopra la carta: sotto, forza e costituzione se sono cambiate e le parole date da altre carte
 	var tutta := Illustrazioni.intera(percorso)
 	if tutta != "prv/1/en?format=image&version=normal" or not Illustrazioni.valido(tutta):
 		errori.append("carta intera: percorso %s" % tutta)
@@ -217,9 +217,21 @@ func _verifica_illustrazioni() -> Array:
 	var scritte_tutto := ""
 	for l in zoom_tutto.find_children("*", "Label", true, false):
 		scritte_tutto += (l as Label).text + "|"
-	if not zoom_tutto.has_meta("intera") or not scritte_tutto.contains("2/2") or not scritte_tutto.contains("Da altre carte: Indestructible"):
+	if not zoom_tutto.has_meta("intera") or not scritte_tutto.contains("Adesso 2/2") or not scritte_tutto.contains("Da altre carte: Indestructible"):
 		errori.append("carta intera: lo zoom non dice forza e parole ricevute (%s)" % scritte_tutto)
+	for l in zoom_tutto.find_children("*", "Label", true, false):
+		if ((l as Label).get_parent() as Control).position.y < CartaVista.DETTAGLIO.y:
+			errori.append("carta intera: lo zoom scrive sopra la carta (%s)" % (l as Label).text)
+	if CartaVista.misura_dettaglio(zoom_tutto).y <= CartaVista.DETTAGLIO.y:
+		errori.append("carta intera: la misura dello zoom non conta la striscia sotto")
 	zoom_tutto.free()
+	# Con la forza stampata non si ripete niente: resta la carta e basta
+	var stampata := finta.duplicate()
+	stampata["ForzaStampata"] = "2/2"
+	var zoom_pulito := CartaVista.dettaglio(stampata)
+	if zoom_pulito.find_children("*", "Label", true, false).size() != 0:
+		errori.append("carta intera: lo zoom ripete la forza già stampata")
+	zoom_pulito.free()
 	var zoom_editor := CartaVista.dettaglio(con_parole, false)
 	if zoom_editor.find_children("*", "Label", true, false).size() != 0:
 		errori.append("carta intera: lo zoom dell'editor scrive sopra la carta")
@@ -459,7 +471,7 @@ func _verifica_cronistoria() -> Array:
 	tavolo._cronistoria.riquadri.append({"pila": -1, "fonte": fonte, "chi": TestiTavolo._numero(tavolo.stato.carta(fonte).get("Controller"), -1),
 		"verbo": "lancia", "carte": [bersaglio], "te": true,
 		"zone": {bersaglio: "Battlefield"}, "vita": TestiTavolo._numero(tavolo.stato.giocatore(io).get("Life")) + 3, "descrizione": ""})
-	tavolo._cronistoria._aggiungi(tavolo._giro(), -1, "Attacco saltato: nessuna creatura può attaccare (prova).", -1, true)
+	tavolo._cronistoria._avvisa_attacco(tavolo._giro(), "Blor the Impervious non può attaccare IA 3 (Promise of Loyalty).", false)
 	var prima := tavolo.storia._riquadri_disegnati
 	var avvisi_prima := tavolo.storia._avvisi_combattimento_disegnati
 	# Un messaggio di Forge arrivato negli ultimi secondi (nell'online, chi lascia la partita) sta nello stesso posto e viene
@@ -1126,11 +1138,17 @@ func _verifica_attacco_saltato() -> Array:
 			errori.append("attacco saltato con una creatura appena entrata: «%s» invece di «%s»" % [perche, caso[3]])
 	# L'avviso resta quello anche quando il turno dopo aggiunge tante voci in fretta
 	var storia := Cronistoria.new()
-	storia._aggiungi(1, -1, "Attacco saltato: prova.", -1, true)
+	storia._avvisa_attacco(1, "prova.", false)
 	for i in 20:
 		storia._aggiungi(1, 1, "gioca Island", -1)
 	if storia.ultimo_avviso().get("testo") != "Attacco saltato: prova.":
 		errori.append("avviso dell'attacco saltato perso dopo altre voci")
+	# Al centro il perché se a fermarla è una carta, niente se il motivo è ovvio (25/12/2026)
+	if storia.ultimo_avviso().get("al_centro") != "prova.":
+		errori.append("attacco saltato per una carta: al centro non c'è il perché")
+	storia._avvisa_attacco(2, "Shivan Dragon è appena entrata in campo.", true)
+	if not storia.ultimo_avviso().is_empty() or not String(storia.voci[-1].get("testo")).contains("Shivan Dragon"):
+		errori.append("attacco saltato per un motivo ovvio: c'è ancora un avviso al centro, o la cronistoria ha perso la frase intera")
 	return errori
 
 

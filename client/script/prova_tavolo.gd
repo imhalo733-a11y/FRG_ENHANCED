@@ -102,7 +102,7 @@ func _prova_riuso() -> void:
 		return
 	# E per l'avviso del combattimento saltato, se sta per scadere: può sparire fra i due disegni messi a confronto
 	# (23/12/2026, una partita su dieci: «riusato con 128 nodi, rifatto con 126»)
-	var resta := StoriaTavolo.DURATA_AVVISO_COMBATTIMENTO_MS - tavolo.storia._eta_avviso_combattimento()
+	var resta := tavolo.storia._resta_avviso_combattimento()
 	if resta >= 0 and resta < 2000:
 		return
 	if _alone_che_sfuma():
@@ -207,12 +207,16 @@ func _prova_trascina(id: int) -> void:
 	if _trascina_passo == 1:
 		var versione := tavolo.stato.versione_richieste
 		await _premi_punto(da, true)
+		var presa := "premuta %d, in mano %s" % [tavolo.mano._premuta, str(tavolo.mano._mano_3d.map(func(e: Dictionary) -> int: return int(e["id"])))]
+		var sotto := str(tavolo.get_viewport().gui_get_hovered_control())
 		for punto in [da + Vector2(20, -40), campo, campo + Vector2(60, 0)]:
 			await _trascina_a(punto)
 		tavolo._ridisegna()
 		var tirata: Control = tavolo.mano._voce(id)["vista"]
 		if not tavolo.mano.trascina() or (tirata.position + tirata.size / 2.0).distance_to(campo + Vector2(60, 0)) > 60.0:
-			_errori_menu.append("trascinare: la carta non segue il mouse")
+			# Una volta sola su GitHub (PR #184, 25/12/2026), mai rifatto in locale in 20 partite: se torna, qui c'è il perché
+			_errori_menu.append("trascinare: la carta %d non segue il mouse (presa in %s: %s, sotto il mouse %s; adesso premuta %d, trascina %s, carta in %s)" % [
+					id, str(da.round()), presa, sotto, tavolo.mano._premuta, str(tavolo.mano.trascina()), str((tirata.position + tirata.size / 2.0).round())])
 		if tavolo.zoom._dettaglio_id >= 0:
 			_errori_menu.append("trascinare: l'ingrandimento resta aperto")
 		await _trascina_a(da)

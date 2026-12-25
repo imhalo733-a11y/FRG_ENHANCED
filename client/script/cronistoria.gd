@@ -6,7 +6,8 @@
 ## apposta del ponte, «attaccoSaltato». Il tavolo la disegna:
 ## qui ci sono soltanto i dati.
 ##
-## - `voci`: una riga per azione, dalla più vecchia. Ogni voce: {giro, chi, testo, carta, avviso}.
+## - `voci`: una riga per azione, dalla più vecchia. Ogni voce: {giro, chi, testo, carta, avviso}. Un avviso
+##   che va anche sul tavolo ha pure `al_centro`, la frase senza «Attacco saltato».
 ## - `riquadri`: magie e abilità di un avversario che hanno come bersaglio te o una tua carta, finché non premi OK.
 class_name Cronistoria
 extends RefCounted
@@ -139,11 +140,12 @@ func _racconta_delta(d: Dictionary, stato: StatoPartita, giro: int) -> void:
 				and _turno_avvisato != turno and _turno_attaccato != turno and attacco_chiesto_al_turno != turno:
 			_turno_avvisato = turno
 			# Senza creature in campo non c'è niente da spiegare
+			var ovvio := _motivo_attacco.is_empty()
 			var perche := perche_niente_attacco(stato, io, _motivo_attacco)
 			_motivo_attacco = {}
 			if perche != "":
 				avvisi_creati += 1
-				_aggiungi(giro, -1, "Attacco saltato: " + perche, -1, true)
+				_avvisa_attacco(giro, perche, ovvio)
 
 
 ## Perché nessuna tua creatura poteva attaccare, in parole semplici. «motivo»: quello che dice il ponte
@@ -351,15 +353,22 @@ func _racconta_attacchi(stato: StatoPartita, giro: int, turno: int) -> void:
 
 func _aggiungi(giro: int, chi: int, testo: String, carta: int, avviso := false) -> void:
 	voci.append({"giro": giro, "chi": chi, "testo": testo, "carta": carta, "avviso": avviso, "ms": Time.get_ticks_msec()})
-	if avviso:
-		_avviso_recente = voci[-1]
 	verbi_visti["%d %s" % [chi, testo.get_slice(" ", 0)]] = true
 	if voci.size() > MASSIMO_VOCI:
 		voci = voci.slice(voci.size() - MASSIMO_VOCI)
 
 
-## L'ultima voce di avviso, o {} (per il foglietto al centro). Si tiene da parte: cercandola fra le ultime voci
-## spariva dopo un attimo, perché il turno dell'IA dopo ne aggiunge tante in fretta.
+## L'attacco saltato: la frase intera va sempre nella cronistoria, il perché anche al centro del tavolo. Con creature
+## appena entrate o tappate al centro niente: si sa già (scelta del responsabile, 25/12/2026).
+func _avvisa_attacco(giro: int, perche: String, ovvio: bool) -> void:
+	_aggiungi(giro, -1, "Attacco saltato: " + perche, -1, true)
+	_avviso_recente = {} if ovvio else voci[-1]
+	if not ovvio:
+		_avviso_recente["al_centro"] = perche
+
+
+## L'ultima voce di avviso da mostrare sul tavolo, o {} (per il foglietto al centro). Si tiene da parte: cercandola
+## fra le ultime voci spariva dopo un attimo, perché il turno dell'IA dopo ne aggiunge tante in fretta.
 func ultimo_avviso() -> Dictionary:
 	return _avviso_recente
 

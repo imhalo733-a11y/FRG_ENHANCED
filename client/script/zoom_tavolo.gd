@@ -145,15 +145,20 @@ func _posto_dettaglio(id: int) -> Vector2:
 		ostacoli.append(tavolo._righe_pila_dove[k])
 		pesi.append(1.0)
 	var vicino := tavolo.voli._centro_carta(id) if tavolo._dove.has(id) else POSTO_DETTAGLIO
-	return posto_migliore(_posti_dettaglio(id) + griglia_posti(CartaVista.DETTAGLIO), ostacoli, pesi,
-			CartaVista.DETTAGLIO, vicino)
+	var d := _misura_aperta()
+	return posto_migliore(_posti_dettaglio(id) + griglia_posti(d), ostacoli, pesi, d, vicino)
+
+
+## La misura dell'ingrandimento aperto, con la striscia sotto la carta se c'è: così non esce mai dal tavolo.
+func _misura_aperta() -> Vector2:
+	return CartaVista.misura_dettaglio(_dettaglio.get_child(-1)) if _dettaglio.get_child_count() > 0 else CartaVista.DETTAGLIO
 
 
 ## Mette carta e riquadro delle parole chiave dove coprono meno, affiancati (la carta dal lato di quella guardata) o,
 ## se così toccherebbero una scelta valida o la carta guardata, uno sotto l'altro. Se non c'è posto nemmeno così il
 ## riquadro si butta e la carta resta da sola (false).
 func _con_le_parole(id: int, parole: Panel) -> bool:
-	var d := CartaVista.DETTAGLIO
+	var d := _misura_aperta()
 	var vietati := _ostacoli_dettaglio(id)
 	var ostacoli := vietati.duplicate()
 	var pesi: Array = []
@@ -168,9 +173,7 @@ func _con_le_parole(id: int, parole: Panel) -> bool:
 			pesi.append(1.0)
 	var vicino := tavolo.voli._centro_carta(id) if tavolo._dove.has(id) else POSTO_DETTAGLIO
 	var stacco := ParoleChiave.STACCO
-	# Sotto la carta intera può esserci già la striscia «Da altre carte»: il riquadro va sotto anche a quella
-	var striscia := _dettaglio.get_child(-1).get_node_or_null("ricevute") as Control if _dettaglio.get_child_count() > 0 else null
-	var sotto := d.y + stacco + (striscia.size.y if striscia != null else 0.0)
+	var sotto := d.y + stacco
 	for misura: Vector2 in [Vector2(d.x + stacco + parole.size.x, maxf(d.y, parole.size.y)), Vector2(d.x, sotto + parole.size.y)]:
 		var posti := griglia_posti(misura)
 		if posti.is_empty():
@@ -242,7 +245,7 @@ static func posto_migliore(posti: Array, ostacoli: Array, pesi: Array, misura: V
 
 
 func _posti_dettaglio(id: int) -> Array:
-	var d := CartaVista.DETTAGLIO
+	var d := _misura_aperta()
 	var posti: Array = [POSTO_DETTAGLIO, Vector2(40, Tavolo.ALTEZZA - d.y - 8), Vector2(Tavolo.LARGHEZZA - d.x - 14, 110),
 			Vector2(Tavolo.LARGHEZZA - d.x - 14, Tavolo.ALTEZZA - d.y - 8)]
 	if tavolo._dove.has(id):
