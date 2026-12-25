@@ -10,7 +10,8 @@ extends Control
 
 const AZZURRO := Stile.AZZURRO
 
-## Elenco di {da, a, tipo ("attacco", "blocco", "scontro"), inizio (ms), durata (ms)}
+## Elenco di {da, a, tipo ("attacco", "blocco", "scontro"), inizio (ms), durata (ms), linea}
+## «linea»: la strada già pronta di un attacco (`strade_frecce.gd`); se manca, una curva da «da» ad «a».
 ## «scontro»: da = l'attaccante, a = chi lo blocca; le due frecce si incontrano con lo scudo.
 var frecce: Array = []
 const SCIA_PIENO := 18.0
@@ -84,7 +85,10 @@ func _disegna_luce(f: Dictionary, tipo: String, avanzamento: float) -> void:
 	if tipo == "blocco":
 		_fascio(punti(da, a), Stile.BLOCCO, Stile.BLOCCO_CHIARO, avanzamento)
 	else:
-		_fascio(punti(da, a), Stile.COMBATTIMENTO, Stile.COMBATTIMENTO_CHIARO, avanzamento, SOTTILE, PUNTA_SOTTILE)
+		var linea: PackedVector2Array = f.get("linea", PackedVector2Array())
+		if linea.is_empty():
+			linea = punti(da, a)
+		_fascio(linea, Stile.COMBATTIMENTO, Stile.COMBATTIMENTO_CHIARO, avanzamento, SOTTILE, PUNTA_SOTTILE)
 
 
 ## Un fascio di luce lungo «linea», disegnato fino ad «avanzamento» (da 0 a 1), con la punta quando è finito.
