@@ -177,6 +177,10 @@ jobs:
         if: steps.cosa.outputs.modo == 'completa'
         run: strumenti/pacchetto/prova-scadenza.sh
 
+      - name: Client - luce della schermata di caricamento (non torna indietro, mai piena prima del gioco)
+        if: steps.cosa.outputs.modo == 'completa'
+        run: '"$GODOT" --headless --path client -s "$PWD/strumenti/pacchetto/prova_avvio.gd"'
+
       - name: Client - memoria data a Java secondo quella del PC
         if: steps.cosa.outputs.modo == 'completa'
         run: strumenti/pacchetto/prova-memoria.sh

@@ -90,6 +90,10 @@ $r = Avvia $gioca '--headless -- --prova --prova-mazzi=semplici "--ponte-argomen
 if (-not $r.Finito -or $r.Codice -ne 0 -or $r.Testo -notmatch 'PROVA CLIENT OK') { $errori += 'la partita con i mazzi semplici non è finita bene' }
 if ($r.Testo -match 'SCRIPT ERROR|Parse Error|Informazione nascosta') { $errori += 'errori di script nella partita con i mazzi semplici' }
 if ($r.Testo -notmatch '\[pacchetto\] ponte chiuso') { $errori += 'il client non ha chiuso il ponte all''uscita' }
+# La schermata di caricamento legge ponte-avvio.log mentre Java lo scrive: su Windows un file aperto può essere chiuso agli altri
+foreach ($tappa in 'carte', 'regole', 'mazzi', 'menu') {
+  if ($r.Testo -notmatch "\[pacchetto\] avvio: $tappa dopo") { $errori += "la schermata di caricamento non ha visto la tappa «$tappa»" }
+}
 PonteChiuso 'dopo la partita semplice'
 $avvio = Join-Path $registri 'ponte-avvio.log'
 if (-not (Test-Path $avvio)) { $errori += 'manca registri\ponte-avvio.log' }

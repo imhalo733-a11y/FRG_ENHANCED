@@ -14,6 +14,9 @@ config/name="FRG_ENHANCED"
 config/description="Client grafico non ufficiale per Forge, di Daniele Diciolla"
 run/main_scene="res://scene/tavolo.tscn"
 run/low_processor_mode=true
+boot_splash/bg_color=Color(0.0902, 0.0667, 0.0431, 1)
+boot_splash/stretch_mode=3
+boot_splash/image="res://avvio/avvio.png"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [display]

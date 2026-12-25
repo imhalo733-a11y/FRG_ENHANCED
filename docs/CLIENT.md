@@ -13,7 +13,8 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 | `project.godot` | Il progetto: finestra alta 900 punti e larga da 1440 in su, secondo la forma dello schermo (`schermo.gd`), renderer «Compatibilità» (va su qualunque scheda video) |
 | `scene/tavolo.tscn` | La scena principale: un solo nodo con lo script del tavolo |
 | `script/connessione.gd` | Il collegamento WebSocket al ponte. Se il ponte non c'è ancora, riprova ogni secondo |
-| `script/avvio_ponte.gd` | Solo nel pacchetto per Windows (dalla 0.7.0-alpha.23, `docs/PACCHETTO.md`): `GIOCA.exe` avvia da sé il ponte con il Java del pacchetto, mostra «Preparo il gioco…», dice che cosa fare se manca qualcosa e chiude il ponte all'uscita. Dal progetto aperto con Godot non fa nulla |
+| `script/avvio_ponte.gd` | Solo nel pacchetto per Windows (dalla 0.7.0-alpha.23, `docs/PACCHETTO.md`): `GIOCA.exe` avvia da sé il ponte con il Java del pacchetto, dice alla schermata di caricamento a che punto è, dice che cosa fare se manca qualcosa e chiude il ponte all'uscita. Dal progetto aperto con Godot non fa nulla |
+| `script/schermata_avvio.gd`, `script/rosa_avvio.gdshader`, `script/avanzamento.gd` e `avvio/` | La schermata di caricamento: la rosa dei venti che si riempie di luce (vedi «La schermata di caricamento») |
 | `script/scadenza.gd` | Solo nel pacchetto (dalla 0.7.0-alpha.48): all'apertura confronta la data fino a cui funziona lo zip con quella di internet, o del PC senza rete. `avvio_ponte.gd` avvia il ponte solo se non è scaduto |
 | `script/stato_partita.gd` | La copia locale della partita: applica stato completo, aggiornamenti ed eventi come dice `protocol/README.md`. Non conosce le regole di Magic |
 | `script/carta_vista.gd` | Il disegno di una carta (cornice approvata il 07/12/2026): nome e costo in alto, illustrazione, tipo, forza/costituzione (per ogni creatura: Forge non manda i valori a 0, che quindi valgono 0), illustratore; cornice del colore della carta; dorso per le carte coperte; ruotata se tappata. Anche la carta in grande al passaggio del mouse |
@@ -56,7 +57,18 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 | `script/pilota_automatico.gd` | Solo per la prova della CI: gioca al posto della persona usando gli stessi comandi dei clic |
 | `script/pilota_a_caso.gd` | Solo per cercare bug (`strumenti/caccia-bug.py`): sceglie a caso fra tutto ciò che Forge dichiara valido |
 
-### I pezzi del tavolo
+### La schermata di caricamento
+
+Mockup approvato il 25/12/2026: al posto del tavolo vuoto con un riquadro nero, la rosa dei venti del tavolo che si riempie di luce gialla, una punta alla volta in senso orario mentre l'anello gira insieme, sullo sfondo del menu.
+
+- **Quanto è piena** lo decide `avanzamento.gd`. Il collegamento con il ponte si apre solo a Forge pronto, quindi le tappe arrivano dal file `registri/ponte-avvio.log`: il ponte ci scrive `[avvio] carte N` e `[avvio] regole` (`Avvio.java`). Mentre Forge legge carte e pedine il punto è quello vero; nelle altre tappe si va a tempo, imparato dalle tappe già passate e dall'avvio precedente (`avvio/secondi` in `impostazioni.cfg`), rallentando senza superare la tappa. La luce è piena solo quando il menu è pronto. Le proporzioni fra le tappe (`FINE`) sono misurate nel cloud: su un altro PC si leggono nei millisecondi di `ponte-avvio.log`.
+- **Dal progetto (`GIOCA.bat`)** non c'è quel file: la luce va solo a tempo.
+- **Errori**: la rosa si spegne e davanti compare il cartello di `avvio_ponte.gd`.
+- **Costo**: trenta disegni al secondo e il piano del tavolo spento, perché in quel momento il PC serve a Java.
+- **Primo istante**: `avvio/avvio.png` prende il posto del logo di Godot (`boot_splash` in `project.godot`). È una foto della schermata con la rosa spenta: se la schermata cambia si rifà con `strumenti/immagine-avvio.gd`.
+- **Le immagini** sono spiegate in `client/avvio/FONTI.md`. Prova: `strumenti/pacchetto/prova_avvio.gd`.
+
+## I pezzi del tavolo
 
 `tavolo.gd` era arrivato a 9.400 righe. Dal 23/12/2026 è diviso in pezzi, uno per parte del tavolo: ogni pezzo è un file con la sua classe, creato in cima a `tavolo.gd` (`var prova := ProvaTavolo.new(self)`).
 

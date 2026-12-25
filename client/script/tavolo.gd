@@ -65,6 +65,8 @@ var _attesa_ridisegno := 0.0
 var _prova := false
 ## Con --foto=cartella salva due immagini del tavolo (a metà e a fine partita), per la revisione grafica
 var _cartella_foto := ""
+var _schermata_avvio: SchermataAvvio  # finché il gioco si prepara
+var _avvio: AvvioPonte  # solo nel pacchetto
 var _precarica_ricevute := -1
 var _precarica_percorsi := {}
 ## Fase 9: ospitare un tavolo o entrare in quello di un amico
@@ -292,10 +294,33 @@ func _ready() -> void:
 		DisplayServer.window_set_title.call_deferred(str(ProjectSettings.get_setting("application/config/name")))
 	var pacchetto := AvvioPonte.cartella_pacchetto(OS.get_cmdline_user_args())
 	if pacchetto != "" and not indirizzo_scelto:
-		var avvio := AvvioPonte.new()
-		add_child(avvio)
-		avvio.ci_sono_amici = func() -> bool: return _regia.ospito()
-		avvio.avvia(pacchetto, _connessione, argomenti_ponte)
+		_apri_schermata_avvio()
+		_avvio = AvvioPonte.new()
+		add_child(_avvio)
+		_avvio.schermata = _schermata_avvio
+		_avvio.ci_sono_amici = func() -> bool: return _regia.ospito()
+		_avvio.avvia(pacchetto, _connessione, argomenti_ponte)
+	elif not _prova and not indirizzo_scelto:
+		# Dal progetto (GIOCA.bat) il ponte parte per conto suo e non si sa a che punto è
+		_apri_schermata_avvio()
+		_schermata_avvio.avanzamento.solo_tempo = true
+
+
+func _apri_schermata_avvio() -> void:
+	_schermata_avvio = SchermataAvvio.new()
+	add_child(_schermata_avvio)
+	_piano.visible = false  # coperto: non si disegna, il PC serve al motore
+
+
+## Il menu, o una partita già cominciata, è pronto sotto la schermata d'avvio.
+func _fine_avvio() -> void:
+	if _schermata_avvio == null:
+		return
+	_piano.visible = true
+	_schermata_avvio.pronto()
+	_schermata_avvio = null
+	if _avvio != null:
+		_avvio.pronto()
 
 
 func _process(delta: float) -> void:
@@ -401,6 +426,7 @@ func _su_messaggio(m: Dictionary) -> void:
 			return
 		schermate._dati_mazzi = m.get("dati", {})
 		schermate._apri_menu()
+		_fine_avvio()
 		return
 	if String(m.get("tipo", "")) in SchermateTavolo.RISPOSTE_MAZZI:
 		schermate._ricevi_mazzi(m)
@@ -422,6 +448,8 @@ func _su_messaggio(m: Dictionary) -> void:
 			_precarica_percorsi[str(x)] = true
 		illustrazioni.precarica(m.get("dati", {}).get("illustrazioni", []))
 		return
+	if stato.giocatori().size() >= 2:
+		_fine_avvio()
 	if _regia.aperta() and stato.giocatori().size() >= 2:
 		_regia.partita_aperta()
 	if schermate._nuova_partita != null:
