@@ -104,6 +104,8 @@ static func contiene_punto(c: Control, punto: Vector2) -> bool:
 
 
 func _mostra_dettaglio(id: int, da_mouse := true) -> void:
+	if da_mouse and tavolo.mano.trascina():
+		return  # coprirebbe il posto dove stai portando la carta
 	_dettaglio_fine_ms = 0
 	_dettaglio_da_mouse = da_mouse
 	var s := _per_dettaglio(id)
