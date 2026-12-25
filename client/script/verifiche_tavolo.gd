@@ -458,6 +458,9 @@ func _verifica_cronistoria() -> Array:
 	tavolo._cronistoria._avvisa_attacco(tavolo._giro(), "Blor the Impervious non può attaccare IA 3 (Promise of Loyalty).", false)
 	var prima := tavolo.storia._riquadri_disegnati
 	var avvisi_prima := tavolo.storia._avvisi_combattimento_disegnati
+	# Un messaggio di Forge arrivato negli ultimi secondi (nell'online, chi lascia la partita) sta nello stesso posto e viene
+	# prima: qui si prova l'altro (Verifica della PR #188, 25/12/2026)
+	tavolo._avviso_fino = 0
 	tavolo._ridisegna()
 	tavolo.storia._riquadro_bersaglio()
 	if tavolo.storia._riquadri_disegnati == prima:
