@@ -6,13 +6,17 @@
 ## apposta del ponte, «attaccoSaltato». Il tavolo la disegna:
 ## qui ci sono soltanto i dati.
 ##
-## - `voci`: una riga per azione, dalla più vecchia. Ogni voce: {giro, chi, testo, carta, avviso}.
+## - `voci`: una riga per azione, dalla più vecchia. Ogni voce: {giro, chi, testo, carta, avviso}. Un avviso ha anche
+##   `al_centro` (la frase corta sul tavolo) e `cenno` (motivo ovvio: resta pochissimo).
 ## - `riquadri`: magie e abilità di un avversario che hanno come bersaglio te o una tua carta, finché non premi OK.
 class_name Cronistoria
 extends RefCounted
 
 ## Righe tenute in memoria: una partita lunga a 4 ne fa qualche centinaio
 const MASSIMO_VOCI := 600
+## Creature appena entrate o tappate: il motivo si sa già, sul tavolo basta questo (partita del responsabile del
+## 25/12/2026: «troppo invasivo e dura troppo»). Quale creatura e perché resta scritto nella cronistoria.
+const CENNO_ATTACCO := "Nessuna creatura può attaccare"
 
 var voci: Array = []
 ## «chi verbo» di ogni voce aggiunta, anche di quelle già uscite oltre MASSIMO_VOCI (per la prova di fine partita:
@@ -139,11 +143,12 @@ func _racconta_delta(d: Dictionary, stato: StatoPartita, giro: int) -> void:
 				and _turno_avvisato != turno and _turno_attaccato != turno and attacco_chiesto_al_turno != turno:
 			_turno_avvisato = turno
 			# Senza creature in campo non c'è niente da spiegare
+			var ovvio := _motivo_attacco.is_empty()
 			var perche := perche_niente_attacco(stato, io, _motivo_attacco)
 			_motivo_attacco = {}
 			if perche != "":
 				avvisi_creati += 1
-				_aggiungi(giro, -1, "Attacco saltato: " + perche, -1, true)
+				_avvisa_attacco(giro, perche, ovvio)
 
 
 ## Perché nessuna tua creatura poteva attaccare, in parole semplici. «motivo»: quello che dice il ponte
@@ -356,6 +361,13 @@ func _aggiungi(giro: int, chi: int, testo: String, carta: int, avviso := false) 
 	verbi_visti["%d %s" % [chi, testo.get_slice(" ", 0)]] = true
 	if voci.size() > MASSIMO_VOCI:
 		voci = voci.slice(voci.size() - MASSIMO_VOCI)
+
+
+## L'attacco saltato: la frase intera nella cronistoria; al centro il cenno se il motivo è ovvio, se no il perché.
+func _avvisa_attacco(giro: int, perche: String, ovvio: bool) -> void:
+	_aggiungi(giro, -1, "Attacco saltato: " + perche, -1, true)
+	_avviso_recente["cenno"] = ovvio
+	_avviso_recente["al_centro"] = CENNO_ATTACCO if ovvio else perche
 
 
 ## L'ultima voce di avviso, o {} (per il foglietto al centro). Si tiene da parte: cercandola fra le ultime voci

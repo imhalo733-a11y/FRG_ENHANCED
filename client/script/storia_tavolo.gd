@@ -22,9 +22,15 @@ const AVVISO_ALTO_MAX := 66.0  ## tre righe
 const ULTIME_3D := Rect2(16, 632, 340, 102)
 const RIGA_ULTIME := 26.0  ## quanto è alta una riga di «Ultime azioni»
 const TESTA_ULTIME := 22.0  ## il titolo
-## Il combattimento del tuo turno è saltato perché nessuna creatura poteva attaccare: lo si dice per qualche
-## secondo su un pannello al centro del tavolo (resta anche nella cronistoria).
-const DURATA_AVVISO_COMBATTIMENTO_MS := 8000
+## Il combattimento del tuo turno è saltato perché nessuna creatura poteva attaccare: lo si dice in piccolo al centro
+## del tavolo. Un cenno se il motivo è ovvio (appena entrata, tappata), il tempo di leggere se a fermarla è una carta.
+const DURATA_CENNO_MS := 2000
+const DURATA_MOTIVO_MS := 5000
+## Il tempo parte da quando l'avviso si vede, non da quando arriva: su un PC lento un cenno poteva scadere prima di
+## essere disegnato. Se però ha aspettato più di così non si mostra più: parlerebbe di un attacco ormai passato.
+const ATTESA_AVVISO_MS := 4000
+var _avviso_mostrato: Dictionary = {}
+var _avviso_scade := 0
 
 
 func _init(t: Tavolo) -> void:
@@ -251,22 +257,32 @@ func _scorri_in_fondo() -> void:
 		_scorri_grande.scroll_vertical = int(_scorri_grande.get_v_scroll_bar().max_value)
 
 
-## Da quanti millisecondi c'è l'ultimo avviso; oltre la durata se non ce n'è nessuno.
-func _eta_avviso_combattimento() -> int:
+## Per quanti millisecondi resta ancora l'ultimo avviso; sotto zero se è scaduto o non ce n'è nessuno.
+func _resta_avviso_combattimento() -> int:
 	var voce := tavolo._cronistoria.ultimo_avviso()
-	return DURATA_AVVISO_COMBATTIMENTO_MS + 1 if voce.is_empty() else Time.get_ticks_msec() - int(voce.get("ms", 0))
+	if voce.is_empty():
+		return -1
+	if is_same(voce, _avviso_mostrato):
+		return _avviso_scade - Time.get_ticks_msec()
+	if Time.get_ticks_msec() - int(voce.get("ms", 0)) > ATTESA_AVVISO_MS:
+		return -1
+	return DURATA_CENNO_MS if voce.get("cenno", false) else DURATA_MOTIVO_MS
 
 
 func _avviso_combattimento() -> void:
-	if _eta_avviso_combattimento() > DURATA_AVVISO_COMBATTIMENTO_MS:
+	var resta := _resta_avviso_combattimento()
+	if resta < 0:
 		return
 	if Time.get_ticks_msec() <= tavolo._avviso_fino and tavolo._ultimo_avviso != "":
 		return  # stesso posto: un messaggio di Forge viene prima
+	if not is_same(tavolo._cronistoria.ultimo_avviso(), _avviso_mostrato):
+		_avviso_mostrato = tavolo._cronistoria.ultimo_avviso()
+		_avviso_scade = Time.get_ticks_msec() + resta
 	var scritte_prima := tavolo._scritte.size()
-	_foglietto_al_centro(String(tavolo._cronistoria.ultimo_avviso().get("testo", "")), Stile.TESTO_L)
+	_foglietto_al_centro(String(tavolo._cronistoria.ultimo_avviso().get("al_centro", "")), true)
 	_avvisi_combattimento_disegnati += 1
 	tavolo._scritte.resize(scritte_prima)
-	tavolo.voli._ridisegna_tra(DURATA_AVVISO_COMBATTIMENTO_MS + 100)
+	tavolo.voli._ridisegna_tra(resta + 50)
 
 
 ## Riquadro al centro: una magia o un'abilità di un avversario ha preso di mira te o una tua carta. Non ferma
@@ -471,24 +487,32 @@ static func rettangolo_avviso(alto: float, con_pila: bool) -> Rect2:
 func _avviso() -> void:
 	if Time.get_ticks_msec() > tavolo._avviso_fino or tavolo._ultimo_avviso == "":
 		return
-	_foglietto_al_centro(tavolo._ultimo_avviso, Stile.TESTO_M)
+	_foglietto_al_centro(tavolo._ultimo_avviso)
 
 
-## Un avviso di poche righe al centro del tavolo.
-func _foglietto_al_centro(testo: String, taglia: int) -> void:
+## Un avviso di poche righe al centro del tavolo. Discreto: largo quanto il testo, senza rosso, e i clic lo attraversano.
+func _foglietto_al_centro(testo: String, discreto := false) -> void:
 	# Centrato, su un fondo scuro e alto quanto serve: il 23/12/2026 il responsabile non ha visto perché Forge
 	# rifiutava il suo blocco (una riga piccola, tagliata, senza fondo)
 	var largo := rettangolo_avviso(0, false).size.x - 32.0
+	if discreto:
+		largo = minf(largo, ceilf(Stile.CARATTERE.get_string_size(testo, HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.TESTO_M).x) + 4.0)
 	# 8 in più: la Label aggiunge qualche punto fra le righe, e senza spazio taglia l'ultima
 	var alto := minf(Stile.CARATTERE.get_multiline_string_size(testo, HORIZONTAL_ALIGNMENT_CENTER, largo,
-			taglia).y + 8.0, AVVISO_ALTO_MAX)
+			Stile.TESTO_M).y + 8.0, AVVISO_ALTO_MAX)
 	# Mentre si blocca la pila non è disegnata e _pila_mostrata è null (23/12/2026: il rifiuto del blocco non compariva)
 	var area := rettangolo_avviso(alto, tavolo._pila_mostrata is Array and not tavolo._pila_mostrata.is_empty())
-	tavolo._livello.add_child(Piano3D.pannello_scuro(area, Stile.TAVOLO_DANNO))
-	var riga := tavolo._riquadro(testo, area.position + Vector2(16, 8), Vector2(largo, alto), taglia, Stile.TAVOLO_TESTO_FORTE)
+	area = area.grow_individual((largo + 32.0 - area.size.x) / 2.0, 0, (largo + 32.0 - area.size.x) / 2.0, 0)
+	var fondo := Piano3D.pannello_scuro(area, Stile.TAVOLO_FILO if discreto else Stile.TAVOLO_DANNO)
+	tavolo._livello.add_child(fondo)
+	var riga := tavolo._riquadro(testo, area.position + Vector2(16, 8), Vector2(largo, alto), Stile.TESTO_M,
+			Stile.TAVOLO_TESTO if discreto else Stile.TAVOLO_TESTO_FORTE)
 	riga.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	riga.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	riga.tooltip_text = testo
+	if not discreto:
+		riga.tooltip_text = testo
 	if tavolo._prova and alto < AVVISO_ALTO_MAX and riga.get_visible_line_count() < riga.get_line_count():
 		_scritte_sbagliate["avviso"] = "l'avviso di Forge è tagliato: «%s»" % testo
-	riga.mouse_filter = Control.MOUSE_FILTER_STOP
+	riga.mouse_filter = Control.MOUSE_FILTER_IGNORE if discreto else Control.MOUSE_FILTER_STOP
+	if discreto:
+		fondo.mouse_filter = Control.MOUSE_FILTER_IGNORE

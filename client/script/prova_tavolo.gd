@@ -97,7 +97,7 @@ func _prova_riuso() -> void:
 		return
 	# E per l'avviso del combattimento saltato, se sta per scadere: può sparire fra i due disegni messi a confronto
 	# (23/12/2026, una partita su dieci: «riusato con 128 nodi, rifatto con 126»)
-	var resta := StoriaTavolo.DURATA_AVVISO_COMBATTIMENTO_MS - tavolo.storia._eta_avviso_combattimento()
+	var resta := tavolo.storia._resta_avviso_combattimento()
 	if resta >= 0 and resta < 2000:
 		return
 	if _alone_che_sfuma():
