@@ -95,6 +95,8 @@ final class Telemetria {
     private final Map<String, JsonObject> tempi = new TreeMap<>();
     /** Tempo di processore già usato da questo Java quando la partita comincia. */
     private final Duration processoreAllInizio = processoreUsato();
+    /** Memoria libera e processore del PC durante la partita. */
+    private final CaricoPc carico = new CaricoPc(inizio, testo -> riga("PC", testo, false));
     /** Il canale della partita con un client solo (Telemetria.inviato e ricevuto). */
     private final Canale unico = new Canale("");
     private boolean chiuso;
@@ -201,6 +203,7 @@ final class Telemetria {
             w.write(testa);
             w.flush();
             corrente = t;
+            t.carico.avvia();
             return t;
         } catch (final IOException | RuntimeException e) {
             System.err.println("[ponte] Registro della partita non scrivibile in " + dir + ": " + e);
@@ -948,6 +951,7 @@ final class Telemetria {
             scriviLog(g.getGameLog());
         }
         erroriInDubbio();
+        carico.ferma();
         final String riepilogo;
         final int quanti;
         synchronized (this) {
@@ -1050,10 +1054,12 @@ final class Telemetria {
         final long lavoro = processoreUsato().minus(processoreAllInizio).toSeconds();
         b.append("Motore delle regole e IA: ").append(lavoro).append(" s di processore in ").append(secondi)
                 .append(" s di partita · memoria ").append(Runtime.getRuntime().totalMemory() >> 20).append(" MB\n");
+        b.append(carico.riepilogo());
         tempi.forEach((posto, d) -> {
             b.append("Tavolo").append(posto).append(": ");
             try {
-                b.append(tavolo(d));
+                // Solo con un client solo, che gira su questo PC: online gli altri giocano su un altro
+                b.append(tavolo(d, posto.isEmpty() ? carico : null));
             } catch (final RuntimeException e) {
                 b.append("tempi non leggibili (").append(e).append(')');
             }
@@ -1077,7 +1083,7 @@ final class Telemetria {
     }
 
     /** Gli scatti peggiori in ordine di tempo, con quello che succedeva: si confrontano con la cronaca allo stesso minuto. */
-    private static String scatti(final JsonObject d) {
+    private static String scatti(final JsonObject d, final CaricoPc carico) {
         if (!d.has("peggiori") || d.getAsJsonArray("peggiori").isEmpty()) {
             return ""; // client fino alla 0.7.0-alpha.57, o nessuno scatto
         }
@@ -1105,7 +1111,8 @@ final class Telemetria {
             if (o.get("immagini").getAsInt() > 0) {
                 b.append("; immagini lette ").append(o.get("immagini").getAsInt());
             }
-            b.append(o.get("piano").getAsBoolean() ? "; piano ridipinto)" : ")");
+            final String pc = carico == null ? "" : carico.quando(o.get("alle").getAsLong());
+            b.append(o.get("piano").getAsBoolean() ? "; piano ridipinto" : "").append(pc.isEmpty() ? "" : "; " + pc).append(')');
         }
         return b.toString();
     }
@@ -1113,7 +1120,7 @@ final class Telemetria {
     private static final Map<String, String> PARTI = Map.of("tavolo", "aggiornare il tavolo", "messaggi", "leggere i messaggi",
             "immagini", "leggere immagini", "disegno", "disegnare", "altro", "altro (Windows, Java, altri programmi)");
 
-    private static String tavolo(final JsonObject d) {
+    private static String tavolo(final JsonObject d, final CaricoPc carico) {
         final JsonArray finestra = d.getAsJsonArray("finestra");
         return "aggiornarlo costa " + serie(d.getAsJsonObject("ridisegni")) + " · un fotogramma disegnato mentre il piano si ridipinge "
                 + serie(d.getAsJsonObject("movimento")) + " · scatti oltre 50 ms: " + d.get("scatti").getAsInt()
@@ -1121,7 +1128,7 @@ final class Telemetria {
                 + ", il peggiore " + d.get("peggiore").getAsString() + " ms\n"
                 + "PC: " + Riassunto.taglia(d.get("processore").getAsString(), 80) + ", " + d.get("core").getAsInt() + " core, "
                 + d.get("memoria").getAsInt() + " MB · " + Riassunto.taglia(d.get("scheda").getAsString(), 80) + " · finestra "
-                + finestra.get(0).getAsInt() + "×" + finestra.get(1).getAsInt() + scatti(d);
+                + finestra.get(0).getAsInt() + "×" + finestra.get(1).getAsInt() + scatti(d, carico);
     }
 
     private static String serie(final JsonObject m) {
@@ -1134,6 +1141,7 @@ final class Telemetria {
               GIOCO      registro di Forge (lanci, danni, morti, cambi di zona)
               →CLIENT    messaggio del ponte al client, in breve (#numero)
               ←CLIENT    comando o risposta del giocatore
+              PC         memoria libera e processore di tutto il computer, una riga al minuto
               PONTE      note del ponte · ERRORE righe di errore del ponte o di Forge · NOTA rumore noto di Forge
               !! ATTENZIONE  un controllo automatico ha trovato qualcosa che non torna
             Codici degli avvisi: danno-letale, costituzione-zero = una creatura che le regole dovevano togliere;
