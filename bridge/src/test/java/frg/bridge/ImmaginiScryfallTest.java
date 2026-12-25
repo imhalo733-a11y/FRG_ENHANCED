@@ -77,4 +77,20 @@ class ImmaginiScryfallTest {
                 .get(forge.deck.DeckSection.Commander).get(0)).get(ImmaginiScryfall.PROPRIETA).getAsString();
         assertTrue(elenco.toString().contains(wyleth), wyleth);
     }
+
+    private static String stampata(final String nome) {
+        final com.google.gson.JsonObject stato = new com.google.gson.JsonObject();
+        stato.addProperty("ImageKey", forge.StaticData.instance().getCommonCards().getCard(nome).getImageKey(false));
+        ImmaginiScryfall.aggiungi(stato);
+        assertTrue(stato.has(ImmaginiScryfall.PROPRIETA), nome);
+        return stato.has(ImmaginiScryfall.FORZA_STAMPATA) ? stato.get(ImmaginiScryfall.FORZA_STAMPATA).getAsString() : null;
+    }
+
+    /** La carta ingrandita dice la forza di adesso solo se è diversa da quella stampata (25/12/2026). */
+    @Test
+    void forzaStampata() {
+        assertEquals("3/3", stampata("Rapacious Dragon"));
+        assertEquals("*/1+*", stampata("Tarmogoyf"));
+        assertEquals(null, stampata("Sol Ring"));
+    }
 }

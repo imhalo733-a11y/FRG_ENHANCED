@@ -9,6 +9,8 @@ const BASE := GRANDE
 ## Prova del responsabile del 16/12/2026 con le carte intere: a 250×350 il testo si leggeva a fatica, ora 300×419
 ## (le proporzioni di una carta vera, 63×88 mm).
 const DETTAGLIO := Vector2(300, 419)
+## Fra la carta ingrandita e la striscia sotto
+const STACCO_STRISCIA := 4.0
 ## Altezza minima dell'illustrazione nella carta ingrandita, quando il testo è lungo
 const ARTE_MINIMA := 96.0
 
@@ -520,9 +522,9 @@ static func dettaglio(stato: Dictionary, in_gioco: bool = true) -> Control:
 	return p
 
 
-## Lo zoom con la carta intera. Sopra la carta stampata, come fanno i giochi digitali, solo quello che è cambiato in
-## partita: forza e costituzione di adesso in un bollino sull'angolo in basso a destra (quello stampato sta lì sotto)
-## e, sotto la carta, le parole chiave date da altre carte. Il nome dell'illustratore e il copyright restano scoperti.
+## Lo zoom con la carta intera. Sopra la carta non si scrive niente (chiesto dal responsabile il 25/12/2026: il
+## bollino della forza ne copriva un angolo). Quello che è cambiato in partita sta in una striscia sotto: forza e
+## costituzione di adesso, solo se diverse da quelle stampate, e le parole chiave date da altre carte.
 static func _dettaglio_intero(stato: Dictionary, t: Texture2D, in_gioco: bool) -> Control:
 	var radice := Control.new()
 	radice.size = DETTAGLIO
@@ -532,26 +534,50 @@ static func _dettaglio_intero(stato: Dictionary, t: Texture2D, in_gioco: bool) -
 	disegnate_intere += 1
 	if not in_gioco:
 		return radice
-	if ha_forza(stato) and not e_terra(stato):
-		_forza(radice, stato, Vector2(DETTAGLIO.x - 50, DETTAGLIO.y - 40), 15)
+	var forza := forza_cambiata(stato)
 	var ricevute := parole_ricevute(stato)
+	if forza == "" and ricevute.is_empty():
+		return radice
+	var striscia := Panel.new()
+	striscia.name = "striscia"
+	striscia.add_theme_stylebox_override("panel", _stile(Stile.CARTA_BORDO, Stile.CARTA_BORDO, 6))
+	striscia.position = Vector2(0, DETTAGLIO.y + STACCO_STRISCIA)
+	striscia.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var y := 4.0
+	if forza != "":
+		var adesso := _etichetta("Adesso " + forza, 15, true)
+		adesso.add_theme_color_override("font_color", Color.WHITE)
+		adesso.position = Vector2(8, y)
+		adesso.size = Vector2(DETTAGLIO.x - 16, 20)
+		striscia.add_child(adesso)
+		y += 22.0
 	if not ricevute.is_empty():
-		var striscia := Panel.new()
-		striscia.name = "ricevute"
-		striscia.add_theme_stylebox_override("panel", _stile(Stile.CARTA_BORDO, Stile.CARTA_BORDO, 6))
-		striscia.position = Vector2(0, DETTAGLIO.y + 4)
-		striscia.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var testo := _etichetta("Da altre carte: " + ", ".join(ricevute), 11, true)
 		testo.add_theme_color_override("font_color", Color.WHITE)
 		testo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		testo.position = Vector2(8, 4)
+		testo.position = Vector2(8, y)
 		testo.size = Vector2(DETTAGLIO.x - 16, 16)
 		striscia.add_child(testo)
 		var font := ThemeDB.fallback_font
 		var righe := ceili(font.get_string_size(testo.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x / (DETTAGLIO.x - 24.0))
-		striscia.size = Vector2(DETTAGLIO.x, 10 + maxi(1, righe) * 17)
-		radice.add_child(striscia)
+		y += maxi(1, righe) * 17
+	striscia.size = Vector2(DETTAGLIO.x, y + 6.0)
+	radice.add_child(striscia)
 	return radice
+
+
+## Lo spazio che occupa una carta ingrandita: la carta e, se c'è, la striscia sotto.
+static func misura_dettaglio(vista: Control) -> Vector2:
+	var striscia := vista.get_node_or_null("striscia") as Control
+	return DETTAGLIO if striscia == null else Vector2(DETTAGLIO.x, striscia.position.y + striscia.size.y)
+
+
+## Forza e costituzione di adesso («6/6») se non sono quelle scritte sulla carta; "" se sono uguali o non le ha.
+static func forza_cambiata(stato: Dictionary) -> String:
+	if not ha_forza(stato) or e_terra(stato):
+		return ""
+	var adesso := "%d/%d" % [_valore(stato.get("Power")), _valore(stato.get("Toughness"))]
+	return "" if adesso == _testo_di(stato.get("ForzaStampata")) else adesso
 
 
 ## Riquadro dell'illustrazione: l'immagine di Scryfall se è già sul PC, altrimenti un fondo scuro.
