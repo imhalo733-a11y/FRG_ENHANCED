@@ -684,6 +684,13 @@ func sveglia(ms := 200) -> void:
 	_disegna_se_visibile()
 
 
+## Il piano si ridipinge un'ultima volta e poi si ferma, anche se un clic lo teneva sveglio: comincia un trascinamento, e il
+## lavoro serve tutto alla carta che segue il mouse.
+func riposa() -> void:
+	_sveglio_fino_ms = 0
+	sveglia(0)
+
+
 ## Un'animazione che muove «nodo»: se il nodo sta sul piano, il piano si ridisegna finché l'animazione non finisce. Quelle sopra il
 ## tavolo (carte in volo, mano, numeri) no: ridisegnare anche il piano, uguale a prima, era il lavoro più pesante per la
 ## scheda video proprio mentre qualcosa si muove (23/12/2026).

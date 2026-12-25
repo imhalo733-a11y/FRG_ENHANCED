@@ -381,6 +381,8 @@ func _resta_in_campo(c: int) -> bool:
 
 ## Dove si trovava la carta prima di cambiare zona: il suo ultimo posto disegnato, o il mucchio.
 func _posto_prima(c: int, zona: String, chi: int) -> Vector2:
+	if tavolo.mano._lasciate.has(c):
+		return Vector2(tavolo.mano._lasciate[c]["centro"]) - ManoTavolo.MANO_3D / 2.0  # trascinata dalla mano
 	if tavolo._attuale.has(c):
 		return tavolo._attuale[c].get("schermo", tavolo._attuale[c]["pos"])
 	if tavolo._dove_prima.has(c):
@@ -415,6 +417,8 @@ func _vola(c: int, da: Vector2, arrivo: Vector2, rotazione: float, misura: Vecto
 		nella_pila := false) -> void:
 	if Movimenti.spente():
 		return
+	if tavolo.mano._lasciate.has(c):
+		da = Vector2(tavolo.mano._lasciate[c]["centro"]) - misura / 2.0  # trascinata: il centro resta dove l'hai lasciata
 	var s := tavolo.stato.stato_carta(c)
 	var volo := Control.new()
 	volo.size = misura

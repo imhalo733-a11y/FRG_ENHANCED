@@ -306,6 +306,7 @@ func _process(delta: float) -> void:
 		schermate._mazzi_in_attesa = []
 		for m in arrivate:
 			schermate._ricevi_mazzi(m)
+	mano._segui(delta)
 	mano._ventaglio_al_mouse()
 	zoom._controlla_dettaglio()
 	if zoom._dettaglio_fine_ms > 0 and Time.get_ticks_msec() >= zoom._dettaglio_fine_ms:
@@ -461,6 +462,7 @@ func _applica(m: Dictionary) -> void:
 	match String(m.get("tipo", "")):
 		"azioneNonValida":
 			_lampeggio_fino = Time.get_ticks_msec() + 600
+			mano._rifiutate()
 		"messaggio":
 			var d: Dictionary = m.get("dati", {})
 			_ultimo_avviso = TestiTavolo._parola(d.get("testo"))
@@ -470,6 +472,7 @@ func _applica(m: Dictionary) -> void:
 			if _prova:
 				prova._osserva()
 		"tocca":
+			mano._rifiutate()
 			# Forge è fermo ad aspettarti: il ponte confronta quello che il tavolo mostra con lo stato di Forge
 			if not stato.miei.is_empty():
 				_controllo_dopo = stato.ultimo_numero()
@@ -526,6 +529,7 @@ func _ridisegna() -> void:
 	for e in mano._mano_3d:
 		if is_instance_valid(e["vista"]):
 			e["indice"] = (e["vista"] as Control).get_index()
+	mano._rimetti()
 
 
 ## Il disegno vero, fra «inizia» e «finisci» del riuso: i pezzi uguali a prima restano, gli altri si rifanno.
@@ -599,7 +603,7 @@ func _disegna_livelli() -> void:
 	if _prova:
 		prova._controlla_scritte()
 		prova._controlla_segni_scelta()
-		if not prova._zone_provate and not stato.miei.is_empty() and stato.zona(io, "Graveyard").size() >= 2 and stato.richiesta.is_empty() \
+		if not prova._zone_provate and not prova._trascina_in_corso and not stato.miei.is_empty() and stato.zona(io, "Graveyard").size() >= 2 and stato.richiesta.is_empty() \
 				and stato.tocca_a_me() and not stato.scelta_sul_tavolo():
 			prova._zone_provate = true
 			prova._prova_zone.call_deferred(io)
@@ -663,7 +667,7 @@ func _tavolo_3d(giocatori: Array, io: int, transito: Array, iniziale: bool) -> v
 			prova._prova_prospettiva()
 			if prova._finestra_dopo != Vector2i.ZERO:
 				prova._prova_cambia_finestra.call_deferred()
-		if not prova._mouse_3d_riuscito and not prova._mouse_3d_in_corso and Time.get_ticks_msec() >= prova._mouse_3d_prossimo_ms:
+		if not prova._mouse_3d_riuscito and not prova._mouse_3d_in_corso and not prova._trascina_in_corso and Time.get_ticks_msec() >= prova._mouse_3d_prossimo_ms:
 			prova._mouse_3d_in_corso = true
 			prova._prova_mouse_3d.call_deferred()
 
@@ -767,6 +771,9 @@ func _giocatori_da_scegliere() -> Array:
 func _input(evento: InputEvent) -> void:
 	if evento is InputEventMouse:
 		_mouse_premuto = evento.button_mask != 0
+		if mano._mouse(evento):
+			get_viewport().set_input_as_handled()
+			return
 	# F11 vale in ogni schermata, anche con il menu di pausa o una finestra aperta
 	if evento is InputEventKey and evento.pressed and not evento.echo and evento.keycode == KEY_F11:
 		Schermo.scegli(not Schermo.pieno)
@@ -902,6 +909,12 @@ func _unhandled_input(evento: InputEvent) -> void:
 				schermate._chiudi_pausa()
 			get_viewport().set_input_as_handled()
 		return
+	# Con una carta in mano al mouse: Esc la rimette a posto, gli altri tasti aspettano (Spazio passerebbe il turno)
+	if evento is InputEventKey and mano.trascina():
+		if evento.pressed and evento.keycode == KEY_ESCAPE:
+			mano._annulla()
+		get_viewport().set_input_as_handled()
+		return
 	if evento is InputEventKey and evento.pressed and not evento.echo and evento.keycode == KEY_ESCAPE:
 		# Esc fa una cosa sola, nell'ordine: chiude cimitero ed esilio, la cronistoria grande, poi l'ingrandimento
 		# di una carta; solo se non c'è niente da chiudere apre il menu di pausa
@@ -976,6 +989,8 @@ func _fisso(c: Control) -> Control:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_saluta()
+	elif what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		mano._annulla()  # Alt+Tab mentre trascini: il pulsante che torna su non arriverebbe più
 
 
 func _saluta() -> void:
