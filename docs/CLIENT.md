@@ -120,7 +120,7 @@ Segni sul tavolo: **ottone** = puoi giocarla; **rosa** = selezionabile, bersagli
 
 ## Frecce e movimenti (Issue #13)
 
-Mockup approvato: tavole «Combattimento con le frecce» e «Animazioni di gioco» del canvas (`docs/MOCKUP_TAVOLO.md`). Ogni movimento mostra qualcosa che il motore ha **già** deciso e non blocca i comandi.
+Mockup approvato: tavole «Combattimento con le frecce» e «Animazioni di gioco» del canvas (`docs/MOCKUP_TAVOLO.md`). Ogni movimento mostra qualcosa che il motore ha **già** deciso e non blocca i comandi (solo la fila degli attaccanti trattiene il seguito, e un clic la salta).
 
 | Cosa succede | Cosa vedi | Durata |
 | --- | --- | --- |
@@ -134,7 +134,7 @@ Mockup approvato: tavole «Combattimento con le frecce» e «Animazioni di gioco
 | Tappare, stappare | La carta ruota; tappata è un po' più scura | 0,15 s |
 | Pescare | La carta vola dal grimorio alla mano | 0,25 s |
 | Una creatura muore | Resta un attimo dov'era, così si vede il colpo che la uccide, poi scivola nel cimitero e svanisce | 0,65 s + 0,35 s |
-| Danno in combattimento | La creatura si scaglia addosso al bersaglio, lo tocca e torna (se si colpiscono a vicenda si scontrano a metà strada); sul colpito resta un fendente, la carta si accende di rosso e il numero scoppia al suo centro | 0,25 s + 1,3 s |
+| Danno in combattimento | La creatura si scaglia addosso al bersaglio, lo tocca e torna (se si colpiscono a vicenda si scontrano a metà strada); sul colpito resta un fendente, la carta si accende di rosso e il numero scoppia al suo centro. Più attaccanti colpiscono uno alla volta, da sinistra a destra, e la vita scende a ogni colpo; un clic o la barra salta la fila | 0,25 s + 1,3 s; 0,4 s fra un attaccante e l'altro, in tutto al massimo 2,4 s |
 | Danno di una magia o di un'abilità | Una fiammata del colore della carta vola sul bersaglio, poi lampo rosso e numero | 0,4 s + 1,3 s |
 | Un giocatore perde vita | Lo stesso sul ritratto, con un anello rosso che si allarga; la vita resta rossa finché si legge il numero. La vita guadagnata è un numero verde | 1,3 s dal colpo |
 
@@ -142,9 +142,11 @@ Mockup approvato: tavole «Combattimento con le frecce» e «Animazioni di gioco
 
 Come funziona, in breve: a ogni ridisegno il tavolo ricorda dove si trovava ogni carta e in quale zona. Se una carta ha cambiato posto, il disegno nuovo parte dal posto vecchio e scivola a quello nuovo (`voli_tavolo.gd`, `_muovi`). Se ha cambiato zona, una copia vola su un livello a parte mentre la carta vera resta invisibile fino all'arrivo (`_vola`). Le frecce (senza scritte né tratteggi, decisione del 07/12/2026) sono disegnate da `frecce.gd` con i dati del combattimento che manda il ponte; la velocità sta in `movimenti.gd`.
 
-**I colpi** (`colpi.gd`, 23/12/2026) nascono dagli eventi `GameEventCardDamaged` e `GameEventPlayerDamaged` del ponte (chi, a chi, quanto) e dalla vita che cambia. Tutti quelli arrivati insieme partono insieme, quindi dieci danni durano quanto uno; due di fila sullo stesso bersaglio si sommano. Si disegnano sopra il tavolo; il piano si ridipinge solo mentre le creature si scagliano, e il loro tempo avanza al massimo di 66 ms per fotogramma: su un PC che si blocca si vedono dopo, interi. La creatura morta resta sul piano con `Piano3D.saluta`.
+**I colpi** (`colpi.gd`, 23/12/2026) nascono dagli eventi `GameEventCardDamaged` e `GameEventPlayerDamaged` del ponte (chi, a chi, quanto) e dalla vita che cambia. I danni di magie e abilità arrivati insieme partono insieme; due di fila sullo stesso bersaglio si sommano. Si disegnano sopra il tavolo; il piano si ridipinge solo mentre le creature si scagliano, e il loro tempo avanza al massimo di 66 ms per fotogramma: su un PC che si blocca si vedono dopo, interi. La creatura morta resta sul piano con `Piano3D.saluta`.
 
 **Il peso** (`peso.gd`, 24/12/2026) è una scala sola, da 0 a 1: fino a 5 non cambia niente, da 6 comincia, a 12 è al massimo (soglia scelta dal responsabile). All'entrata conta il più alto fra forza e costituzione, in combattimento il danno fatto. `entrate.gd` fa cadere la carta e disegna i segni del comandante, `urti.gd` fa tremare il tavolo. Più colpi insieme fanno un tremore e un suono solo, e volano al massimo quattro carte pesanti alla volta. Il tremore sposta l'immagine già dipinta: il piano si ridipinge solo mentre le carte vicine sobbalzano. Un comandante che torna in campo senza essere lanciato vale quanto la sua grandezza.
+
+**La fila degli attaccanti** (25/12/2026, chiesta dal responsabile: «come su Arena»). Forge fa tutto il danno da combattimento in un colpo solo: `Colpi.prepara`, prima del disegno, lo divide in turni, uno per attaccante (un mucchio «×N» è un attaccante solo), dentro ognuno anche chi lo blocca. Ogni turno toglie la sua parte di vita (`vita_da_vedere`). Mentre la fila va avanti i messaggi seguenti del ponte aspettano in `_in_sospeso` (`tavolo.gd`), se no il turno dopo comincerebbe sotto gli attaccanti; un clic, la barra o Invio salta la fila. Chi è morto resta come copia ferma, e il suo volo al cimitero è in pausa finché il colpo non arriva (`trattieni`). I tempi: `STACCO` e `FILA`.
 
 Lo slancio di chi attacca è contato in `colpi.gd` e non in un Tween della carta: un ridisegno a metà (il turno che va avanti subito dopo i danni) lo fermava, e l'attacco a volte non si vedeva.
 
