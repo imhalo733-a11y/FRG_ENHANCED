@@ -23,8 +23,10 @@ func _initialize() -> void:
 
 func _avvio(nome: String, previsto: float, totale: int, pausa: int) -> void:
 	var a := Avanzamento.new(0, previsto)
-	var righe := [[0.155, "[avvio] carte 0 (1 ms)"], [0.25, "[avvio] carte 416 (2 ms)"], [0.34, "[avvio] carte 800 (3 ms)"],
-		[0.58, "[avvio] carte 850 (4 ms)"], [0.60, "[avvio] carte 900 (5 ms)"], [0.875, "[avvio] regole (6 ms)"]]
+	var fine := Avanzamento.FINE
+	var righe := [[fine[0], "[avvio] carte 0 (1 ms)"], [lerpf(fine[0], fine[1], 0.5), "[avvio] carte 400 (2 ms)"],
+		[fine[1], "[avvio] carte 800 (3 ms)"], [lerpf(fine[2], fine[3], 0.5), "[avvio] carte 850 (4 ms)"],
+		[fine[3], "[avvio] carte 900 (5 ms)"], [fine[4], "[avvio] regole (6 ms)"]]
 	var prima := 0.0
 	var ora := 0
 	var spostamento := 0
@@ -34,7 +36,7 @@ func _avvio(nome: String, previsto: float, totale: int, pausa: int) -> void:
 			a.segnale("[ponte] una riga qualunque", ora)
 			a.segnale(riga[1], ora)
 			_controlla(absf(a.punto(ora) - float(riga[0])) < 0.02, "%s: dopo «%s» il punto è %.3f" % [nome, riga[1], a.punto(ora)])
-			if riga[0] == 0.34:
+			if riga[0] == fine[1]:
 				spostamento = pausa
 		var punto := a.punto(ora)
 		_controlla(punto >= prima - 0.0001 and punto < 1.0, "%s: a %d ms il punto passa da %.3f a %.3f" % [nome, ora, prima, punto])

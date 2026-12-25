@@ -8,9 +8,9 @@ extends RefCounted
 
 enum Tappa { ACCENSIONE, CARTE, ABBINAMENTO, PEDINE, REGOLE, MAZZI }
 
-## Dove finisce ogni tappa, in frazione del tempo totale. Misurato il 25/12/2026 nel cloud: con un processore (12,9
-## secondi) o con due (7,0) le proporzioni sono quasi le stesse
-const FINE := [0.155, 0.34, 0.58, 0.60, 0.875, 1.0]
+## Dove finisce ogni tappa, in frazione del tempo totale. Misurato il 25/12/2026 con lo zip vero sulla macchina Windows
+## della CI (13,1 secondi, due avvii uguali). Su Linux «regole» pesa la metà: contano i numeri di Windows
+const FINE := [0.14, 0.245, 0.39, 0.395, 0.90, 1.0]
 const SEGNO := "[avvio] "
 ## Forge conta fino a 800 per le carte e da lì a 900 per le pedine (FModel.initialize, stageWeights)
 const CARTE_LETTE := 800
