@@ -581,7 +581,9 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2, intera := false, grad
 		vista.mouse_filter = Control.MOUSE_FILTER_STOP
 		tavolo.zoom._zoom_su(vista, id)
 		if not tavolo.stato.miei.is_empty():
-			vista.gui_input.connect(tavolo._su_clic.bind(tavolo._clic_carta.bind(id)))
+			# Una carta del ventaglio (ha il perno) e il tuo comandante nella sua zona si cliccano o si trascinano (mano_tavolo.gd):
+			# il clic vale quando il pulsante torna su
+			vista.gui_input.connect(tavolo.mano._premi_carta.bind(id) if perno.x >= 0.0 or tavolo.mano.al_comando(id) else tavolo._su_clic.bind(tavolo._clic_carta.bind(id)))
 			vista.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		_segno_3d(vista, segno, misura)
 		_segnalini(vista, id, misura)
@@ -649,8 +651,8 @@ func _chiave_carta(id: int, s: Dictionary, misura: Vector2, intera: bool, segno:
 		if int(tavolo.voli._alone[id]["fino"]) != 0:
 			return []  # l'alone dorato sfuma da solo: ogni volta riparte dal punto giusto
 		alone = tavolo.voli._alone[id]["colore"]
-	# La carta della mano sotto il mouse è alzata (_ventaglio_al_mouse); un mucchio fuori dal piano ha pezzi in più
-	if (intera and id == tavolo.mano._mano_alzata) or (quante > 1 and not tavolo._sul_piano) \
+	# La carta della mano sotto il mouse è alzata (_ventaglio_al_mouse) o trascinata; un mucchio fuori dal piano ha pezzi in più
+	if (intera and tavolo.mano.fuori_posto(id)) or (quante > 1 and not tavolo._sul_piano) \
 			or tavolo._riuso.usato("carta_%s_%d" % ["piano" if tavolo._sul_piano else "schermo", id]):
 		return []
 	return [misura, intera, s.hash(), tavolo.stato.carta(id).hash(), quante, tavolo.combattimento._ha_linguetta(id), segno, segno == "sceglibile" and tavolo.stato.scelta_sul_tavolo(),
