@@ -2,6 +2,52 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.60 — 25/12/2026
+
+**Le creature che attaccano colpiscono una alla volta, come in Arena**, chiesto dal responsabile. Prima partivano tutte insieme e non si capiva chi aveva fatto cosa.
+
+- Colpiscono da sinistra a destra, ognuna con il suo numero; chi blocca si scontra quando tocca al suo attaccante.
+- La vita scende a ogni colpo, invece di arrivare subito al totale. Chi muore resta in campo fino al suo colpo.
+- Un mucchio «×N» colpisce come una carta sola, e con tanti attaccanti il ritmo accelera: dal primo all'ultimo passano al massimo due secondi e mezzo.
+- Il turno dopo comincia quando è arrivato l'ultimo colpo. Un clic, o la barra spaziatrice, salta l'attesa.
+- Vale per tutti i giocatori. Con le animazioni spente non cambia niente.
+
+**L'avviso di attacco saltato non disturba più**, chiesto dal responsabile dopo una partita: era troppo invasivo e durava troppo.
+
+- Se le tue creature sono appena entrate o tappate, al centro del tavolo non compare niente: il motivo è scritto solo in «Ultime azioni».
+- Se a fermarle è una carta, il perché si vede ancora al centro («Blor the Impervious non può attaccare IA 3 (Promise of Loyalty)»), più piccolo e per 5 secondi invece di 8. Non ferma più i clic.
+
+**La schermata di caricamento è la rosa dei venti che si riempie di luce**, chiesta dal responsabile e approvata su video.
+
+- Mentre il gioco si prepara, le punte della rosa si accendono una alla volta in senso orario e l'anello gira insieme. Prima c'era il tavolo vuoto con un riquadro nero.
+- La luce segue il caricamento vero: non torna indietro e non è mai piena prima che il gioco sia pronto. Poi un lampo, e compare il menu.
+- Appena si apre la finestra si vede già la rosa spenta, al posto del logo di Godot su fondo grigio.
+- Se il gioco non parte la rosa si spegne e il cartello dice che cosa fare, come prima.
+
+**Il registro dice quanto era carico il PC quando il gioco scatta**, dopo la partita a 4 del 25/12 che sul portatile si è quasi fermata per tre minuti.
+
+- Accanto agli scatti peggiori ci sono la memoria libera e il lavoro del processore in quel momento; nella cronaca c'è una riga al minuto.
+- Sono solo numeri: il registro non guarda e non scrive quali programmi sono aperti.
+- Nel gioco non cambia niente.
+
+**La carta ingrandita non ha più il numerino sopra**, chiesto dal responsabile.
+
+- Se forza e costituzione sono quelle stampate, non si ripete niente.
+- Se sono cambiate (segnalini, potenziamenti), quelle di adesso si leggono in una striscia sotto la carta: «Adesso 6/6».
+
+**Le frecce d'attacco stanno insieme**, chiesto dal responsabile dopo una partita con la alpha.59.
+
+- Quando più creature attaccano lo stesso avversario le frecce si stringono a ventaglio e arrivano una accanto all'altra. Prima ognuna andava per conto suo, alcune piegate a destra e altre a sinistra.
+- La freccia parte dal bordo della carta e non copre più il nome.
+- Vale anche quando attaccano te, contro un planeswalker e a 3 o 4 giocatori.
+
+**Le carte si giocano anche trascinandole sul tavolo**, chiesto dal responsabile il 25/12/2026.
+
+- Prendi una carta dalla mano, portala sul tavolo e lasciala: si gioca. Il clic funziona come prima.
+- Se cambi idea riportala sulla mano, oppure premi il tasto destro o Esc: torna al suo posto e non succede niente.
+- Se in quel momento non la puoi giocare torna in mano da sola.
+- Vale anche per le carte che puoi giocare dall'esilio, accanto alla mano, e per il comandante, dalla sua zona: rimesso nella cornice, torna lì.
+
 ## 0.7.0-alpha.59 — 24/12/2026
 
 **Le carte grosse pesano, e il comandante si sente entrare**, chiesto dal responsabile il 24/12/2026.
