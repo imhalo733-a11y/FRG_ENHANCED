@@ -22,12 +22,11 @@ const AVVISO_ALTO_MAX := 66.0  ## tre righe
 const ULTIME_3D := Rect2(16, 632, 340, 102)
 const RIGA_ULTIME := 26.0  ## quanto è alta una riga di «Ultime azioni»
 const TESTA_ULTIME := 22.0  ## il titolo
-## Il combattimento del tuo turno è saltato perché nessuna creatura poteva attaccare: lo si dice in piccolo al centro
-## del tavolo. Un cenno se il motivo è ovvio (appena entrata, tappata), il tempo di leggere se a fermarla è una carta.
-const DURATA_CENNO_MS := 2000
+## Il combattimento del tuo turno è saltato perché una carta ferma le tue creature: lo si dice in piccolo al centro del
+## tavolo, il tempo di leggere. Se sono solo appena entrate o tappate basta la cronistoria.
 const DURATA_MOTIVO_MS := 5000
-## Il tempo parte da quando l'avviso si vede, non da quando arriva: su un PC lento un cenno poteva scadere prima di
-## essere disegnato. Se però ha aspettato più di così non si mostra più: parlerebbe di un attacco ormai passato.
+## Il tempo parte da quando l'avviso si vede, non da quando arriva: su un PC lento i primi secondi
+## possono passare prima del disegno. Se però ha aspettato più di così non si mostra più: parlerebbe di un attacco ormai passato.
 const ATTESA_AVVISO_MS := 4000
 var _avviso_mostrato: Dictionary = {}
 var _avviso_scade := 0
@@ -266,7 +265,7 @@ func _resta_avviso_combattimento() -> int:
 		return _avviso_scade - Time.get_ticks_msec()
 	if Time.get_ticks_msec() - int(voce.get("ms", 0)) > ATTESA_AVVISO_MS:
 		return -1
-	return DURATA_CENNO_MS if voce.get("cenno", false) else DURATA_MOTIVO_MS
+	return DURATA_MOTIVO_MS
 
 
 func _avviso_combattimento() -> void:

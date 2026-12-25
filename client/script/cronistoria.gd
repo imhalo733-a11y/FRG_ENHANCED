@@ -6,17 +6,14 @@
 ## apposta del ponte, «attaccoSaltato». Il tavolo la disegna:
 ## qui ci sono soltanto i dati.
 ##
-## - `voci`: una riga per azione, dalla più vecchia. Ogni voce: {giro, chi, testo, carta, avviso}. Un avviso ha anche
-##   `al_centro` (la frase corta sul tavolo) e `cenno` (motivo ovvio: resta pochissimo).
+## - `voci`: una riga per azione, dalla più vecchia. Ogni voce: {giro, chi, testo, carta, avviso}. Un avviso
+##   che va anche sul tavolo ha pure `al_centro`, la frase senza «Attacco saltato».
 ## - `riquadri`: magie e abilità di un avversario che hanno come bersaglio te o una tua carta, finché non premi OK.
 class_name Cronistoria
 extends RefCounted
 
 ## Righe tenute in memoria: una partita lunga a 4 ne fa qualche centinaio
 const MASSIMO_VOCI := 600
-## Creature appena entrate o tappate: il motivo si sa già, sul tavolo basta questo (partita del responsabile del
-## 25/12/2026: «troppo invasivo e dura troppo»). Quale creatura e perché resta scritto nella cronistoria.
-const CENNO_ATTACCO := "Nessuna creatura può attaccare"
 
 var voci: Array = []
 ## «chi verbo» di ogni voce aggiunta, anche di quelle già uscite oltre MASSIMO_VOCI (per la prova di fine partita:
@@ -356,22 +353,22 @@ func _racconta_attacchi(stato: StatoPartita, giro: int, turno: int) -> void:
 
 func _aggiungi(giro: int, chi: int, testo: String, carta: int, avviso := false) -> void:
 	voci.append({"giro": giro, "chi": chi, "testo": testo, "carta": carta, "avviso": avviso, "ms": Time.get_ticks_msec()})
-	if avviso:
-		_avviso_recente = voci[-1]
 	verbi_visti["%d %s" % [chi, testo.get_slice(" ", 0)]] = true
 	if voci.size() > MASSIMO_VOCI:
 		voci = voci.slice(voci.size() - MASSIMO_VOCI)
 
 
-## L'attacco saltato: la frase intera nella cronistoria; al centro il cenno se il motivo è ovvio, se no il perché.
+## L'attacco saltato: la frase intera va sempre nella cronistoria, il perché anche al centro del tavolo. Con creature
+## appena entrate o tappate al centro niente: si sa già (scelta del responsabile, 25/12/2026).
 func _avvisa_attacco(giro: int, perche: String, ovvio: bool) -> void:
 	_aggiungi(giro, -1, "Attacco saltato: " + perche, -1, true)
-	_avviso_recente["cenno"] = ovvio
-	_avviso_recente["al_centro"] = CENNO_ATTACCO if ovvio else perche
+	_avviso_recente = {} if ovvio else voci[-1]
+	if not ovvio:
+		_avviso_recente["al_centro"] = perche
 
 
-## L'ultima voce di avviso, o {} (per il foglietto al centro). Si tiene da parte: cercandola fra le ultime voci
-## spariva dopo un attimo, perché il turno dell'IA dopo ne aggiunge tante in fretta.
+## L'ultima voce di avviso da mostrare sul tavolo, o {} (per il foglietto al centro). Si tiene da parte: cercandola
+## fra le ultime voci spariva dopo un attimo, perché il turno dell'IA dopo ne aggiunge tante in fretta.
 func ultimo_avviso() -> Dictionary:
 	return _avviso_recente
 

@@ -1072,13 +1072,12 @@ func _verifica_attacco_saltato() -> Array:
 		storia._aggiungi(1, 1, "gioca Island", -1)
 	if storia.ultimo_avviso().get("testo") != "Attacco saltato: prova.":
 		errori.append("avviso dell'attacco saltato perso dopo altre voci")
-	# Al centro: il perché se a fermarla è una carta, solo un cenno se il motivo è ovvio (25/12/2026)
-	if storia.ultimo_avviso().get("al_centro") != "prova." or storia.ultimo_avviso().get("cenno") != false:
+	# Al centro il perché se a fermarla è una carta, niente se il motivo è ovvio (25/12/2026)
+	if storia.ultimo_avviso().get("al_centro") != "prova.":
 		errori.append("attacco saltato per una carta: al centro non c'è il perché")
 	storia._avvisa_attacco(2, "Shivan Dragon è appena entrata in campo.", true)
-	if storia.ultimo_avviso().get("al_centro") != Cronistoria.CENNO_ATTACCO or not storia.ultimo_avviso().get("cenno") \
-			or not String(storia.voci[-1].get("testo")).contains("Shivan Dragon"):
-		errori.append("attacco saltato per un motivo ovvio: al centro non c'è il cenno, o la cronistoria ha perso la frase intera")
+	if not storia.ultimo_avviso().is_empty() or not String(storia.voci[-1].get("testo")).contains("Shivan Dragon"):
+		errori.append("attacco saltato per un motivo ovvio: c'è ancora un avviso al centro, o la cronistoria ha perso la frase intera")
 	return errori
 
 
