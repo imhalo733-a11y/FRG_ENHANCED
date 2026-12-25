@@ -458,6 +458,9 @@ func _verifica_cronistoria() -> Array:
 	tavolo._cronistoria._aggiungi(tavolo._giro(), -1, "Attacco saltato: nessuna creatura può attaccare (prova).", -1, true)
 	var prima := tavolo.storia._riquadri_disegnati
 	var avvisi_prima := tavolo.storia._avvisi_combattimento_disegnati
+	# CI del 25/12/2026: un messaggio di Forge arrivato negli ultimi cinque secondi («Harald: Nessuna carta valida») sta nello
+	# stesso posto e viene prima. Anche quello si mette da parte: qui si prova l'avviso del combattimento saltato
+	tavolo._avviso_fino = 0
 	tavolo._ridisegna()
 	tavolo.storia._riquadro_bersaglio()
 	if tavolo.storia._riquadri_disegnati == prima:
