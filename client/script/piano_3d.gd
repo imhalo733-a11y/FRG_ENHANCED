@@ -708,7 +708,7 @@ func sul_disegno(nodo: Node) -> bool:
 
 ## Una carta che non c'è più resta ferma sul piano per «secondi», poi sparisce. Il piano si ridipinge due volte sole: quando
 ## compare e quando va via.
-func saluta(carta: Control, secondi: float) -> void:
+func saluta(carta: Control, secondi: float) -> Tween:
 	_caduti.add_child(carta)
 	var t := carta.create_tween()
 	t.tween_interval(secondi)
@@ -716,6 +716,7 @@ func saluta(carta: Control, secondi: float) -> void:
 		carta.queue_free()
 		sveglia(0))
 	sveglia(0)
+	return t
 
 
 ## Dopo un ridisegno del tavolo: il piano si ridipinge solo se quello che ci sta sopra è cambiato. I pezzi riusati (riuso.gd) sono

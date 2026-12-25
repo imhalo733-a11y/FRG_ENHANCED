@@ -654,7 +654,8 @@ func _chiave_carta(id: int, s: Dictionary, misura: Vector2, intera: bool, segno:
 			or tavolo._riuso.usato("carta_%s_%d" % ["piano" if tavolo._sul_piano else "schermo", id]):
 		return []
 	return [misura, intera, s.hash(), tavolo.stato.carta(id).hash(), quante, tavolo.combattimento._ha_linguetta(id), segno, segno == "sceglibile" and tavolo.stato.scelta_sul_tavolo(),
-			alone, not s.is_empty() and _spenta(id, s), tavolo.stato.miei.is_empty(), CartaVista.immagini_di(s, intera)]
+			alone, not s.is_empty() and _spenta(id, s), tavolo.stato.miei.is_empty(), CartaVista.immagini_di(s, intera),
+			tavolo._colpi.aspetta(id)]
 
 
 ## Ferma l'animazione di una carta che resta sul tavolo: il ridisegno ne fa partire un'altra da dove si trova.
@@ -694,7 +695,8 @@ func _segnalini(vista: Control, id: int, misura: Vector2) -> void:
 
 func _danno_su_carta(vista: Control, id: int, misura: Vector2) -> void:
 	var danno := TestiTavolo._numero(tavolo.stato.carta(id).get("Damage"))
-	if danno <= 0 or TestiTavolo._parola(tavolo.stato.carta(id).get("Zone")) != "Battlefield":
+	if danno <= 0 or TestiTavolo._parola(tavolo.stato.carta(id).get("Zone")) != "Battlefield" \
+			or tavolo._colpi.aspetta(id):  # il colpo deve ancora arrivare: si scrive dopo
 		return
 	var scala := misura.x / CartaVista.GRANDE.x
 	var taglia := maxi(9, int(round(13.0 * scala)))

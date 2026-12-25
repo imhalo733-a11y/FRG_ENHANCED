@@ -135,16 +135,35 @@ const VITA_ROSSA_MS := 1500
 
 
 ## La vita è cambiata: il numero compare sul ritratto (colpi.gd) e, se è scesa, il disco della vita resta rosso un
-## momento. Dice se il disco è stato disegnato rosso.
-func _cambio_vita(id: int, vita_ora: int, stile: StyleBoxFlat) -> bool:
-	var ora := Time.get_ticks_msec()
+## momento. Quella tolta dagli attaccanti in fila scende dopo, un colpo alla volta (_vita_colpita).
+func _cambio_vita(id: int, vita_ora: int) -> void:
 	if _vita_prima.has(id) and int(_vita_prima[id]) != vita_ora:
 		var differenza := vita_ora - int(_vita_prima[id])
 		tavolo._colpi.vita(id, differenza)
 		if differenza < 0:
-			_scossa_fino[id] = ora + VITA_ROSSA_MS
+			if tavolo._colpi.vita_da_vedere(id, vita_ora) < int(_vita_prima[id]):
+				_scossa_fino[id] = Time.get_ticks_msec() + VITA_ROSSA_MS
 			_conta("danno")
 	_vita_prima[id] = vita_ora
+
+
+## Il colpo di un attaccante in fila è arrivato: la vita scende e diventa rossa. Si cambia il numero già sul tavolo, senza
+## ridisegnarlo tutto a ogni colpo: il ridisegno arriva quando il rosso si deve spegnere.
+func _vita_colpita(id: int, vita_ora: int) -> void:
+	_scossa_fino[id] = Time.get_ticks_msec() + VITA_ROSSA_MS
+	_ridisegna_tra(VITA_ROSSA_MS)
+	if tavolo.stato.eliminato(id):
+		tavolo._da_ridisegnare = true
+	var numero: Variant = tavolo.ritratti._numeri_vita.get(id)
+	if is_instance_valid(numero):
+		(numero as Label).text = str(vita_ora)
+		(numero as Label).add_theme_color_override("font_color", Stile.TAVOLO_DANNO)
+		((numero as Label).get_parent().get_theme_stylebox("panel") as StyleBoxFlat).border_color = Tavolo.ROSSO
+
+
+## Se la vita è scesa da poco il disco è rosso. Dice se lo è.
+func _vita_rossa(id: int, stile: StyleBoxFlat) -> bool:
+	var ora := Time.get_ticks_msec()
 	var fino := int(_scossa_fino.get(id, 0))
 	if ora < fino:
 		stile.border_color = Tavolo.ROSSO
@@ -258,6 +277,8 @@ func _in_transito(giocatori: Array) -> Array:
 
 
 func _cambio_zona(c: int, da: String, a: String, chi: int) -> void:
+	if da == "Battlefield" and a != "Graveyard" and tavolo._colpi.aspetta(c):
+		_resta_in_campo(c)
 	var mio := chi == tavolo._basso
 	var terra := CartaVista.e_terra(tavolo.stato.stato_carta(c))
 	var partenza := _posto_prima(c, da, chi)
@@ -322,27 +343,40 @@ func _cambio_zona(c: int, da: String, a: String, chi: int) -> void:
 ## Un permanente va dal campo al cimitero. Una creatura resta un attimo dov'era, sul piano, così si vede il colpo che la
 ## uccide (colpi.gd), e poi vola via. Le altre carte volano subito.
 func _muore(c: int, chi: int) -> void:
-	tavolo._suoni.suona("muore")
-	var s := tavolo.stato.stato_carta(c)
-	var prima: Dictionary = tavolo._attuale.get(c, {})
+	if not tavolo._colpi.aspetta(c):
+		tavolo._suoni.suona("muore")  # se no suona quando il colpo arriva
 	var misura: Vector2 = tavolo._dove_prima[c]["misura"] if tavolo._dove_prima.has(c) else CartaVista.GRANDE
 	var partenza := _posto_prima(c, "Battlefield", chi)
 	if misura.x > misura.y:
 		# Era tappata: a volare è la carta dritta, dallo stesso centro
 		partenza += Vector2(misura.x - misura.y, misura.y - misura.x) / 2.0
 		misura = Vector2(misura.y, misura.x)
-	if not Movimenti.spente() and prima.get("piano", false) and CartaVista.ha_forza(s):
+	if _resta_in_campo(c):
 		_conta("morte")
-		var girata := absf(float(prima["rot"])) > 0.5
-		var resta := CartaVista.sul_tavolo(s, girata, prima["misura"], 1)
-		resta.position = prima["pos"]
-		resta.pivot_offset = Vector2(prima["misura"]) / 2.0
-		resta.rotation = prima["rot"]
-		resta.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tavolo._colpi._cadute[c] = resta
-		tavolo._piano.saluta(resta, Movimenti.durata(Colpi.ADDIO))
-		_volo_fino[c] = Time.get_ticks_msec() + int(Movimenti.durata(Colpi.ADDIO) * 1000)
 	_vola(c, partenza, _posto_mucchio(chi, "Graveyard"), 0.0, misura, false, true)
+
+
+## La creatura ha già lasciato il campo, ma una copia resta ferma dov'era finché si vede il colpo: il volo che segue parte dopo.
+## Se il suo turno nella fila degli attaccanti non è ancora arrivato, copia e volo lo aspettano (colpi.gd, trattieni).
+func _resta_in_campo(c: int) -> bool:
+	var s := tavolo.stato.stato_carta(c)
+	var prima: Dictionary = tavolo._attuale.get(c, {})
+	var aspetta := tavolo._colpi.aspetta(c)
+	if Movimenti.spente() or not prima.get("piano", false) or not (CartaVista.ha_forza(s) or aspetta):
+		return false
+	var girata := absf(float(prima["rot"])) > 0.5
+	var resta := CartaVista.sul_tavolo(s, girata, prima["misura"], 1)
+	resta.position = prima["pos"]
+	resta.pivot_offset = Vector2(prima["misura"]) / 2.0
+	resta.rotation = prima["rot"]
+	resta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tavolo._colpi._cadute[c] = resta
+	var quanto := Movimenti.durata(Colpi.ADDIO_DOPO if aspetta else Colpi.ADDIO)
+	var saluto := tavolo._piano.saluta(resta, quanto)
+	if aspetta:
+		tavolo._colpi.trattieni(c, saluto)
+	_volo_fino[c] = Time.get_ticks_msec() + int(quanto * 1000)
+	return true
 
 
 ## Dove si trovava la carta prima di cambiare zona: il suo ultimo posto disegnato, o il mucchio.
@@ -439,6 +473,8 @@ func _vola(c: int, da: Vector2, arrivo: Vector2, rotazione: float, misura: Vecto
 		t.parallel().tween_property(volo, "rotation", rotazione, Movimenti.durata(0.25))
 	t.tween_callback(_atterra.bind(c, volo, t, sparisce))
 	_volo_fino[c] = ora + int(totale * 1000)
+	if tavolo._colpi.aspetta(c):
+		tavolo._colpi.trattieni(c, t)
 
 
 func _atterra(c: int, volo: Control, t: Tween, sparisce: bool) -> void:
