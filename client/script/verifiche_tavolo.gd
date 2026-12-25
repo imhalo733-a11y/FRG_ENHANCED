@@ -462,6 +462,9 @@ func _verifica_cronistoria() -> Array:
 	tavolo._cronistoria._aggiungi(tavolo._giro(), -1, "Attacco saltato: nessuna creatura può attaccare (prova).", -1, true)
 	var prima := tavolo.storia._riquadri_disegnati
 	var avvisi_prima := tavolo.storia._avvisi_combattimento_disegnati
+	# Un messaggio di Forge arrivato negli ultimi secondi (nell'online, chi lascia la partita) sta nello stesso posto e viene
+	# prima: qui si prova l'altro (Verifica della PR #188, 25/12/2026)
+	tavolo._avviso_fino = 0
 	tavolo._ridisegna()
 	tavolo.storia._riquadro_bersaglio()
 	if tavolo.storia._riquadri_disegnati == prima:
@@ -969,7 +972,8 @@ func _verifica_entrata() -> Array:
 		suoni._ultimo.clear()
 		var schianti := int(suoni.conteggio["schianto"])
 		var arie := int(suoni.conteggio["aria"])
-		colpi._danni.append({"da": c, "a": g, "giocatore": true, "quanto": danno, "scontro": true})
+		colpi._danni.append({"da": c, "a": g, "giocatore": true, "quanto": danno, "scontro": true, "di": c})
+		colpi.prepara()
 		colpi.vita(g, -danno)
 		colpi.parti()
 		var urtati := 0
@@ -982,7 +986,8 @@ func _verifica_entrata() -> Array:
 	# Il tavolo si ridisegna a metà dello slancio (il turno va avanti): l'attacco si vede lo stesso, e la carta torna a posto
 	colpi.svuota()
 	var fermo: Vector2 = Colpi._riposo(tavolo._viste[c])[0]
-	colpi._danni.append({"da": c, "a": g, "giocatore": true, "quanto": 1, "scontro": true})
+	colpi._danni.append({"da": c, "a": g, "giocatore": true, "quanto": 1, "scontro": true, "di": c})
+	colpi.prepara()
 	colpi.vita(g, -1)
 	colpi.parti()
 	colpi._process(0.05)
@@ -997,6 +1002,55 @@ func _verifica_entrata() -> Array:
 		errori.append("la creatura che attacca non torna al suo posto")
 	colpi.svuota()
 	urti.svuota()
+	return errori
+
+
+## Gli attaccanti colpiscono uno alla volta: mai due insieme, la vita scende a ogni colpo e alla fine è quella vera; tanti
+## attaccanti non durano più di FILA; chi è morto resta in campo fino al suo colpo e poi se ne va.
+func _verifica_fila() -> Array:
+	if Movimenti.spente():
+		return []
+	var errori: Array = []
+	var colpi := tavolo._colpi
+	var g: int = tavolo.stato.giocatori()[0]
+	for quanti in [1, 3, 20]:
+		colpi.svuota()
+		# Creature che non esistono: contano solo i tempi e la vita
+		for i in quanti:
+			colpi._danni.append({"da": -100 - i, "a": g, "giocatore": true, "quanto": 2, "scontro": true, "di": -100 - i})
+		colpi.prepara()
+		colpi.vita(g, -2 * quanti - 1)
+		if colpi.vita_da_vedere(g, 10) != 10 + 2 * quanti or int(colpi._vite.get(g, 0)) != -1:
+			errori.append("%d attaccanti: prima dei colpi la vita scritta è %d" % [quanti, colpi.vita_da_vedere(g, 10)])
+		var trattenuto := tavolo.create_tween()
+		trattenuto.tween_interval(60.0)
+		colpi.trattieni(-100 - quanti + 1, trattenuto)
+		colpi.parti()
+		var viste: Array = [colpi.vita_da_vedere(g, 10)]
+		var tempo := 0.0
+		while colpi.in_fila() and tempo < 10.0:
+			colpi._process(0.02 * Movimenti.durata(1.0))
+			tempo += 0.02
+			var ora := colpi.vita_da_vedere(g, 10)
+			if ora != viste[-1]:
+				if quanti <= 3 and viste[-1] - ora != 2:
+					errori.append("%d attaccanti: due colpi insieme, la vita passa da %d a %d" % [quanti, viste[-1], ora])
+				viste.append(ora)
+			if trattenuto.is_running() and ora != 10:
+				errori.append("%d attaccanti: chi muore se ne va prima del suo colpo" % quanti)
+				trattenuto.pause()
+		if viste[-1] != 10 or tempo > Colpi.FILA + 0.5 or not colpi._trattenuti.is_empty():
+			errori.append("%d attaccanti: la fila dura %.1f s e la vita finisce a %d" % [quanti, tempo, viste[-1]])
+		trattenuto.kill()
+	# Interrotta a metà (partita nuova): la vita è subito quella vera
+	colpi._danni.append({"da": -100, "a": g, "giocatore": true, "quanto": 2, "scontro": true, "di": -100})
+	colpi.prepara()
+	colpi.vita(g, -2)
+	colpi.svuota()
+	if colpi.vita_da_vedere(g, 10) != 10 or colpi.in_fila():
+		errori.append("la fila interrotta lascia la vita di prima")
+	tavolo.voli._scossa_fino.erase(g)
+	tavolo._ridisegna()
 	return errori
 
 

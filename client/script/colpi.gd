@@ -4,7 +4,11 @@
 ## aveva raggi di luce: «sembrano dei raggi laser, poco adatti al tema magic».) Il bersaglio si accende di rosso e il
 ## numero scoppia lì sopra e resta fermo il tempo di leggerlo.
 ##
-## Tutti i colpi arrivati insieme partono insieme: dieci danni durano quanto uno e il gioco non aspetta mai.
+## In combattimento le creature colpiscono una alla volta, da sinistra a destra, come in Arena (chiesto dal responsabile il
+## 25/12/2026): ogni attaccante ha il suo turno, chi lo blocca si scontra con lui, e la vita scende a ogni colpo. Forge i danni
+## li ha già fatti tutti: qui si mettono in fila, e quello che succede dopo si vede quando è arrivato l'ultimo (tavolo.gd,
+## _in_sospeso); un clic salta la fila. Un mucchio «×N» colpisce come una carta sola, e
+## più turni ci sono più sono fitti (FILA). Le magie che fanno danno a più bersagli partono invece tutte insieme.
 ## Si disegna tutto qui, sopra il tavolo e in punti dello schermo: il piano 3D, la parte pesante, si ridipinge solo
 ## mentre le creature si scagliano.
 ## Il tempo è contato in fotogrammi disegnati e non sull'orologio (PASSO_MASSIMO): se il PC si blocca mezzo secondo,
@@ -27,8 +31,13 @@ const SCOPPIO := 0.145  # il numero arriva grande e si ferma alla sua misura
 const LAMPO := 0.48  # il rosso sulla carta o attorno al ritratto
 const FERMO := 0.96  # fino a qui il numero si legge pieno
 const FINE := 1.32  # poi sfuma
-## Quanto resta al suo posto una creatura che muore, prima di andare al cimitero
+## Quanto resta al suo posto una creatura che muore, prima di andare al cimitero; in combattimento, dal colpo in poi
 const ADDIO := 0.66
+const ADDIO_DOPO := 0.42
+## Fra un attaccante e il successivo: il primo è già sulla via del ritorno
+const STACCO := 0.1
+## Dal primo attaccante che parte all'ultimo passa al massimo questo: con tanti attaccanti il ritmo accelera
+const FILA := 2.4
 ## Un fotogramma non fa mai avanzare un colpo più di così
 const PASSO_MASSIMO := 0.066
 ## Oltre questo numero le fiammate si confondono: i numeri si vedono tutti, le fiammate in più no
@@ -40,7 +49,16 @@ const CONTATTO := 22.0
 const VICINI := 220.0
 
 var tavolo: Tavolo
-var _danni: Array = []  # eventi di Forge arrivati dopo l'ultimo disegno: {da, a, giocatore, quanto, scontro}
+## Eventi di Forge arrivati dopo l'ultimo disegno: {da, a, giocatore, quanto, scontro, di}. «di» è l'attaccante del cui turno fa
+## parte il danno: chi colpisce, o chi è colpito dal suo bloccante
+var _danni: Array = []
+var _attaccanti: Array = []  # chi attaccava nel messaggio di prima: chi muore nello scontro sparisce dal combattimento
+## Gli attaccanti in fila, finché il loro colpo non arriva: {via, scatto, stacco, danni, vite, partito, nuovo, n}. «via» è quando
+## parte, sull'orologio dei colpi; «vite» è la vita che quel colpo fa cambiare
+var _turni: Array = []
+var _orologio := 0.0
+var _numero_turno := 0
+var _trattenuti: Dictionary = {}  # creatura che lascia il campo prima del suo colpo -> i movimenti che aspettano il colpo
 var _vite: Dictionary = {}  # giocatore -> quanto è cambiata la sua vita dall'ultimo disegno
 var _fiamme: Array = []  # {da, a, colore, t}
 ## creatura che si scaglia -> {t, durata, peso, strada, posto, giro}: «posto» e «giro» sono dove sta da ferma. Si contano qui e
@@ -65,6 +83,11 @@ func _init(t: Tavolo) -> void:
 ## I danni di un messaggio del ponte: chi, a chi, quanto.
 func ricevi(dati: Dictionary) -> void:
 	var fase_danni := TestiTavolo._parola(tavolo.stato.partita().get("Phase")).contains("DAMAGE")
+	var attaccanti := _attaccanti
+	_attaccanti = []
+	for gruppo in tavolo.combattimento._combattimento():
+		_attaccanti.append_array(Tavolo._ids(gruppo.get("attaccanti")))
+	attaccanti = attaccanti + _attaccanti
 	for e in dati.get("eventi", []):
 		var tipo := String(e.get("tipo", ""))
 		if tipo not in ["GameEventCardDamaged", "GameEventPlayerDamaged"]:
@@ -73,19 +96,116 @@ func ricevi(dati: Dictionary) -> void:
 		var a: Variant = e.get("target" if giocatore else "card")
 		var da: Variant = e.get("source")
 		if a is Dictionary and TestiTavolo._numero(e.get("amount")) > 0:
-			_danni.append({"da": int(da.get("id", -1)) if da is Dictionary else -1, "a": int(a.get("id", -1)),
-					"giocatore": giocatore, "quanto": TestiTavolo._numero(e.get("amount")),
-					"scontro": bool(e.get("combat", fase_danni))})
+			var chi := int(da.get("id", -1)) if da is Dictionary else -1
+			var bersaglio := int(a.get("id", -1))
+			_danni.append({"da": chi, "a": bersaglio, "giocatore": giocatore, "quanto": TestiTavolo._numero(e.get("amount")),
+					"scontro": bool(e.get("combat", fase_danni)),
+					"di": bersaglio if not giocatore and bersaglio in attaccanti and not chi in attaccanti else chi})
 
 
-## La vita di un giocatore è cambiata, per un danno o per altro (pagarla, guadagnarla).
+## La vita di un giocatore è cambiata, per un danno o per altro (pagarla, guadagnarla). Quella tolta dagli attaccanti in fila
+## scende un colpo alla volta, il resto subito.
 func vita(id: int, differenza: int) -> void:
-	_vite[id] = int(_vite.get(id, 0)) + differenza
+	for turno: Dictionary in _turni:
+		if not turno["nuovo"] or differenza >= 0:
+			continue
+		var danno := 0
+		for d in turno["danni"]:
+			if d["giocatore"] and d["a"] == id:
+				danno += int(d["quanto"])
+		danno = mini(danno, -differenza)
+		if danno > 0:
+			turno["vite"][id] = -danno
+			differenza += danno
+	if differenza != 0:
+		_vite[id] = int(_vite.get(id, 0)) + differenza
+
+
+## La vita da scrivere accanto al ritratto: quella vera, senza i colpi in fila che non sono ancora arrivati.
+func vita_da_vedere(id: int, vera: int) -> int:
+	for turno in _turni:
+		vera -= int(turno["vite"].get(id, 0))
+	return vera
+
+
+## Il giocatore deve ancora essere colpito da un attaccante in fila?
+func aspetta_giocatore(id: int) -> bool:
+	return _turni.any(func(t: Dictionary) -> bool: return t["danni"].any(func(d: Dictionary) -> bool: return d["giocatore"] and d["a"] == id))
+
+
+## La creatura deve ancora colpire o essere colpita in un turno della fila?
+func aspetta(id: int) -> bool:
+	return _turni.any(func(t: Dictionary) -> bool:
+		return t["danni"].any(func(d: Dictionary) -> bool: return d["da"] == id or not d["giocatore"] and d["a"] == id))
+
+
+## Gli attaccanti stanno colpendo uno alla volta, o cominciano al prossimo disegno.
+func in_fila() -> bool:
+	return not _turni.is_empty() or not Movimenti.spente() and _danni.any(func(d: Dictionary) -> bool: return d["scontro"])
+
+
+## Un movimento della creatura «id», che ha già lasciato il campo ma non ha ancora avuto il suo colpo: parte quando arriva.
+func trattieni(id: int, movimento: Tween) -> void:
+	movimento.pause()
+	if not _trattenuti.has(id):
+		_trattenuti[id] = []
+	_trattenuti[id].append(movimento)
+
+
+func _lascia_andare(id: int) -> void:
+	for movimento: Tween in _trattenuti.get(id, []):
+		if movimento.is_valid():
+			movimento.play()
+	_trattenuti.erase(id)
+
+
+## Prima del disegno: il danno da combattimento appena arrivato diventa una fila di turni, uno per attaccante. Si guarda il
+## tavolo com'era fino a ora, quello che vede chi gioca: i mucchi e l'ordine da sinistra a destra sono quelli.
+func prepara() -> void:
+	if Movimenti.spente():
+		return
+	var gruppi := {}  # attaccante, o carta in cima al suo mucchio -> i suoi danni
+	for d in _danni:
+		if d["scontro"]:
+			var chi := _in_cima(int(d["di"]))
+			if not gruppi.has(chi):
+				gruppi[chi] = []
+			gruppi[chi].append(d)
+	if gruppi.is_empty():
+		return
+	_danni = _danni.filter(func(d: Dictionary) -> bool: return not d["scontro"])
+	var nuovi: Array = []
+	var strada := 0.0
+	for chi in gruppi:
+		var danni: Array = gruppi[chi]
+		# Chi si scontra arriva addosso nello stesso istante: il tempo è quello del più pesante, che prima prende la rincorsa
+		var scatto: float = SCATTO + RINCORSA * float(_pesi(danni).values().max())
+		_numero_turno += 1
+		nuovi.append({"via": 0.0, "scatto": scatto, "stacco": scatto + IMPATTO + STACCO, "danni": danni, "vite": {}, "partito": false,
+				"nuovo": true, "n": _numero_turno, "x": _centro(chi, false).x})
+		strada += scatto + IMPATTO + STACCO
+	nuovi.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["x"] < b["x"] or a["x"] == b["x"] and a["n"] < b["n"])
+	strada -= float(nuovi[-1]["stacco"])  # dopo l'ultimo non si aspetta nessuno
+	var ritmo := minf(1.0, FILA / maxf(0.01, strada))
+	var via := _orologio
+	if not _turni.is_empty():
+		via = float(_turni[-1]["via"]) + float(_turni[-1]["stacco"])  # prima finiscono quelli con attacco improvviso
+	for turno in nuovi:
+		turno["via"] = via
+		turno["stacco"] *= ritmo
+		via += float(turno["stacco"])
+	_turni.append_array(nuovi)
 
 
 func svuota() -> void:
+	if not _turni.is_empty():
+		tavolo._da_ridisegnare = true  # la vita scritta era quella di prima dei colpi
 	for id in _slanci.keys():
 		_fine_slancio(id)
+	for id in _trattenuti.keys():
+		_lascia_andare(id)
+	_turni.clear()
+	_attaccanti.clear()
 	_danni.clear()
 	_vite.clear()
 	_fiamme.clear()
@@ -95,47 +215,96 @@ func svuota() -> void:
 	queue_redraw()
 
 
-## A disegno del tavolo finito: partono tutti insieme i colpi arrivati dall'ultima volta.
+## A disegno del tavolo finito: partono tutti insieme i colpi arrivati dall'ultima volta, e il primo attaccante della fila.
 func parti() -> void:
-	if _danni.is_empty() and _vite.is_empty():
+	for turno in _turni:
+		turno["nuovo"] = false
+	if _danni.is_empty() and _vite.is_empty() and _turni.is_empty():
 		return
 	if Movimenti.spente():
 		if _vite.values().any(func(v: int) -> bool: return v < 0):
 			tavolo._suoni.suona("danno")
 		svuota()
 		return
-	var pesi := _pesi()
-	# Chi si scontra arriva addosso nello stesso istante: il tempo è quello del più pesante, che prima prende la rincorsa
-	var piu_pesante: float = pesi.values().max() if not pesi.is_empty() else 0.0
-	var scatto := SCATTO + RINCORSA * piu_pesante
+	if not is_processing():
+		_appena_partiti = true
+	_avvia_turni()
+	_colpisci(_danni, _vite, 0.0, "")
+	_danni.clear()
+	_vite.clear()
+	for id in _cadute.keys():
+		if not aspetta(id):
+			_cadute.erase(id)
+	# Sopra le carte che stanno volando
+	get_parent().move_child(self, -1)
+	set_process(true)
+	queue_redraw()
+
+
+## Partono gli attaccanti arrivati al loro turno.
+func _avvia_turni() -> void:
+	for turno in _turni:
+		if not turno["partito"] and turno["via"] <= _orologio + 0.001:
+			turno["partito"] = true
+			_colpisci(turno["danni"], turno["vite"], turno["scatto"], "/%d" % turno["n"])
+
+
+## I turni il cui colpo è arrivato: scende la vita, il numero di prima lascia il posto al nuovo e chi è morto se ne va.
+func _arrivano_turni() -> void:
+	for turno: Dictionary in _turni.filter(func(t: Dictionary) -> bool: return t["partito"] and _orologio >= t["via"] + t["scatto"]):
+		_turni.erase(turno)
+		if _turni.is_empty():
+			tavolo._da_ridisegnare = true  # adesso si scrive il danno rimasto sulle carte (campo_tavolo.gd)
+		var coda := "/%d" % turno["n"]
+		for k: String in _colpi.keys():
+			var c: Dictionary = _colpi[k]
+			if not k.ends_with(coda) and c["t"] >= 0.0 and _colpi.has("%s%d%s" % ["g" if c["giocatore"] else "c", c["id"], coda]):
+				_colpi.erase(k)
+		for id in turno["vite"]:
+			tavolo.voli._vita_colpita(id, tavolo.ritratti._vita(id))
+			tavolo._suoni.suona("danno")
+		for d in turno["danni"]:
+			for id in [d["da"], d["a"]] if not d["giocatore"] else [d["da"]]:
+				if not aspetta(id):
+					if _trattenuti.has(id):
+						tavolo._suoni.suona("muore")
+						_lascia_andare(id)
+					_cadute.erase(id)
+
+
+## I colpi di «danni» partono adesso, insieme al cambio di vita «vite». Le creature in combattimento arrivano addosso dopo «scatto»
+## secondi. «coda» distingue i numeri di un turno da quelli del turno prima, che si leggono finché il colpo non arriva.
+func _colpisci(danni: Array, vite: Dictionary, scatto: float, coda: String) -> void:
+	var pesi := _pesi(danni)
 	var urti := {}  # chiave del bersaglio -> il peso della creatura più pesante che lo colpisce
 	var attese := {}  # chiave del bersaglio -> quanto ci mette il colpo ad arrivare
 	var fendenti := {}  # chiave del bersaglio -> da che parte arrivano le creature che lo colpiscono
 	var viste := {}
 	var per_carta := {}
-	for d in _danni:
+	for d in danni:
 		var a := int(d["a"])
 		var da := int(d["da"])
 		var giocatore: bool = d["giocatore"]
 		if not giocatore:
 			per_carta[a] = int(per_carta.get(a, 0)) + int(d["quanto"])
+		var chiave := "%s%d" % ["g" if giocatore else "c", a]
+		if d["scontro"]:
+			attese[chiave] = scatto
+			urti[chiave] = maxf(float(urti.get(chiave, 0.0)), float(pesi.get(da, 0.0)))
 		var arrivo := _centro(a, giocatore)
 		var partenza := _centro(da, false)
 		if arrivo == Vector2.INF or partenza == Vector2.INF or partenza.distance_to(arrivo) < 40.0:
 			continue
-		var chiave := "%s%d" % ["g" if giocatore else "c", a]
 		# Le creature di un mucchio stanno nello stesso posto: una fiammata o un fendente basta
 		var quale := "%s>%s" % [partenza.round(), arrivo.round()]
 		var nuova := not viste.has(quale)
 		viste[quale] = true
-		if d["scontro"] and tavolo._attuale.get(da, {}).get("piano", false):
-			attese[chiave] = maxf(float(attese.get(chiave, 0.0)), scatto)
-			urti[chiave] = maxf(float(urti.get(chiave, 0.0)), float(pesi.get(da, 0.0)))
+		if d["scontro"]:
 			if not fendenti.has(chiave):
 				fendenti[chiave] = []
 			if nuova and (fendenti[chiave] as Array).size() < 3:
 				fendenti[chiave].append((arrivo - partenza).angle())
-			_scaglia(da, a, giocatore, arrivo, scatto, float(pesi.get(da, 0.0)))
+			_scaglia(da, a, giocatore, arrivo, scatto, float(pesi.get(da, 0.0)), danni)
 		else:
 			attese[chiave] = FIAMMA
 			if nuova and _fiamme.size() < FIAMME_MASSIME:
@@ -150,33 +319,27 @@ func parti() -> void:
 			per_posto[posto] = id
 	for posto in per_posto:
 		var id: int = per_posto[posto]
-		_aggiungi("c%d" % id, id, false, -int(per_carta[id]), attese.get("c%d" % id, 0.0), fendenti.get("c%d" % id, []), urti.get("c%d" % id, 0.0))
+		var chiave := "c%d" % id
+		_aggiungi(chiave + coda, id, false, -int(per_carta[id]), attese.get(chiave, 0.0), fendenti.get(chiave, []), urti.get(chiave, 0.0))
 		tavolo.voli._conta("colpo")
-	for id in _vite:
-		if int(_vite[id]) != 0:
-			_aggiungi("g%d" % id, id, true, int(_vite[id]), attese.get("g%d" % id, 0.0), fendenti.get("g%d" % id, []), urti.get("g%d" % id, 0.0))
-			# Un colpo pesante suona quando arriva (_batti); gli altri subito, come sempre
-			if int(_vite[id]) < 0 and float(urti.get("g%d" % id, 0.0)) <= 0.0:
+	for id in vite:
+		if int(vite[id]) != 0:
+			var chiave := "g%d" % id
+			_aggiungi(chiave + coda, id, true, int(vite[id]), attese.get(chiave, 0.0), fendenti.get(chiave, []), urti.get(chiave, 0.0))
+			# In combattimento suona quando il colpo arriva (_arrivano_turni), il resto subito
+			if int(vite[id]) < 0 and coda == "":
 				tavolo._suoni.suona("danno")
-	_danni.clear()
-	_vite.clear()
-	_cadute.clear()
-	# Sopra le carte che stanno volando
-	get_parent().move_child(self, -1)
-	_appena_partiti = true
-	set_process(true)
-	queue_redraw()
 
 
 ## Quanto pesa il colpo di ogni creatura in combattimento: conta tutto il danno che fa, anche diviso fra più bersagli.
-func _pesi() -> Dictionary:
-	var danni := {}
-	for d in _danni:
+static func _pesi(danni: Array) -> Dictionary:
+	var somme := {}
+	for d in danni:
 		if d["scontro"]:
-			danni[d["da"]] = int(danni.get(d["da"], 0)) + int(d["quanto"])
+			somme[d["da"]] = int(somme.get(d["da"], 0)) + int(d["quanto"])
 	var pesi := {}
-	for da in danni:
-		pesi[da] = Peso.da_numero(danni[da])
+	for da in somme:
+		pesi[da] = Peso.da_numero(somme[da])
 	return pesi
 
 
@@ -217,12 +380,13 @@ func _aggiungi(chiave: String, id: int, giocatore: bool, quanto: int, attesa: fl
 			t = -attesa  # il numero vecchio aspetta il colpo pesante, che si deve vedere arrivare
 	_colpi[chiave] = {"peso": peso, "battuto": peso <= 0.0, "aria": peso <= 0.0, "id": id, "giocatore": giocatore, "quanto": quanto, "t": t, "centro": centro,
 			"fendenti": fendenti, "caduta": _cadute.get(id), "adesso": PackedVector2Array(),
-			"forma": PackedVector2Array() if giocatore else _forma_di_prima(id)}
+			"forma": PackedVector2Array() if giocatore else _forma_alla_partenza(id)}
 
 
 ## La creatura si scaglia addosso al bersaglio e torna dov'era. Se anche il bersaglio la colpisce si vengono incontro e si
-## toccano a metà strada. Si muove la carta vera sul piano, anche se il tavolo si ridisegna intanto (continua).
-func _scaglia(id: int, bersaglio: int, giocatore: bool, verso: Vector2, durata: float, peso: float) -> void:
+## toccano a metà strada. Si muove la carta vera sul piano, anche se il tavolo si ridisegna intanto (continua). «danni» sono i
+## colpi che partono insieme a questo.
+func _scaglia(id: int, bersaglio: int, giocatore: bool, verso: Vector2, durata: float, peso: float, danni: Array) -> void:
 	if not _cadute.has(id):
 		id = _in_cima(id)
 	var carta := _carta_vera(id)
@@ -233,7 +397,7 @@ func _scaglia(id: int, bersaglio: int, giocatore: bool, verso: Vector2, durata: 
 	var strada := Vector2.ZERO
 	if altra != null:
 		strada = _fino_al_contatto(mia, _ingombro(altra))
-		if _danni.any(func(d: Dictionary) -> bool: return d["scontro"] and not d["giocatore"] and d["da"] == bersaglio and d["a"] == id):
+		if danni.any(func(d: Dictionary) -> bool: return d["scontro"] and not d["giocatore"] and d["da"] == bersaglio and d["a"] == id):
 			strada /= 2.0
 	else:
 		# Un ritratto sta fuori dal piano: la carta arriva al bordo del tavolo più vicino a lui, senza uscirne
@@ -391,8 +555,12 @@ static func _forma(pos: Vector2, misura: Vector2, giro: float) -> PackedVector2A
 	return r
 
 
-func _forma_di_prima(id: int) -> PackedVector2Array:
+## La carta da ferma quando il colpo parte: nella fila il tavolo può essersi già ridisegnato senza di lei.
+func _forma_alla_partenza(id: int) -> PackedVector2Array:
 	var a: Dictionary = tavolo._attuale.get(id, {})
+	var ferma: Variant = _cadute.get(id)
+	if is_instance_valid(ferma):
+		return _forma((ferma as Control).position, (ferma as Control).size, (ferma as Control).rotation)
 	return _forma(a["pos"], a["misura"], a["rot"]) if a.get("piano", false) else PackedVector2Array()
 
 
@@ -412,6 +580,7 @@ func _process(delta: float) -> void:
 	# Il primo fotogramma porta ancora il tempo speso prima di partire
 	var passo := 0.0 if _appena_partiti else minf(delta, PASSO_MASSIMO) / maxf(0.01, Movimenti.durata(1.0))
 	_appena_partiti = false
+	_orologio += passo
 	_avanza_slanci(passo)
 	for f in _fiamme:
 		f["t"] += passo
@@ -428,7 +597,9 @@ func _process(delta: float) -> void:
 		if c["t"] >= FINE:
 			_colpi.erase(k)
 	_batti()
-	if _fiamme.is_empty() and _colpi.is_empty() and _slanci.is_empty():
+	_arrivano_turni()
+	_avvia_turni()
+	if _fiamme.is_empty() and _colpi.is_empty() and _slanci.is_empty() and _turni.is_empty():
 		set_process(false)
 	queue_redraw()
 
