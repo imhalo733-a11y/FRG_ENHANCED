@@ -467,7 +467,7 @@ func _verifica_cronistoria() -> Array:
 	tavolo._cronistoria.riquadri.append({"pila": -1, "fonte": fonte, "chi": TestiTavolo._numero(tavolo.stato.carta(fonte).get("Controller"), -1),
 		"verbo": "lancia", "carte": [bersaglio], "te": true,
 		"zone": {bersaglio: "Battlefield"}, "vita": TestiTavolo._numero(tavolo.stato.giocatore(io).get("Life")) + 3, "descrizione": ""})
-	tavolo._cronistoria._aggiungi(tavolo._giro(), -1, "Attacco saltato: nessuna creatura può attaccare (prova).", -1, true)
+	tavolo._cronistoria._avvisa_attacco(tavolo._giro(), "Blor the Impervious non può attaccare IA 3 (Promise of Loyalty).", false)
 	var prima := tavolo.storia._riquadri_disegnati
 	var avvisi_prima := tavolo.storia._avvisi_combattimento_disegnati
 	# Un messaggio di Forge arrivato negli ultimi secondi (nell'online, chi lascia la partita) sta nello stesso posto e viene
@@ -1133,11 +1133,17 @@ func _verifica_attacco_saltato() -> Array:
 			errori.append("attacco saltato con una creatura appena entrata: «%s» invece di «%s»" % [perche, caso[3]])
 	# L'avviso resta quello anche quando il turno dopo aggiunge tante voci in fretta
 	var storia := Cronistoria.new()
-	storia._aggiungi(1, -1, "Attacco saltato: prova.", -1, true)
+	storia._avvisa_attacco(1, "prova.", false)
 	for i in 20:
 		storia._aggiungi(1, 1, "gioca Island", -1)
 	if storia.ultimo_avviso().get("testo") != "Attacco saltato: prova.":
 		errori.append("avviso dell'attacco saltato perso dopo altre voci")
+	# Al centro il perché se a fermarla è una carta, niente se il motivo è ovvio (25/12/2026)
+	if storia.ultimo_avviso().get("al_centro") != "prova.":
+		errori.append("attacco saltato per una carta: al centro non c'è il perché")
+	storia._avvisa_attacco(2, "Shivan Dragon è appena entrata in campo.", true)
+	if not storia.ultimo_avviso().is_empty() or not String(storia.voci[-1].get("testo")).contains("Shivan Dragon"):
+		errori.append("attacco saltato per un motivo ovvio: c'è ancora un avviso al centro, o la cronistoria ha perso la frase intera")
 	return errori
 
 
