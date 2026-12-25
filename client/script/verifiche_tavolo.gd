@@ -462,6 +462,10 @@ func _verifica_cronistoria() -> Array:
 		return errori + ["cronistoria: niente carte scoperte per provare il riquadro"]
 	# Prova del 19/12/2026: a fine partita può esserci ancora un riquadro vero da leggere («1 di 2»): OK chiudeva
 	# quello e il riquadro della prova restava. Quelli veri si mettono da parte e tornano dopo la prova.
+	# Lo stesso per un messaggio di Forge arrivato negli ultimi secondi: sta allo stesso posto dell'avviso del combattimento
+	# saltato e viene prima, quindi l'avviso della prova non si disegnava (CI del 25/12/2026, partita online)
+	var messaggio_vero := tavolo._ultimo_avviso
+	tavolo._ultimo_avviso = ""
 	var veri: Array = tavolo._cronistoria.riquadri.duplicate()
 	tavolo._cronistoria.riquadri.clear()
 	tavolo._cronistoria.riquadri.append({"pila": -1, "fonte": fonte, "chi": TestiTavolo._numero(tavolo.stato.carta(fonte).get("Controller"), -1),
@@ -489,6 +493,7 @@ func _verifica_cronistoria() -> Array:
 	if not tavolo._cronistoria.riquadri.is_empty():
 		errori.append("OK non ha chiuso il riquadro")
 	tavolo._cronistoria.riquadri.append_array(veri)
+	tavolo._ultimo_avviso = messaggio_vero
 	# Prova del 16/12/2026 (Spinerock Knoll): un'abilità che adesso non farebbe nulla si dice anche al centro
 	var prompt_prima := tavolo.stato.prompt
 	var pulsanti_prima := tavolo.stato.pulsanti
