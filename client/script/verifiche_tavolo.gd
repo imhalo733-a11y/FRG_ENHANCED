@@ -16,16 +16,17 @@ func _init(t: Tavolo) -> void:
 func _verifica_attacco_ripetuto() -> Array:
 	var f := Frecce.new()
 	var volte := 0
-	# Se la partita è finita con un attacco, il suo suono è appena partito: si aspetta la pausa
-	await tavolo.get_tree().create_timer(0.3).timeout
 	for giro in 2:
+		# La pausa fra due suoni uguali si misura con l'orologio, come fa suoni.gd: un timer di Godot conta anche il
+		# fotogramma lento che c'era prima, e su un PC carico scadeva troppo presto. Vale anche per un attacco vero appena suonato
+		while Time.get_ticks_msec() - int(tavolo._suoni._ultimo.get("attacco", -100000)) < int(tavolo._suoni.PAUSA_MS["attacco"]):
+			await tavolo.get_tree().process_frame
 		var prima := int(tavolo._suoni.conteggio["attacco"])
 		tavolo.combattimento._aggiungi_freccia(f, "a-prova", Vector2.ZERO, Vector2(100, 0), "attacco", 0.0)
 		volte += int(tavolo._suoni.conteggio["attacco"]) - prima
 		# L'attaccante viene tolto: la sua freccia non è più disegnata e va dimenticata
 		tavolo.combattimento._frecce_disegnate.erase("a-prova")
 		tavolo.combattimento._dimentica_frecce_tolte()
-		await tavolo.get_tree().create_timer(0.3).timeout
 	f.free()
 	return [] if volte == 2 else ["attaccante tolto e rimesso: suono dell'attacco %d volte invece di 2" % volte]
 
