@@ -73,28 +73,28 @@ final class ComandiClient {
         switch (azione) {
             case "carta" -> {
                 final CardView carta = carta(d.get("id").getAsInt());
-                threadInterfaccia.accept(() -> c.selectCard(carta, null, null));
+                gioca(() -> c.selectCard(carta, null, null));
             }
             case "giocatore" -> {
                 final PlayerView g = giocatore(d.get("id").getAsInt());
-                threadInterfaccia.accept(() -> c.selectPlayer(g, null));
+                gioca(() -> c.selectPlayer(g, null));
             }
             case "pila" -> {
                 final StackItemView oggetto = oggettoInPila(d.get("id").getAsInt());
-                threadInterfaccia.accept(() -> c.selectStackItem(oggetto));
+                gioca(() -> c.selectStackItem(oggetto));
             }
-            case "ok" -> threadInterfaccia.accept(() -> {
+            case "ok" -> gioca(() -> {
                 if (gui.appenaRisoltaDaSola()) {
                     gui.flashIncorrectAction();
                 } else {
                     c.selectButtonOk();
                 }
             });
-            case "annulla" -> threadInterfaccia.accept(c::selectButtonCancel);
-            case "attaccaConTutti" -> threadInterfaccia.accept(c::alphaStrike);
+            case "annulla" -> gioca(c::selectButtonCancel);
+            case "attaccaConTutti" -> gioca(c::alphaStrike);
             case "mana" -> {
                 final byte colore = colore(d.get("colore").getAsString());
-                threadInterfaccia.accept(() -> c.useMana(colore));
+                gioca(() -> c.useMana(colore));
             }
             case "abbandona" -> {
                 if (allAbbandono != null) {
@@ -119,6 +119,17 @@ final class ComandiClient {
             }
             default -> throw new IllegalArgumentException("azione sconosciuta " + azione);
         }
+    }
+
+    /** Un comando di gioco. Mentre il mana si paga da solo non vale: era per la richiesta di prima. */
+    private void gioca(final Runnable azione) {
+        threadInterfaccia.accept(() -> {
+            if (gui.staPagando()) {
+                gui.flashIncorrectAction();
+            } else {
+                azione.run();
+            }
+        });
     }
 
     private CardView carta(final int id) {
