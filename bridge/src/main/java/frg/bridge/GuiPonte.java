@@ -6,6 +6,7 @@ import forge.game.Game;
 import forge.game.GameView;
 import forge.game.event.GameEvent;
 import forge.game.phase.PhaseType;
+import forge.gamemodes.match.Selection;
 import forge.gamemodes.match.YieldUpdate;
 import forge.gamemodes.match.input.Input;
 import forge.gamemodes.match.input.InputLondonMulligan;
@@ -13,8 +14,10 @@ import forge.gamemodes.match.input.InputPayMana;
 import forge.localinstance.properties.ForgePreferences;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
+import forge.game.card.Card;
 import forge.game.card.CardView;
 import forge.game.player.PlayerView;
+import forge.game.spellability.SpellAbility;
 import forge.gamemodes.net.ProtocolGuiGame;
 import forge.gui.GuiBase;
 import forge.gui.control.GameEventForwarder;
@@ -24,6 +27,7 @@ import forge.trackable.TrackableCollection;
 import forge.util.ThreadUtil;
 
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -36,7 +40,8 @@ import java.util.function.Supplier;
  *   Forge. Con ProtocolGuiGame Forge li legge da una copia che di solito riempie il client di rete;
  *   senza, il giocatore dovrebbe premere OK in ogni singola fase;
  * - toglie le conferme che non servono: con «Automatica» le proprie magie si risolvono da sole
- *   ({@link RisoluzioneDaSola}), «Poni 0 carte in fondo» non si chiede e nemmeno
+ *   ({@link RisoluzioneDaSola}) e il loro mana si paga da solo ({@link PagamentoDaSolo}); «Poni 0 carte in
+ *   fondo» non si chiede e nemmeno
  *   un pagamento che di sicuro non puoi fare ({@link PagamentoImpossibile});
  * - un thread per volta legge lo stato della partita ({@link #STATO}).
  */
@@ -63,6 +68,13 @@ public final class GuiPonte extends ProtocolGuiGame {
     private Input pagamentoVisto;
     /** Il pagamento che di sicuro non si può fare: i suoi pulsanti non sono partiti, e non partirà nemmeno il testo. */
     private InputPayMana pagamentoImpossibile;
+    /** L'ultimo pagamento per cui si è deciso se farlo da soli: una volta sola, poi le terre le sceglie il giocatore. */
+    private volatile InputPayMana pagamentoDeciso;
+    /** I pulsanti di un pagamento che forse si fa da solo: partono solo se poi resta al giocatore. */
+    private volatile Runnable pulsantiInSospeso;
+    /** Il pagamento che si sta facendo da solo, da quando si decide a quando è finito, e le fonti da non toccare. */
+    private volatile InputPayMana daPagare;
+    private volatile Set<Card> daTenere;
     /** L'ultimo elenco mandato delle carte giocabili dall'esilio ({@link DallEsilio}). */
     private JsonArray dallEsilio = new JsonArray();
 
@@ -92,7 +104,7 @@ public final class GuiPonte extends ProtocolGuiGame {
         if (g == null) {
             return null;
         }
-        final forge.game.spellability.SpellAbility sa = g.getStack().getResolvingAbility();
+        final SpellAbility sa = g.getStack().getResolvingAbility();
         return sa == null || sa.getHostCard() == null ? null : CardView.get(sa.getHostCard());
     }
 
@@ -208,7 +220,57 @@ public final class GuiPonte extends ProtocolGuiGame {
         if (pagamentoImpossibile(enable1, enable2)) {
             return;
         }
-        super.updateButtons(owner, label1, label2, enable1, enable2, focus1);
+        final Runnable pulsanti = () -> super.updateButtons(owner, label1, label2, enable1, enable2, focus1);
+        if (siPagaDaSolo(enable1, pulsanti)) {
+            return;
+        }
+        pulsanti.run();
+    }
+
+    /**
+     * Il mana di ciò che giochi si paga da solo ({@link PagamentoDaSolo}). Forge manda i pulsanti due volte: prima con
+     * «Auto» spento, poi acceso se trova come pagare, e infine il testo. I primi restano in sospeso; ai secondi si
+     * decide; al testo si paga. Se resta al giocatore, pulsanti e testo partono come sempre.
+     */
+    private boolean siPagaDaSolo(final boolean ok, final Runnable pulsanti) {
+        pulsantiInSospeso = null;
+        daPagare = null;
+        if (!(controllo() instanceof PlayerControllerHuman c) || !(c.getInputProxy().getInput() instanceof InputPayMana m)) {
+            return false;
+        }
+        try {
+            if (m == pagamentoDeciso) {
+                // Appena pagato da solo: Forge rimanda i pulsanti prima di chiudere la richiesta
+                final SpellAbility pagata = c.getPlayer().getPaidForSA();
+                return pagata != null && pagata.getManaCostBeingPaid() != null && pagata.getManaCostBeingPaid().isPaid();
+            }
+            if (!PagamentoDaSolo.siPuo(c)) {
+                pagamentoDeciso = m;
+                return false;
+            }
+            if (!ok) {
+                pulsantiInSospeso = pulsanti;
+                return true;
+            }
+            pagamentoDeciso = m;
+            daTenere = PagamentoDaSolo.scegli(c.getPlayer());
+            if (daTenere != null) {
+                daPagare = m;
+                return true;
+            }
+        } catch (final RuntimeException e) {
+            pagamentoDeciso = m;
+            System.err.println("[ponte] il mana non si paga da solo: " + e);
+        }
+        return false;
+    }
+
+    /** Le fonti accese per pagare non si mostrano, se il pagamento si sta per fare da solo. */
+    @Override
+    public void setSelection(final Selection selezione) {
+        if (daPagare == null) {
+            super.setSelection(selezione);
+        }
     }
 
     /**
@@ -249,7 +311,36 @@ public final class GuiPonte extends ProtocolGuiGame {
             GuiBase.getInterface().invokeInEdtLater(impossibile::selectButtonCancel);
             return;
         }
+        final InputPayMana paga = daPagare;
+        if (paga != null && paga == pagamentoInCorso()) {
+            System.out.println("[ponte] Si paga da sola: " + (card == null ? "" : card.getName()));
+            // Più tardi: prima Forge finisce di mostrare questa richiesta
+            GuiBase.getInterface().invokeInEdtLater(() -> {
+                if (paga == pagamentoInCorso()) {
+                    PagamentoDaSolo.paga(paga, ((PlayerControllerHuman) controllo()).getPlayer(), daTenere, () -> daPagare = null);
+                } else {
+                    daPagare = null;
+                }
+            });
+            return;
+        }
+        daPagare = null;
+        final Runnable pulsanti = pulsantiInSospeso;
+        pulsantiInSospeso = null;
+        if (pulsanti != null) {
+            pagamentoDeciso = pagamentoInCorso();
+            pulsanti.run();
+        }
         super.showPromptMessage(playerView, message, card);
+    }
+
+    /** Il mana si sta pagando da solo: un comando di adesso userebbe una fonte in più o pagherebbe due volte. */
+    boolean staPagando() {
+        return daPagare != null;
+    }
+
+    private InputPayMana pagamentoInCorso() {
+        return controllo() instanceof PlayerControllerHuman c && c.getInputProxy().getInput() instanceof InputPayMana m ? m : null;
     }
 
     private IGameController controllo() {
