@@ -73,7 +73,7 @@ gioca_umano() {
   c_e "$PROVE/umano/ponte.log" "Si paga da sola" &&
   c_e "$PROVE/umano/client.log" "mano: carta .* giocata trascinandola con il mouse vero" &&
   c_e "$PROVE/umano/client.log" "mano: carta .* giocata con un clic con il mouse vero" &&
-  c_e "$PROVE/umano/client.log" "tavolo dipinto: immagini a posto, pietra e legno si scambiano dalle Opzioni" && finita umano
+  c_e "$PROVE/umano/client.log" "tavolo dipinto: mappe a posto, le carte cadono sulle terre" && finita umano
 }
 
 # Fase 9: due persone nella stessa partita, un client per ognuna (client.log e client-2.log)

@@ -478,7 +478,7 @@ func _chiudi_riquadro() -> void:
 ## Dove sta l'avviso di Forge: nel centro vuoto del tavolo, al posto della pila oppure subito sopra se la pila c'è.
 ## Cresce verso l'alto, così non copre mai le creature (prova a 4 del 23/12/2026).
 static func rettangolo_avviso(alto: float, con_pila: bool) -> Rect2:
-	var fondo := PilaTavolo.PILA_3D.position.y - 8.0 if con_pila else PilaTavolo.PILA_3D.end.y
+	var fondo := PilaTavolo.PILA_3D.position.y - 4.0 if con_pila else PilaTavolo.PILA_3D.end.y
 	return Rect2(Schermo.lato() + 460.0, fondo - alto - 16.0, 520, alto + 16.0)
 
 

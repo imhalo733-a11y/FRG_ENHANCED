@@ -49,6 +49,7 @@ var pila := PilaTavolo.new(self)
 var ritratti := RitrattiTavolo.new(self)
 var mano := ManoTavolo.new(self)
 var campo := CampoTavolo.new(self)
+var posti_carte := PostiCarte.new(self)
 var zoom := ZoomTavolo.new(self)
 var zone := ZoneTavolo.new(self)
 var azioni := AzioniTavolo.new(self)
@@ -150,7 +151,6 @@ func _ready() -> void:
 	var argomenti_ponte := PackedStringArray()
 	Movimenti.carica()
 	Suoni.carica()
-	TemaTavolo.carica()
 	Telemetria.installa()
 	schermate._carica_priorita()
 	for a in OS.get_cmdline_user_args():
@@ -661,21 +661,27 @@ func _tavolo_3d(giocatori: Array, io: int, transito: Array, iniziale: bool) -> v
 		_colori_posti[altri[k]] = CampoTavolo.colore_posto(String(lati[k]))
 	if not iniziale:
 		azioni._fase_3d(io)
-	if not iniziale and combattimento._mostra_fila_attaccanti():
-		combattimento._fila_attaccanti()
-	elif not iniziale:
-		pila._pila(transito)
 	combattimento._aggiorna_scelte_di_blocco()
 	combattimento._tieni_scelte_di_attacco(io)
 	var posti: Array = []
 	campo._calcola_attaccate(giocatori)
-	_piano.prepara_posti(mini(altri.size(), lati.size()) + 1)
+	var quanti := mini(altri.size(), lati.size()) + 1
+	var riquadri := {}
+	for k in quanti - 1:
+		riquadri[altri[k]] = [CampoTavolo.RIQUADRO_3D_UNO if altri.size() == 1 else CampoTavolo._rettangolo_riquadro_3d(String(lati[k])), String(lati[k])]
+	riquadri[io] = [CampoTavolo.RIQUADRO_3D_MIO, "giu"]
+	# I posti delle carte prima della pila, che si stringe se una carta le arriva vicino
+	posti_carte.prepara(riquadri)
+	PilaTavolo.stretta = posti_carte.centro_stretto
+	if not iniziale and combattimento._mostra_fila_attaccanti():
+		combattimento._fila_attaccanti()
+	elif not iniziale:
+		pila._pila(transito)
+	_piano.prepara_posti(quanti)
 	_inizia_piano()
 	_riquadri_3d.clear()
-	for k in mini(altri.size(), lati.size()):
-		var r := CampoTavolo.RIQUADRO_3D_UNO if altri.size() == 1 else CampoTavolo._rettangolo_riquadro_3d(String(lati[k]))
-		campo._riquadro_3d(altri[k], r, String(lati[k]), posti)
-	campo._riquadro_3d(io, CampoTavolo.RIQUADRO_3D_MIO, "giu", posti)
+	for id: int in riquadri:
+		campo._riquadro_3d(id, riquadri[id][0], riquadri[id][1], quanti, posti)
 	if altri.size() == 1:
 		# A due, uno di fronte all'altro: chi blocca va davanti all'attaccante
 		combattimento._bloccanti_davanti(posti)

@@ -161,17 +161,19 @@ Scelta dal responsabile il 10/12/2026 fra tre mondi (I Tavolo di casa, II Astrol
 | Cosa | Colore | Note |
 | --- | --- | --- |
 | Sfondo intorno al tavolo | da `#3a2818` a `#120d09`, sfumato | sobrio, nessun disegno |
-| Tavolo | dipinto a pennellate, in pietra o in legno (`client/tavoli/`) | dal 24/12/2026, al posto di legno e feltro a tinta unita |
+| Tavolo | una mappa dipinta a pennellate (`client/tavoli/`) | dal 26/12/2026 (sotto, «La mappa») |
 | Ottone (cornici, titoli) | `#c9a35a`, chiaro `#e2c27e` | anche il riquadro della zona di comando |
 | Testo chiaro | `#f1e6cf`, secondario `#cdbd9c` | |
 | Colori dei giocatori | Tu `#6fc24f`, primo avversario `#5b9be0`, secondo `#f0dfa8`, terzo `#e8603a` | bordo luminoso e ritratto di chi è di turno |
-| Attacco | arancio `#f2994a` | frecce e riquadro del difensore tratteggiato |
+| Attacco | arancio `#f2994a` | frecce e costa del difensore tratteggiata |
 | Blocco | rosso `#ff5a4e` | freccia del bloccante e contorno |
 | Pulsante principale | `#c4621f`, bordo `#f4c98a` | |
 
 **La schermata di caricamento (25/12/2026).** Il responsabile ha bocciato il tavolo vuoto con il riquadro nero e non vuole una barra: la rosa dei venti del tavolo si riempie di luce gialla, una punta alla volta in senso orario, sullo sfondo del menu. Qui la luce c'è perché dice a che punto è il caricamento; sul tavolo la rosa resta spenta. Una riga sola, «Preparo il gioco…», e dopo dieci secondi «La prima volta può volerci un minuto.».
 
-**Il tavolo dipinto (24/12/2026).** Il responsabile ha approvato due tavoli e li vuole entrambi: pietra e ottone, legno e pietra. Regole: materiali che si riconoscono ma non realistici, pennellate visibili; ricco il tavolo, calmo e scuro il panno sotto le carte; niente colori saturi; il simbolo al centro (la rosa dei venti, una punta per ogni posto a tavola) è intarsiato a filo, senza bagliori, e non si accende quando si cala una carta. Icone, bordi delle carte e pulsanti non cambiano.
+**La mappa (26/12/2026).** Il responsabile ha voluto togliere del tutto i tappetini e delimitare le aree «in maniera più fantasiosa», per leggere meglio il tavolo. Fra tre mockup ha scelto la mappa: una terra a testa, il mare in mezzo, la rosa dei venti come su una carta nautica. Prende il posto dei due tavoli di pietra e di legno del 24/12/2026, e con loro della scelta nelle Opzioni. Regole, in parte le stesse di allora: pennellate visibili, niente di realistico; terre scure e calme, dello stesso valore per tutti, appena tinte; niente colori saturi; la rosa, una punta per ogni posto a tavola, è intarsiata a filo e non si accende quando si cala una carta. La costa si accende nel colore di chi è di turno e si tratteggia d'arancio per chi è attaccato. Scartati: gli spicchi della rosa, il confine nei colori del comandante, il campo di chi gioca che si ingrandisce («preferirei di no»).
+
+**Le carte si rimpiccioliscono quando sono tante** (26/12/2026), ognuno con la sua misura: è l'unica eccezione voluta all'uniformità qui sotto. Una creatura non ne copre mai un'altra; delle terre infilate si vede sempre il nome.
 
 **Caratteri:** Alegreya (titoli, nomi, numeri della vita, «Passa») e Alegreya Sans (testi), licenza OFL, nel client dalla 0.7.0-alpha.35 (`client/caratteri`, `Stile.TITOLO`, `Stile.TITOLO_NERO`; Alegreya Sans è il carattere di tutta la finestra).
 
@@ -184,9 +186,9 @@ Scelta dal responsabile il 10/12/2026 fra tre mondi (I Tavolo di casa, II Astrol
 **Finestre** (dalla 0.7.0-alpha.38): pannello scuro `#120c08` con il filo d'ottone `#b8904f` e raggio `RAGGIO_FINESTRA_3D`; i riquadri dentro (testo di una carta, «Te», righe da scegliere) `#241a12` con il filo `#6e5532`. Titoli d'ottone, testo crema `#f1e6cf`, secondario `#cdbd9c`. Il pulsante da premere arancione come «Passa» (`#c4621f`, bordo `#f4c98a`), gli altri scuri con il filo d'ottone spento `#8a6c3c`. Una scelta è sempre rosa, sul tavolo come nelle finestre. Il riquadro delle parole chiave accanto alla carta ingrandita è lo stesso pannello, largo 300, senza titolo: parola in Alegreya `#e2c27e` (`PAROLA_TITOLO`), spiegazione crema (`PAROLA_TESTO`, che si legge anche a 1366×768).
 
 **Regole del responsabile (19/12/2026):**
-- **Uniformità e coerenza:** le aree dello stesso tipo (zona di comando, casella di grimorio e cimitero, ritratto) hanno la stessa misura e lo stesso posto nel riquadro di ogni giocatore. I riquadri cambiano forma solo dove lo impone la disposizione a croce (ai lati alti e stretti, in alto largo e basso).
-- **Di chi è il turno:** il bordo interno del suo riquadro si accende del suo colore con un alone leggero; si accende anche il ritratto.
-- **Grimorio, cimitero ed esilio** dentro il riquadro del giocatore, in una casella delimitata che non copre mai carte. Il nome sta sempre sotto la pila. Cimitero ed esilio mostrano l'ultima carta con il numero in basso; gialli quando puoi giocarne una carta. **Zona di comando** in un riquadro dorato a parte.
+- **Uniformità e coerenza:** le aree dello stesso tipo (zona di comando, casella di grimorio e cimitero, ritratto) hanno la stessa misura e lo stesso posto nella terra di ogni giocatore. Le terre cambiano forma solo dove lo impone la disposizione a croce (ai lati alti e stretti, in alto largo e basso).
+- **Di chi è il turno:** la costa della sua terra si accende del suo colore con un alone leggero; si accende anche il ritratto.
+- **Grimorio, cimitero ed esilio** nella terra del giocatore, in fila accanto al comandante; non coprono mai carte. Il nome sta sempre sotto la pila. Cimitero ed esilio mostrano l'ultima carta con il numero in basso; gialli quando puoi giocarne una carta. **Zona di comando** in un riquadro dorato a parte.
 - **Frecce:** fasci di luce con alone e scie che corrono verso il bersaglio (ferme con «Animazioni spente»), contorno scuro per leggerle su ogni fondo. Il blocco è una freccia arancione e una rossa che si scontrano, con uno scudo e un'esplosione al centro. Le frecce non si incrociano mai: attaccanti libere a sinistra, bloccate a destra nello stesso ordine, dall'alto in basso, delle creature che le bloccano.
 - **Niente marchi Magic**: dorsi di grimorio e cimitero neutri, nessun simbolo di Wizards.
 - **I pulsanti dicono l'azione** (23/12/2026, al posto di «Passa»): «Attacca», «Risolvi», «Vai ai danni», «Non scartare»… Mai «OK»/«Annulla» quando si sa che cosa fanno.

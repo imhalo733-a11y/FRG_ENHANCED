@@ -283,7 +283,7 @@ func _ramo(tratti: Array, sopra: Array[Rect2], centro: Vector2, giro: float, da:
 		var a := centro + p.rotated(giro)
 		var b := centro + q.rotated(giro)
 		var u := (fatta + i * PASSO_CREPA) / lunga
-		if Rect2(Vector2.ZERO, Piano3D.MISURA).grow(-TemaTavolo.SPONDA).has_point(b) and not sopra.any(func(r: Rect2) -> bool: return r.has_point(a) or r.has_point(b)):
+		if Rect2(Vector2.ZERO, Piano3D.MISURA).grow(-MappaTavolo.SPONDA).has_point(b) and not sopra.any(func(r: Rect2) -> bool: return r.has_point(a) or r.has_point(b)):
 			tratti.append([Piano3D.sullo_schermo(a), Piano3D.sullo_schermo(b), u, lerpf(2.6, 0.7, u) * Piano3D.scala_in(b)])
 		p = q
 		if i == bivio and seme < CREPE and Urti.caso(seme, 16.0) > 0.35:

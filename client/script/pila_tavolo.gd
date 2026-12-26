@@ -10,10 +10,11 @@ var _pila_piena_vista := 0
 var _righe_pila_disegnate := 0
 ## Sopra il tavolo (punti dello schermo): pila e fila degli attaccanti al centro, fra i riquadri; richiesta in
 ## basso a destra sopra i pulsanti; ultime azioni in basso a sinistra; avversari accanto ai loro riquadri.
-## (mockup: x 470, larga 660 su 1600 punti; qui 9/10 in larghezza, l'altezza uguale)
+## Finisce sopra i nomi delle tue creature. Si stringe quando ai lati le carte arrivano fino alla penisola.
 static var PILA_3D: Rect2:
 	get:
-		return Rect2(Schermo.lato() + 423.0, 372, 594, 124)
+		return Rect2(Schermo.lato() + 510.0, 350, 420, 124) if stretta else Rect2(Schermo.lato() + 423.0, 350, 594, 124)
+static var stretta := false
 const PILA_OGGETTO_3D := 74.0
 ## Mentre scegli un bersaglio nella pila si vedono più oggetti, stretti fino alla sola carta: quello che cerchi non deve
 ## restare fra «gli altri sotto» (Issue #139).

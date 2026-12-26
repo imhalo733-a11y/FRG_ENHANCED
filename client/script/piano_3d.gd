@@ -170,7 +170,7 @@ func _prepara_fondo() -> void:
 	_vista_fondo.gui_disable_input = true
 	_vista_fondo.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(_vista_fondo)
-	_fondo = TemaTavolo.fondo(_posti)
+	_fondo = MappaTavolo.fondo(_posti)
 	_vista_fondo.add_child(_fondo)
 	_fondo_pronto = TextureRect.new()
 	_fondo_pronto.name = "FondoPronto"
@@ -195,26 +195,16 @@ func _punta_telecamera() -> void:
 func _rifai_fondo() -> void:
 	_vista_fondo.remove_child(_fondo)
 	_fondo.queue_free()
-	_fondo = TemaTavolo.fondo(_posti)
+	_fondo = MappaTavolo.fondo(_posti)
 	_vista_fondo.add_child(_fondo)
 
 
-## Il giocatore ha scelto l'altro tavolo: si cambia subito, anche a partita iniziata.
-func ridipingi_fondo() -> void:
-	_rifai_fondo()
-	_adatta_risoluzione()
-
-
-## Per la prova: il file dell'immagine che fa da tavolo.
-func tema_dipinto() -> String:
-	return (_fondo.get_child(0) as NinePatchRect).texture.resource_path
-
-
-## Quanti siedono al tavolo: i riquadri dipinti sono i loro. Si ridipinge solo se il numero è cambiato.
+## Quanti siedono al tavolo: ogni numero ha la sua mappa. Si ridipinge solo se il numero è cambiato.
 func prepara_posti(giocatori: int) -> void:
 	if giocatori != _posti:
 		_posti = giocatori
-		ridipingi_fondo()
+		_rifai_fondo()
+		_adatta_risoluzione()
 
 
 ## La finestra ha cambiato forma (Schermo.largo): stanza, tavolo dipinto, telecamera e trame alla larghezza nuova. Le
@@ -304,8 +294,6 @@ func controlla_nitidezza() -> String:
 
 ## Quanto esce la luce attorno a un riquadro acceso, in punti del piano (mockup: 28px).
 const LUCE_FUORI := 28.0
-## Quanto entra la luce dentro il riquadro acceso (mockup: 34px).
-const LUCE_DENTRO := 34.0
 ## Fila «comando, grimorio-cimitero-esilio» in ogni riquadro: la cornice dorata del comandante e la casella delle
 ## pile, sempre di queste misure per tutti i giocatori (regola del responsabile: aree dello stesso tipo identiche).
 const CORNICE_COMANDO := Vector2(104, 124)
@@ -314,72 +302,6 @@ const STACCO_TESTATA := 6.0
 const MUCCHIO := Vector2(58, 84)
 
 static var _trama_luce: ImageTexture
-
-
-## Il riquadro di un giocatore sul panno: bordo sottile del suo colore. Quando è il suo turno il bordo si accende,
-## con un filo interno e una luce che sfuma verso il centro del riquadro e appena fuori (richiesta del 19/12/2026:
-## «il bordino interno con un po' di luminescenza»).
-static func riquadro(r: Rect2, colore: Color, di_turno: bool) -> Control:
-	var c := Control.new()
-	c.position = r.position
-	c.size = r.size
-	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if di_turno:
-		c.add_child(luce_attorno(Rect2(Vector2.ZERO, r.size), Color(colore, 0.5)))
-	var fondo := StyleBoxFlat.new()
-	fondo.bg_color = Color(colore, 0.07) if di_turno else Color(Stile.OMBRA, 0.18)
-	fondo.border_color = Color(colore, 1.0 if di_turno else 0.28)
-	fondo.set_border_width_all(2)
-	fondo.set_corner_radius_all(Stile.RAGGIO_RIQUADRO)
-	fondo.anti_aliasing_size = 1.2
-	c.add_child(_pannello(Rect2(Vector2.ZERO, r.size), fondo))
-	if di_turno:
-		var filo := StyleBoxFlat.new()
-		filo.draw_center = false
-		filo.border_color = Color(colore, 0.9)
-		filo.set_border_width_all(2)
-		filo.set_corner_radius_all(Stile.RAGGIO_RIQUADRO - 2)
-		c.add_child(_pannello(Rect2(Vector2(2, 2), r.size - Vector2(4, 4)), filo))
-		# La luce che entra: un bordo largo che sfuma fino a sparire verso il centro
-		var dentro := StyleBoxFlat.new()
-		dentro.draw_center = false
-		dentro.border_color = Color(colore, 0.45)
-		dentro.set_border_width_all(int(LUCE_DENTRO))
-		dentro.border_blend = true
-		dentro.set_corner_radius_all(Stile.RAGGIO_RIQUADRO)
-		c.add_child(_pannello(Rect2(Vector2.ZERO, r.size), dentro))
-	return c
-
-
-## La casella delle pile (grimorio, cimitero ed esilio): fondo scuro e bordo tratteggiato d'ottone, come nel mockup.
-static func casella(r: Rect2) -> Control:
-	var c := Casella.new()
-	c.position = r.position
-	c.size = r.size
-	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return c
-
-
-## Il riquadro di chi è attaccato, come nel mockup: bordo tratteggiato arancio, una luce che entra e una che esce.
-## Si mette sopra il riquadro normale.
-static func sotto_attacco(r: Rect2) -> Control:
-	var c := Control.new()
-	c.position = r.position
-	c.size = r.size
-	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.add_child(luce_attorno(Rect2(Vector2.ZERO, r.size), Color(Stile.COMBATTIMENTO, 0.45), 26.0))
-	var dentro := StyleBoxFlat.new()
-	dentro.bg_color = Color(Stile.COMBATTIMENTO, 0.06)
-	dentro.border_color = Color(Stile.COMBATTIMENTO, 0.3)
-	dentro.set_border_width_all(30)
-	dentro.border_blend = true
-	dentro.set_corner_radius_all(Stile.RAGGIO_RIQUADRO)
-	c.add_child(_pannello(Rect2(Vector2.ZERO, r.size), dentro))
-	var tratto := Tratteggio.new()
-	tratto.size = r.size
-	tratto.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.add_child(tratto)
-	return c
 
 
 ## La cornice dorata della zona di comando, con un poco di luce attorno.
@@ -507,26 +429,6 @@ static func _pannello(r: Rect2, st: StyleBox) -> Panel:
 	return p
 
 
-class Tratteggio:
-	extends Control
-
-	func _draw() -> void:
-		var r := Rect2(Vector2.ZERO, size)
-		Piano3D.tratteggio(self, Piano3D.contorno(r.grow(-1.5), Stile.RAGGIO_RIQUADRO - 1.5), Stile.COMBATTIMENTO, 3.0)
-
-
-class Casella:
-	extends Control
-
-	func _draw() -> void:
-		var r := Rect2(Vector2.ZERO, size)
-		var fondo := StyleBoxFlat.new()
-		fondo.bg_color = Color(Stile.OMBRA, 0.32)
-		fondo.set_corner_radius_all(Stile.RAGGIO_ZONA)
-		draw_style_box(fondo, r)
-		Piano3D.tratteggio(self, Piano3D.contorno(r.grow(-1.0), Stile.RAGGIO_ZONA - 1.0), Color(Stile.OTTONE_CHIARO, 0.55), 2.0)
-
-
 ## Contorno di un rettangolo con gli angoli arrotondati, come elenco di punti chiuso.
 static func contorno(r: Rect2, raggio: float, passi: int = 8) -> PackedVector2Array:
 	var punti := PackedVector2Array()
@@ -544,26 +446,6 @@ static func contorno(r: Rect2, raggio: float, passi: int = 8) -> PackedVector2Ar
 	punti.append(punti[0])
 	return punti
 
-
-## Linea tratteggiata lungo una serie di punti (la cucitura dei tappetini).
-static func tratteggio(dove: CanvasItem, punti: PackedVector2Array, colore: Color, spessore: float,
-		tratto: float = 7.0, vuoto: float = 5.0) -> void:
-	var acceso := true
-	var resta := tratto
-	for i in punti.size() - 1:
-		var a := punti[i]
-		var b := punti[i + 1]
-		var lungo := a.distance_to(b)
-		var fatto := 0.0
-		while fatto < lungo - 0.001:
-			var passo := minf(resta, lungo - fatto)
-			if acceso:
-				dove.draw_line(a.lerp(b, fatto / lungo), a.lerp(b, (fatto + passo) / lungo), colore, spessore, true)
-			fatto += passo
-			resta -= passo
-			if resta <= 0.001:
-				acceso = not acceso
-				resta = tratto if acceso else vuoto
 
 
 # ---------------------------------------------------------------- prospettiva

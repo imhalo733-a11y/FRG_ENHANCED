@@ -186,12 +186,12 @@ func _bloccanti_di(gruppo: Dictionary) -> Array:
 
 ## Ogni bloccante si mette davanti all'attaccante che blocca; più bloccanti si aprono a ventaglio.
 ## La rotazione avviene attorno al centro, quindi due carte con lo stesso «dove» hanno lo stesso centro.
-## Con «solo_di» (tavolo a più giocatori) si spostano solo i bloccanti di quel giocatore: quelli degli
-## avversari restano nel loro riquadro e la freccia del blocco dice chi bloccano.
-func _bloccanti_davanti(posti: Array, solo_di := -1) -> void:
+## Solo a due giocatori: a più giocatori ognuno resta sulla sua terra e la freccia dice chi blocca chi.
+func _bloccanti_davanti(posti: Array) -> void:
 	var indice := {}
 	for i in posti.size():
 		indice[int(posti[i][0])] = i
+	var spostati := {}
 	for gruppo in _combattimento():
 		var attaccanti := Tavolo._ids(gruppo.get("attaccanti"))
 		if attaccanti.is_empty() or not indice.has(attaccanti[0]):
@@ -199,11 +199,55 @@ func _bloccanti_davanti(posti: Array, solo_di := -1) -> void:
 		var a: Array = posti[indice[attaccanti[0]]]
 		var bloccanti := _bloccanti_di(gruppo)
 		for k in bloccanti.size():
-			if solo_di >= 0 and TestiTavolo._numero(tavolo.stato.carta(bloccanti[k]).get("Controller"), -1) != solo_di:
-				continue
 			if indice.has(bloccanti[k]):
 				var p: Array = posti[indice[bloccanti[k]]]
-				p[1] = Vector2(a[1].x + (k - (bloccanti.size() - 1) / 2.0) * 44.0, p[1].y)
+				# Uno di fronte all'altro, anche se le carte dei due giocatori non sono grandi uguali
+				var in_mezzo: float = a[1].x + (a[2].x - p[2].x) / 2.0
+				p[1] = Vector2(in_mezzo + (k - (bloccanti.size() - 1) / 2.0) * 44.0, p[1].y)
+				spostati[int(bloccanti[k])] = p
+	if not spostati.is_empty():
+		_fai_posto(posti, spostati)
+
+
+## Le creature che erano dove adesso c'è un bloccante si spostano nel posto libero più vicino della loro fila: un
+## bloccante non ne copre mai un'altra. Se la fila è troppo piena restano dov'erano.
+func _fai_posto(posti: Array, spostati: Dictionary) -> void:
+	var primo: Array = spostati.values()[0]
+	var chi := TestiTavolo._numero(tavolo.stato.carta(int(primo[0])).get("Controller"), -1)
+	var bordi := MappaTavolo.riva(tavolo._riquadri_3d.size(), String(tavolo._riquadri_3d[chi][1]))
+	var presi: Array[Vector2] = []  # da dove a dove, lungo la fila
+	for p in spostati.values():
+		presi.append(_lungo_la_fila(p))
+	for p: Array in posti:
+		if spostati.has(int(p[0])) or p[2] != primo[2] or TestiTavolo._numero(tavolo.stato.carta(int(p[0])).get("Controller"), -1) != chi \
+				or not CartaVista.ha_forza(tavolo.stato.stato_carta(int(p[0]))):
+			continue
+		var qui := _lungo_la_fila(p)
+		var fine: float = bordi[1].x + 40.0
+		if chi == tavolo.stato.io():
+			fine = minf(fine, PostiCarte._fino_alla_richiesta(p[1].y + p[2].y))
+		var meglio := INF
+		var provati: Array[float] = [0.0]
+		for q in presi:
+			provati.append(q.x - PostiCarte.FRA_CARTE - qui.y)
+			provati.append(q.y + PostiCarte.FRA_CARTE - qui.x)
+		for sposta in provati:
+			var la := qui + Vector2(sposta, sposta)
+			if absf(sposta) < absf(meglio) and la.x >= bordi[0].x - 40.0 and la.y <= fine \
+					and not presi.any(func(q: Vector2) -> bool: return la.x < q.y and la.y > q.x):
+				meglio = sposta
+		if meglio != INF:
+			p[1].x += meglio
+			qui += Vector2(meglio, meglio)
+		presi.append(qui)
+
+
+## Da dove a dove arriva una carta nella sua fila, con le carte attaccate.
+func _lungo_la_fila(p: Array) -> Vector2:
+	var tappata: bool = tavolo.campo._tappata(int(p[0]))
+	var da: float = p[1].x - ((p[2].y - p[2].x) / 2.0 if tappata else 0.0)
+	var attaccate: int = tavolo.campo._attaccate.get(int(p[0]), []).size()
+	return Vector2(da, da + CampoTavolo.ingombro(p[2], tappata, attaccate) - CampoTavolo.scarto_fila(p[2]))
 
 
 ## Danno che arriverà al giocatore dagli attaccanti non bloccati, mentre si dichiarano attacchi e blocchi.
@@ -367,7 +411,7 @@ func _arrivi_attacco_3d(gruppi: Array, sotto := {}) -> Dictionary:
 		var lato: String
 		if chiave.begins_with("giocatore:") and tavolo._riquadri_3d.has(id):
 			lato = String(tavolo._riquadri_3d[id][1])
-			bordo = _bordo_3d(tavolo._riquadri_3d[id][0], lato)
+			bordo = MappaTavolo.riva(tavolo._riquadri_3d.size(), lato)
 		elif chiave.begins_with("carta:") and tavolo._dove.has(id) and _lato_di(id) != "":
 			lato = _lato_di(id)
 			var c := _davanti_alla_carta(id, StradeFrecce.AVANTI[lato])
@@ -413,20 +457,6 @@ func _lato_di(id: int) -> String:
 func _davanti_alla_carta(id: int, avanti: Vector2) -> Vector2:
 	var misura: Vector2 = tavolo._dove[id]["misura"]
 	return Piano3D.sul_piano(tavolo.voli._centro_carta(id) + avanti * misura / 2.0)
-
-
-## I due capi, sul piano, del lato del riquadro «r» che guarda il centro del tavolo, senza gli angoli. Ai lati il pezzo
-## accanto alla fila del comandante non conta.
-static func _bordo_3d(r: Rect2, lato: String) -> Array:
-	var m := StradeFrecce.MARGINE
-	match lato:
-		"sx":
-			return [Vector2(r.end.x, r.position.y + 170.0), Vector2(r.end.x, r.end.y - m)]
-		"dx":
-			return [Vector2(r.position.x, r.position.y + 170.0), Vector2(r.position.x, r.end.y - m)]
-		"giu":
-			return [Vector2(r.position.x + m, r.position.y), Vector2(r.end.x - m, r.position.y)]
-	return [Vector2(r.position.x + m, r.end.y), Vector2(r.end.x - m, r.end.y)]
 
 
 ## Chi va dove senza incroci: a ogni partenza un arrivo diverso, scambiando due arrivi finché lo scambio accorcia

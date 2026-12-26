@@ -99,9 +99,6 @@ func _apri_menu() -> void:
 				_salva_priorita()
 			"schermo":
 				Schermo.scegli(valore == "si")
-			"tavolo":
-				TemaTavolo.scegli(valore)
-				tavolo._piano.ridipingi_fondo()
 		_menu.valori_impostazioni = _valori_impostazioni())
 	tavolo.add_child(_menu)
 	if tavolo._prova:
@@ -121,7 +118,7 @@ func _apri_menu() -> void:
 			tavolo.prova._errori_menu.append("Riconoscimenti: la finestra non si apre")
 		_menu.apri_riconoscimenti(false)
 		await tavolo.prova_menu._prova_schermo_intero(_menu)
-		await tavolo.prova_menu._prova_tema_tavolo(_menu)
+		tavolo.prova_menu._prova_mappa()
 		await tavolo.get_tree().create_timer(0.2).timeout
 		if tavolo._cartella_foto != "" and not _foto_menu_fatte:
 			_foto_menu_fatte = true
@@ -166,7 +163,6 @@ func _valori_impostazioni() -> Dictionary:
 		"suoni": Suoni.scelta,
 		"priorita": "si" if Tavolo.priorita_automatica else "no",
 		"schermo": "si" if Schermo.pieno else "no",
-		"tavolo": TemaTavolo.scelta,
 	}
 
 
@@ -213,15 +209,7 @@ func _regolazioni() -> Array:
 			_salva_priorita()
 			_invia_priorita()
 			return _scritta_priorita()],
-		[_scritta_tema(), func() -> String:
-			TemaTavolo.prossimo()
-			tavolo._piano.ridipingi_fondo()
-			return _scritta_tema()],
 	]
-
-
-static func _scritta_tema() -> String:
-	return "Tavolo: " + String(TemaTavolo.NOMI[TemaTavolo.scelta])
 
 
 static func _scritta_animazioni() -> String:
