@@ -42,7 +42,8 @@ static var RIQUADRO_3D_UNO: Rect2:
 const TESTATA_3D := Vector2(Piano3D.CORNICE_COMANDO.x + Piano3D.STACCO_TESTATA + Piano3D.CASELLA_PILE.x,
 		Piano3D.CORNICE_COMANDO.y)
 const PASSO_COLONNE_3D := 8.0
-const NOMI_MUCCHI := {"Library": "Grimorio", "Graveyard": "Cimitero"}
+const NOME_MUCCHIO := 17.0  # alta la riga del nome sotto ogni pila
+const NOMI_MUCCHI := {"Library": "Grimorio", "Graveyard": "Cimitero", "Exile": "Esilio"}
 ## Prova del 10/12/2026 («come Arena»): il danno che una creatura ha già preso in questo turno, in tempo reale,
 ## anche nei combattimenti fra le IA. Pillola rossa «N danni» in basso a sinistra, sopra l'illustrazione; quando il
 ## danno sale la pillola pulsa una volta. Forge toglie il danno a fine turno, e la pillola sparisce con lui.
@@ -68,7 +69,7 @@ static func _rettangolo_riquadro_3d(lato: String) -> Rect2:
 	return RIQUADRO_3D_MIO
 
 
-## Dove sta la fila comando-grimorio-cimitero nel riquadro: sul lato alto per gli avversari ai lati (come
+## Dove sta la fila comando-grimorio-cimitero-esilio nel riquadro: sul lato alto per gli avversari ai lati (come
 ## nel mockup), in alto a destra per quello di fronte, in basso a destra per te. Sempre la stessa misura.
 static func testata_3d(r: Rect2, lato: String) -> Rect2:
 	match lato:
@@ -156,16 +157,18 @@ func _testo_piano(t: String, taglia: int, colore: Color, forte := false) -> Labe
 	return l
 
 
-## Il grimorio o il cimitero sul tavolo 3D, come nel mockup: una pila di carte marroni con il bordo d'ottone, il
-## numero grande e il nome sotto. Il cimitero mostra scoperta l'ultima carta arrivata, con il numero su una
-## fascia in basso: passando sopra la si vede in grande, con un clic si sfogliano tutte (zone_tavolo.gd). Giallo se
-## dal cimitero puoi giocare qualcosa.
+## Grimorio, cimitero ed esilio sul tavolo 3D: una pila di carte marroni con il bordo d'ottone e il numero grande, il nome
+## sempre sotto. Cimitero ed esilio mostrano scoperta l'ultima carta arrivata (il dorso, se non la puoi vedere), con il
+## numero su una fascia in basso: passando sopra la si vede in grande, con un clic si sfogliano tutte (zone_tavolo.gd).
+## Gialli se da lì puoi giocare qualcosa. L'esilio era solo una scritta accanto al ritratto, e il responsabile non capiva
+## come aprirlo (26/12/2026).
 func _mucchio_3d(id: int, zona: String, r: Rect2) -> void:
 	var carte := tavolo.stato.zona(id, zona)
-	var cima := tavolo.stato.stato_carta(int(carte[-1])) if zona == "Graveyard" and not carte.is_empty() else {}
-	var giocabile := zona == "Graveyard" and not tavolo.zone.giocabili(id, zona).is_empty()
-	tavolo._pezzo("mucchio_%s_%d" % [zona, id], [r, carte.size(), carte[-1] if zona == "Graveyard" and not carte.is_empty() else -1,
-			cima.hash(), CartaVista.immagini_di(cima, false), giocabile], _rifai_mucchio_3d.bind(id, zona, r, carte, cima, giocabile))
+	var ultima := int(carte[-1]) if zona != "Library" and not carte.is_empty() else -1
+	var cima := tavolo.stato.stato_carta(ultima) if ultima >= 0 else {}
+	var giocabile := zona != "Library" and not tavolo.zone.giocabili(id, zona).is_empty()
+	tavolo._pezzo("mucchio_%s_%d" % [zona, id], [r, carte.size(), ultima, cima.hash(), CartaVista.immagini_di(cima, false),
+			giocabile], _rifai_mucchio_3d.bind(id, zona, r, carte, cima, giocabile))
 
 
 func _rifai_mucchio_3d(id: int, zona: String, r: Rect2, carte: Array, cima: Dictionary, giocabile: bool) -> void:
@@ -190,13 +193,12 @@ func _rifai_mucchio_3d(id: int, zona: String, r: Rect2, carte: Array, cima: Dict
 	p.name = "mucchio_%s_%d" % [zona, id]
 	tavolo._livello.add_child(p)
 	var alto_n := Stile.TITOLO_NERO.get_height(Stile.TAVOLO_MUCCHIO)
-	var alto_nome := Stile.CARATTERE.get_height(Stile.TESTO_S)
-	var y := (r.size.y - alto_n - 2.0 - alto_nome) / 2.0
-	if not cima.is_empty():
-		var carta := CartaVista.sul_tavolo(cima, false, r.size)
+	var y := (r.size.y - alto_n) / 2.0
+	if zona != "Library" and n > 0:
+		var carta := CartaVista.dorso(r.size) if cima.is_empty() else CartaVista.sul_tavolo(cima, false, r.size)
 		carta.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		p.add_child(carta)
-		# La fascia copre forza e costituzione: qui conta quante carte sono, e la carta scoperta dice già che è il cimitero
+		# La fascia copre forza e costituzione: qui conta quante carte sono
 		var alta := alto_n - 4.0
 		var fascia := Panel.new()
 		var sf := StyleBoxFlat.new()
@@ -215,12 +217,11 @@ func _rifai_mucchio_3d(id: int, zona: String, r: Rect2, carte: Array, cima: Dict
 	numero.position = Vector2(0, y)
 	numero.size = Vector2(r.size.x, alto_n)
 	p.add_child(numero)
-	if cima.is_empty():
-		var nome := _testo_piano(NOMI_MUCCHI[zona], Stile.TESTO_S, Stile.TAVOLO_TESTO_RIGA)
-		nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		nome.position = Vector2(0, y + alto_n + 2.0)
-		nome.size = Vector2(r.size.x, alto_nome)
-		p.add_child(nome)
+	var nome := _testo_piano(NOMI_MUCCHI[zona], Stile.TESTO_S, Stile.GIOCABILE if giocabile else Stile.TAVOLO_TESTO_RIGA)
+	nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nome.position = r.position + Vector2(-2.0, r.size.y + 3.0)
+	nome.size = Vector2(r.size.x + 4.0, NOME_MUCCHIO)
+	tavolo._livello.add_child(nome)
 	if giocabile:
 		_segno_3d(p, "giocabile", r.size)
 	if zona == "Library":
@@ -259,11 +260,10 @@ func _riquadro_3d(id: int, r: Rect2, lato: String, posti: Array) -> void:
 	_zona_comando_3d(id, comando)
 	tavolo._pezzo("casella_%d" % id, [pile], func() -> void: tavolo._livello.add_child(Piano3D.casella(pile)))
 	var mucchi := {"Command": Piano3D.sullo_schermo(comando.position + Vector2(32, 26))}
-	# Come nel mockup nella casella solo grimorio e cimitero; l'esilio sta nel cartellino del giocatore
-	var spazio := (Piano3D.CASELLA_PILE.x - 2.0 * Piano3D.MUCCHIO.x) / 3.0
+	var spazio := (Piano3D.CASELLA_PILE.x - 3.0 * Piano3D.MUCCHIO.x) / 4.0
 	var x := pile.position.x + spazio
-	for zona in ["Library", "Graveyard"]:
-		var p := Vector2(x, pile.position.y + (Piano3D.CASELLA_PILE.y - Piano3D.MUCCHIO.y) / 2.0)
+	for zona: String in NOMI_MUCCHI:
+		var p := Vector2(x, pile.position.y + (Piano3D.CASELLA_PILE.y - Piano3D.MUCCHIO.y - 3.0 - NOME_MUCCHIO) / 2.0)
 		_mucchio_3d(id, zona, Rect2(p, Piano3D.MUCCHIO))
 		mucchi[zona] = Piano3D.sullo_schermo(p)
 		x += Piano3D.MUCCHIO.x + spazio

@@ -231,13 +231,32 @@ func carta(id: int) -> Dictionary:
 
 
 ## Lo stato visibile di una carta: id = idCarta × 16 + CurrentState. Vuoto se la carta è coperta.
+## Una carta esiliata a faccia in giù che puoi guardare (nascosta da Spinerock Knoll, predetta) è per Forge una «2/2 senza
+## nome» come sul campo, ma in esilio non è una creatura: si mostra la carta vera, che il ponte manda solo a chi può vederla.
 func stato_carta(id: int) -> Dictionary:
 	var c := carta(id)
 	if c.get("Nascosta", false):
 		return {}
 	var s: Variant = c.get("CurrentState", 0)
 	var ordine := 0 if s == null else int(s)
+	if coperta_in_esilio(id) and c.get("AlternateState") != null:
+		var vera := prendi("statoCarta", id * 16 + int(c["AlternateState"]))
+		if not vera.is_empty():
+			return vera
 	return prendi("statoCarta", id * 16 + ordine)
+
+
+func coperta_in_esilio(id: int) -> bool:
+	var c := carta(id)
+	return c.get("Zone") == "Exile" and c.get("Facedown") == true
+
+
+## Il nome della carta che ha esiliato questa, vuoto se non si sa (o se si è esiliata da sola, come una predetta).
+func esiliata_da(id: int) -> String:
+	var fonte: Variant = carta(id).get("ExiledWith")
+	if fonte == null or int(fonte) == id:
+		return ""
+	return _parola(stato_carta(int(fonte)).get("Name"))
 
 
 ## Id delle carte di una zona di un giocatore ("Hand", "Library", "Battlefield", "Graveyard", "Exile", "Command").

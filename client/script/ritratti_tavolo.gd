@@ -163,7 +163,7 @@ static func _con_tassa(nome: String, tassa: String, largo: float, taglia: int) -
 
 ## Ritratto del tavolo 3D, con le misure del mockup: un anello con l'illustrazione del comandante (o le iniziali
 ## su un fondo del colore del posto), il disco della vita sull'angolo e accanto un cartellino scuro largo quanto le
-## sue righe: nome, comandante e tassa, mano ed esilio (per te: comandante e tassa, l'esilio se c'è), i danni da
+## sue righe: nome, comandante e tassa, mano (non la tua), i danni da
 ## comandante se ci sono. L'anello è d'ottone; di turno prende il colore del posto, con la luce. Rosa se lo puoi scegliere o
 ## attaccare. Un clic su anello o cartellino sceglie il giocatore.
 ## «scala»: il ritratto di fronte è più piccolo (0,82 nel mockup). «fine_destra»: dove finisce il cartellino
@@ -192,18 +192,8 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 			var nome_c := TestiTavolo._parola(tavolo.stato.stato_carta(c0).get("Name"), "Comandante").get_slice(",", 0)
 			riga_comandante = [nome_c, " · Tassa %d" % tavolo.stato.tassa_comandante(id, c0)]
 			righe.append(["".join(riga_comandante), Stile.TAVOLO_TESTO_TENUE])
-		# L'esilio sta qui e non nella casella delle pile (mockup): se c'è qualcosa la scritta è d'ottone e con un
-		# clic si sfogliano le carte esiliate, gialla se ne puoi giocare una. Per te solo quando c'è qualcosa: la tua mano la vedi già.
-		var esilio := tavolo.stato.zona(id, "Exile").size()
-		var testo_esilio := "Esilio %d" % esilio
-		var colore_esilio := Stile.TAVOLO_TESTO_TENUE
-		if esilio > 0:
-			colore_esilio = Stile.OTTONE_CHIARO if tavolo.zone.giocabili(id, "Exile").is_empty() else Stile.GIOCABILE
-		if not grande:
-			righe.append(["Mano %d · " % tavolo.stato.zona(id, "Hand").size(), Stile.TAVOLO_TESTO_TENUE, testo_esilio,
-					colore_esilio])
-		elif esilio > 0:
-			righe.append(["", Stile.TAVOLO_TESTO_TENUE, testo_esilio, colore_esilio])
+		if not grande:  # per te no: la tua mano la vedi già
+			righe.append(["Mano %d" % tavolo.stato.zona(id, "Hand").size(), Stile.TAVOLO_TESTO_TENUE])
 		var danni := _danni_ricevuti_3d(id)
 		if danni != "":
 			righe.append([danni, Stile.TAVOLO_DANNO])
@@ -211,7 +201,7 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 	var pad := 12.0 * scala
 	var largo_testo := Stile.TITOLO.get_string_size(nome_testo, HORIZONTAL_ALIGNMENT_LEFT, -1, taglia_nome).x
 	for riga in righe:
-		largo_testo = maxf(largo_testo, Stile.CARATTERE.get_string_size(String(riga[0]) + String(riga[2] if riga.size() > 2 else ""),
+		largo_testo = maxf(largo_testo, Stile.CARATTERE.get_string_size(String(riga[0]),
 				HORIZONTAL_ALIGNMENT_LEFT, -1, taglia_riga).x)
 	var alto_nome := Stile.TITOLO.get_height(taglia_nome)
 	var alto_riga := Stile.CARATTERE.get_height(taglia_riga)
@@ -245,8 +235,8 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 	var danni_ricevuti := "" if fuori else _danni_ricevuti_3d(id)
 	# Tutto quello da cui dipende il ritratto (vedi riuso.gd). Mentre la vita è rossa (_vita_rossa) si rifà ogni volta.
 	var chiave: Array = [dove, grande, colore, scala, r_cart, nome_testo, righe.hash(), segno.get("brilla", false), segno["cerchio"],
-			segno["spunta"], di_turno, fuori, vita_ora, danni_ricevuti, tavolo.combattimento._danno_in_arrivo(id), tavolo.stato.zona(id, "Exile").size(),
-			tavolo.stato.miei.is_empty(), arte.get_instance_id() if arte != null else 0, tavolo._posti_mucchi.has(id)]
+			segno["spunta"], di_turno, fuori, vita_ora, danni_ricevuti, tavolo.combattimento._danno_in_arrivo(id),
+			tavolo.stato.miei.is_empty(), arte.get_instance_id() if arte != null else 0]
 	var nome_pezzo := "ritratto_%d" % id
 	if Time.get_ticks_msec() < int(tavolo.voli._scossa_fino.get(id, 0)):
 		tavolo._riuso.lascia(nome_pezzo)
@@ -254,8 +244,6 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 		var pezzo := tavolo._riuso.prendi(nome_pezzo, chiave, tavolo._livello)
 		if not pezzo.is_empty():
 			tavolo._scritte.append(pezzo["area"])
-			if tavolo._posti_mucchi.has(id):
-				tavolo._posti_mucchi[id]["Exile"] = pezzo["esilio"]
 			return pezzo["tutto"]
 	var da := tavolo._livello.get_child_count()
 	if di_turno:
@@ -272,7 +260,6 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 	nome.size = Vector2(r_cart.size.x - pad_sx - pad, alto_nome)
 	cart.add_child(nome)
 	var y := 6.0 * scala + alto_nome + stacco
-	var esilio_dove := Rect2()  # la scritta «Esilio N» nel cartellino, se c'è
 	for riga in righe:
 		var t := tavolo._testo(String(riga[0]), taglia_riga, riga[1])
 		t.clip_text = true
@@ -280,14 +267,6 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 		t.position = Vector2(pad_sx, y)
 		t.size = Vector2(r_cart.size.x - pad_sx - pad, alto_riga)
 		cart.add_child(t)
-		if riga.size() > 2:
-			var prima := Stile.CARATTERE.get_string_size(String(riga[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, taglia_riga).x
-			var t2 := tavolo._testo(String(riga[2]), taglia_riga, riga[3])
-			t2.clip_text = true
-			t2.position = Vector2(pad_sx + prima, y)
-			t2.size = Vector2(maxf(0.0, r_cart.size.x - pad_sx - pad - prima), alto_riga)
-			cart.add_child(t2)
-			esilio_dove = Rect2(r_cart.position + t2.position, t2.size)
 		y += alto_riga + stacco
 	if danni_ricevuti != "":
 		cart.tooltip_text = danni_ricevuti + "\nUn giocatore perde se riceve 21 danni dallo stesso comandante."
@@ -356,30 +335,6 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 		area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tavolo._livello.add_child(area)
 	tavolo._fisso(area)
-	# L'esilio: le carte volano qui, e con un clic sulla scritta (sopra l'area del giocatore) si sfoglia.
-	# Non quando il giocatore è una scelta valida: allora il clic sul cartellino sceglie lui.
-	if tavolo._posti_mucchi.has(id):
-		tavolo._posti_mucchi[id]["Exile"] = esilio_dove.position if esilio_dove.has_area() else centro
-	if esilio_dove.has_area() and not tavolo.stato.zona(id, "Exile").is_empty() and not segno["cerchio"]:
-		var apri := Control.new()
-		apri.name = "esilio_%d" % id
-		apri.position = esilio_dove.position
-		apri.size = esilio_dove.size
-		apri.mouse_filter = Control.MOUSE_FILTER_STOP
-		apri.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		apri.tooltip_text = "Esilio: %d. Clic per sfogliare" % tavolo.stato.zona(id, "Exile").size()
-		apri.gui_input.connect(tavolo._su_clic.bind(tavolo.zone.apri.bind(id, "Exile")))
-		if not tavolo.zone.giocabili(id, "Exile").is_empty():
-			# Puoi giocare una carta esiliata: lo stesso giallo delle carte in mano, attorno alla scritta
-			var scritta := Stile.CARATTERE.get_string_size("Esilio %d" % tavolo.stato.zona(id, "Exile").size(),
-					HORIZONTAL_ALIGNMENT_LEFT, -1, taglia_riga)
-			var segno_giallo := Rect2(Vector2.ZERO, scritta).grow_individual(5, 1, 5, 1)
-			apri.add_child(Piano3D.luce_attorno(segno_giallo, Color(Stile.GIOCABILE, 0.7), 8.0))
-			var bordo_giallo := Piano3D.pannello_scuro(segno_giallo, Stile.GIOCABILE, 0.0, Stile.RAGGIO_CARTA, false)
-			(bordo_giallo.get_theme_stylebox("panel") as StyleBoxFlat).set_border_width_all(2)
-			bordo_giallo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			apri.add_child(bordo_giallo)
-		tavolo._livello.add_child(apri)
 	# In basso a sinistra sull'anello, accanto al disco della vita («40» e «→ −2» si leggono insieme): sopra
 	# l'anello copriva il nome del ritratto di fronte (sul bordo alto) e il pulsante «Menu».
 	tavolo.combattimento._segno_danno_in_arrivo(id, dove + Vector2(-8.0, d - 22.0))
@@ -389,7 +344,6 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 		var nuovo := tavolo._riuso.tieni(nome_pezzo, chiave, tavolo._livello, da)
 		nuovo["area"] = area
 		nuovo["tutto"] = tutto
-		nuovo["esilio"] = esilio_dove.position if esilio_dove.has_area() else centro
 	return tutto
 
 

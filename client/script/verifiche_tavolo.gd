@@ -872,6 +872,7 @@ func _verifica_prova_a_4() -> Array:
 		errori.append("voci interne di Forge nello zoom: %s" % str(CartaVista.parole_ricevute(prodigio)))
 	errori.append_array(_verifica_attacco_saltato())
 	errori.append_array(_verifica_dall_esilio())
+	errori.append_array(_verifica_chi_esilia())
 	errori.append_array(_verifica_parole_chiave())
 	var radiazioni := TestiTavolo.descrizione_effetto({"Name": "Radiation"})
 	if radiazioni.get("tipo") != "radiazioni" or not String(radiazioni.get("spiegazione")).contains("macina"):
@@ -902,6 +903,42 @@ func _verifica_dall_esilio() -> Array:
 	]:
 		if TestiTavolo.testo_scadenza(caso[0]) != caso[1]:
 			errori.append("scadenza dall'esilio: «%s» invece di «%s»" % [TestiTavolo.testo_scadenza(caso[0]), caso[1]])
+	return errori
+
+
+## Partita del responsabile del 26/12/2026: in esilio la carta nascosta da Spinerock Knoll era una «?» 2/2, e di nessuna si
+## capiva chi l'aveva esiliata.
+func _verifica_chi_esilia() -> Array:
+	var errori: Array = []
+	var s := StatoPartita.new()
+	s.oggetti = {
+		"carta:1": {"Zone": "Battlefield", "CurrentState": 0}, "statoCarta:16": {"Name": "Spinerock Knoll"},
+		"carta:2": {"Zone": "Exile", "Facedown": true, "CurrentState": 1, "AlternateState": 0, "ExiledWith": 1},
+		"statoCarta:32": {"Name": "Shivan Dragon"}, "statoCarta:33": {"Name": "", "Power": 2, "Toughness": 2},
+		"carta:3": {"Zone": "Battlefield", "Facedown": true, "CurrentState": 1, "AlternateState": 0},
+		"statoCarta:48": {"Name": "Willbender"}, "statoCarta:49": {"Name": "", "Power": 2, "Toughness": 2},
+		"carta:4": {"Zone": "Exile", "Nascosta": true}, "carta:5": {"Zone": "Exile", "CurrentState": 0, "ExiledWith": 5},
+		"carta:6": {"Zone": "Exile", "CurrentState": 0, "ExiledWith": 4}}
+	if s.stato_carta(2).get("Name") != "Shivan Dragon":
+		errori.append("carta coperta in esilio che puoi guardare: si vede %s" % str(s.stato_carta(2)))
+	if s.stato_carta(3).get("Power") != 2:
+		errori.append("creatura a faccia in giù sul campo: non è più la 2/2 coperta")
+	if not s.stato_carta(4).is_empty():
+		errori.append("carta coperta altrui in esilio: ha uno stato")
+	var da := [2, 4, 5, 6].map(s.esiliata_da)
+	if da != ["Spinerock Knoll", "", "", ""]:
+		errori.append("chi ha esiliato le carte: %s" % str(da))
+	for caso in [
+		[["Outpost Siege", false, "questoTurno"], ["Da Outpost Siege", "solo in questo turno"]],
+		[["Spinerock Knoll", true, null], ["Da Spinerock Knoll", "coperta, la vedi solo tu"]],
+		[["", true, ""], ["", "puoi giocarla"]], [["Dragonhawk, Fate's Tempest", false, null], ["Da Dragonhawk", ""]],
+	]:
+		var righe: Array = TestiTavolo.righe_esilio.callv(caso[0])
+		if righe != caso[1]:
+			errori.append("righe sotto la carta in esilio: %s invece di %s" % [str(righe), str(caso[1])])
+	for caso in [[[], ""], [["A, B", "A, B"], "grazie a A"], [["A", "B"], "da carte diverse"], [["A", ""], ""]]:
+		if TestiTavolo.fonti_esilio(caso[0]) != caso[1]:
+			errori.append("fonti dell'esilio di %s: «%s»" % [str(caso[0]), TestiTavolo.fonti_esilio(caso[0])])
 	return errori
 
 

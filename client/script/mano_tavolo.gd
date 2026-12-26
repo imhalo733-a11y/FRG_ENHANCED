@@ -21,7 +21,7 @@ const MANO_3D_STACCO := 56.0
 const MANO_3D_LARGA := 720.0  # oltre, le carte si sovrappongono di più (il mockup ne ha sei in 640 punti)
 const MANO_3D_PASSO := 102.0  # mockup: carte di 124 sovrapposte di 22
 const MANO_3D_FRA_GRUPPI := 24.0  # fra le carte dall'esilio e la mano, che non si coprono mai
-const MANO_3D_SCRITTA := Vector2(170, 21)  # «Dall'esilio» e la scadenza, a sinistra delle carte
+const MANO_3D_SCRITTA := Vector2(170, 21)  # «Dall'esilio», chi le ha esiliate e la scadenza, a sinistra delle carte
 const MANO_3D_SCRITTA_STACCO := 40.0  # le carte girate sporgono verso la scritta
 const MANO_3D_PERNO := Vector2(MANO_3D.x / 2.0, MANO_3D.y * 1.2)  # il punto attorno a cui gira il ventaglio
 const MANO_3D_ANGOLO := 4.4  # gradi fra una carta e la seguente
@@ -99,8 +99,11 @@ func _mano_ventaglio(io: int, sinistra: float) -> void:
 	if not fuori.is_empty():
 		var scadenza := TestiTavolo.testo_scadenza(fuori.map(func(c: int) -> String: return tavolo.stato.dall_esilio[c]))
 		_scritta_esilio("Dall'esilio", Stile.TESTO_M, Stile.GIOCABILE, Vector2(x0, MANO_3D_Y + 58.0))
-		if scadenza != "":
-			_scritta_esilio(scadenza, Stile.TESTO_S, Stile.TAVOLO_TESTO, Vector2(x0, MANO_3D_Y + 58.0 + MANO_3D_SCRITTA.y))
+		var y := MANO_3D_Y + 58.0
+		for riga: String in [TestiTavolo.fonti_esilio(fuori.map(tavolo.stato.esiliata_da)), scadenza]:
+			if riga != "":
+				y += MANO_3D_SCRITTA.y
+				_scritta_esilio(riga, Stile.TESTO_S, Stile.TAVOLO_TESTO, Vector2(x0, y))
 
 
 ## Una riga che finisce poco prima delle carte dall'esilio, girate dal ventaglio.
@@ -109,6 +112,7 @@ func _scritta_esilio(testo: String, taglia: int, colore: Color, carte: Vector2) 
 	l.name = "scritta_esilio"
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	l.position = carte - Vector2(MANO_3D_SCRITTA.x + MANO_3D_SCRITTA_STACCO, 0)
+	CartaVista._adatta(l, testo, MANO_3D_SCRITTA.x, taglia, Stile.TESTO_XS)
 	l.size = MANO_3D_SCRITTA
 	tavolo._livello.add_child(l)
 
