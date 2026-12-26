@@ -70,6 +70,7 @@ gioca_umano() {
   ponte umano 8766 --durata-max 900
   client umano 8766 900 --prova-mazzi=semplici
   c_e "$PROVE/umano/ponte.log" "Nuova partita: mazzi semplici" &&
+  c_e "$PROVE/umano/ponte.log" "Si paga da sola" &&
   c_e "$PROVE/umano/client.log" "mano: carta .* giocata trascinandola con il mouse vero" &&
   c_e "$PROVE/umano/client.log" "mano: carta .* giocata con un clic con il mouse vero" &&
   c_e "$PROVE/umano/client.log" "tavolo dipinto: immagini a posto, pietra e legno si scambiano dalle Opzioni" && finita umano

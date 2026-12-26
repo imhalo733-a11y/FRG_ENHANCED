@@ -24,6 +24,7 @@ var _versione_agita := -1
 var _visto := {"terra_mia": false, "creatura_mia": false, "attacco_mio": false, "blocco_mio": false}
 ## Prova: ridisegni durante un pagamento con la carta visibile nella pila (true) o sparita (false)
 var _pagamenti := {true: 0, false: 0}
+var _paga_a_mano := false  ## Prova: «Automatica» spenta un momento, per pagare con il pulsante la magia appena giocata
 var _pagamento_sparito := ""  ## la prima carta sparita durante un pagamento, per il messaggio della prova
 var _foto_animazioni := {}
 var _pila_vista_ms := {}
@@ -518,6 +519,10 @@ func _guida_pilota(delta: float) -> void:
 	if _quiete < attesa or _versione_agita == tavolo.stato.versione_richieste:
 		return
 	_versione_agita = tavolo.stato.versione_richieste
+	# La richiesta di pagamento è arrivata: si riaccende «Automatica», che non deve pagare al posto del pilota
+	if _paga_a_mano:
+		_paga_a_mano = false
+		tavolo._comando({"azione": "passaggioAutomatico", "attivo": true})
 	var azione := tavolo._pilota.decidi(tavolo.stato)
 	if _pilota_in_ciclo(azione):
 		return
@@ -536,6 +541,12 @@ func _guida_pilota(delta: float) -> void:
 		"carta":
 			# Il pilota manda il clic nativo di Forge: i blocchi in due clic sono per le persone
 			if tavolo.stato.richiesta.is_empty():
+				# Con «Automatica» il mana si paga da solo: una magia sì e una no il pilota la paga con il pulsante, come
+				# con «Completa», per provare anche la richiesta di pagamento
+				if Tavolo.priorita_automatica and tavolo.mano._si_gioca() and tavolo._pilota.conteggi["magie"] % 2 == 1 \
+						and not CartaVista.e_terra(tavolo.stato.stato_carta(int(azione["id"]))):
+					_paga_a_mano = true
+					tavolo._comando({"azione": "passaggioAutomatico", "attivo": false})
 				tavolo._comando({"azione": "carta", "id": int(azione["id"])})
 		"ok", "annulla":
 			tavolo._premi(String(azione["azione"]))
