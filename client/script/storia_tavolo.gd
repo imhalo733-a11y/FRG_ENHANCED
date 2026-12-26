@@ -477,9 +477,10 @@ func _chiudi_riquadro() -> void:
 
 ## Dove sta l'avviso di Forge: nel centro vuoto del tavolo, al posto della pila oppure subito sopra se la pila c'è.
 ## Cresce verso l'alto, così non copre mai le creature (prova a 4 del 23/12/2026).
-static func rettangolo_avviso(alto: float, con_pila: bool) -> Rect2:
+## «largo»: meno del solito quando le carte degli avversari ai lati arrivano vicino al centro (posti_carte.gd).
+static func rettangolo_avviso(alto: float, con_pila: bool, largo := PostiCarte.AVVISO_LARGO) -> Rect2:
 	var fondo := PilaTavolo.PILA_3D.position.y - 4.0 if con_pila else PilaTavolo.PILA_3D.end.y
-	return Rect2(Schermo.lato() + 460.0, fondo - alto - 16.0, 520, alto + 16.0)
+	return Rect2(Schermo.lato() + (Schermo.BASE.x - largo) / 2.0, fondo - alto - 16.0, largo, alto + 16.0)
 
 
 ## Messaggio informativo di Forge, al centro per qualche secondo.
@@ -493,7 +494,7 @@ func _avviso() -> void:
 func _foglietto_al_centro(testo: String, discreto := false) -> void:
 	# Centrato, su un fondo scuro e alto quanto serve: il 23/12/2026 il responsabile non ha visto perché Forge
 	# rifiutava il suo blocco (una riga piccola, tagliata, senza fondo)
-	var largo := rettangolo_avviso(0, false).size.x - 32.0
+	var largo := floorf(tavolo.posti_carte.largo_centro) - 32.0
 	if discreto:
 		largo = minf(largo, ceilf(Stile.CARATTERE.get_string_size(testo, HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.TESTO_M).x) + 4.0)
 	# 8 in più: la Label aggiunge qualche punto fra le righe, e senza spazio taglia l'ultima

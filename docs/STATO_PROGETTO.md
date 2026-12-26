@@ -1,9 +1,10 @@
 # Stato del progetto FRG_ENHANCED
 
-Aggiornato il 23/12/2026. Una pagina: che cosa è in corso **adesso**. Che cosa è già uscito sta in `CHANGELOG.md`, che cosa uscirà con il prossimo zip in `novita/`, le decisioni di progetto in `docs/PIANO.md`, le cose da fare nelle GitHub Issues.
+Aggiornato il 26/12/2026. Una pagina: che cosa è in corso **adesso**. Che cosa è già uscito sta in `CHANGELOG.md`, che cosa uscirà con il prossimo zip in `novita/`, le decisioni di progetto in `docs/PIANO.md`, le cose da fare nelle GitHub Issues.
 
 ## Oggi
 
+- **Piano fino a gennaio, deciso dal responsabile il 26/12/2026:** la 0.7.0-alpha.61 è l'ultimo zip dell'anno. La prova lui, poi il suo amico; si raccolgono i pareri e dall'8-9 gennaio 2027 si riprende con la beta, sul PC di casa. Fino ad allora solo tavolo e difetti delle sue partite; le idee nuove vanno in lista per dopo la beta.
 - **Si gioca:** Umano contro IA, Commander da 1 a 3 avversari, con i mazzi precostruiti di Forge o i propri. La versione è in `VERSION`.
 - **Fase 8, veste grafica:** codice completo. Tavolo 3D (Issue #114) e schermate fuori dalla partita (Issue #124) sono nello stile dei mockup in `docs/mockup/`. Per chiuderla manca una partita a 4 completa del responsabile.
 - **Fase 9, online: accantonata** dal responsabile il 23/12/2026, dopo il secondo pezzo. La carta «Online» non è più nel menu (come riaccenderla: `docs/CLIENT.md`). Resta nel codice ciò che è fatto: più persone nella stessa partita (Issue #132), «Ospita», «Entra» e il collegamento con l'invito (Issue #138), provato fra due giochi sullo stesso computer e mai fra due case. Non si aggiunge altro finché non la riapre lui. Da lì si riparte con la prova fra due case e la scelta su chi si scollega a metà partita; condizione: non deve costare soldi.

@@ -35,6 +35,9 @@ const MARGINE := 6.0
 const LATI_FINE := 784.0
 const PENISOLA_SU := 372.0
 const PENISOLA_GIU := 664.0
+## L'avviso al centro: quanto è largo se c'è posto, e l'altezza sul piano da cui può coprire una carta
+const AVVISO_LARGO := 520.0
+const AVVISO_DA := 350.0
 
 ## Una fila o una colonna di carte. «dove» è l'angolo in alto a sinistra e «lungo» quanto può essere lunga;
 ## «stacco»: dopo quante carte finiscono le terre e cominciano gli artefatti (-1: nessuno stacco).
@@ -62,6 +65,8 @@ var _cambi := 0  # prova: quante volte una misura è cambiata
 var _gruppi := {}
 ## Vero se un avversario ai lati arriva con le carte verso il centro: la pila si fa più stretta (pila_tavolo.gd)
 var centro_stretto := false
+## Quanto è largo, sullo schermo, il posto libero al centro per un avviso (storia_tavolo.gd): con la penisola è meno
+var largo_centro := AVVISO_LARGO
 
 
 func _init(t: Tavolo) -> void:
@@ -72,6 +77,7 @@ func _init(t: Tavolo) -> void:
 func prepara(posti: Dictionary) -> void:
 	_gruppi.clear()
 	centro_stretto = false
+	largo_centro = AVVISO_LARGO
 	for id: int in posti:
 		var r: Rect2 = posti[id][0]
 		var lato: String = posti[id][1]
@@ -84,7 +90,18 @@ func prepara(posti: Dictionary) -> void:
 		_gruppi[id] = [lato, gruppi]
 		if lato in ["sx", "dx"]:
 			for g: Gruppo in gruppi:
+				var bordo := g.dove.x + _larga(g.carte, g.misura) if lato == "sx" else g.dove.x
+				largo_centro = minf(largo_centro, largo_fino_a(bordo, g.dove.y, lato))
 				centro_stretto = centro_stretto or (g.dove.x + g.misura.y > r.end.x if lato == "sx" else g.dove.x < r.position.x)
+
+
+## Quanto può essere largo un avviso centrato senza coprire una colonna di un avversario ai lati, anche quando le sue
+## creature vanno avanti per attaccare o bloccare. «bordo»: dove finisce la colonna verso il centro, sul piano.
+static func largo_fino_a(bordo: float, su: float, lato: String) -> float:
+	var avanti := bordo + (CampoTavolo.AVANTI if lato == "sx" else -CampoTavolo.AVANTI)
+	# Più in alto le colonne sono più vicine al centro: conta il punto più alto che l'avviso può raggiungere
+	var x := Piano3D.sullo_schermo(Vector2(avanti, maxf(su, AVVISO_DA))).x
+	return clampf(2.0 * absf(Schermo.lato() + Schermo.BASE.x / 2.0 - x), 0.0, AVVISO_LARGO)
 
 
 ## Mentre dichiari gli attacchi i tuoi mucchi si dividono a ogni clic: chi è libera, chi è scelta, chi attacca chi. Il
