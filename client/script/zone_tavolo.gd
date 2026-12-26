@@ -1,5 +1,5 @@
 ## La finestra che sfoglia cimitero ed esilio di ogni giocatore (richiesta del responsabile del 23/12/2026: «come in
-## Arena»). Si apre con un clic sul cimitero o sulla scritta «Esilio N»; in alto si sceglie di chi e quale zona.
+## Arena»). Si apre con un clic sul mucchio del cimitero o dell'esilio; in alto si sceglie di chi e quale zona.
 ## Mostra solo ciò che il ponte manda: di una carta esiliata coperta che non puoi guardare c'è solo il dorso.
 class_name ZoneTavolo
 extends RefCounted
@@ -13,6 +13,7 @@ static var AREA: Rect2:
 		return Rect2(330, 36, 1080.0 + Schermo.extra(), 606)
 const CARTA := Vector2(160, 224)
 const STACCO := 12.0
+const RIGA_SOTTO := 19.0  # nell'esilio, sotto ogni carta: chi l'ha esiliata e che cosa ci puoi fare
 const MARGINE := 20.0
 ## Quante carte per riga: sei a 16:10, di più su uno schermo più largo
 static var PER_RIGA: int:
@@ -91,7 +92,7 @@ func _calcola_impronta() -> int:
 	for g in _giocatori():
 		parti.append([g, _nome(g), tavolo.stato.zona(g, "Graveyard").size(), tavolo.stato.zona(g, "Exile").size()])
 	for c in tavolo.stato.zona(_chi, _zona):
-		parti.append([c, tavolo.stato.stato_carta(c).hash(), tavolo.stato.in_selezione("agibili", c)])
+		parti.append([c, tavolo.stato.stato_carta(c).hash(), tavolo.stato.in_selezione("agibili", c), _righe_sotto(c)])
 	return parti.hash()
 
 
@@ -137,7 +138,7 @@ func _rifai(tieni_scorrimento: bool) -> void:
 	_scorri.add_child(_griglia)
 	var carte := tavolo.stato.zona(_chi, _zona)
 	carte.reverse()  # la più recente per prima
-	var passo := CARTA + Vector2(STACCO, STACCO)
+	var passo := CARTA + Vector2(STACCO, STACCO + (RIGA_SOTTO * 2.0 + 6.0 if _zona == "Exile" else 0.0))
 	_griglia.custom_minimum_size = Vector2(PER_RIGA * passo.x, 12.0 + ceili(carte.size() / float(PER_RIGA)) * passo.y)
 	_griglia.mouse_filter = Control.MOUSE_FILTER_PASS
 	var per_riga := PER_RIGA
@@ -169,6 +170,12 @@ func _cambia(id: int, zona: String) -> void:
 	_rifai(false)
 
 
+func _righe_sotto(id: int) -> Array:
+	if _zona != "Exile" or tavolo.stato.stato_carta(id).is_empty():
+		return []
+	return TestiTavolo.righe_esilio(tavolo.stato.esiliata_da(id), tavolo.stato.coperta_in_esilio(id), tavolo.stato.dall_esilio.get(id))
+
+
 func _carta(id: int) -> Control:
 	var s := tavolo.stato.stato_carta(id)
 	var v: Control = CartaVista.dorso(CARTA) if s.is_empty() else CartaVista.intera(s, CARTA)
@@ -182,4 +189,16 @@ func _carta(id: int) -> Control:
 		v.gui_input.connect(tavolo._su_clic.bind(func() -> void:
 			chiudi()
 			tavolo._clic_carta(id)))
+	var y := CARTA.y + 5.0
+	for riga: String in _righe_sotto(id):
+		if riga == "":
+			continue
+		var prima := y == CARTA.y + 5.0 and riga.begins_with("Da ")
+		var l := Pezzi.testo("", Stile.TESTO_S, Stile.OTTONE_CHIARO if prima else Stile.TAVOLO_TESTO)
+		CartaVista._adatta(l, riga, CARTA.x, Stile.TESTO_S, Stile.TESTO_XS)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.position = Vector2(0, y)
+		l.size = Vector2(CARTA.x, RIGA_SOTTO)
+		v.add_child(l)
+		y += RIGA_SOTTO
 	return v

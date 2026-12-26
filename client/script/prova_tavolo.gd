@@ -207,7 +207,14 @@ func _prova_trascina(id: int) -> void:
 	_trascina_passo += 1
 	if _trascina_passo == 1:
 		var versione := tavolo.stato.versione_richieste
-		await _premi_punto(da, true)
+		# Con una carta dell'IA ancora mostrata al centro la tua non si lasciava prendere (GitHub, 26/12/2026)
+		var mostrata := tavolo.create_tween()
+		mostrata.tween_interval(60.0)
+		tavolo.voli._rivelazioni.append(mostrata)
+		_premi_punto(da, true)
+		tavolo.voli._rivelazioni.erase(mostrata)
+		mostrata.kill()
+		await tavolo.get_tree().process_frame
 		var presa := "premuta %d, in mano %s" % [tavolo.mano._premuta, str(tavolo.mano._mano_3d.map(func(e: Dictionary) -> int: return int(e["id"])))]
 		var sotto := str(tavolo.get_viewport().gui_get_hovered_control())
 		for punto in [da + Vector2(20, -40), campo, campo + Vector2(60, 0)]:
@@ -310,6 +317,19 @@ func _prova_zone(io: int) -> void:
 	if not tavolo.zone.aperta():
 		_errori_menu.append("cimitero: il clic sul mucchio non apre la finestra")
 		return
+	# L'esilio si apre allo stesso modo, dal suo mucchio (partita del responsabile del 26/12/2026: non si capiva come)
+	tavolo.zone.chiudi()
+	for _i in 3:
+		var pila: Node = tavolo._piano.radice.get_node_or_null("mucchio_Exile_%d" % io)
+		if pila != null:
+			var p := pila as Control
+			await _clic_punto(Piano3D.rettangolo_sullo_schermo(Rect2(p.position, p.size)).get_center())
+		if tavolo.zone.aperta():
+			break
+		await tavolo.get_tree().create_timer(0.3).timeout
+	if tavolo.zone._zona != "Exile" or not tavolo.zone.aperta():
+		_errori_menu.append("esilio: il clic sul mucchio non apre la finestra")
+		return
 	var viste := 0
 	for g in tavolo.zone._giocatori():
 		for zona in ZoneTavolo.NOMI:
@@ -322,11 +342,15 @@ func _prova_zone(io: int) -> void:
 			if tavolo._cartella_foto != "":
 				await _scatta("zone-%d-%s.png" % [g, zona.to_lower()])
 	# Partita di prova del 24/12/2026: una creatura muore mentre tieni premuto «Esilio», la finestra si rifà e il clic
-	# andava perso
+	# andava perso. Con gli attaccanti ancora in fila (26/12/2026) il clic saltava la fila e il pulsante non rispondeva
 	tavolo.zone.apri(io, "Graveyard")
 	var esilio: Control = _pezzo_zone("quali/scelta_Exile")
 	var punto := esilio.get_global_rect().get_center()
-	await _premi_punto(punto, true)
+	var in_arrivo := {"da": -100, "a": io, "giocatore": true, "quanto": 1, "scontro": true, "di": -100}
+	tavolo._colpi._danni.append(in_arrivo)
+	_premi_punto(punto, true)  # senza aspettare: l'attaccante finto se ne va prima che il tavolo si ridisegni
+	tavolo._colpi._danni.erase(in_arrivo)
+	await tavolo.get_tree().process_frame
 	tavolo.zone._rifai(true)
 	await _premi_punto(punto, false)
 	if tavolo.zone._zona != "Exile":

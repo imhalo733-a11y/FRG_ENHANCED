@@ -255,6 +255,26 @@ static func testo_scadenza(scadenze: Array) -> String:
 	return ""
 
 
+## Le due righe sotto una carta nella finestra dell'esilio: chi l'ha esiliata, e che cosa ci puoi fare. «scadenza» è null
+## se non la puoi giocare. Partita del responsabile del 26/12/2026: «non capisco cosa mi sta facendo arrivare carte dall'esilio».
+static func righe_esilio(da: String, coperta: bool, scadenza: Variant) -> Array:
+	var sotto := ""
+	if scadenza != null:
+		sotto = testo_scadenza([scadenza])
+		if sotto == "":
+			sotto = "puoi giocarla"
+	elif coperta:
+		sotto = "coperta, la vedi solo tu"
+	return ["Da " + da.get_slice(",", 0) if da != "" else "", sotto]
+
+
+## Accanto alla mano: chi ti fa giocare le carte dall'esilio. Con più fonti il dettaglio è nella finestra dell'esilio.
+static func fonti_esilio(da: Array) -> String:
+	if da.is_empty() or "" in da:
+		return ""
+	return "grazie a " + String(da[0]).get_slice(",", 0) if da.all(func(n: String) -> bool: return n == da[0]) else "da carte diverse"
+
+
 ## L'ultima frase delle istruzioni di attacco e blocco, secondo la scritta del pulsante principale.
 static func frase_conferma(ok: String) -> String:
 	match ok:
