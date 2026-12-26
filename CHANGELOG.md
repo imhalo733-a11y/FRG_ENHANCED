@@ -54,6 +54,11 @@ Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni
 - A 3 giocatori le terre ai lati sono più larghe.
 - I due tavoli di pietra e di legno, con la scelta nelle Opzioni, non ci sono più: avevano i tappetini.
 
+**Due difetti trovati dalle prove prima dello zip.**
+
+- A 3 e 4 giocatori un avviso al centro del tavolo non copre più le carte degli avversari ai lati, quando ne hanno tante: si fa più stretto.
+- Il segno di un colpo non dà più errori di Godot nel suo primo istante. Nel gioco non si vedeva.
+
 ## 0.7.0-alpha.60 — 25/12/2026
 
 **Le creature che attaccano colpiscono una alla volta, come in Arena**, chiesto dal responsabile. Prima partivano tutte insieme e non si capiva chi aveva fatto cosa.

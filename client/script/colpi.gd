@@ -686,6 +686,15 @@ func _fendenti(c: Dictionary) -> void:
 
 
 func _taglio(centro: Vector2, asse: Vector2, lungo: float, largo: float, aperto: float, colore: Color) -> void:
+	var forma := forma_taglio(centro, asse, lungo, largo, aperto)
+	if not forma.is_empty():
+		draw_colored_polygon(forma, colore)
+
+
+## Il contorno di un taglio, o niente se è appena cominciato: chiuso è una riga sola, e Godot non sa riempirla.
+static func forma_taglio(centro: Vector2, asse: Vector2, lungo: float, largo: float, aperto: float) -> PackedVector2Array:
+	if aperto < 0.01:
+		return PackedVector2Array()
 	var lato := asse.orthogonal()
 	var sopra := PackedVector2Array()
 	var sotto := PackedVector2Array()
@@ -699,7 +708,7 @@ func _taglio(centro: Vector2, asse: Vector2, lungo: float, largo: float, aperto:
 		sotto.append(mezzo - lato * spesso * 0.35)
 	sotto.reverse()
 	sopra.append_array(sotto)
-	draw_colored_polygon(sopra, colore)
+	return sopra
 
 
 ## «forza»: da 1 (appena colpito) a 0.

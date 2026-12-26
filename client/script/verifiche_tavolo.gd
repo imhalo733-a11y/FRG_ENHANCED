@@ -858,6 +858,29 @@ func _verifica_prova_a_4() -> Array:
 		var avviso := StoriaTavolo.rettangolo_avviso(StoriaTavolo.AVVISO_ALTO_MAX, con_pila)
 		if (con_pila and avviso.intersects(PilaTavolo.PILA_3D)) or avviso.end.y > PilaTavolo.PILA_3D.end.y or avviso.position.y < creature_di_fronte:
 			errori.append("avviso di Forge fuori posto: %s (pila: %s)" % [str(avviso), con_pila])
+	# ...né quelle degli avversari ai lati, quando le loro carte arrivano fino alla penisola e vanno avanti per attaccare
+	var largo_schermo := Schermo.largo
+	for schermo: float in [1440.0, 1600.0, 1744.0, 2100.0]:
+		Schermo.largo = schermo
+		for quanti: int in [3, 4]:
+			for lato: String in ["sx", "dx"]:
+				var penisola: Rect2 = PostiCarte.aree(quanti, lato)[1]
+				var bordo := penisola.end.x if lato == "sx" else penisola.position.x
+				var largo := PostiCarte.largo_fino_a(bordo, penisola.position.y, lato)
+				for con_pila: bool in [false, true]:
+					var avviso := StoriaTavolo.rettangolo_avviso(StoriaTavolo.AVVISO_ALTO_MAX, con_pila, largo)
+					var avanti := bordo + (CampoTavolo.AVANTI if lato == "sx" else -CampoTavolo.AVANTI)
+					var carta := Piano3D.sullo_schermo(Vector2(avanti, maxf(penisola.position.y, Piano3D.sul_piano(avviso.position).y))).x
+					if largo < 300.0 or (avviso.position.x < carta - 0.5 if lato == "sx" else avviso.end.x > carta + 0.5):
+						errori.append("a %d giocatori, schermo largo %d, l'avviso copre le carte a %s: %s, carte fino a %d" % [quanti, int(schermo), lato, str(avviso), int(carta)])
+	Schermo.largo = largo_schermo
+	# Il segno di un colpo si può sempre riempire, anche nel primo istante (0.7.0-alpha.61: errori di Godot nel registro)
+	for aperto: float in [0.0, 0.00001, 0.001, 0.0101, 0.1, 1.0]:
+		for giro in 12:
+			var taglio := Colpi.forma_taglio(Vector2(900, 400), Vector2.from_angle(giro * 0.5), 34.0, 4.0, aperto)
+			if not taglio.is_empty() and Geometry2D.triangulate_polygon(taglio).is_empty():
+				errori.append("il segno di un colpo aperto a %s non si può disegnare" % aperto)
+				break
 	# Indistruttibile (anche data da un'altra carta): la creatura con danni pari alla costituzione resta in campo
 	var sliver := {"Toughness": 3, "Keywords": [{"tipo": "DefaultKeywordView", "original": "Indestructible",
 			"keyword": "INDESTRUCTIBLE", "title": "Indestructible", "reminderText": ""}]}
