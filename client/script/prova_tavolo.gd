@@ -207,7 +207,14 @@ func _prova_trascina(id: int) -> void:
 	_trascina_passo += 1
 	if _trascina_passo == 1:
 		var versione := tavolo.stato.versione_richieste
-		await _premi_punto(da, true)
+		# Con una carta dell'IA ancora mostrata al centro la tua non si lasciava prendere (GitHub, 26/12/2026)
+		var mostrata := tavolo.create_tween()
+		mostrata.tween_interval(60.0)
+		tavolo.voli._rivelazioni.append(mostrata)
+		_premi_punto(da, true)
+		tavolo.voli._rivelazioni.erase(mostrata)
+		mostrata.kill()
+		await tavolo.get_tree().process_frame
 		var presa := "premuta %d, in mano %s" % [tavolo.mano._premuta, str(tavolo.mano._mano_3d.map(func(e: Dictionary) -> int: return int(e["id"])))]
 		var sotto := str(tavolo.get_viewport().gui_get_hovered_control())
 		for punto in [da + Vector2(20, -40), campo, campo + Vector2(60, 0)]:

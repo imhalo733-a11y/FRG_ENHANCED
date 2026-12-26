@@ -830,7 +830,9 @@ func _input(evento: InputEvent) -> void:
 		for t in voli._rivelazioni.duplicate():
 			if t.is_valid():
 				t.custom_step(10.0)
-		get_viewport().set_input_as_handled()
+		# Se premi su una carta della mano la vuoi giocare: la carta dell'IA finisce, ma la tua si prende al primo colpo
+		if not mano.sotto_il_mouse(evento.position):
+			get_viewport().set_input_as_handled()
 
 
 # ---------------------------------------------------------------- Fase 4: interazione

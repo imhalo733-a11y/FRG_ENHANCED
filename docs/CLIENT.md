@@ -142,7 +142,7 @@ Mockup approvato: tavole «Combattimento con le frecce» e «Animazioni di gioco
 | Entra una creatura con forza o costituzione da 6 in su | Si alza sopra il suo posto e cade: aria spostata e schianto, il tavolo trema, le carte vicine sobbalzano, polvere. Più è grande, più si sente, fino a 12 | da 0,35 a 0,65 s |
 | Entra un comandante lanciato | Lo stesso, qualunque grandezza abbia, più i segni suoi: il tavolo si scurisce un attimo, crepe d'oro sul tavolo, faville del suo colore, un ingresso di ottoni bassi e violoncelli | 0,65 s + 1,5 s |
 | Una creatura colpisce per 6 danni o più | Arretra, parte di colpo e il tavolo trema dove arriva; fendente e numero più grandi, schianto | fino a 0,4 s + 1,3 s |
-| L'IA gioca una carta | Esce coperta e va dritta nella pila, dove si gira in grande (se non passa dalla pila si gira al centro del tavolo), poi va al suo posto con un alone rosso che resta finché non agisci. Un clic salta l'attesa | 1 s circa |
+| L'IA gioca una carta | Esce coperta e va dritta nella pila, dove si gira in grande (se non passa dalla pila si gira al centro del tavolo), poi va al suo posto con un alone rosso che resta finché non agisci. Un clic salta l'attesa; se premi su una carta della tua mano, l'attesa finisce e la carta si prende subito | 1 s circa |
 | Tappare, stappare | La carta ruota; tappata è un po' più scura | 0,15 s |
 | Una terra (o un'altra carta) dà mana | La materia del colore prodotto si alza dalla carta e vola a quella che si sta lanciando: stelline, gocce, fumo, braci, foglie, schegge per l'incolore. All'arrivo il bordo della carta si accende | 1,1 s circa |
 | Pescare | La carta vola dal grimorio alla mano | 0,25 s |

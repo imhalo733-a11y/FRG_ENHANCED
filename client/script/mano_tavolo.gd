@@ -234,6 +234,15 @@ func _mouse(evento: InputEventMouse) -> bool:
 	return false
 
 
+## Il mouse è su una carta che si può prendere, della mano o il tuo comandante nella sua zona?
+func sotto_il_mouse(punto: Vector2) -> bool:
+	var sotto := tavolo.get_viewport().gui_get_hovered_control()
+	if sotto != null and _mano_3d.any(func(e: Dictionary) -> bool: return is_instance_valid(e["vista"]) and e["vista"] == sotto):
+		return true
+	return tavolo.stato.io() >= 0 and tavolo.stato.zona(tavolo.stato.io(), "Command").any(func(id: int) -> bool:
+		return not _voce(id).is_empty() and _posto_comando(id).has_point(punto))
+
+
 ## La carta che si può prendere con il mouse: una del ventaglio, o il tuo comandante nella sua zona («comando»).
 func _voce(id: int) -> Dictionary:
 	for e in _mano_3d:
