@@ -2,6 +2,58 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.61 — 26/12/2026
+
+**Ogni carta giocata si solleva e poi si posa sul tavolo**, chiesto dal responsabile dopo aver provato i tavoli dipinti cliccabili.
+
+- Vale per tutti: terre, magie che restano in campo, creature piccole, anche quelle delle IA. Dura poco più di un terzo di secondo.
+- Il suono arriva quando la carta tocca il tavolo, non quando parte.
+- Il comandante e le creature da 6 in su cadono come prima: schianto e tremore restano solo per loro.
+- Con le animazioni *Veloci* dura la metà, con *Spente* la carta compare subito.
+
+**Il danno in arrivo si legge da solo**, chiesto dal responsabile: sotto il ritratto di chi è attaccato c'è scritto «−4 in arrivo» al posto di «→ −4».
+
+- È il danno che arriverà se nessuno blocca, non un danno già subito.
+
+**L'esilio si capisce**, chiesto dal responsabile durante la partita del 26/12/2026 («non capisco cosa mi sta facendo arrivare carte dall'esilio»).
+
+- L'esilio è un mucchio sul tavolo accanto al cimitero, uguale per tutti i giocatori: un clic lo apre. Prima era una piccola scritta sotto il ritratto.
+- Grimorio, cimitero ed esilio hanno sempre il nome sotto, anche quando mostrano una carta.
+- Accanto alle carte che puoi giocare dall'esilio c'è scritto grazie a quale carta («grazie a Outpost Siege») e fino a quando.
+- Nella finestra dell'esilio, sotto ogni carta c'è chi l'ha esiliata.
+- La carta che nascondi con Spinerock Knoll si vede davvero, con «coperta, la vedi solo tu»: prima era una creatura «?» 2/2.
+- Con la finestra di cimitero ed esilio aperta, i pulsanti rispondono al primo clic anche mentre gli attaccanti stanno colpendo: prima quel clic andava perso.
+- Una carta della mano si prende al primo tentativo anche mentre l'IA ti sta mostrando la sua: prima quel clic serviva solo a farla sparire.
+
+**Il mana si paga da solo quando giochi una carta**, come in Arena, chiesto dal responsabile durante la prova della alpha.60.
+
+- Vale per magie e abilità: niente più «Paga in automatico».
+- Il gioco tiene da parte le terre che servono per un'altra carta che hai in mano o per il comandante, e non consuma un Tesoro se bastano le terre.
+- Per scegliere tu le terre: cliccale prima di giocare la carta, oppure metti la priorità su «Completa».
+- La richiesta di pagamento resta quando c'è qualcosa da decidere: sacrificare una creatura, pagare con i punti vita, un effetto che chiede se vuoi pagare.
+- Attenzione ai clic sbagliati: una magia senza bersagli non si può più annullare durante il pagamento.
+
+**Il mana usato si vede**: dalle terre che si tappano vola verso la carta che stai lanciando la materia del loro colore, chiesto dal responsabile.
+
+- Bianco stelline di luce, blu gocce, nero fumo, rosso braci, verde foglie, incolore schegge. Conta il mana prodotto: una terra doppia mostra il colore usato.
+- Quando arrivano, il bordo della carta si accende. Dura circa un secondo e non ferma mai il gioco.
+- Vale per tutti i giocatori. Con le animazioni *Veloci* dura la metà, con *Spente* non c'è.
+
+**Mazzi e mani iniziali sono sempre mescolati a caso, per tutti**, dopo tre partite di fila con un Sol Ring al primo turno.
+
+- Quei Sol Ring erano una coincidenza: il mescolamento è stato misurato ed è giusto.
+- Forge ha due opzioni, spente di fabbrica, che sistemano le terre nel mazzo dell'IA e scelgono la migliore di due mani. Se qualcuno le aveva accese nel suo Forge, valevano anche qui: ora il gioco le tiene spente.
+- Outpost Siege e le altre carte senza una domanda loro chiedono «Scegli» invece di «Choose».
+
+**Il tavolo è una mappa e le carte si leggono anche quando sono tante**, chiesto dal responsabile il 26/12/2026 e scelto su mockup.
+
+- Via i tappetini: ogni giocatore ha la sua terra, in mezzo c'è il mare con la rosa dei venti. La costa si accende nel colore di chi è di turno e diventa arancio per chi è attaccato.
+- Le carte si adattano: grandi quando sono poche, più piccole quando sono tante, ognuno con la sua misura. A 4 giocatori le creature arrivano a essere un terzo più grandi di prima, a 2 un quarto.
+- Una creatura non ne copre più un'altra, fino a circa 16 creature diverse a testa. Quando le terre sono tante si infilano una sotto l'altra e il nome resta fuori.
+- A 2 giocatori chi blocca non finisce più sopra le altre creature: gli fanno posto.
+- A 3 giocatori le terre ai lati sono più larghe.
+- I due tavoli di pietra e di legno, con la scelta nelle Opzioni, non ci sono più: avevano i tappetini.
+
 ## 0.7.0-alpha.60 — 25/12/2026
 
 **Le creature che attaccano colpiscono una alla volta, come in Arena**, chiesto dal responsabile. Prima partivano tutte insieme e non si capiva chi aveva fatto cosa.
