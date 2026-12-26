@@ -173,4 +173,12 @@ class TestiItalianiTest {
         assertEquals("Voti attuali: Planeswalk 1 (IA 1); Chaos 2 (IA 2, IA 3)",
                 TestiItaliani.pronto("Voti attuali:{Planeswalk=[IA 1], Chaos=[IA 2, IA 3]}"));
     }
+
+    @Test
+    void sceltaSenzaDomandaInItaliano() {
+        // Partita del 26/12/2026: Outpost Siege chiedeva «Choose»
+        assertEquals("Scegli", TestiItaliani.pronto("Choose"));
+        // Le domande scritte sulla carta restano in inglese, come il resto del suo testo
+        assertEquals("Choose an offer", TestiItaliani.pronto("Choose an offer"));
+    }
 }

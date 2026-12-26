@@ -184,6 +184,11 @@ public final class Ponte {
             // risolvere» (OK) passa una volta sola e non cambia.
             prefs.setPref(FPref.YIELD_INTERRUPT_ON_OPPONENT_SPELL, false);
             prefs.setPref(FPref.YIELD_INTERRUPT_ON_ATTACKERS, false);
+            // Partite del 26/12/2026 (Sol Ring al primo turno tre volte di fila): il mescolamento è casuale, ma il ponte
+            // legge le preferenze di un Forge installato sullo stesso PC. Con queste due accese là, anche qui l'IA
+            // avrebbe le terre sistemate nel mazzo e ogni mano iniziale sarebbe la migliore di due.
+            prefs.setPref(FPref.UI_ENABLE_AI_CHEATS, false);
+            prefs.setPref(FPref.FILTERED_HANDS, false);
             // Pacchetto per il beta tester (16/12/2026): su un PC senza Forge il nome del giocatore è vuoto e alla
             // prima partita Forge lo chiede con una finestra (HostedMatch → GamePlayerUtil.setPlayerName), che il
             // ponte non mostra: due righe ERRORE nel primo registro e le preferenze scritte in %APPDATA%\Forge.
