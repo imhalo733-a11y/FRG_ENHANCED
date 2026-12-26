@@ -1109,6 +1109,29 @@ func _verifica_fila() -> Array:
 	return errori
 
 
+## Il mana usato: conta il colore del mana prodotto, va alla carta messa sulla pila, e finisce. Il mana senza una carta
+## tappata prima non parte da nessuna terra.
+func _verifica_mana_usato() -> Array:
+	if Movimenti.spente():
+		return []
+	var errori: Array = []
+	var mana := tavolo._mana_usato
+	mana.svuota()
+	var tappa := func(id: int, si: bool) -> Dictionary: return {"tipo": "GameEventCardTapped", "card": {"rif": "carta", "id": id}, "tapped": si}
+	var produce := func(colore: String) -> Dictionary: return {"tipo": "GameEventManaPool", "mode": "Added", "colors": [colore]}
+	mana.ricevi({"eventi": [tappa.call(1, true), produce.call("RED"), tappa.call(2, true), produce.call("COLORLESS"),
+			produce.call("GREEN"), tappa.call(3, false), produce.call("BLUE"),
+			{"tipo": "GameEventZone", "zoneType": "Stack", "mode": "Added", "card": {"rif": "carta", "id": 9}}]})
+	var visti := mana._usati.map(func(u: Dictionary) -> Array: return [u["terra"], u["colore"], u["magia"]])
+	if visti != [[1, "R", 9], [2, "C", 9]]:
+		errori.append("mana usato: atteso rosso dalla 1 e incolore dalla 2 verso la 9, visto %s" % str(visti))
+	for i in 60:
+		mana._process(0.5)
+	if not mana._usati.is_empty() or mana.is_processing():
+		errori.append("il mana usato non finisce mai")
+	return errori
+
+
 ## Registro del beta tester del 20/12/2026: Blor non poteva attaccare per Promise of Loyalty e il gioco non lo diceva.
 func _verifica_colpi() -> Array:
 	if Movimenti.spente():

@@ -97,6 +97,7 @@ var _effetti: Control
 var _colpi: Colpi  # i danni che si vedono (colpi.gd)
 var _entrate: Entrate  # le carte pesanti e il comandante che entrano (entrate.gd)
 var _urti: Urti  # il tavolo che trema sotto un colpo (urti.gd)
+var _mana_usato: ManaUsato  # il mana che va dalle terre alla carta (mana_usato.gd)
 ## id carta -> vista disegnata nell'ultimo ridisegno
 var _viste: Dictionary = {}
 ## id carta -> {pos, rot, misura}: dove è stata disegnata l'ultima volta (resta anche se sparisce)
@@ -229,8 +230,10 @@ func _ready() -> void:
 	_urti = Urti.new(self)
 	_effetti.add_child(_urti)
 	_effetti.add_child(_colpi)
+	_mana_usato = ManaUsato.new(self)
 	_entrate = Entrate.new(self)
 	_effetti.add_child(_entrate)
+	_effetti.add_child(_mana_usato)
 
 	_sopra = Control.new()
 	_sopra.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -431,6 +434,7 @@ func _applica(m: Dictionary) -> void:
 		_colpi.svuota()
 		_entrate.svuota()
 		_urti.svuota()
+		_mana_usato.svuota()
 		storia._chiudi_cronistoria()
 	# Prova del 08/12/2026: l'elenco iniziale delle carte che l'IA gioca male non deve più arrivare
 	if _prova and String(m.get("tipo", "")) == "richiesta":
@@ -497,6 +501,7 @@ func _applica(m: Dictionary) -> void:
 			_avviso_fino = Time.get_ticks_msec() + 5000
 		"delta":
 			_colpi.ricevi(m.get("dati", {}))
+			_mana_usato.ricevi(m.get("dati", {}))
 			if _prova:
 				prova._osserva()
 		"tocca":

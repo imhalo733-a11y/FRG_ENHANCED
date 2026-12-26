@@ -40,6 +40,14 @@ const CORNICE_3D_INCOLORE := Color("#857a68")
 const CORNICE_3D_TERRA := Color("#6d6250")
 ## La fiammata di una magia che fa danno (colpi.gd), per il colore della sua carta
 const FIAMME := {"W": Color("#ffe9a8"), "U": Color("#5ab4ff"), "B": Color("#a874d8"), "R": Color("#ff6a2b"), "G": Color("#7fd65a")}
+## La materia del mana usato (mana_usato.gd): stelline di luce, gocce, fumo, braci, foglie, schegge
+const MATERIA := {"W": Color("#ffe9a8"), "U": Color("#5ab4ff"), "B": Color("#a874d8"), "R": Color("#ff6a2b"), "G": Color("#7fd65a"), "C": Color("#dfe6f2")}
+const FUMO := Color("#1c0f2a")
+const BRACE_CALDA := Color("#ffd27a")
+const BRACE_SPENTA := Color("#ff4a1c")
+const FOGLIA_SCURA := Color("#3f8f3a")
+## I nomi dei colori negli eventi di Forge (MagicColor.Color)
+const DI_FORGE := {"WHITE": "W", "BLUE": "U", "BLACK": "B", "RED": "R", "GREEN": "G", "COLORLESS": "C"}
 const NOMI := {"W": "bianco", "U": "blu", "B": "nero", "R": "rosso", "G": "verde", "C": "incolore"}
 
 

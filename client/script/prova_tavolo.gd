@@ -751,13 +751,14 @@ func _concludi_prova() -> void:
 			errori.append("nessun vincitore")
 		# Issue #13: frecce e movimenti sono partiti davvero durante la partita
 		if not Movimenti.spente():
-			for tipo in ["gioca", "pesca", "tappa", "rivela", "freccia", "danno", "pila"]:
+			for tipo in ["gioca", "pesca", "tappa", "rivela", "freccia", "danno", "pila", "mana"]:
 				if int(tavolo.voli._conteggio_animazioni[tipo]) == 0:
 					errori.append("animazione mai partita: %s" % tipo)
 		errori.append_array(await tavolo.verifiche_finestre._verifica_finestre())
 		errori.append_array(await tavolo.verifiche_finestre._verifica_pila())
 		errori.append_array(tavolo.verifiche._verifica_commander())
 		errori.append_array(tavolo.verifiche._verifica_colpi())
+		errori.append_array(tavolo.verifiche._verifica_mana_usato())
 		errori.append_array(tavolo.verifiche._verifica_fila())
 		errori.append_array(tavolo.verifiche._verifica_peso())
 		errori.append_array(tavolo.verifiche._verifica_entrata())
