@@ -142,8 +142,9 @@ static func posti_fila_attaccanti(quanti: int, area: Rect2) -> Array:
 	return r
 
 
-## «−N» rosso sopra il ritratto: il danno da combattimento in arrivo a quel giocatore.
-## È nei colori del combattimento: fondo scuro, bordo e scritta arancio come le frecce.
+## «−N in arrivo» sotto il ritratto: il danno da combattimento in arrivo a quel giocatore (scritta scelta dal
+## responsabile il 26/12/2026 al posto di «→ −N»). È nei colori del combattimento: fondo scuro, bordo e scritta arancio
+## come le frecce. «dove»: il punto in alto a metà.
 func _segno_danno_in_arrivo(id: int, dove: Vector2) -> void:
 	var in_arrivo := _danno_in_arrivo(id)
 	if in_arrivo > 0:
@@ -158,17 +159,19 @@ func _segno_danno_in_arrivo(id: int, dove: Vector2) -> void:
 		ss.shadow_offset = Vector2(1, 2)
 		ss.shadow_size = 1
 		segno.add_theme_stylebox_override("panel", ss)
-		segno.size = Vector2(58, 24)
-		segno.position = dove
+		var scritta := "−%d in arrivo" % in_arrivo
+		segno.size = Vector2(ceilf(Stile.CARATTERE_FORTE.get_string_size(scritta, HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.TESTO_S).x) + 16.0, 22)
+		segno.position = Vector2(maxf(4.0, dove.x - segno.size.x / 2.0), dove.y)
 		segno.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		segno.tooltip_text = "Danno in arrivo se nessuno blocca"
-		var t := tavolo._testo("→ −%d" % in_arrivo, Stile.TESTO_M, Stile.COMBATTIMENTO_CHIARO)
+		var t := tavolo._testo(scritta, Stile.TESTO_S, Stile.COMBATTIMENTO_CHIARO)
 		t.add_theme_font_override("font", Stile.CARATTERE_FORTE)
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		# Prima nel tavolo e poi la misura, se no l'etichetta conta le lettere di un altro carattere e resta storta
+		tavolo._livello.add_child(segno)
 		segno.add_child(t)
 		t.size = segno.size
-		tavolo._livello.add_child(segno)
 
 
 func _combattimento() -> Array:
