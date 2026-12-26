@@ -18,8 +18,9 @@ var _segnalini_disegnati := 0  # prova: pillole dei segnalini disegnate sulle ca
 ## Prova Fase 5: zone di comando disegnate, tassa più alta vista sul tuo comandante, pila più lunga vista
 var _comando_visto := {}
 var _tassa_vista := 0
-## Riquadri dei giocatori sul piano del tavolo 3D (punti del piano, Piano3D.MISURA: 1350×1000, più larghi se lo schermo è più largo), come nel mockup
-## approvato il 19/12/2026: avversari a sinistra, in alto e a destra nell'ordine dei turni dopo di te, tu in basso.
+## Riquadri dei giocatori sul piano del tavolo 3D (punti del piano, Piano3D.MISURA: 1350×1000, più larghi se lo schermo è
+## più largo): avversari a sinistra, in alto e a destra nell'ordine dei turni dopo di te, tu in basso. Non si vedono: si
+## vedono le terre dipinte (mappa_tavolo.gd), e le carte le mette al loro posto posti_carte.gd.
 # Su uno schermo più largo i punti in più vanno metà al centro e un quarto a ogni lato: i due lati restano uguali
 static var RIQUADRO_3D_SX: Rect2:
 	get:
@@ -32,7 +33,10 @@ static var RIQUADRO_3D_DX: Rect2:
 		return Rect2(1008.0 + Schermo.extra() - _quarto(), 40, 306.0 + _quarto(), 750)
 static var RIQUADRO_3D_MIO: Rect2:
 	get:
-		return Rect2(360.0 + _quarto(), 690, 630.0 + Schermo.extra() - 2.0 * _quarto(), 280)
+		# Finisce prima del riquadro della richiesta, che sta sopra il tavolo: se no a 16:10 copre il tuo esilio
+		var richiesta := AzioniTavolo.RICHIESTA_3D
+		var fine := minf(MappaTavolo.x(1200), Piano3D.sul_piano(Vector2(richiesta.position.x - 4.0, richiesta.end.y)).x + 10.0)
+		return Rect2(MappaTavolo.x(295), 690, fine - MappaTavolo.x(295), 282)
 ## A due giocatori l'avversario ha un riquadro largo di fronte a te, che finisce dove comincia la pila al centro.
 static var RIQUADRO_3D_UNO: Rect2:
 	get:
@@ -42,6 +46,7 @@ static var RIQUADRO_3D_UNO: Rect2:
 const TESTATA_3D := Vector2(Piano3D.CORNICE_COMANDO.x + Piano3D.STACCO_TESTATA + Piano3D.CASELLA_PILE.x,
 		Piano3D.CORNICE_COMANDO.y)
 const PASSO_COLONNE_3D := 8.0
+const AVANTI := 16.0  # quanto va verso il centro del tavolo chi attacca o blocca
 const NOME_MUCCHIO := 17.0  # alta la riga del nome sotto ogni pila
 const NOMI_MUCCHI := {"Library": "Grimorio", "Graveyard": "Cimitero", "Exile": "Esilio"}
 ## Prova del 10/12/2026 («come Arena»): il danno che una creatura ha già preso in questo turno, in tempo reale,
@@ -235,21 +240,20 @@ func _rifai_mucchio_3d(id: int, zona: String, r: Rect2, carte: Array, cima: Dict
 	p.gui_input.connect(tavolo._su_clic.bind(tavolo.zone.apri.bind(id, zona)))
 
 
-## Il riquadro di un giocatore sul piano: il fondo, la fila comando-pile e le carte in campo. Le creature
-## stanno verso il centro del tavolo, terre, artefatti e incantesimi verso il bordo (richiesta del 13/12/2026).
-func _riquadro_3d(id: int, r: Rect2, lato: String, posti: Array) -> void:
+## La terra di un giocatore: la costa accesa, la fila comando-pile e le carte in campo. Le creature stanno verso il centro
+## del tavolo, terre, artefatti e incantesimi verso il bordo (richiesta del 13/12/2026).
+func _riquadro_3d(id: int, r: Rect2, lato: String, quanti: int, posti: Array) -> void:
 	tavolo._riquadri_3d[id] = [r, lato]
 	var di_turno := TestiTavolo._numero(tavolo.stato.partita().get("PlayerTurn"), -1) == id and not tavolo.stato.eliminato(id)
 	var fuori := tavolo.stato.eliminato(id)
 	var attaccato := tavolo.combattimento._attaccato(id)
-	tavolo._pezzo("riquadro_%d" % id, [r, lato, di_turno, fuori, attaccato], func() -> void:
-		var fondo := Piano3D.riquadro(r, colore_posto(lato), di_turno)
+	tavolo._pezzo("costa_%d" % id, [quanti, Piano3D.MISURA.x, lato, di_turno, fuori, attaccato], func() -> void:
 		if fuori:
-			fondo.modulate = Color(Stile.BIANCO, 0.45)
-		tavolo._livello.add_child(fondo)
-		# Sotto attacco, come nel mockup: bordo tratteggiato arancio con la luce
+			tavolo._livello.add_child(MappaTavolo.costa(quanti, lato, MappaTavolo.Segno.FUORI))
+		if di_turno:
+			tavolo._livello.add_child(MappaTavolo.costa(quanti, lato, MappaTavolo.Segno.TURNO, colore_posto(lato)))
 		if attaccato:
-			tavolo._livello.add_child(Piano3D.sotto_attacco(r)))
+			tavolo._livello.add_child(MappaTavolo.costa(quanti, lato, MappaTavolo.Segno.ATTACCO, Stile.COMBATTIMENTO)))
 	var t := testata_3d(r, lato)
 	# La cornice del comandante verso il centro del tavolo, la casella delle pile verso il bordo
 	var comando := Rect2(t.position, Piano3D.CORNICE_COMANDO)
@@ -258,7 +262,6 @@ func _riquadro_3d(id: int, r: Rect2, lato: String, posti: Array) -> void:
 		pile.position.x = t.position.x
 		comando.position.x = pile.end.x + Piano3D.STACCO_TESTATA
 	_zona_comando_3d(id, comando)
-	tavolo._pezzo("casella_%d" % id, [pile], func() -> void: tavolo._livello.add_child(Piano3D.casella(pile)))
 	var mucchi := {"Command": Piano3D.sullo_schermo(comando.position + Vector2(32, 26))}
 	var spazio := (Piano3D.CASELLA_PILE.x - 3.0 * Piano3D.MUCCHIO.x) / 4.0
 	var x := pile.position.x + spazio
@@ -272,28 +275,7 @@ func _riquadro_3d(id: int, r: Rect2, lato: String, posti: Array) -> void:
 	mucchi["Hand"] = {"giu": Vector2(Schermo.lato() + 600.0, 760), "sx": RitrattiTavolo.RITRATTO_SX_3D + Vector2(RitrattiTavolo.ANELLO_3D, RitrattiTavolo.ANELLO_3D) / 2.0,
 			"su": RitrattiTavolo.RITRATTO_SU_3D + anello_su, "dx": Vector2(RitrattiTavolo.RITRATTO_DX_INIZIO_MIN_3D + 36.0, RitrattiTavolo.RITRATTO_SX_3D.y + 36.0)}[lato]
 	tavolo._posti_mucchi[id] = mucchi
-	var gruppi := _gruppi_campo(id)
-	var terre: Array = gruppi[0]
-	var dietro: Array = gruppi[1]
-	var altro: Array = gruppi[2]
-	var avanti := 16.0
-	# A due giocatori c'è spazio: creature grandi
-	var creature := CartaVista.GRANDE if not tavolo._a_piu else MEDIA
-	match lato:
-		"sx", "dx":
-			var area := Rect2(r.position.x + 8, t.end.y + 22, r.size.x - 16, r.end.y - t.end.y - 30)
-			var ordine := [[terre, CartaVista.PICCOLA], [dietro, CartaVista.PICCOLA], [altro, MEDIA]]
-			_colonne_3d(ordine, area, lato == "sx", avanti if lato == "sx" else -avanti, posti)
-		"su":
-			var stacco := terre.size() if not dietro.is_empty() and not terre.is_empty() else -1
-			_fila(terre + dietro, r.position.y + 14, r.position.x + 8, t.position.x - 18 - r.position.x, 0.0, posti,
-					stacco, CartaVista.PICCOLA, true)
-			_fila(altro, r.end.y - 8 - creature.y, r.position.x + 8, r.size.x - 16, avanti, posti, -1, creature, true)
-		_:
-			_fila(altro, r.position.y + 12, r.position.x + 8, r.size.x - 16, -avanti, posti, -1, creature, true)
-			var stacco := terre.size() if not dietro.is_empty() and not terre.is_empty() else -1
-			_fila(terre + dietro, r.end.y - 8 - CartaVista.PICCOLA.y, r.position.x + 8, t.position.x - 18 - r.position.x,
-					0.0, posti, stacco, CartaVista.PICCOLA, true)
+	tavolo.posti_carte.metti(id, AVANTI, posti)
 
 
 ## Le carte in campo di un giocatore divise come in Arena (prova del responsabile dell'08/12/2026): terre, artefatti e
@@ -314,67 +296,6 @@ func _gruppi_campo(id: int) -> Array:
 		else:
 			altro.append(c)
 	return [_raggruppa(terre), _raggruppa(dietro), _raggruppa(altro)]
-
-
-## Carte in colonne dentro «area» (riquadri ai lati del tavolo 3D). «gruppi»: [carte, misura] dal bordo del tavolo
-## verso il centro: da sinistra nel riquadro di sinistra, da destra in quello di destra («da_sinistra» falso), così
-## le terre stanno sempre sul bordo anche quando sono le sole carte. Ogni gruppo con carte ha almeno una colonna
-## larga quanto la carta tappata; le colonne che avanzano vanno ai gruppi che non ci stanno. Se le carte di una
-## colonna non ci stanno in altezza, si sovrappongono e resta visibile la striscia del nome. «avanti»: lo
-## spostamento verso il centro di chi attacca o blocca.
-func _colonne_3d(gruppi: Array, area: Rect2, da_sinistra: bool, avanti: float, posti: Array) -> void:
-	var colonne: Array = []
-	var pieni: Array = []
-	var larghezza := -PASSO_COLONNE_3D
-	for g in gruppi:
-		var quante: int = (g[0] as Array).size()
-		colonne.append(1 if quante > 0 else 0)
-		if quante > 0:
-			pieni.append(g)
-			larghezza += (g[1] as Vector2).y + PASSO_COLONNE_3D
-	if pieni.is_empty():
-		return
-	# Colonne in più finché ce n'è posto, al gruppo che ne ha più bisogno
-	while true:
-		var peggiore := -1
-		var bisogno_max := 1.0
-		for i in gruppi.size():
-			if colonne[i] == 0:
-				continue
-			var m: Vector2 = gruppi[i][1]
-			var per_colonna := maxi(1, int(floor((area.size.y + 6.0) / (m.y + 6.0))))
-			var bisogno: float = float((gruppi[i][0] as Array).size()) / float(per_colonna * int(colonne[i]))
-			if bisogno > bisogno_max and larghezza + m.y + PASSO_COLONNE_3D <= area.size.x:
-				bisogno_max = bisogno
-				peggiore = i
-		if peggiore < 0:
-			break
-		colonne[peggiore] += 1
-		larghezza += (gruppi[peggiore][1] as Vector2).y + PASSO_COLONNE_3D
-	var scala := minf(1.0, area.size.x / maxf(1.0, larghezza))
-	# «x»: il bordo della colonna verso il bordo del tavolo (sinistro a sinistra, destro a destra)
-	var x := area.position.x if da_sinistra else area.end.x
-	var verso := 1.0 if da_sinistra else -1.0
-	for i in gruppi.size():
-		if colonne[i] == 0:
-			continue
-		var carte: Array = gruppi[i][0]
-		var m: Vector2 = gruppi[i][1]
-		var per_colonna := int(ceil(float(carte.size()) / colonne[i]))
-		var passo := m.y + 6.0
-		if per_colonna > 1 and per_colonna * passo - 6.0 > area.size.y:
-			passo = maxf(14.0, (area.size.y - m.y) / (per_colonna - 1))
-		for k in carte.size():
-			var c: int = carte[k]
-			var col := floori(float(k) / per_colonna)
-			var riga := k % per_colonna
-			var bordo := x + verso * col * (m.y + PASSO_COLONNE_3D) * scala
-			var sinistra := bordo if da_sinistra else bordo - m.y
-			var dove := Vector2(sinistra + (m.y - m.x) / 2.0, area.position.y + riga * passo)
-			if tavolo.stato.carta(c).get("Attacking") == true or tavolo.stato.carta(c).get("Blocking") == true:
-				dove.x += avanti
-			posti.append([c, dove, m])
-		x += verso * colonne[i] * (m.y + PASSO_COLONNE_3D) * scala
 
 
 ## Artefatti e incantesimi che non sono creature vanno nella fila delle terre.
@@ -513,16 +434,14 @@ func _fila(carte: Array, y: float, x_min: float, larghezza_max: float, avanti: f
 		return
 	var spazi: Array = []
 	var totale := 0.0
-	var scarto := 10.0 if misura.x >= CartaVista.GRANDE.x else 6.0
+	var scarto := scarto_fila(misura)
 	for i in carte.size():
 		var c: int = carte[i]
-		var w := misura.y if _tappata(c) else misura.x
-		# Spazio in più per le carte attaccate che spuntano a destra, e lo stacco fra terre e artefatti
-		w += PASSO_ATTACCATA * misura.x / CartaVista.GRANDE.x * _attaccate.get(c, []).size()
+		var w := ingombro(misura, _tappata(c), _attaccate.get(c, []).size())
 		if i == stacco - 1:
-			w += STACCO_FILA * misura.x / CartaVista.GRANDE.x
-		spazi.append(w + scarto)
-		totale += w + scarto
+			w += STACCO_FILA * misura.x / CartaVista.GRANDE.x  # fra le terre e gli artefatti
+		spazi.append(w)
+		totale += w
 	totale -= scarto
 	# Compressa, la fila accorcia i passi fra le carte ma l'ultima resta intera: è lei che deve
 	# finire dentro larghezza_max (prima la fila sforava sulla pila e sul testo della richiesta)
@@ -541,6 +460,16 @@ func _fila(carte: Array, y: float, x_min: float, larghezza_max: float, avanti: f
 			dove.y += avanti if _tappata(c) else avanti / 4.0
 		posti.append([c, dove, misura])
 		x += spazi[i] * scala
+
+
+## Quanto posto prende una carta in una fila, con lo spazio prima della seguente: tappata è girata, e le carte attaccate
+## spuntano a destra.
+static func ingombro(misura: Vector2, tappata: bool, attaccate: int) -> float:
+	return (misura.y if tappata else misura.x) + PASSO_ATTACCATA * misura.x / CartaVista.GRANDE.x * attaccate + scarto_fila(misura)
+
+
+static func scarto_fila(misura: Vector2) -> float:
+	return 10.0 if misura.x >= CartaVista.GRANDE.x else 6.0
 
 
 func _tappata(id: int) -> bool:

@@ -851,9 +851,12 @@ func _verifica_prova_a_4() -> Array:
 	if TestiTavolo.testo_danno(1) != "1 danno" or TestiTavolo.testo_danno(3) != "3 danni":
 		errori.append("danno scritto male: %s, %s" % [TestiTavolo.testo_danno(1), TestiTavolo.testo_danno(3)])
 	# L'avviso di Forge, anche il più lungo, non copre la pila né le creature, tue o dell'avversario di fronte
+	var creature_di_fronte := Piano3D.sullo_schermo(Vector2(0, PostiCarte.DI_FRONTE_2)).y
+	if PilaTavolo.PILA_3D.end.y > Piano3D.sullo_schermo(Vector2(0, 660)).y:
+		errori.append("la pila copre i nomi delle tue creature")
 	for con_pila in [false, true]:
 		var avviso := StoriaTavolo.rettangolo_avviso(StoriaTavolo.AVVISO_ALTO_MAX, con_pila)
-		if (con_pila and avviso.intersects(PilaTavolo.PILA_3D)) or avviso.end.y > PilaTavolo.PILA_3D.end.y or avviso.position.y < 278.0:
+		if (con_pila and avviso.intersects(PilaTavolo.PILA_3D)) or avviso.end.y > PilaTavolo.PILA_3D.end.y or avviso.position.y < creature_di_fronte:
 			errori.append("avviso di Forge fuori posto: %s (pila: %s)" % [str(avviso), con_pila])
 	# Indistruttibile (anche data da un'altra carta): la creatura con danni pari alla costituzione resta in campo
 	var sliver := {"Toughness": 3, "Keywords": [{"tipo": "DefaultKeywordView", "original": "Indestructible",
@@ -1486,4 +1489,57 @@ func _verifica_mucchi_in_attacco() -> Array:
 	via.global_position = via.position
 	tavolo.get_viewport().push_input(via, true)
 	tavolo._ridisegna()
+	return errori
+
+
+## I posti delle carte sulla mappa, con carte inventate, a ogni forma di schermo: a tavolo pieno le creature non si
+## coprono e il nome delle terre resta fuori, chi ha poche carte le ha grandi, e una carta che va e viene al limite non fa
+## cambiare misura ogni volta.
+func _verifica_posti_carte() -> Array:
+	var errori: Array = []
+	var largo := Schermo.largo
+	var inventate := func(da: int, quante: int) -> Array: return range(da, da + quante)
+	for schermo: float in [1440.0, 1600.0, 1744.0]:
+		Schermo.largo = schermo
+		var riquadro := AzioniTavolo.RICHIESTA_3D
+		riquadro = Rect2(riquadro.position.x, riquadro.end.y - AzioniTavolo.RICHIESTA_3D_MASSIMA, riquadro.size.x, AzioniTavolo.RICHIESTA_3D_MASSIMA)
+		var mucchi := CampoTavolo.testata_3d(CampoTavolo.RIQUADRO_3D_MIO, "giu")
+		if Piano3D.rettangolo_sullo_schermo(mucchi).intersects(riquadro):
+			errori.append("posti: schermo largo %d, il riquadro della richiesta copre i tuoi mucchi" % int(schermo))
+		for quanti: int in [2, 3, 4]:
+			for lato: String in MappaTavolo.TERRE[quanti]:
+				var r := CampoTavolo.RIQUADRO_3D_UNO if lato == "su" and quanti == 2 else CampoTavolo._rettangolo_riquadro_3d(lato)
+				var dove := "a %d, «%s», schermo largo %d" % [quanti, lato, int(schermo)]
+				var p := PostiCarte.new(tavolo)
+				# Poche carte: le più grandi
+				var poche: Array = p._scegli(1, quanti, [inventate.call(910000, 2), [], inventate.call(930000, 2)], r, lato)
+				if (poche[0] as PostiCarte.Gruppo).misura != p._misure(quanti)[0][0] and (poche[-1] as PostiCarte.Gruppo).misura != p._misure(quanti)[0][0]:
+					errori.append("posti: %s con quattro carte non sono le più grandi" % dove)
+				# Tavolo pieno: nessuna creatura coperta, di ogni terra si vede il nome
+				for creature: int in ([6, 9, 12] if quanti > 2 else [6, 8, 9, 10, 12, 15]):
+					var carte := [inventate.call(910000, 7), inventate.call(920000, 4), inventate.call(930000, creature)]
+					p._gruppi[1] = [lato, p._scegli(1, quanti, carte, r, lato)]
+					var posti: Array = []
+					p.metti(1, 0.0, posti)
+					if lato == "giu" and posti.any(func(q: Array) -> bool:
+						return Piano3D.rettangolo_sullo_schermo(Rect2(q[1], q[2])).intersects(riquadro)):
+						errori.append("posti: %s con %d creature il riquadro della richiesta copre una carta" % [dove, creature])
+					if posti.size() != 11 + creature:
+						errori.append("posti: %s con %d creature ci sono %d carte invece di %d" % [dove, creature, posti.size(), 11 + creature])
+					for i in posti.size():
+						var a := Rect2(posti[i][1], posti[i][2])
+						var nome := Rect2(a.position, Vector2(a.size.x, a.size.y * 0.3))
+						for k in posti.size():
+							var b := Rect2(posti[k][1], posti[k][2])
+							if k != i and (int(posti[i][0]) >= 930000 and a.grow(-0.5).intersects(b) or k > i and nome.grow(-0.5).intersects(b)):
+								errori.append("posti: %s con %d creature una carta ne copre un'altra" % [dove, creature])
+								break
+				# Al limite fra due misure: la carta va e viene, la misura no
+				for creature in range(3, 14):
+					var q := PostiCarte.new(tavolo)
+					for giro in 6:
+						q._scegli(1, quanti, [inventate.call(910000, 6), [], inventate.call(930000, creature + giro % 2)], r, lato)
+					if q._cambi > 1:
+						errori.append("posti: %s fra %d e %d creature la misura cambia %d volte" % [dove, creature, creature + 1, q._cambi])
+	Schermo.largo = largo
 	return errori
