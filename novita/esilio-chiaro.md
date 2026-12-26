@@ -5,3 +5,4 @@
 - Accanto alle carte che puoi giocare dall'esilio c'è scritto grazie a quale carta («grazie a Outpost Siege») e fino a quando.
 - Nella finestra dell'esilio, sotto ogni carta c'è chi l'ha esiliata.
 - La carta che nascondi con Spinerock Knoll si vede davvero, con «coperta, la vedi solo tu»: prima era una creatura «?» 2/2.
+- Con la finestra di cimitero ed esilio aperta, i pulsanti rispondono al primo clic anche mentre gli attaccanti stanno colpendo: prima quel clic andava perso.

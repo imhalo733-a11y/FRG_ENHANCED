@@ -813,6 +813,10 @@ func _input(evento: InputEvent) -> void:
 		schermate._aggiorna_opzioni()
 		get_viewport().set_input_as_handled()
 		return
+	# Con cimitero ed esilio aperti il clic è della finestra: serviva a saltare un movimento e il pulsante premuto non
+	# rispondeva (trovato il 26/12/2026)
+	if zone.aperta() and evento is InputEventMouse:
+		return
 	# Lo stesso per gli attaccanti in fila: un clic, o un tasto che manda avanti, e si passa subito al seguito
 	if _colpi.in_fila() and (evento is InputEventMouseButton and evento.pressed and evento.button_index == MOUSE_BUTTON_LEFT \
 			or evento is InputEventKey and evento.pressed and not evento.echo and evento.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]):

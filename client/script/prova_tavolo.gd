@@ -335,11 +335,15 @@ func _prova_zone(io: int) -> void:
 			if tavolo._cartella_foto != "":
 				await _scatta("zone-%d-%s.png" % [g, zona.to_lower()])
 	# Partita di prova del 24/12/2026: una creatura muore mentre tieni premuto «Esilio», la finestra si rifà e il clic
-	# andava perso
+	# andava perso. Con gli attaccanti ancora in fila (26/12/2026) il clic saltava la fila e il pulsante non rispondeva
 	tavolo.zone.apri(io, "Graveyard")
 	var esilio: Control = _pezzo_zone("quali/scelta_Exile")
 	var punto := esilio.get_global_rect().get_center()
-	await _premi_punto(punto, true)
+	var in_arrivo := {"da": -100, "a": io, "giocatore": true, "quanto": 1, "scontro": true, "di": -100}
+	tavolo._colpi._danni.append(in_arrivo)
+	_premi_punto(punto, true)  # senza aspettare: l'attaccante finto se ne va prima che il tavolo si ridisegni
+	tavolo._colpi._danni.erase(in_arrivo)
+	await tavolo.get_tree().process_frame
 	tavolo.zone._rifai(true)
 	await _premi_punto(punto, false)
 	if tavolo.zone._zona != "Exile":
