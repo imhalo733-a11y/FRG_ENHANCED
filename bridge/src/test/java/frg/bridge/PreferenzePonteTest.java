@@ -63,4 +63,15 @@ class PreferenzePonteTest {
         assertFalse(FModel.getPreferences().getPrefBoolean(FPref.YIELD_INTERRUPT_ON_REVEAL));
         assertFalse(FModel.getPreferences().getPrefBoolean(FPref.YIELD_INTERRUPT_ON_MASS_REMOVAL));
     }
+
+    /**
+     * Partite del 26/12/2026: mazzi e mani iniziali sono sempre casuali, anche se sul PC c'è un Forge con queste
+     * opzioni accese (il ponte legge le sue preferenze). La seconda si guarda dove la usa la partita.
+     */
+    @Test
+    void mescolamentoSenzaAiuti() {
+        Ponte.preparaForge();
+        assertFalse(Ponte.regoleCommander().isAllowCheatShuffle());
+        assertFalse(forge.StaticData.instance().getFilteredHandsEnabled());
+    }
 }
