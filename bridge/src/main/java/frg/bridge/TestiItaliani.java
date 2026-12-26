@@ -231,6 +231,8 @@ final class TestiItaliani {
         t = QUANTE_VOLTE.matcher(t).replaceAll("Quante volte vuoi pagare $2 per $1?");
         t = PAGA.matcher(t).replaceAll("Vuoi pagare $1?");
         t = t.replace("Choose the targeting player", "Scegli chi sceglie il bersaglio");
+        // ChooseGenericEffect, quando la carta non ha una domanda sua (Outpost Siege, partita del 26/12/2026)
+        t = t.equals("Choose") ? "Scegli" : t;
         t = PER_ATTACCARE.matcher(t).replaceAll("Costo da pagare per attaccare con $1");
         return PESCA.matcher(t).replaceAll("Vuoi pescare una carta?");
     }
