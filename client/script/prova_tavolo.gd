@@ -310,6 +310,19 @@ func _prova_zone(io: int) -> void:
 	if not tavolo.zone.aperta():
 		_errori_menu.append("cimitero: il clic sul mucchio non apre la finestra")
 		return
+	# L'esilio si apre allo stesso modo, dal suo mucchio (partita del responsabile del 26/12/2026: non si capiva come)
+	tavolo.zone.chiudi()
+	for _i in 3:
+		var pila: Node = tavolo._piano.radice.get_node_or_null("mucchio_Exile_%d" % io)
+		if pila != null:
+			var p := pila as Control
+			await _clic_punto(Piano3D.rettangolo_sullo_schermo(Rect2(p.position, p.size)).get_center())
+		if tavolo.zone.aperta():
+			break
+		await tavolo.get_tree().create_timer(0.3).timeout
+	if tavolo.zone._zona != "Exile" or not tavolo.zone.aperta():
+		_errori_menu.append("esilio: il clic sul mucchio non apre la finestra")
+		return
 	var viste := 0
 	for g in tavolo.zone._giocatori():
 		for zona in ZoneTavolo.NOMI:
