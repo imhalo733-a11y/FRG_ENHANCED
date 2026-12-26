@@ -21,7 +21,7 @@ var _rivelazioni: Array = []
 var _voli_attivi: Dictionary = {}
 var _volo_fino: Dictionary = {}
 var _tap_prima := {}
-var _conteggio_animazioni := {"gioca": 0, "pesca": 0, "tappa": 0, "rivela": 0, "freccia": 0, "danno": 0, "cimitero": 0, "pila": 0, "colpo": 0, "morte": 0, "comandante": 0}
+var _conteggio_animazioni := {"gioca": 0, "pesca": 0, "tappa": 0, "rivela": 0, "freccia": 0, "danno": 0, "cimitero": 0, "pila": 0, "colpo": 0, "morte": 0, "comandante": 0, "mana": 0}
 var _nelle_zone: Dictionary = {}  # carta → {"zona", "chi"}, per _firma_zone
 var _firma_zone: Array = []
 
