@@ -29,6 +29,8 @@ static var RITRATTO_DX_INIZIO_MIN_3D: float:
 const SCALA_SU_3D := 0.82
 const ANELLO_3D := 72.0
 const VITA_3D := 44.0
+## Sotto un ritratto ai lati, prima della mano coperta: ci sta il danno in arrivo
+const SOTTO_RITRATTO_3D := 17.0
 const MIO_RITRATTO_3D := Vector2(25, 742)
 const MIO_ANELLO_3D := 104.0
 const MIO_VITA_3D := 56.0
@@ -60,7 +62,7 @@ func _avversario_3d(id: int, lato: String) -> void:
 	var r := _ritratto_3d(id, dove, false, CampoTavolo.colore_posto(lato), SCALA_SU_3D if su else 1.0,
 			RITRATTO_DX_FINE_3D if lato == "dx" else -1.0, limite, RITRATTO_DX_INIZIO_MIN_3D)
 	# Gli effetti nella zona di comando (Radiazioni, Monarca…): di fronte a destra del ritratto, ai lati sotto
-	var info := Vector2(r.end.x + 10.0, dove.y + 6.0) if su else Vector2(r.position.x, r.end.y + 8.0)
+	var info := Vector2(r.end.x + 10.0, dove.y + 6.0) if su else Vector2(r.position.x, r.end.y + SOTTO_RITRATTO_3D)
 	var coperte := _mano_coperta_3d(id, info, RITRATTO_DX_FINE_3D if lato == "dx" else -1.0)
 	if coperte.x > 0.0:
 		if su:
@@ -380,9 +382,9 @@ func _ritratto_3d(id: int, dove: Vector2, grande: bool, colore: Color, scala := 
 			bordo_giallo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			apri.add_child(bordo_giallo)
 		tavolo._livello.add_child(apri)
-	# In basso a sinistra sull'anello, accanto al disco della vita («40» e «→ −2» si leggono insieme): sopra
-	# l'anello copriva il nome del ritratto di fronte (sul bordo alto) e il pulsante «Menu».
-	tavolo.combattimento._segno_danno_in_arrivo(id, dove + Vector2(-8.0, d - 22.0))
+	# Appena sotto l'anello e il disco della vita («40» e «−2 in arrivo» si leggono insieme): sopra l'anello copriva il
+	# nome del ritratto di fronte (sul bordo alto) e il pulsante «Menu», accanto al disco la scritta non ci sta.
+	tavolo.combattimento._segno_danno_in_arrivo(id, Vector2((dove.x + r_vita.end.x) / 2.0, r_vita.end.y - 6.0))
 	# Non si riguarda l'orologio: se la scossa finisse proprio mentre si disegna, il ritratto rosso resterebbe da parte
 	# e la vita rimarrebbe rossa fino al prossimo cambiamento (Issue #143)
 	if not scossa:

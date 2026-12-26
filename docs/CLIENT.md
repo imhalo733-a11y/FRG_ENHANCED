@@ -136,7 +136,7 @@ Mockup approvato: tavole «Combattimento con le frecce» e «Animazioni di gioco
 
 | Cosa succede | Cosa vedi | Durata |
 | --- | --- | --- |
-| Combattimento | Freccia di luce **arancio** dall'attaccante al giocatore che attacca; se l'attacco è bloccato, l'arancio e il **rosso** del bloccante si scontrano su uno scudo. Niente scritte sulle frecce (tolte il 07/12/2026 dopo la prima prova: confondevano con i nomi delle carte). Gli attaccanti avanzano verso il centro, i bloccanti si mettono davanti all'attaccante. Sulla vita, il danno in arrivo | 0,2 s per freccia, una dopo l'altra |
+| Combattimento | Freccia di luce **arancio** dall'attaccante al giocatore che attacca; se l'attacco è bloccato, l'arancio e il **rosso** del bloccante si scontrano su uno scudo. Niente scritte sulle frecce (tolte il 07/12/2026 dopo la prima prova: confondevano con i nomi delle carte). Gli attaccanti avanzano verso il centro, i bloccanti si mettono davanti all'attaccante. Sotto il ritratto, il danno in arrivo («−4 in arrivo») | 0,2 s per freccia, una dopo l'altra |
 | Lanci una magia | Vola dalla mano alla pila e ci resta mentre paghi; se annulli torna in mano | 0,25 s |
 | Giochi una carta | Si solleva sopra il suo posto e si posa piano, con un alone dorato che sfuma; il suono arriva quando tocca il tavolo | 0,38 s, alone 1 s |
 | Entra una creatura con forza o costituzione da 6 in su | Si alza sopra il suo posto e cade: aria spostata e schianto, il tavolo trema, le carte vicine sobbalzano, polvere. Più è grande, più si sente, fino a 12 | da 0,35 a 0,65 s |
