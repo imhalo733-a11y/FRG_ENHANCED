@@ -19,6 +19,8 @@ const PILA_OGGETTO_3D := 74.0
 ## Mentre scegli un bersaglio nella pila si vedono più oggetti, stretti fino alla sola carta: quello che cerchi non deve
 ## restare fra «gli altri sotto» (Issue #139).
 const RIGHE_PILA_SCELTA := 10
+## Sotto questa larghezza un oggetto mostra solo la carta, senza scritte.
+const TESTO_MINIMO := 40.0
 
 
 func _init(t: Tavolo) -> void:
@@ -62,7 +64,7 @@ func _righe_pila(transito: Array) -> Array:
 		if o.get("Ability") == true:
 			tipo = "innescata" if TestiTavolo._numero(o.get("SourceTrigger"), -1) >= 0 else "attivata"
 		righe.append({"carta": TestiTavolo._numero(o.get("SourceCard"), -1), "chi": TestiTavolo._numero(o.get("ActivatingPlayer"), -1),
-			"testo": _cosa_fa(o), "tipo": tipo, "magia": tipo == "magia", "oggetto": id})
+			"testo": _cosa_fa(o), "bersagli": _bersagli(o), "tipo": tipo, "magia": tipo == "magia", "oggetto": id})
 	return righe
 
 
@@ -104,7 +106,7 @@ func _posti_mostrati(righe: Array, quante: int) -> Array:
 
 
 ## Cosa fa un oggetto della pila, senza le note tecniche di Forge tra parentesi quadre.
-## Per una magia Forge ripete solo il nome: si mostra il tipo della carta. Poi i bersagli.
+## Per una magia Forge ripete solo il nome: si mostra il tipo della carta.
 func _cosa_fa(o: Dictionary) -> String:
 	var testo := TestiTavolo._parola(o.get("Description")).strip_edges()
 	var togli := RegEx.create_from_string("\\s*\\[[^\\]]*\\]\\s*$")
@@ -113,14 +115,30 @@ func _cosa_fa(o: Dictionary) -> String:
 	var nome_tradotto := chiave.substr(0, chiave.find(" (")) if chiave.find(" (") > 0 else ""
 	if o.get("Ability") != true and (testo == "" or testo == nome_tradotto):
 		testo = CartaVista._tipo_breve(tavolo.stato.stato_carta(TestiTavolo._numero(o.get("SourceCard"), -1)).get("Type"))
+	return testo
+
+
+## Su chi va un oggetto della pila: «Bersagli: …», vuoto se non ne ha.
+func _bersagli(o: Dictionary) -> String:
 	var bersagli: Array = []
 	for c in (o.get("TargetCards") if o.get("TargetCards") is Array else []):
 		bersagli.append(TestiTavolo._parola(tavolo.stato.stato_carta(int(c)).get("Name"), "una carta coperta"))
 	for g in (o.get("TargetPlayers") if o.get("TargetPlayers") is Array else []):
 		bersagli.append("te" if int(g) == tavolo.stato.io() else TestiTavolo._parola(tavolo.stato.giocatore(int(g)).get("Name"), "un giocatore"))
-	if not bersagli.is_empty():
-		testo += ("\n" if testo != "" else "") + "Bersagli: " + ", ".join(bersagli)
-	return testo
+	return "" if bersagli.is_empty() else "Bersagli: " + ", ".join(bersagli)
+
+
+## Il suggerimento al passaggio del mouse su un oggetto della pila. Il mouse apre già la carta ingrandita: ripetere il suo
+## testo faceva una striscia da un bordo all'altro del tavolo, sopra la carta e sopra la pila (partita del responsabile,
+## 27/12/2026). Resta solo ciò che non si legge altrove: un'abilità che la carta non ha scritta, una carta coperta, i
+## bersagli quando gli oggetti sono così stretti che si vede solo la carta.
+func _suggerimento(r: Dictionary, largo: float) -> String:
+	var righe: Array = []
+	if largo < TESTO_MINIMO:
+		righe.append(String(r.get("bersagli", "")))
+	if not TestiTavolo.gia_sulla_carta(String(r["testo"]), tavolo.stato.stato_carta(int(r["carta"]))):
+		righe.append(String(r["testo"]))
+	return TestiTavolo.a_capo("\n".join(righe.filter(func(t: String) -> bool: return t != "")))
 
 
 ## La pila del tavolo 3D, come nel mockup: «Pila» in Alegreya a sinistra e a destra chi risponde a chi; sotto gli
@@ -203,10 +221,10 @@ func _oggetto_pila_3d(r: Dictionary, i: int, dove: Rect2, vera: bool) -> void:
 	var ordine := ("1 · in cima" if i == 0 else str(i + 1)) + ((" · " + etichetta) if etichetta != "" else "")
 	var x := Tavolo.MINI.x + 14.0
 	var w := dove.size.x - x - 8.0
-	fondo.tooltip_text = String(r["testo"])
+	fondo.tooltip_text = _suggerimento(r, w)
 	if _sceglibile_in_pila(r):
-		_tocco_pila(r, dove, st)
-	if w < 40.0:
+		_tocco_pila(r, dove, st, fondo.tooltip_text)
+	if w < TESTO_MINIMO:
 		return  # tanti oggetti da scegliere: resta la carta, il testo è nello zoom e nel suggerimento
 	var t_ordine := tavolo._testo(ordine.to_upper(), Stile.TESTO_XS,
 			Stile.ROSA if aspetta else (Stile.OTTONE_CHIARO if etichetta != "" else Stile.PILA_ORDINE))
@@ -225,7 +243,9 @@ func _oggetto_pila_3d(r: Dictionary, i: int, dove: Rect2, vera: bool) -> void:
 	t_nome.size = Vector2(w, 20)
 	fondo.add_child(t_nome)
 	var di_chi := "tua" if chi == tavolo.stato.io() else "di " + TestiTavolo._parola(tavolo.stato.giocatore(chi).get("Name"), "?")
-	var cosa := String(r["testo"]).replace("\n", " · ")
+	# I bersagli per primi: il testo si taglia dopo due righe, e quelli non sono scritti sulla carta ingrandita
+	var bersagli := String(r.get("bersagli", ""))
+	var cosa := " · ".join([bersagli, String(r["testo"]).replace("\n", " · ")].filter(func(t: String) -> bool: return t != ""))
 	var t_dett := tavolo._testo(di_chi + (" · " + cosa if cosa != "" else ""), Stile.TESTO_XS, Stile.PILA_DETTAGLIO)
 	t_dett.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t_dett.clip_text = true
@@ -237,14 +257,14 @@ func _oggetto_pila_3d(r: Dictionary, i: int, dove: Rect2, vera: bool) -> void:
 
 
 ## Un oggetto della pila da scegliere: bordo rosa come le altre scelte e un clic ovunque, anche sulla carta piccola.
-func _tocco_pila(r: Dictionary, dove: Rect2, bordo: StyleBoxFlat) -> void:
+func _tocco_pila(r: Dictionary, dove: Rect2, bordo: StyleBoxFlat, suggerimento: String) -> void:
 	var id := int(r["oggetto"])
 	bordo.border_color = Stile.ROSA
 	bordo.set_border_width_all(4 if tavolo.stato.riferimento_in_selezione("scelte", "pila", id) else 3)
 	var tocco := Control.new()
 	tocco.position = dove.position
 	tocco.size = dove.size
-	tocco.tooltip_text = String(r["testo"])
+	tocco.tooltip_text = suggerimento
 	tocco.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	tocco.gui_input.connect(tavolo._su_clic.bind(tavolo._comando.bind({"azione": "pila", "id": id})))
 	tocco.set_meta("pila", id)

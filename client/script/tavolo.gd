@@ -754,7 +754,7 @@ func _nome_breve(id: int) -> String:
 
 ## Il giro della partita (prova del 09/12/2026: «come facciamo già ad essere al turno 11?»). Forge conta un
 ## turno per ogni giocatore; un giro finisce quando tutti hanno giocato il loro. Il client ricorda di chi era
-## ogni turno visto: il giro è quante volte è tornato il turno di chi ha cominciato.
+## ogni turno visto (sullo schermo si legge «Turno», vedi _fase_3d): il giro è quante volte è tornato il turno di chi ha cominciato.
 func _giro() -> int:
 	var p := stato.partita()
 	var turno := TestiTavolo._numero(p.get("Turn"))

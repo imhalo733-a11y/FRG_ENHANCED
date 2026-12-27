@@ -14,6 +14,8 @@ const NOMI_SEGNALINI := {"P1P1": "+1/+1", "M1M1": "−1/−1", "LOYALTY": "Fedel
 	"FINALITY": "Finalità", "BRIBERY": "Corruzione", "COIN": "Moneta", "ENERGY": "Energia", "EXPERIENCE": "Esperienza",
 	"POISON": "Veleno", "INCARNATION": "Incarnazione", "VELOCITY": "Velocità", "DOOM": "Fato", "EGG": "Uovo"}
 const NOMI_COLORI := {"W": "bianco", "U": "blu", "B": "nero", "R": "rosso", "G": "verde", "C": "incolore"}
+## Lettere per riga di un suggerimento al passaggio del mouse.
+const SUGGERIMENTO_LARGO := 60
 const FINE_TURNO := "Fine turno"
 const ALL_ATTACCO := "Vai all'attacco"
 ## Come si dice no a un effetto facoltativo, secondo che cosa chiede Forge.
@@ -394,13 +396,12 @@ static func attacco_contro_di_me(fase: String, turno_altrui: bool, in_pila: int,
 
 ## Il testo di una richiesta di Forge diviso in titolo e corpo, per il riquadro della descrizione.
 ## Toglie i numeri interni delle carte («Poggio Spina Rocciosa (85)») e le righe con il solo trattino;
-## il riepilogo tecnico della priorità («Priorità: … Turno: … Fase: … Pila: …») diventa una frase.
-static func descrizione_forge(t: String, in_pila: int, pulsante_ok: String) -> Dictionary:
+## il riepilogo tecnico della priorità («Priorità: … Turno: … Fase: … Pila: …») diventa un titolo.
+static func descrizione_forge(t: String, in_pila: int) -> Dictionary:
 	if t.begins_with("Priorità:"):
-		if in_pila > 0:
-			return {"titolo": "Puoi rispondere",
-				"corpo": "Gioca un istantaneo o un'abilità, oppure premi «%s»." % pulsante_ok}
-		return {"titolo": "Tocca a te", "corpo": "Gioca una carta o un'abilità, oppure premi «%s»." % pulsante_ok}
+		# Solo il titolo (scelta del responsabile, 27/12/2026): che cosa si può giocare lo dicono le carte accese, che cosa
+		# premere il pulsante arancione
+		return {"titolo": "Puoi rispondere" if in_pila > 0 else "Tocca a te", "corpo": ""}
 	var senza_numeri := RegEx.create_from_string(" \\(\\d+\\)")
 	# Domanda del Commander che Forge scrive solo in inglese (seconda prova di Dani della Fase 7)
 	var zona_comando := t.find(": If a commander is in a graveyard or in exile")
@@ -438,11 +439,40 @@ static func descrizione_forge(t: String, in_pila: int, pulsante_ok: String) -> D
 ## nella pila. Forge per una contromagia scrive soltanto «Select target card»: quella riga non dice niente e si toglie.
 static func con_dove_scegliere(testo: String, nella_pila: bool, altrove: bool) -> String:
 	if not nella_pila:
-		return testo + "\nLe scelte valide hanno il contorno rosa."
+		return (testo + "\nLe scelte valide hanno il contorno rosa.").strip_edges()
 	if altrove:
-		return testo + "\nLe scelte valide hanno il contorno rosa, sul tavolo e nella pila."
+		return (testo + "\nLe scelte valide hanno il contorno rosa, sul tavolo e nella pila.").strip_edges()
 	var dove := "Clicca nella pila, al centro del tavolo: ciò che puoi scegliere ha il contorno rosa."
 	return dove if testo.strip_edges() == "Select target card" else testo + "\n" + dove
+
+
+## Un testo lungo spezzato fra le parole ogni SUGGERIMENTO_LARGO lettere: Godot scrive un suggerimento su una riga sola,
+## larga anche quanto tutto lo schermo.
+static func a_capo(testo: String) -> String:
+	var righe: PackedStringArray = []
+	for paragrafo in testo.split("\n"):
+		var riga := ""
+		for parola in paragrafo.split(" "):
+			if riga != "" and riga.length() + 1 + parola.length() > SUGGERIMENTO_LARGO:
+				righe.append(riga)
+				riga = parola
+			else:
+				riga += (" " if riga != "" else "") + parola
+		righe.append(riga)
+	return "\n".join(righe)
+
+
+## Il testo si legge già sulla carta ingrandita: nelle sue regole o nella riga del tipo. Contano solo lettere e cifre,
+## perché Forge cambia a capo e punteggiatura.
+static func gia_sulla_carta(testo: String, stato: Dictionary) -> bool:
+	if stato.is_empty():
+		return false
+	var solo_lettere := RegEx.create_from_string("[^\\p{L}\\p{N}]+")
+	var cercato := solo_lettere.sub(testo.to_lower(), "", true)
+	for scritto: String in [CartaVista.testo_regole(stato), CartaVista._tipo_breve(stato.get("Type"))]:
+		if solo_lettere.sub(scritto.to_lower(), "", true).contains(cercato):
+			return true
+	return false
 
 
 ## Quanto è alto un testo nel riquadro della richiesta, largo «largo».
