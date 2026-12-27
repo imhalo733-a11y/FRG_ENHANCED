@@ -12,6 +12,7 @@ import forge.gamemodes.net.ProtocolMethod;
 import forge.gamemodes.net.event.GuiGameEvent;
 import forge.gui.interfaces.IGuiGame;
 import forge.trackable.TrackableObject;
+import forge.trackable.TrackableProperty;
 import forge.util.FSerializableFunction;
 import forge.util.ITranslatable;
 import forge.util.Localizer;
@@ -189,6 +190,10 @@ final class RichiesteBloccanti {
                 final List<Object> voci = (List<Object>) a[3];
                 // min e max a -1: Forge mostra soltanto (AbstractGuiGame.reveal), basta un OK senza scelte
                 final boolean soloMostra = (Integer) a[1] < 0 || (Integer) a[2] < 0;
+                if (soloMostra && coperteDiFinePartita((String) a[0], voci)) {
+                    System.out.println("[ponte] Carte coperte di chi esce dalla partita, non mostrate: " + voci.size());
+                    yield List.of();
+                }
                 final int min = soloMostra ? 0 : (Integer) a[1];
                 final int max = soloMostra ? 0 : (Integer) a[2];
                 final List<Object> gia = a[4] == null ? List.of() : (List<Object>) a[4];
@@ -285,6 +290,24 @@ final class RichiesteBloccanti {
      */
     private static boolean inEsilio(final String titolo) {
         return Localizer.getInstance().getMessage("lblChooseOrderCardsPutIntoExile").equals(titolo);
+    }
+
+    /**
+     * Quando qualcuno perde, Forge mostra le carte che aveva a faccia in giù (Game.onPlayerLost, regola 708.9) e aspetta
+     * un «Ho visto»: serve a controllare che nessuno abbia barato, e qui le regole le tiene Forge. Nella partita di Dani
+     * del 27/12/2026 era una finestra di quattro dorsi davanti alla vittoria. In due Forge mostra anche quelle di chi
+     * vince: allora hanno perso tutti i suoi avversari. A partita in corso (Hauntwoods Shrieker) si mostra ancora.
+     */
+    private static boolean coperteDiFinePartita(final String titolo, final List<Object> voci) {
+        if (titolo == null || voci.isEmpty() || !(voci.get(0) instanceof CardView c) || c.getOwner() == null
+                || !titolo.startsWith(Localizer.getInstance().getMessage("lblRevealFaceDownCards").trim())) {
+            return false;
+        }
+        return haPerso(c.getOwner()) || c.getOwner().getOpponents().stream().allMatch(RichiesteBloccanti::haPerso);
+    }
+
+    private static boolean haPerso(final PlayerView g) {
+        return Boolean.TRUE.equals(JsonValori.effettive(g).get(TrackableProperty.HasLost));
     }
 
     /**
