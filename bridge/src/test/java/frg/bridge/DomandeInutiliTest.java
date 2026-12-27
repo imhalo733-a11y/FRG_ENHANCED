@@ -46,7 +46,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Le due domande inutili del registro di Dani del 23/12/2026, in una partita vera: l'ordine delle carte in esilio
  * (Vault 75: Middle School) e il pagamento di Hellkite Charger quando il mana di sicuro non basta. Con il mana che
- * basta, o con una fonte che il ponte non sa contare, la domanda deve arrivare.
+ * basta, o con una fonte che il ponte non sa contare, la domanda deve arrivare. In fondo, dal registro del 27/12/2026,
+ * le carte coperte che Forge mostra quando qualcuno perde.
  */
 class DomandeInutiliTest {
 
@@ -156,6 +157,27 @@ class DomandeInutiliTest {
         assertEquals(1, stappate(io), "la Mountain rimasta non si tocca");
         assertNull(io.getPaidForSA(), "il pagamento è chiuso");
         assertTrue(!match.getGame().isGameOver(), "la partita va avanti");
+
+        // --- Carte coperte in esilio (partita di Dani del 27/12/2026). A partita in corso si mostrano ancora; quando l'IA
+        // perde la partita finisce senza la finestra dei dorsi, né per le sue né per le mie
+        final Player ia = g.getPlayers().stream().filter(p -> p != io).findFirst().orElseThrow();
+        esiliaCoperta(g, ia, "Craw Wurm");
+        esiliaCoperta(g, io, "Air Elemental");
+        final int prima = richieste.size();
+        sulGioco(g, ia::revealFaceDownCards);
+        assertEquals(prima + 1, richieste.size(), "a partita in corso le carte rivelate si vedono");
+        g.getAction().invoke(() -> {
+            ia.setLife(0, null);
+            g.getAction().checkStateEffects(true);
+        });
+        aspetta("la fine della partita", g::isGameOver);
+        assertEquals(prima + 1, richieste.size(), "a partita finita niente «Ho visto»: " + richieste);
+    }
+
+    private static void esiliaCoperta(final Game g, final Player chi, final String nome) throws InterruptedException {
+        final Card c = crea(g, chi, nome, ZoneType.Hand);
+        sulGioco(g, () -> g.getAction().exile(c, null, null).turnFaceDown(true));
+        assertTrue(chi.getCardsIn(ZoneType.Exile).stream().anyMatch(Card::isRealFaceDown), nome + " è in esilio, coperta");
     }
 
     private long pagamenti() {
