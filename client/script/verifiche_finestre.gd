@@ -200,6 +200,13 @@ func _verifica_finestre() -> Array:
 	tavolo.numeri._cambia_danno(0, 1)
 	if tavolo.numeri._danni != [3, 1, 0]:
 		errori.append("divisione del danno non aggiornata: %s" % str(tavolo.numeri._danni))
+	# Il danno al giocatore c'è solo finché ogni bloccante ha quello letale
+	tavolo.numeri._cambia_danno(0, -1)
+	tavolo.numeri._cambia_danno(2, 1)
+	tavolo.numeri._cambia_danno(1, -1)
+	if tavolo.numeri._danni != [2, 0, 0]:
+		errori.append("danno al giocatore con un bloccante scoperto: %s" % str(tavolo.numeri._danni))
+	tavolo.numeri._cambia_danno(1, 1)
 
 	# Testi lunghi (modalità): due da scegliere su tre, poi Conferma
 	tavolo.stato.richiesta = {"tipo": "richiesta", "richiesta": -11, "metodo": "getChoices", "testo": "Scegli due modalità",
