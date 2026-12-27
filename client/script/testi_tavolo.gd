@@ -14,6 +14,8 @@ const NOMI_SEGNALINI := {"P1P1": "+1/+1", "M1M1": "−1/−1", "LOYALTY": "Fedel
 	"FINALITY": "Finalità", "BRIBERY": "Corruzione", "COIN": "Moneta", "ENERGY": "Energia", "EXPERIENCE": "Esperienza",
 	"POISON": "Veleno", "INCARNATION": "Incarnazione", "VELOCITY": "Velocità", "DOOM": "Fato", "EGG": "Uovo"}
 const NOMI_COLORI := {"W": "bianco", "U": "blu", "B": "nero", "R": "rosso", "G": "verde", "C": "incolore"}
+## Lettere per riga di un suggerimento al passaggio del mouse.
+const SUGGERIMENTO_LARGO := 60
 const FINE_TURNO := "Fine turno"
 const ALL_ATTACCO := "Vai all'attacco"
 ## Come si dice no a un effetto facoltativo, secondo che cosa chiede Forge.
@@ -443,6 +445,35 @@ static func con_dove_scegliere(testo: String, nella_pila: bool, altrove: bool) -
 		return testo + "\nLe scelte valide hanno il contorno rosa, sul tavolo e nella pila."
 	var dove := "Clicca nella pila, al centro del tavolo: ciò che puoi scegliere ha il contorno rosa."
 	return dove if testo.strip_edges() == "Select target card" else testo + "\n" + dove
+
+
+## Un testo lungo spezzato fra le parole ogni SUGGERIMENTO_LARGO lettere: Godot scrive un suggerimento su una riga sola,
+## larga anche quanto tutto lo schermo.
+static func a_capo(testo: String) -> String:
+	var righe: PackedStringArray = []
+	for paragrafo in testo.split("\n"):
+		var riga := ""
+		for parola in paragrafo.split(" "):
+			if riga != "" and riga.length() + 1 + parola.length() > SUGGERIMENTO_LARGO:
+				righe.append(riga)
+				riga = parola
+			else:
+				riga += (" " if riga != "" else "") + parola
+		righe.append(riga)
+	return "\n".join(righe)
+
+
+## Il testo si legge già sulla carta ingrandita: nelle sue regole o nella riga del tipo. Contano solo lettere e cifre,
+## perché Forge cambia a capo e punteggiatura.
+static func gia_sulla_carta(testo: String, stato: Dictionary) -> bool:
+	if stato.is_empty():
+		return false
+	var solo_lettere := RegEx.create_from_string("[^\\p{L}\\p{N}]+")
+	var cercato := solo_lettere.sub(testo.to_lower(), "", true)
+	for scritto: String in [CartaVista.testo_regole(stato), CartaVista._tipo_breve(stato.get("Type"))]:
+		if solo_lettere.sub(scritto.to_lower(), "", true).contains(cercato):
+			return true
+	return false
 
 
 ## Quanto è alto un testo nel riquadro della richiesta, largo «largo».

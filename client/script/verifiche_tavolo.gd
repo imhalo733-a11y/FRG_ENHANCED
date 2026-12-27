@@ -720,6 +720,16 @@ func _verifica_testi_e_forza() -> Array:
 			errori.append("richiesta lunga ancora troppo alta: «%s»" % lungo.left(60))
 	if TestiTavolo.accorcia(domanda, "", 317.0, 90.0) != domanda:
 		errori.append("richiesta corta accorciata senza motivo")
+	var strategia := {"Name": "Stolen Strategy", "Type": "Enchantment", "OracleText": "At the beginning of your upkeep, exile the top card of each opponent's library.\nUntil end of turn, you may cast spells from among those exiled cards."}
+	var innesco := "At the beginning of your upkeep, exile the top card of each opponent's library. Until end of turn, you may cast spells from among those exiled cards."
+	if not TestiTavolo.gia_sulla_carta(innesco, strategia) or TestiTavolo.gia_sulla_carta("Draw a card.", strategia) \
+			or TestiTavolo.gia_sulla_carta(innesco, {}):
+		errori.append("suggerimento della pila: ripete il testo della carta o nasconde quello che non c'è scritto")
+	for riga in TestiTavolo.a_capo(innesco).split("\n"):
+		if riga.length() > TestiTavolo.SUGGERIMENTO_LARGO:
+			errori.append("suggerimento troppo largo: «%s»" % riga)
+	if TestiTavolo.a_capo(innesco).replace("\n", " ") != innesco:
+		errori.append("suggerimento andato a capo perdendo parole")
 	var priorita := TestiTavolo.descrizione_forge("Priorità: Giocatore\nTurno: 11 (IA 2)\nFase: Mantenimento\nPila: Vuoto", 0, "OK")
 	if String(priorita["corpo"]).contains("Turno") or String(priorita["corpo"]).contains("Pila:"):
 		errori.append("il riepilogo tecnico della priorità resta nella descrizione")

@@ -266,7 +266,7 @@ func _rifai_richiesta_3d(titolo: String, testo: String, lampeggia: bool, combatt
 	fondo.name = "richiesta_3d"
 	if testo != intero:
 		# Il testo intero resta a portata di mouse
-		fondo.tooltip_text = intero
+		fondo.tooltip_text = TestiTavolo.a_capo(intero)
 		fondo.mouse_filter = Control.MOUSE_FILTER_STOP
 	if combattimento and not lampeggia:
 		var st := fondo.get_theme_stylebox("panel") as StyleBoxFlat

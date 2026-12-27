@@ -1,0 +1,6 @@
+**Sul tavolo non c'è più la striscia che ripeteva il testo della carta**, segnalata dal responsabile dopo la sua partita.
+
+- Passando il mouse su qualcosa nella pila si apre solo la carta ingrandita. Prima compariva anche lo stesso testo su una riga sola, larga quanto il tavolo, che copriva la carta e la pila.
+- Il testo accanto al mouse resta quando dice qualcosa che la carta non ha scritto, per esempio un'abilità ricevuta da un'altra carta, e va a capo invece di attraversare lo schermo. Vale anche per gli altri messaggi lunghi del tavolo.
+- Nella pila i bersagli si leggono per primi: prima un testo lungo li tagliava via.
+- Sulle «Ultime azioni» non compare più il messaggio «Clic: tutta la cronistoria»: c'era già scritto «clic per ingrandire».

@@ -418,7 +418,7 @@ func _pillola_effetto(segno: Dictionary) -> Label:
 	st.content_margin_left = 6
 	st.content_margin_right = 6
 	pillola.add_theme_stylebox_override("normal", st)
-	pillola.tooltip_text = segno["spiegazione"]
+	pillola.tooltip_text = TestiTavolo.a_capo(segno["spiegazione"])
 	pillola.mouse_filter = Control.MOUSE_FILTER_STOP
 	tavolo._livello.add_child(pillola)
 	_segni_effetti_visti += 1
