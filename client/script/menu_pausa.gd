@@ -1,7 +1,7 @@
 ## Menu di pausa della partita, chiesto dal responsabile il 17/12/2026: si apre con Esc durante il gioco.
 ## Tre voci: «Torna a giocare» (chiude il menu), «Menu principale» (abbandona la partita e torna al menu),
 ## «Esci dal gioco» (chiude il gioco). Lo apre e lo chiude il tavolo (tavolo.gd), che decide cosa fanno le voci.
-## Il gioco non si ferma davvero: Forge e le IA vanno avanti, il menu copre solo il tavolo.
+## Contro le IA il gioco si ferma finché il menu è aperto (tavolo.gd, _in_pausa); fra persone va avanti.
 class_name MenuPausa
 extends Control
 
@@ -63,7 +63,7 @@ func costruisci(in_partita: bool, con_menu: bool, regolazioni: Array, online := 
 		add_child(nota)
 		y += 108.0
 	_voce("Esci dal gioco", "rosso", Vector2(x, y), esci)
-	var piede := Pezzi.paragrafo("Esc: torna a giocare." + ("" if not in_partita else "\nIl gioco non si ferma: le IA continuano a giocare." if online == "" else "\nIl gioco non si ferma."),
+	var piede := Pezzi.paragrafo("Esc: torna a giocare." + ("" if not in_partita or online == "" else "\nIl gioco non si ferma."),
 			Stile.TESTO_S, Stile.TAVOLO_TESTO_TENUE,
 			Vector2(riquadro.position.x + 24.0, riquadro.end.y - 62.0), riquadro.size.x - 48.0)
 	piede.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

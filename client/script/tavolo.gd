@@ -62,7 +62,8 @@ var _connessione: Connessione
 var _livello: Control
 var _stato_rete: Label
 var _da_ridisegnare := true
-var _in_sospeso: Array = []  # messaggi del ponte arrivati mentre gli attaccanti colpiscono uno alla volta
+var _in_sospeso: Array = []  # messaggi del ponte che aspettano: pausa, attaccanti in fila, ritmo degli avversari
+var _ritmo := Ritmo.new()
 var _attesa_ridisegno := 0.0
 var _prova := false
 ## Con --foto=cartella salva due immagini del tavolo (a metà e a fine partita), per la revisione grafica
@@ -411,17 +412,31 @@ func _manda_errori() -> void:
 
 
 func _su_messaggio(m: Dictionary) -> void:
-	# Mentre gli attaccanti colpiscono uno alla volta il seguito aspetta: se no il turno dopo comincerebbe sotto di loro
-	if _colpi.in_fila() or not _in_sospeso.is_empty():
-		_in_sospeso.append(m)
-		return
-	_applica(m)
+	_in_sospeso.append(m)
+	_consegna_sospesi()
 
 
-## I messaggi arrivati durante la fila degli attaccanti, nell'ordine, fino alla fila seguente (attacco improvviso).
+## I messaggi del ponte nell'ordine, fino al primo che deve aspettare.
 func _consegna_sospesi() -> void:
-	while not _in_sospeso.is_empty() and not _colpi.in_fila():
-		_applica(_in_sospeso.pop_front())
+	while not _in_sospeso.is_empty():
+		var m: Dictionary = _in_sospeso[0]
+		var azioni := Ritmo.azioni(m, stato)
+		# Con «Menu principale» si va via: la fine della partita non aspetta niente
+		if not schermate._torna_al_menu and (_in_pausa() or _colpi.in_fila() or _ritmo.presto(azioni, Time.get_ticks_msec())):
+			return
+		_ritmo.segna(azioni, Time.get_ticks_msec())
+		_in_sospeso.pop_front()
+		_applica(m)
+
+
+## La cronistoria grande e il menu di pausa fermano il gioco (scelta del responsabile, 27/12/2026): quello che Forge
+## fa intanto aspetta. Con altre persone al tavolo no, e a partita finita non c'è più niente da fermare.
+func _in_pausa() -> bool:
+	return _si_puo_fermare() and (storia._cronistoria_grande != null or schermate._pausa != null)
+
+
+func _si_puo_fermare() -> bool:
+	return not _regia.in_partita() and not stato.e_finita()
 
 
 func _applica(m: Dictionary) -> void:
@@ -435,6 +450,7 @@ func _applica(m: Dictionary) -> void:
 		_entrate.svuota()
 		_urti.svuota()
 		_mana_usato.svuota()
+		_ritmo.svuota()
 		storia._chiudi_cronistoria()
 	# Prova del 08/12/2026: l'elenco iniziale delle carte che l'IA gioca male non deve più arrivare
 	if _prova and String(m.get("tipo", "")) == "richiesta":
@@ -849,6 +865,10 @@ func _su_clic(evento: InputEvent, azione: Callable) -> void:
 
 
 func _comando(dati: Dictionary) -> void:
+	if String(dati.get("azione", "")) != "passaggioAutomatico":
+		storia._chiudi_cronistoria()  # se giochi, la pausa è finita: se no la risposta di Forge resterebbe in attesa
+		if not _in_sospeso.is_empty():
+			return  # il tavolo è indietro rispetto a Forge: il clic varrebbe per una cosa già passata
 	# L'alone dell'ultima mossa dell'IA resta finché non agisci
 	for id in voli._alone.keys():
 		if int(voli._alone[id]["fino"]) == 0:

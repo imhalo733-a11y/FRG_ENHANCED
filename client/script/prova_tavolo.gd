@@ -783,6 +783,7 @@ func _concludi_prova() -> void:
 		errori.append_array(tavolo.verifiche._verifica_commander())
 		errori.append_array(tavolo.verifiche._verifica_colpi())
 		errori.append_array(tavolo.verifiche._verifica_mana_usato())
+		errori.append_array(tavolo.verifiche._verifica_pausa_e_ritmo())
 		errori.append_array(tavolo.verifiche._verifica_fila())
 		errori.append_array(tavolo.verifiche._verifica_posti_carte())
 		errori.append_array(tavolo.verifiche._verifica_peso())

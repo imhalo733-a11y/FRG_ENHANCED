@@ -958,6 +958,7 @@ func _pulsante_finestra(testo: String, attivo: bool, azione: Callable) -> Button
 func _rispondi(scelte: Array) -> void:
 	if tavolo._connessione.invia("risposta", {"richiesta": int(tavolo.stato.richiesta.get("richiesta", -1)), "scelte": scelte}):
 		tavolo.stato.richiesta_risposta()
+		tavolo.storia._chiudi_cronistoria()
 		tavolo._da_ridisegnare = true
 
 
@@ -967,6 +968,7 @@ func _rispondi_con(dati: Dictionary) -> void:
 	d["richiesta"] = int(tavolo.stato.richiesta.get("richiesta", -1))
 	if tavolo._connessione.invia("risposta", d):
 		tavolo.stato.richiesta_risposta()
+		tavolo.storia._chiudi_cronistoria()
 		tavolo._da_ridisegnare = true
 
 
@@ -978,4 +980,5 @@ func _rispondi_testo(testo: Variant) -> void:
 func _rispondi_danno(danni: Array) -> void:
 	if tavolo._connessione.invia("risposta", {"richiesta": int(tavolo.stato.richiesta.get("richiesta", -1)), "danni": danni}):
 		tavolo.stato.richiesta_risposta()
+		tavolo.storia._chiudi_cronistoria()
 		tavolo._da_ridisegnare = true
