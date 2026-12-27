@@ -86,7 +86,7 @@ final class ComandiClient {
             case "ok" -> gioca(() -> {
                 if (gui.appenaRisoltaDaSola()) {
                     gui.flashIncorrectAction();
-                } else {
+                } else if (!gui.pagaConAuto()) {
                     c.selectButtonOk();
                 }
             });

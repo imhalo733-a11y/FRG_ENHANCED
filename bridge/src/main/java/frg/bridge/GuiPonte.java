@@ -16,6 +16,7 @@ import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
 import forge.game.card.Card;
 import forge.game.card.CardView;
+import forge.game.player.Player;
 import forge.game.player.PlayerView;
 import forge.game.spellability.SpellAbility;
 import forge.gamemodes.net.ProtocolGuiGame;
@@ -75,6 +76,8 @@ public final class GuiPonte extends ProtocolGuiGame {
     /** Il pagamento che si sta facendo da solo, da quando si decide a quando è finito, e le fonti da non toccare. */
     private volatile InputPayMana daPagare;
     private volatile Set<Card> daTenere;
+    /** Il pagamento da solo già partito: Forge a volte mostra la stessa richiesta due volte, si paga una volta sola. */
+    private volatile InputPayMana pagamentoPartito;
     /** L'ultimo elenco mandato delle carte giocabili dall'esilio ({@link DallEsilio}). */
     private JsonArray dallEsilio = new JsonArray();
 
@@ -234,15 +237,17 @@ public final class GuiPonte extends ProtocolGuiGame {
      */
     private boolean siPagaDaSolo(final boolean ok, final Runnable pulsanti) {
         pulsantiInSospeso = null;
+        final InputPayMana gia = daPagare;
+        if (gia != null && gia == pagamentoInCorso()) {
+            return true; // la stessa richiesta mostrata di nuovo mentre si paga (InputProxy.update due volte di fila)
+        }
         daPagare = null;
         if (!(controllo() instanceof PlayerControllerHuman c) || !(c.getInputProxy().getInput() instanceof InputPayMana m)) {
             return false;
         }
         try {
             if (m == pagamentoDeciso) {
-                // Appena pagato da solo: Forge rimanda i pulsanti prima di chiudere la richiesta
-                final SpellAbility pagata = c.getPlayer().getPaidForSA();
-                return pagata != null && pagata.getManaCostBeingPaid() != null && pagata.getManaCostBeingPaid().isPaid();
+                return finito(c); // Forge rimanda i pulsanti prima di chiudere la richiesta
             }
             if (!PagamentoDaSolo.siPuo(c)) {
                 pagamentoDeciso = m;
@@ -263,6 +268,12 @@ public final class GuiPonte extends ProtocolGuiGame {
             System.err.println("[ponte] il mana non si paga da solo: " + e);
         }
         return false;
+    }
+
+    /** Il costo è pagato e Forge sta per chiudere la richiesta: da mostrare non c'è più niente. */
+    private static boolean finito(final PlayerControllerHuman c) {
+        final SpellAbility pagata = c.getPlayer().getPaidForSA();
+        return pagata == null || pagata.getManaCostBeingPaid() == null || pagata.getManaCostBeingPaid().isPaid();
     }
 
     /** Le fonti accese per pagare non si mostrano, se il pagamento si sta per fare da solo. */
@@ -313,6 +324,10 @@ public final class GuiPonte extends ProtocolGuiGame {
         }
         final InputPayMana paga = daPagare;
         if (paga != null && paga == pagamentoInCorso()) {
+            if (paga == pagamentoPartito) {
+                return;
+            }
+            pagamentoPartito = paga;
             System.out.println("[ponte] Si paga da sola: " + (card == null ? "" : card.getName()));
             // Più tardi: prima Forge finisce di mostrare questa richiesta
             GuiBase.getInterface().invokeInEdtLater(() -> {
@@ -324,6 +339,10 @@ public final class GuiPonte extends ProtocolGuiGame {
             });
             return;
         }
+        final InputPayMana chiude = pagamentoInCorso();
+        if (chiude != null && chiude == pagamentoPartito && finito((PlayerControllerHuman) controllo())) {
+            return;
+        }
         daPagare = null;
         final Runnable pulsanti = pulsantiInSospeso;
         pulsantiInSospeso = null;
@@ -332,6 +351,32 @@ public final class GuiPonte extends ProtocolGuiGame {
             pulsanti.run();
         }
         super.showPromptMessage(playerView, message, card);
+    }
+
+    /**
+     * Il giocatore ha premuto «Auto»: si paga con le stesse attenzioni di quando si paga da solo. False se deve
+     * pensarci Forge come sempre, perché è un altro tipo di pagamento o c'è qualcosa da scegliere.
+     */
+    boolean pagaConAuto() {
+        final InputPayMana m = pagamentoInCorso();
+        if (m == null || m.isActivatingManaAbility()) {
+            return false;
+        }
+        final Player chi = ((PlayerControllerHuman) controllo()).getPlayer();
+        try {
+            final Set<Card> tenere = PagamentoDaSolo.siSaPagare(chi, chi.getPaidForSA()) ? PagamentoDaSolo.scegli(chi) : null;
+            if (tenere == null) {
+                return false;
+            }
+            daTenere = tenere;
+        } catch (final RuntimeException e) {
+            System.err.println("[ponte] «Auto» lasciato a Forge: " + e);
+            return false;
+        }
+        daPagare = m;
+        pagamentoPartito = m;
+        PagamentoDaSolo.paga(m, chi, daTenere, () -> daPagare = null);
+        return true;
     }
 
     /** Il mana si sta pagando da solo: un comando di adesso userebbe una fonte in più o pagherebbe due volte. */
