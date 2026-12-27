@@ -238,7 +238,7 @@ func _aggiorna_cronistoria_grande() -> void:
 		var voce: Dictionary = voci[i]
 		if int(voce.get("giro", 0)) != _giro_grande:
 			_giro_grande = int(voce.get("giro", 0))
-			var giro := tavolo._testo("Giro %d" % _giro_grande, Stile.TESTO_L,
+			var giro := tavolo._testo("Turno %d" % _giro_grande, Stile.TESTO_L,
 					Stile.OTTONE)
 			giro.add_theme_font_override("font", Stile.TITOLO)
 			giro.custom_minimum_size = Vector2(largo, 26)

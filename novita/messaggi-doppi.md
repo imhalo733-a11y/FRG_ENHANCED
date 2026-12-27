@@ -5,3 +5,4 @@
 - Nella pila i bersagli si leggono per primi: prima un testo lungo li tagliava via.
 - Sulle «Ultime azioni» non compare più il messaggio «Clic: tutta la cronistoria»: c'era già scritto «clic per ingrandire».
 - Il riquadro in basso a destra dice solo «Puoi rispondere» o «Tocca a te», senza la riga «Gioca un istantaneo o un'abilità, oppure premi…»: lo dicono già le carte accese e il pulsante arancione. Attacchi, blocchi e scelte tengono le istruzioni.
+- Sopra il pulsante si legge «Turno 6 · Tu» o «Turno 6 · IA» invece di «Giro 6 · turno di IA», e anche la cronistoria dice «Turno». Il numero è lo stesso di prima: sale quando hanno giocato tutti.
