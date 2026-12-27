@@ -15,13 +15,16 @@ import forge.game.player.RegisteredPlayer;
 import forge.game.spellability.SpellAbility;
 import forge.game.zone.ZoneType;
 import forge.gamemodes.match.HostedMatch;
+import forge.gamemodes.match.input.InputProxy;
 import forge.model.FModel;
 import forge.player.GamePlayerUtil;
 import forge.player.LobbyPlayerHuman;
+import forge.player.PlayerControllerHuman;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -33,6 +36,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -68,7 +72,7 @@ class PagamentoDaSoloTest {
     }
 
     @Test
-    @Timeout(240)
+    @Timeout(300)
     void ilManaSiPagaDaSolo() throws Exception {
         Ponte.preparaForge();
         final JsonRemote remote = new JsonRemote(testo -> filo.execute(() -> ricevi(testo)));
@@ -95,6 +99,19 @@ class PagamentoDaSoloTest {
         aspetta("Grizzly Bears in campo", () -> quante(io, "Grizzly Bears", false) == 1);
         assertEquals(3, quante(io, "Forest", false), "{1}{G} usa due Foreste");
         assertEquals(List.of(), pagamenti, "nessuna richiesta di pagamento");
+
+        // ...nemmeno se Forge mostra la stessa richiesta più volte (capita da sé, circa una partita su quattro)
+        svuota(g, io);
+        crea(g, io, "Forest", "Forest", "Forest");
+        lancia(g, io, "Grizzly Bears", false);
+        final InputProxy richiesta = ((PlayerControllerHuman) io.getController()).getInputProxy();
+        for (int i = 0; i < 100; i++) {
+            richiesta.update(null, null);
+            Thread.sleep(2);
+        }
+        aspetta("Grizzly Bears in campo", () -> quante(io, "Grizzly Bears", false) == 1);
+        assertEquals(1, quante(io, "Forest", false), "si paga una volta sola");
+        assertEquals(List.of(), pagamenti, "la richiesta non deve nemmeno lampeggiare");
 
         // --- Un'abilità
         svuota(g, io);
@@ -160,6 +177,28 @@ class PagamentoDaSoloTest {
         assertTrue(scelta.isTapped() && io.getManaPool().totalMana() == 0, "l'Isola scelta a mano è stata usata");
         assertEquals(List.of(), pagamenti, "finora nessuna richiesta");
 
+        // --- Un'aura che fa produrre più mana a una terra (vocale del beta tester, 27/12/2026: «mi targetta la terra
+        // che è già tappata»): la terra scelta resta libera, qualunque sia delle quattro
+        for (int i = 0; i < 4; i++) {
+            svuota(g, io);
+            final List<Card> foreste = terre(g, io, 4);
+            lanciaSu(g, io, "Fertile Ground", foreste.get(i));
+            aspetta("Fertile Ground pagato", () -> tappate(io) == 2);
+            assertFalse(foreste.get(i).isTapped(), "la terra incantata resta libera (numero " + i + ")");
+            aspetta("Fertile Ground in campo", () -> foreste.get(0).getGame().getStack().isEmpty() && quante(io, "Fertile Ground", false) == 1);
+        }
+        // ...ma se senza di lei non si paga, si usa
+        svuota(g, io);
+        final List<Card> due = terre(g, io, 2);
+        lanciaSu(g, io, "Fertile Ground", due.get(1));
+        aspetta("Fertile Ground pagato con tutte e due", () -> tappate(io) == 2);
+        // ...e se la magia stappa la terra scelta, tenerla libera non serve: resta la scelta di Forge
+        final SpellAbility stappa = nuova(g, io, "Burst of Strength").getFirstSpellAbility();
+        stappa.setActivatingPlayer(io);
+        stappa.getTargets().add(due.get(0));
+        assertEquals(Set.of(), PagamentoDaSolo.bersagliDaTenere(io, stappa));
+        assertEquals(List.of(), pagamenti, "nessuna richiesta di pagamento");
+
         // --- Qui decide il giocatore: una carta della mano da esiliare, il mana di Phyrexia, un'abilità a vuoto
         svuota(g, io);
         crea(g, io, "Simian Spirit Guide", ZoneType.Hand);
@@ -184,6 +223,37 @@ class PagamentoDaSoloTest {
         svuota(g, io);
         crea(g, io, "Forest", "Forest", "Forest");
         chiede(g, io, "Grizzly Bears", "Completa");
+        // ...e anche il pulsante «Auto» lascia libera la terra scelta
+        for (int i = 0; i < 4; i++) {
+            svuota(g, io);
+            final List<Card> foreste = terre(g, io, 4);
+            final int richiestePrima = pagamenti.size();
+            lanciaSu(g, io, "Fertile Ground", foreste.get(i));
+            aspetta("la richiesta di pagamento", () -> fermo() && pagamenti.size() > richiestePrima);
+            manda("ok", -1);
+            manda("ok", -1);
+            aspetta("Fertile Ground pagato con «Auto»", () -> tappate(io) == 2);
+            assertFalse(foreste.get(i).isTapped(), "«Auto» lascia libera la terra incantata (numero " + i + ")");
+            aspetta("Fertile Ground in pila", () -> fermo() && !g.getStack().isEmpty());
+            manda("ok", -1);
+            aspetta("Fertile Ground in campo", () -> quante(io, "Fertile Ground", false) == 1);
+        }
+    }
+
+    private static List<Card> terre(final Game g, final Player io, final int quante) throws InterruptedException {
+        final List<Card> r = new ArrayList<>();
+        for (int i = 0; i < quante; i++) {
+            r.add(crea(g, io, "Forest", ZoneType.Battlefield));
+        }
+        return r;
+    }
+
+    /** Lancia una carta che chiede un bersaglio e lo sceglie, come i due clic del giocatore. */
+    private void lanciaSu(final Game g, final Player io, final String nome, final Card bersaglio) throws InterruptedException {
+        final int prima = prompt.size();
+        lancia(g, io, nome, false);
+        aspetta("la scelta del bersaglio", () -> fermo() && prompt.size() > prima && !ultimoPrompt().startsWith("Priorità"));
+        manda("carta", bersaglio.getId());
     }
 
     /** Lancia la carta e controlla che il pagamento lo chieda, senza usare niente; poi annulla. */
