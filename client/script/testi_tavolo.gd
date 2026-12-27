@@ -396,13 +396,12 @@ static func attacco_contro_di_me(fase: String, turno_altrui: bool, in_pila: int,
 
 ## Il testo di una richiesta di Forge diviso in titolo e corpo, per il riquadro della descrizione.
 ## Toglie i numeri interni delle carte («Poggio Spina Rocciosa (85)») e le righe con il solo trattino;
-## il riepilogo tecnico della priorità («Priorità: … Turno: … Fase: … Pila: …») diventa una frase.
-static func descrizione_forge(t: String, in_pila: int, pulsante_ok: String) -> Dictionary:
+## il riepilogo tecnico della priorità («Priorità: … Turno: … Fase: … Pila: …») diventa un titolo.
+static func descrizione_forge(t: String, in_pila: int) -> Dictionary:
 	if t.begins_with("Priorità:"):
-		if in_pila > 0:
-			return {"titolo": "Puoi rispondere",
-				"corpo": "Gioca un istantaneo o un'abilità, oppure premi «%s»." % pulsante_ok}
-		return {"titolo": "Tocca a te", "corpo": "Gioca una carta o un'abilità, oppure premi «%s»." % pulsante_ok}
+		# Solo il titolo (scelta del responsabile, 27/12/2026): che cosa si può giocare lo dicono le carte accese, che cosa
+		# premere il pulsante arancione
+		return {"titolo": "Puoi rispondere" if in_pila > 0 else "Tocca a te", "corpo": ""}
 	var senza_numeri := RegEx.create_from_string(" \\(\\d+\\)")
 	# Domanda del Commander che Forge scrive solo in inglese (seconda prova di Dani della Fase 7)
 	var zona_comando := t.find(": If a commander is in a graveyard or in exile")
@@ -440,9 +439,9 @@ static func descrizione_forge(t: String, in_pila: int, pulsante_ok: String) -> D
 ## nella pila. Forge per una contromagia scrive soltanto «Select target card»: quella riga non dice niente e si toglie.
 static func con_dove_scegliere(testo: String, nella_pila: bool, altrove: bool) -> String:
 	if not nella_pila:
-		return testo + "\nLe scelte valide hanno il contorno rosa."
+		return (testo + "\nLe scelte valide hanno il contorno rosa.").strip_edges()
 	if altrove:
-		return testo + "\nLe scelte valide hanno il contorno rosa, sul tavolo e nella pila."
+		return (testo + "\nLe scelte valide hanno il contorno rosa, sul tavolo e nella pila.").strip_edges()
 	var dove := "Clicca nella pila, al centro del tavolo: ciò che puoi scegliere ha il contorno rosa."
 	return dove if testo.strip_edges() == "Select target card" else testo + "\n" + dove
 

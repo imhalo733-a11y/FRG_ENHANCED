@@ -181,8 +181,7 @@ func _pannello_azioni() -> void:
 		titolo = "Tocca a te"
 		testo = "Rispondi nella finestra al centro."
 	elif tavolo.stato.tocca_a_me():
-		var d := TestiTavolo.descrizione_forge(TestiTavolo._parola(tavolo.stato.prompt.get("testo")), tavolo.stato.pila().size(),
-				etichette["ok"])
+		var d := TestiTavolo.descrizione_forge(TestiTavolo._parola(tavolo.stato.prompt.get("testo")), tavolo.stato.pila().size())
 		titolo = d["titolo"]
 		testo = d["corpo"]
 		if testo.contains("\n"):
@@ -203,7 +202,7 @@ func _pannello_azioni() -> void:
 		if tavolo.stato.scelta_sul_tavolo():
 			testo = TestiTavolo.con_dove_scegliere(testo, tavolo.pila._scelte_nella_pila(), tavolo.pila._scelte_fuori_dalla_pila())
 		if TestiTavolo.senza_pagamento_automatico(tavolo.stato.pulsanti):
-			testo += "\n" + TestiTavolo.avviso_senza_mana(etichette["ok"], etichette["annulla"])
+			testo += ("\n" if testo != "" else "") + TestiTavolo.avviso_senza_mana(etichette["ok"], etichette["annulla"])
 		var condizione := tavolo.storia._condizione_pagamento()
 		if condizione != "":
 			titolo = "Adesso non farà nulla"
