@@ -590,7 +590,7 @@ func _verifica_testi_e_forza() -> Array:
 		"Lathliss, Dragon Queen: If a commander is in a graveyard or in exile and that card was put into that zone since the last time state-based actions were checked, its owner may put it into the command zone.":
 			["Lathliss, Dragon Queen", "Il tuo comandante è finito nel cimitero o in esilio. Vuoi rimetterlo nella zona di comando? Da lì potrai lanciarlo di nuovo, pagando 2 in più per ogni volta che l'hai già lanciato."]}
 	for prima in descrizioni:
-		var d := TestiTavolo.descrizione_forge(prima, 0, "OK")
+		var d := TestiTavolo.descrizione_forge(prima, 0)
 		if [d["titolo"], d["corpo"]] != descrizioni[prima]:
 			errori.append("descrizione di Forge divisa male: «%s» diventa %s" % [prima.c_escape(), d])
 	# Vocale del beta tester (23/12/2026): se si sceglie nella pila la richiesta lo dice
@@ -720,8 +720,18 @@ func _verifica_testi_e_forza() -> Array:
 			errori.append("richiesta lunga ancora troppo alta: «%s»" % lungo.left(60))
 	if TestiTavolo.accorcia(domanda, "", 317.0, 90.0) != domanda:
 		errori.append("richiesta corta accorciata senza motivo")
-	var priorita := TestiTavolo.descrizione_forge("Priorità: Giocatore\nTurno: 11 (IA 2)\nFase: Mantenimento\nPila: Vuoto", 0, "OK")
-	if String(priorita["corpo"]).contains("Turno") or String(priorita["corpo"]).contains("Pila:"):
+	var strategia := {"Name": "Stolen Strategy", "Type": "Enchantment", "OracleText": "At the beginning of your upkeep, exile the top card of each opponent's library.\nUntil end of turn, you may cast spells from among those exiled cards."}
+	var innesco := "At the beginning of your upkeep, exile the top card of each opponent's library. Until end of turn, you may cast spells from among those exiled cards."
+	if not TestiTavolo.gia_sulla_carta(innesco, strategia) or TestiTavolo.gia_sulla_carta("Draw a card.", strategia) \
+			or TestiTavolo.gia_sulla_carta(innesco, {}):
+		errori.append("suggerimento della pila: ripete il testo della carta o nasconde quello che non c'è scritto")
+	for riga in TestiTavolo.a_capo(innesco).split("\n"):
+		if riga.length() > TestiTavolo.SUGGERIMENTO_LARGO:
+			errori.append("suggerimento troppo largo: «%s»" % riga)
+	if TestiTavolo.a_capo(innesco).replace("\n", " ") != innesco:
+		errori.append("suggerimento andato a capo perdendo parole")
+	var priorita := TestiTavolo.descrizione_forge("Priorità: Giocatore\nTurno: 11 (IA 2)\nFase: Mantenimento\nPila: Vuoto", 0)
+	if priorita != {"titolo": "Tocca a te", "corpo": ""}:
 		errori.append("il riepilogo tecnico della priorità resta nella descrizione")
 	var polygoyf := {"Name": "Polygoyf", "Type": "Creature - Lhurgoyf", "Toughness": 1}
 	if not CartaVista.ha_forza(polygoyf) or CartaVista.ha_forza({"Name": "Sol Ring", "Type": "Artifact"}):

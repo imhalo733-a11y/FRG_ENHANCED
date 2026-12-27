@@ -54,21 +54,23 @@ func _init(t: Tavolo) -> void:
 	tavolo = t
 
 
-## Tavolo 3D, come nel mockup: sopra «Passa» un pannello scuro con il giro e di chi è il turno in ottone a sinistra
-## («Giro 9 · tocca a te») e la fase a destra, con i nomi corti del mockup. Se non ci stanno, il giro si toglie.
+## Tavolo 3D, come nel mockup: sopra «Passa» un pannello scuro con il numero del turno e chi lo gioca in ottone a
+## sinistra («Turno 9 · Tu», «Turno 9 · IA») e la fase a destra, con i nomi corti del mockup. Se non ci stanno, resta chi
+## gioca. Il numero è quello del giro (_giro): sale quando hanno giocato tutti. A chi gioca si dice «turno» perché è più
+## chiaro (responsabile, 27/12/2026).
 func _fase_3d(io: int) -> void:
 	var p := tavolo.stato.partita()
 	var di_turno := TestiTavolo._numero(p.get("PlayerTurn"), -1)
 	var r := FASE_3D
-	var chi := "tocca a te" if di_turno == io and not tavolo.stato.miei.is_empty() \
-			else "turno di %s" % TestiTavolo._parola(tavolo.stato.giocatore(di_turno).get("Name"), "?")
+	var chi := "Tu" if di_turno == io and not tavolo.stato.miei.is_empty() \
+			else TestiTavolo._parola(tavolo.stato.giocatore(di_turno).get("Name"), "?")
 	var fase := String(p.get("Phase", "")) if p.get("Phase") != null else ""
 	var destra := String(FASI_3D.get(fase, FASI.get(fase, fase)))
-	var sinistra := "Giro %d · %s" % [tavolo._giro(), chi]
+	var sinistra := "Turno %d · %s" % [tavolo._giro(), chi]
 	var largo_destra := Stile.CARATTERE.get_string_size(destra, HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.TESTO_S).x
 	var spazio := r.size.x - 24.0 - largo_destra - 10.0
 	if Stile.TITOLO.get_string_size(sinistra, HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.TESTO_M).x > spazio:
-		sinistra = chi.capitalize() if chi == "tocca a te" else "Turno di %s" % TestiTavolo._parola(tavolo.stato.giocatore(di_turno).get("Name"), "?")
+		sinistra = chi
 	tavolo._pezzo("fase", [sinistra, destra], _rifai_fase_3d.bind(r, sinistra, destra, spazio))
 
 
@@ -181,8 +183,7 @@ func _pannello_azioni() -> void:
 		titolo = "Tocca a te"
 		testo = "Rispondi nella finestra al centro."
 	elif tavolo.stato.tocca_a_me():
-		var d := TestiTavolo.descrizione_forge(TestiTavolo._parola(tavolo.stato.prompt.get("testo")), tavolo.stato.pila().size(),
-				etichette["ok"])
+		var d := TestiTavolo.descrizione_forge(TestiTavolo._parola(tavolo.stato.prompt.get("testo")), tavolo.stato.pila().size())
 		titolo = d["titolo"]
 		testo = d["corpo"]
 		if testo.contains("\n"):
@@ -203,7 +204,7 @@ func _pannello_azioni() -> void:
 		if tavolo.stato.scelta_sul_tavolo():
 			testo = TestiTavolo.con_dove_scegliere(testo, tavolo.pila._scelte_nella_pila(), tavolo.pila._scelte_fuori_dalla_pila())
 		if TestiTavolo.senza_pagamento_automatico(tavolo.stato.pulsanti):
-			testo += "\n" + TestiTavolo.avviso_senza_mana(etichette["ok"], etichette["annulla"])
+			testo += ("\n" if testo != "" else "") + TestiTavolo.avviso_senza_mana(etichette["ok"], etichette["annulla"])
 		var condizione := tavolo.storia._condizione_pagamento()
 		if condizione != "":
 			titolo = "Adesso non farà nulla"
@@ -266,7 +267,7 @@ func _rifai_richiesta_3d(titolo: String, testo: String, lampeggia: bool, combatt
 	fondo.name = "richiesta_3d"
 	if testo != intero:
 		# Il testo intero resta a portata di mouse
-		fondo.tooltip_text = intero
+		fondo.tooltip_text = TestiTavolo.a_capo(intero)
 		fondo.mouse_filter = Control.MOUSE_FILTER_STOP
 	if combattimento and not lampeggia:
 		var st := fondo.get_theme_stylebox("panel") as StyleBoxFlat
