@@ -515,6 +515,8 @@ func _metti_carta(id: int, dove: Vector2, misura: Vector2, intera := false, grad
 			vista.gui_input.connect(tavolo.mano._premi_carta.bind(id) if perno.x >= 0.0 or tavolo.mano.al_comando(id) else tavolo._su_clic.bind(tavolo._clic_carta.bind(id)))
 			vista.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		_segno_3d(vista, segno, misura)
+		if segno == "scelta" and perno.x >= 0.0:
+			_spunta(vista)
 		_segnalini(vista, id, misura)
 		_danno_su_carta(vista, id, misura)
 		# La carta intera non si vela: Scryfall non permette di scurire l'immagine
@@ -676,7 +678,7 @@ func _che_segno(id: int) -> String:
 	if id in tavolo.combattimento._bloccanti_scelti or id in tavolo.combattimento._bloccanti_preparati or id in tavolo.combattimento._attaccanti_scelti or tavolo.stato.in_selezione("scelte", id):
 		segno = "scelta"
 	elif tavolo.stato.in_selezione("carte", id) or tavolo.stato.in_selezione("bersagli", id):
-		segno = "sceglibile"
+		segno = "" if tavolo.mano.tutta_da_scegliere() else "sceglibile"
 	elif tavolo.stato.in_selezione("agibili", id):
 		segno = "giocabile"
 	elif c.get("Attacking") == true:
@@ -685,6 +687,30 @@ func _che_segno(id: int) -> String:
 	if segno in ["", "attacca"] and (c.get("Blocking") == true or (c.get("Attacking") == true and tavolo.combattimento._bloccata(id))):
 		segno = "scontro"
 	return segno
+
+
+## Il tondo con la spunta delle carte scelte nella mano, a cavallo del bordo in alto a sinistra: è la parte che si vede anche
+## con trenta carte una sull'altra. Disegnata: nei caratteri del gioco «✓» viene minuscola.
+func _spunta(vista: Control) -> void:
+	var tondo := Panel.new()
+	tondo.name = "Spunta"
+	var st := StyleBoxFlat.new()
+	st.bg_color = Stile.ROSA
+	st.border_color = Stile.TAVOLO_INCHIOSTRO
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(Stile.RAGGIO_CARTA + 6)
+	st.anti_aliasing_size = 1.0
+	tondo.add_theme_stylebox_override("panel", st)
+	tondo.position = Vector2(-1, -15)
+	tondo.size = Vector2(24, 24)
+	tondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var segno := Line2D.new()
+	segno.points = PackedVector2Array([Vector2(6.5, 12.5), Vector2(10.5, 16.5), Vector2(17.5, 8)])
+	segno.width = 3.0
+	segno.default_color = Stile.TAVOLO_INCHIOSTRO
+	segno.antialiased = true
+	tondo.add_child(segno)
+	vista.add_child(tondo)
 
 
 ## Come nel mockup: un contorno pulito con un poco di luce attorno alla carta.
