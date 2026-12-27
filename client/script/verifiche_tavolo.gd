@@ -1579,6 +1579,62 @@ func _verifica_mucchi_in_attacco() -> Array:
 	return errori
 
 
+## Bolas's Citadel e simili (segnalazione del beta tester del 27/12/2026: non riusciva a lanciare la prima carta del
+## grimorio). La prima carta che puoi guardare si vede sul mucchio e un clic vero la gioca; coperta, o mentre cerchi
+## nel grimorio e le vedi tutte, il mucchio resta quello di sempre e il clic non fa niente.
+func _verifica_cima_del_grimorio() -> Array:
+	var errori: Array = []
+	var stato_vero := tavolo.stato
+	var connessione_vera := tavolo._connessione
+	var animazioni := Movimenti.scelta
+	Movimenti.scelta = "spente"
+	var forge := ForgeFinta.new()
+	var s := StatoPartita.new()
+	s.miei = [1]
+	s.oggetti = {"partita:1": {"Players": [1, 2], "Turn": 8, "Phase": "MAIN1", "PlayerTurn": 1, "Stack": []}}
+	for g in [1, 2]:
+		s.oggetti["giocatore:%d" % g] = {"Name": "Tu" if g == 1 else "IA", "Life": 40, "Battlefield": [], "Library": []}
+		for i in 3:
+			var id: int = 9100 + g * 10 + i
+			s.giocatore(g)["Library"].append(id)
+			s.oggetti["carta:%d" % id] = {"Nascosta": true, "Zone": "Library", "Controller": g, "Owner": g}
+	s.prompt = {"testo": "Priorità"}
+	s.pulsanti = {"giocatore": 1, "ok": {"testo": "OK", "attivo": true}, "annulla": {"testo": "", "attivo": false}}
+	tavolo.stato = s
+	tavolo._connessione = forge
+	var scopri := func(id: int) -> void:
+		s.carta(id).erase("Nascosta")
+		s.carta(id)["CurrentState"] = 0
+		s.oggetti["statoCarta:%d" % (id * 16)] = {"Name": "Shivan Dragon", "Type": "Creature - Dragon", "Power": 5, "Toughness": 5}
+	var prova := func(che_cosa: String, chi: int, agibili: Array, cima: int, accesa: bool, comandi: Array) -> void:
+		s.selezione = {"agibili": agibili, "carte": [], "bersagli": [], "scelte": []}
+		forge.comandi.clear()
+		tavolo._ridisegna()
+		var p: Control = tavolo._piano.radice.get_node_or_null("mucchio_Library_%d" % chi)
+		if p == null:
+			errori.append("cima del grimorio, %s: il mucchio non c'è" % che_cosa)
+			return
+		tavolo.prova._premi_punto(Piano3D.rettangolo_sullo_schermo(Rect2(p.position, p.size)).get_center(), true)
+		var mandati := forge.comandi.map(func(d: Dictionary) -> int: return int(d.get("id", -1)))
+		if s.cima_del_grimorio(chi) != cima or p.has_node("Luce") != accesa or mandati != comandi:
+			errori.append("cima del grimorio, %s: si vede %d (attesa %d), accesa %s, il clic gioca %s (atteso %s)" % [
+					che_cosa, s.cima_del_grimorio(chi), cima, str(p.has_node("Luce")), str(mandati), str(comandi)])
+	prova.call("coperta", 1, [], -1, false, [])
+	scopri.call(9110)
+	prova.call("giocabile", 1, [9110], 9110, true, [9110])
+	prova.call("non giocabile adesso", 1, [], 9110, false, [])
+	scopri.call(9120)
+	prova.call("scoperta di un avversario", 2, [], 9120, false, [])
+	scopri.call(9111)
+	prova.call("mentre cerchi nel grimorio", 1, [], -1, false, [])
+	tavolo.stato = stato_vero
+	tavolo._connessione = connessione_vera
+	forge.free()
+	Movimenti.scelta = animazioni
+	tavolo._ridisegna()
+	return errori
+
+
 ## I posti delle carte sulla mappa, con carte inventate, a ogni forma di schermo: a tavolo pieno le creature non si
 ## coprono e il nome delle terre resta fuori, chi ha poche carte le ha grandi, e una carta che va e viene al limite non fa
 ## cambiare misura ogni volta.

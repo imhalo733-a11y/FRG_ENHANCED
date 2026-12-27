@@ -6,7 +6,7 @@ extends RefCounted
 var tavolo: Tavolo
 
 const ZONE := ["Hand", "Library", "Battlefield", "Graveyard", "Exile", "Command"]
-const PRIMA_DEL_LANCIO: Array[String] = ["Hand", "Command", "Exile", "Graveyard"]  # da dove si lancia una carta
+const PRIMA_DEL_LANCIO: Array[String] = ["Hand", "Command", "Exile", "Graveyard", "Library"]  # da dove si lancia una carta
 ## id carta -> {zona, chi}: zona all'ultimo ridisegno (resta anche quando la carta è sulla pila)
 var _zona_prima: Dictionary = {}
 var _transito_dal: Dictionary = {}  # carta in lancio → «turno|fase» in cui è stata vista in lancio la prima volta

@@ -269,6 +269,15 @@ func zona(id_giocatore: int, nome: String) -> Array:
 	return r
 
 
+## La prima carta di un grimorio, se una carta in gioco te la lascia guardare (Bolas's Citadel, Future Sight); -1 se è
+## coperta. Mentre cerchi nel grimorio le vedi tutte per un momento: lì la prima non è «scoperta», e il mucchio resta coperto.
+func cima_del_grimorio(id_giocatore: int) -> int:
+	var carte := zona(id_giocatore, "Library")
+	if carte.is_empty() or stato_carta(carte[0]).is_empty() or carte.size() > 1 and not stato_carta(carte[1]).is_empty():
+		return -1
+	return carte[0]
+
+
 ## Le carte in esilio (tuo o di altri) che hai il permesso di giocare, nell'ordine in cui sono arrivate. L'elenco del
 ## ponte arriva un attimo prima delle carte: conta solo chi in esilio c'è già.
 func giocabili_dall_esilio() -> Array:
