@@ -634,13 +634,13 @@ func _danno_su_carta(vista: Control, id: int, misura: Vector2) -> void:
 	# Prova a 4 del 13/12/2026: «−1» si leggeva come un segnalino −1/−1 (Lathliss restava 6/6). È il danno
 	# che la creatura ha già preso in questo turno: si scrive in parole.
 	var l := tavolo._testo(TestiTavolo.testo_danno(danno), taglia, Color.WHITE)
-	l.tooltip_text = "Danno subito in questo turno: %d. Se arriva alla costituzione la creatura muore; Forge lo toglie a fine turno." % danno
+	l.tooltip_text = TestiTavolo.a_capo("Danno subito in questo turno: %d. Se arriva alla costituzione la creatura muore; Forge lo toglie a fine turno." % danno)
 	# Prova a 4 del 13/12/2026: Capricious Sliver con 3 danni e costituzione 3 restava in campo. Era giusto
 	# (Sliver Hivelord dà indistruttibile a tutti i Sliver), ma il tavolo non lo diceva.
 	var s := tavolo.stato.stato_carta(id)
 	if danno >= TestiTavolo._numero(s.get("Toughness"), 999) and TestiTavolo.ha_parola_chiave(s, "INDESTRUCTIBLE"):
 		l.text = "%s · indistruttibile" % TestiTavolo.testo_danno(danno)
-		l.tooltip_text = "Danno subito in questo turno: %d, quanto la costituzione, ma la creatura è indistruttibile (anche se glielo dà un'altra carta): non muore per i danni." % danno
+		l.tooltip_text = TestiTavolo.a_capo("Danno subito in questo turno: %d, quanto la costituzione, ma la creatura è indistruttibile (anche se glielo dà un'altra carta): non muore per i danni." % danno)
 	var st := StyleBoxFlat.new()
 	st.bg_color = Tavolo.ROSSO
 	st.border_color = Color.WHITE

@@ -70,7 +70,6 @@ func _rifai_ultime_azioni(r: Rect2, x0: float, vuote: bool) -> void:
 	var fondo: Control = Piano3D.pannello_scuro(r, Stile.TAVOLO_FILO, 0.78, 6, false)
 	fondo.mouse_filter = Control.MOUSE_FILTER_STOP
 	fondo.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	fondo.tooltip_text = "Clic: tutta la cronistoria della partita"
 	fondo.gui_input.connect(tavolo._su_clic.bind(_apri_cronistoria))
 	tavolo._livello.add_child(fondo)
 	tavolo._fisso(fondo)
@@ -118,7 +117,7 @@ func _riga_cronistoria(voce: Dictionary, largo: float) -> Control:
 	cosa.size = Vector2(largo - x, RIGA_ULTIME)
 	cosa.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	riga.add_child(cosa)
-	riga.tooltip_text = cosa.text if cosa.text.length() > 40 else ""
+	riga.tooltip_text = TestiTavolo.a_capo(cosa.text) if cosa.text.length() > 40 else ""
 	var carta := int(voce.get("carta", -1))
 	if carta >= 0 and not tavolo.stato.stato_carta(carta).is_empty():
 		tavolo.zoom._zoom_su(riga, carta)
@@ -239,7 +238,7 @@ func _aggiorna_cronistoria_grande() -> void:
 		var voce: Dictionary = voci[i]
 		if int(voce.get("giro", 0)) != _giro_grande:
 			_giro_grande = int(voce.get("giro", 0))
-			var giro := tavolo._testo("Giro %d" % _giro_grande, Stile.TESTO_L,
+			var giro := tavolo._testo("Turno %d" % _giro_grande, Stile.TESTO_L,
 					Stile.OTTONE)
 			giro.add_theme_font_override("font", Stile.TITOLO)
 			giro.custom_minimum_size = Vector2(largo, 26)
@@ -510,7 +509,7 @@ func _foglietto_al_centro(testo: String, discreto := false) -> void:
 	riga.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	riga.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	if not discreto:
-		riga.tooltip_text = testo
+		riga.tooltip_text = TestiTavolo.a_capo(testo)
 	if tavolo._prova and alto < AVVISO_ALTO_MAX and riga.get_visible_line_count() < riga.get_line_count():
 		_scritte_sbagliate["avviso"] = "l'avviso di Forge è tagliato: «%s»" % testo
 	riga.mouse_filter = Control.MOUSE_FILTER_IGNORE if discreto else Control.MOUSE_FILTER_STOP
