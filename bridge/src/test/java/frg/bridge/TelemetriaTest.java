@@ -101,6 +101,20 @@ class TelemetriaTest {
         assertEquals("' not defined in Card (", Telemetria.rumoreDiForge("SVar 'Result' not defined in Card (Neverwinter Hydra)"));
     }
 
+    /** Registro del 27/12/2026: cinque blocchi di 30 secondi erano una nota fra le altre, con «AVVISI: nessuno» in cima. */
+    @Test
+    void lIaCheGiraAVuotoEUnAvviso() throws IOException {
+        Telemetria.copiaConsole();
+        final Telemetria t = Telemetria.apri(12, "prova");
+        final String riga = "02:29:43 [WARN ] PhaseHandler: AI looped too much with: [Return up to three target land cards.]";
+        System.err.println(riga);
+        System.err.println(riga);
+        final String testo = Files.readString(t.chiudi(null, null), StandardCharsets.UTF_8);
+        assertTrue(testo.contains("AVVISI: 1 "), testo);
+        assertTrue(testo.contains("[ia-a-vuoto] L'IA ha riprovato 999 volte la stessa mossa"), testo);
+        assertTrue(testo.contains("Return up to three target land cards"), testo);
+    }
+
     /** Registro del 23/12/2026: l'IA senza più tempo è un PC lento, non un errore. Le altre TimeoutException restano avvisi. */
     @Test
     void soloIlTempoScadutoDellIaDiventaUnaNota() throws IOException {

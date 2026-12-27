@@ -88,10 +88,12 @@ Dalla Fase 6, con `metodo` `order` e `min`/`max` diversi dal numero delle opzion
 
 ```json
 { "richiesta": 4, "attaccante": 33, "bloccanti": [ {"carta": 51, "letale": 2}, {"carta": 52, "letale": 1} ],
-  "difensore": null, "danno": 4, "ordineLibero": false, "proposta": [2, 2] }
+  "difensore": null, "danno": 4, "ordineLibero": false, "aScelta": false, "proposta": [2, 2] }
 ```
 
-`proposta` ha un numero per bloccante, più uno finale per il difensore quando `difensore` non è null (travolgere): danno letale in ordine, il resto al difensore o all'ultimo bloccante.
+`proposta` ha un numero per bloccante, più uno finale per il difensore quando `difensore` non è null: danno letale in ordine, il resto al difensore o all'ultimo bloccante.
+
+`difensore` c'è solo se l'attaccante travolge o divide il danno come preferisce (`aScelta`). Con `ordineLibero` il danno si divide fra i bloccanti senza ordine, ma il difensore ne riceve solo se tutti hanno quello letale; con `aScelta` non ci sono vincoli.
 
 **`dividi`** (Fase 6, Issue #36): dividere una quantità tra più voci (`assignGenericAmount`): danni o segnalini «divisi come preferisci» tra i bersagli, scudi di prevenzione, mana di più colori. Le regole sono quelle della finestra di Forge: la somma è esatta, ogni voce ha un `massimo` e, con `almenoUno`, ogni voce riceve almeno 1. Con una voce sola il ponte risponde da sé.
 

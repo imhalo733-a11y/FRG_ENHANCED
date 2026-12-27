@@ -715,6 +715,8 @@ final class RichiesteBloccanti {
      * Stessi controlli dell'interfaccia desktop di Forge (CMatchUI.assignCombatDamage, VAssignCombatDamage):
      * se il primo bloccante assorbe tutto non si chiede nulla; senza «ordine libero» un bloccante riceve
      * danno solo se quelli prima hanno già danno letale, e il giocatore solo se tutti i bloccanti ce l'hanno.
+     * Forge dice sempre chi è il difensore: tocca a noi offrirlo solo a chi travolge, o a chi divide il danno
+     * come preferisce (partita del responsabile del 27/12/2026: Lathliss, bloccata, faceva danno al giocatore).
      * Al client si propone la divisione «letale in ordine», che può cambiare.
      */
     private Map<CardView, Integer> danno(final CardView attaccante, final List<CardView> bloccanti, final int danno,
@@ -723,17 +725,19 @@ final class RichiesteBloccanti {
         if (danno <= 0 || bloccanti.isEmpty() && difensore == null) {
             return r;
         }
-        final boolean toccoLetale = attaccante.getCurrentState() != null && attaccante.getCurrentState().hasDeathtouch();
+        final CardView.CardStateView stato = attaccante.getCurrentState();
+        final boolean toccoLetale = stato.hasDeathtouch();
+        final boolean aScelta = ordineLibero && stato.hasDivideDamage();
+        final boolean alDifensore = difensore != null && (stato.hasTrample() || aScelta);
         final int[] letale = new int[bloccanti.size()];
         for (int i = 0; i < letale.length; i++) {
-            letale[i] = toccoLetale ? Math.min(1, Math.max(0, bloccanti.get(i).getLethalDamage()))
-                    : Math.max(0, bloccanti.get(i).getLethalDamage());
+            letale[i] = letale(bloccanti.get(i), toccoLetale);
         }
         if (!ordineLibero && !toccoLetale && !bloccanti.isEmpty() && letale[0] >= danno) {
             r.put(bloccanti.get(0), danno);
             return r;
         }
-        final int[] proposta = proposta(letale, danno, difensore != null);
+        final int[] proposta = proposta(letale, danno, alDifensore);
 
         final JsonObject dati = new JsonObject();
         dati.addProperty("attaccante", attaccante.getId());
@@ -745,9 +749,10 @@ final class RichiesteBloccanti {
             bl.add(b);
         }
         dati.add("bloccanti", bl);
-        dati.add("difensore", difensore == null ? null : JsonValori.valore(difensore, 0));
+        dati.add("difensore", alDifensore ? JsonValori.valore(difensore, 0) : null);
         dati.addProperty("danno", danno);
         dati.addProperty("ordineLibero", ordineLibero);
+        dati.addProperty("aScelta", aScelta);
         final JsonArray pr = new JsonArray();
         for (final int x : proposta) pr.add(x);
         dati.add("proposta", pr);
@@ -759,7 +764,7 @@ final class RichiesteBloccanti {
                 scelta = proposta;
                 break;
             }
-            scelta = dannoValido(risposta.get("danni"), letale, danno, difensore != null, ordineLibero);
+            scelta = dannoValido(risposta.get("danni"), letale, danno, alDifensore, ordineLibero, aScelta);
             if (scelta == null) {
                 segnalaErrore.run();
             } else {
@@ -771,10 +776,19 @@ final class RichiesteBloccanti {
                 r.put(bloccanti.get(i), scelta[i]);
             }
         }
-        if (difensore != null && scelta[bloccanti.size()] > 0) {
+        if (alDifensore && scelta[bloccanti.size()] > 0) {
             r.put(null, scelta[bloccanti.size()]); // chiave vuota = il difensore (PlayerControllerHuman.assignCombatDamage)
         }
         return r;
+    }
+
+    /** Il danno che basta per una creatura, o per un planeswalker (VAssignCombatDamage.getDamageToKill). */
+    private static int letale(final CardView carta, final boolean toccoLetale) {
+        if (carta.getCurrentState().isPlaneswalker()) {
+            return Integer.parseInt(carta.getCurrentState().getLoyalty());
+        }
+        final int letale = Math.max(0, carta.getLethalDamage());
+        return toccoLetale ? Math.min(1, letale) : letale;
     }
 
     /** Danno letale a ciascun bloccante in ordine; il resto al difensore se si può, altrimenti all'ultimo bloccante. */
@@ -792,9 +806,12 @@ final class RichiesteBloccanti {
         return p;
     }
 
-    /** Controlla una divisione del danno; null se non è valida. */
+    /**
+     * Controlla una divisione del danno; null se non è valida. Con l'ordine libero i bloccanti si scelgono come si
+     * vuole, ma il difensore riceve danno solo dopo che tutti hanno quello letale; con «a scelta» non c'è nessun vincolo.
+     */
     static int[] dannoValido(final JsonElement e, final int[] letale, final int danno, final boolean conDifensore,
-                             final boolean ordineLibero) {
+                             final boolean ordineLibero, final boolean aScelta) {
         if (e == null || !e.isJsonArray() || e.getAsJsonArray().size() != letale.length + (conDifensore ? 1 : 0)) {
             return null;
         }
@@ -810,19 +827,17 @@ final class RichiesteBloccanti {
         if (somma != danno) {
             return null;
         }
-        if (!ordineLibero) {
-            boolean precedentiLetali = true;
-            for (int i = 0; i < letale.length; i++) {
-                if (d[i] > 0 && !precedentiLetali) {
-                    return null;
-                }
-                precedentiLetali &= d[i] >= letale[i];
-            }
-            if (conDifensore && d[letale.length] > 0 && !precedentiLetali) {
+        if (aScelta) {
+            return d;
+        }
+        boolean precedentiLetali = true;
+        for (int i = 0; i < letale.length; i++) {
+            if (!ordineLibero && d[i] > 0 && !precedentiLetali) {
                 return null;
             }
+            precedentiLetali &= d[i] >= letale[i];
         }
-        return d;
+        return conDifensore && d[letale.length] > 0 && !precedentiLetali ? null : d;
     }
 
     // ------------------------------------------------------------ opzioni

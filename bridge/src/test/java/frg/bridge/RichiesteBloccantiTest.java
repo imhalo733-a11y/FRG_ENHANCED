@@ -3,6 +3,14 @@ package frg.bridge;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import forge.game.Game;
+import forge.game.GameType;
+import forge.game.Match;
+import forge.game.card.CardView;
+import forge.game.player.Player;
+import forge.game.player.PlayerView;
+import forge.game.player.RegisteredPlayer;
+import forge.gamemodes.match.HostedMatch;
 import forge.gamemodes.net.ProtocolMethod;
 import forge.gamemodes.net.event.GuiGameEvent;
 import forge.gui.interfaces.IGuiGame;
@@ -435,15 +443,57 @@ class RichiesteBloccantiTest {
     @Test
     void controlliSulDanno() {
         final int[] letale = {2, 3};
-        assertArrayEquals(new int[]{2, 2}, RichiesteBloccanti.dannoValido(JsonParser.parseString("[2,2]"), letale, 4, false, false));
-        assertNull(RichiesteBloccanti.dannoValido(JsonParser.parseString("[2,1]"), letale, 4, false, false), "la somma deve essere il danno");
-        assertNull(RichiesteBloccanti.dannoValido(JsonParser.parseString("[1,3]"), letale, 4, false, false),
+        assertArrayEquals(new int[]{2, 2}, RichiesteBloccanti.dannoValido(JsonParser.parseString("[2,2]"), letale, 4, false, false, false));
+        assertNull(RichiesteBloccanti.dannoValido(JsonParser.parseString("[2,1]"), letale, 4, false, false, false), "la somma deve essere il danno");
+        assertNull(RichiesteBloccanti.dannoValido(JsonParser.parseString("[1,3]"), letale, 4, false, false, false),
                 "il secondo bloccante non riceve danno prima che il primo abbia danno letale");
-        assertArrayEquals(new int[]{1, 3}, RichiesteBloccanti.dannoValido(JsonParser.parseString("[1,3]"), letale, 4, false, true),
+        assertArrayEquals(new int[]{1, 3}, RichiesteBloccanti.dannoValido(JsonParser.parseString("[1,3]"), letale, 4, false, true, false),
                 "con l'ordine libero sì");
-        assertNull(RichiesteBloccanti.dannoValido(JsonParser.parseString("[2,2,1]"), letale, 5, true, false),
+        assertNull(RichiesteBloccanti.dannoValido(JsonParser.parseString("[2,2,1]"), letale, 5, true, false, false),
                 "al difensore solo dopo il letale a tutti i bloccanti");
-        assertArrayEquals(new int[]{2, 3, 1}, RichiesteBloccanti.dannoValido(JsonParser.parseString("[2,3,1]"), letale, 6, true, false));
-        assertNull(RichiesteBloccanti.dannoValido(JsonParser.parseString("[-1,5]"), letale, 4, false, true), "niente danni negativi");
+        assertArrayEquals(new int[]{2, 3, 1}, RichiesteBloccanti.dannoValido(JsonParser.parseString("[2,3,1]"), letale, 6, true, false, false));
+        assertNull(RichiesteBloccanti.dannoValido(JsonParser.parseString("[-1,5]"), letale, 4, false, true, false), "niente danni negativi");
+        assertNull(RichiesteBloccanti.dannoValido(JsonParser.parseString("[0,0,6]"), letale, 6, true, true, false),
+                "anche con l'ordine libero, chi travolge copre prima tutti i bloccanti");
+        assertArrayEquals(new int[]{0, 0, 6}, RichiesteBloccanti.dannoValido(JsonParser.parseString("[0,0,6]"), letale, 6, true, true, true),
+                "chi divide il danno come preferisce può");
+    }
+
+    /**
+     * Partita del responsabile del 27/12/2026: Lathliss, volante, bloccata da due creature, ha fatto 1 danno al giocatore.
+     * Il giocatore si offre solo a chi travolge; Forge manda comunque il difensore.
+     */
+    @Test
+    @Timeout(120)
+    void ilDannoPassaAlGiocatoreSoloSeTravolge() {
+        Ponte.preparaForge();
+        final Match match = new Match(HostedMatch.getDefaultRules(GameType.Constructed), List.of(
+                new RegisteredPlayer(Ponte.mazzoIa()).setPlayer(GiocatoreIa.crea("IA 1")),
+                new RegisteredPlayer(Ponte.mazzoIa()).setPlayer(GiocatoreIa.crea("IA 2"))), "prova");
+        final Game game = match.createGame();
+        final Player chiAttacca = game.getPlayers().get(0);
+        final Player chiBlocca = game.getPlayers().get(1);
+        final List<CardView> orsi = List.of(CardView.get(GiocatoreIaTest.carta(game, "Grizzly Bears", chiBlocca)),
+                CardView.get(GiocatoreIaTest.carta(game, "Grizzly Bears", chiBlocca)));
+
+        final ClientFinto volante = proponi();
+        final Map<?, ?> senza = (Map<?, ?>) volante.richieste.rispondi(new GuiGameEvent(ProtocolMethod.assignCombatDamage,
+                CardView.get(GiocatoreIaTest.carta(game, "Shivan Dragon", chiAttacca)), orsi, 5, PlayerView.get(chiBlocca), true, false));
+        assertTrue(volante.ricevute.get(0).get("difensore").isJsonNull(), "il giocatore non si offre");
+        assertEquals(Map.of(orsi.get(0), 2, orsi.get(1), 3), senza);
+
+        final ClientFinto travolge = proponi();
+        final Map<?, ?> con = (Map<?, ?>) travolge.richieste.rispondi(new GuiGameEvent(ProtocolMethod.assignCombatDamage,
+                CardView.get(GiocatoreIaTest.carta(game, "Colossal Dreadmaw", chiAttacca)), orsi, 6, PlayerView.get(chiBlocca), true, false));
+        assertEquals(2, con.get(null), "chi travolge passa il resto al giocatore");
+    }
+
+    /** Un client che accetta la divisione del danno proposta. */
+    private static ClientFinto proponi() {
+        return new ClientFinto(d -> {
+            final JsonObject r = new JsonObject();
+            r.add("danni", d.get("proposta"));
+            return r;
+        });
     }
 }

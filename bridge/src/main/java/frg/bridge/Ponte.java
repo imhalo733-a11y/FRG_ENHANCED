@@ -16,7 +16,6 @@ import forge.gui.interfaces.IGuiGame;
 import forge.interfaces.IGameController;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
-import forge.player.GamePlayerUtil;
 import forge.player.LobbyPlayerHuman;
 import forge.localinstance.properties.ForgeConstants;
 import forge.util.CardTranslation;
@@ -387,7 +386,7 @@ public final class Ponte {
                 // Solo le sue carte: l'elenco di quelle degli altri («precaricaAvversari») fra persone non si manda
                 p.remote().invia("precarica", ImmaginiScryfall.delMazzo(p.mazzo()));
             } else {
-                g.setPlayer(GamePlayerUtil.createAiPlayer(s.nome()));
+                g.setPlayer(GiocatoreIa.crea(s.nome()));
             }
             giocatori.add(g);
         }
@@ -569,14 +568,14 @@ public final class Ponte {
             final List<RegisteredPlayer> giocatori = new ArrayList<>();
             for (int i = 0; i < mazziAvversari.size(); i++) {
                 giocatori.add(RegisteredPlayer.forCommander(caricaMazzo(mazziAvversari.get(i)))
-                        .setPlayer(GamePlayerUtil.createAiPlayer("IA " + (i + 1))));
+                        .setPlayer(GiocatoreIa.crea("IA " + (i + 1))));
             }
             System.out.println("[ponte] Mazzi: " + String.join(" contro ", mazziAvversari) + " (Commander, spettatore)");
             match.startMatch(regoleCommander(), null, giocatori, (RegisteredPlayer) null, (forge.gui.interfaces.IGuiGame) null);
         } else if (spettatore) {
             final List<RegisteredPlayer> giocatori = List.of(
-                    new RegisteredPlayer(mazzo("Rosso", "Mountain", "Raging Goblin")).setPlayer(GamePlayerUtil.createAiPlayer("IA Rossa")),
-                    new RegisteredPlayer(mazzo("Bianco", "Plains", "Savannah Lions")).setPlayer(GamePlayerUtil.createAiPlayer("IA Bianca")));
+                    new RegisteredPlayer(mazzo("Rosso", "Mountain", "Raging Goblin")).setPlayer(GiocatoreIa.crea("IA Rossa")),
+                    new RegisteredPlayer(mazzo("Bianco", "Plains", "Savannah Lions")).setPlayer(GiocatoreIa.crea("IA Bianca")));
             // Nessun giocatore umano: Forge apre la partita da spettatore con la nostra interfaccia
             match.startMatch(regole, null, giocatori, (RegisteredPlayer) null, (forge.gui.interfaces.IGuiGame) null);
         } else {
@@ -619,7 +618,7 @@ public final class Ponte {
             for (int i = 0; i < di.size(); i++) {
                 // Con un solo avversario resta «IA», come nelle fasi precedenti
                 giocatori.add((commander ? RegisteredPlayer.forCommander(di.get(i)) : new RegisteredPlayer(di.get(i)))
-                        .setPlayer(GamePlayerUtil.createAiPlayer(di.size() == 1 ? "IA" : "IA " + (i + 1))));
+                        .setPlayer(GiocatoreIa.crea(di.size() == 1 ? "IA" : "IA " + (i + 1))));
             }
             // Il client prepara subito le illustrazioni del tuo mazzo e di quelli delle IA (richiesta del responsabile,
             // 16/12/2026). Per le IA è un elenco unico in ordine di nome, senza id e senza dire di chi è ogni carta:

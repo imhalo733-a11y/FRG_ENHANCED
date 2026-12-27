@@ -263,7 +263,8 @@ func _contenuto_danno(r: Dictionary, colonna: VBoxContainer) -> void:
 	if r.get("difensore") != null and _danni.size() > bloccanti.size():
 		var dif: Dictionary = r.get("difensore")
 		var nome_dif := TestiTavolo._parola(tavolo.stato.giocatore(int(dif.get("id", -1))).get("Name"), "Difensore")
-		colonna.add_child(_riga_danno(nome_dif, bloccanti.size(), danno - assegnato))
+		# Chi travolge passa al giocatore solo il danno che avanza dopo quello letale a tutti i bloccanti
+		colonna.add_child(_riga_danno(nome_dif, bloccanti.size(), danno - assegnato if _bloccanti_coperti(r) else 0))
 	colonna.add_child(tavolo._testo("Da assegnare: %d" % (danno - assegnato), 13, tavolo.finestre._c_accento() if danno != assegnato else tavolo.finestre._c_tenue()))
 	colonna.add_child(tavolo.finestre._pulsante_finestra("Conferma", assegnato == danno, func() -> void: tavolo.finestre._rispondi_danno(_danni.duplicate())))
 
@@ -297,7 +298,22 @@ func _riga_danno(nome: String, i: int, resto: int) -> HBoxContainer:
 
 func _cambia_danno(i: int, quanto: int) -> void:
 	_danni[i] = max(0, int(_danni[i]) + quanto)
+	# Tolto il danno letale a un bloccante, quello al giocatore torna da assegnare (come nella finestra di Forge)
+	if not _bloccanti_coperti(tavolo.stato.richiesta):
+		_danni[-1] = 0
 	tavolo._da_ridisegnare = true
+
+
+## Se il giocatore attaccato può ricevere danno: tutti i bloccanti hanno quello letale, o la carta lo divide a scelta.
+## Senza la riga del giocatore non c'è niente da controllare.
+func _bloccanti_coperti(r: Dictionary) -> bool:
+	var bloccanti: Array = r.get("bloccanti", [])
+	if bool(r.get("aScelta", false)) or _danni.size() <= bloccanti.size():
+		return true
+	for i in bloccanti.size():
+		if int(_danni[i]) < int((bloccanti[i] as Dictionary).get("letale", 0)):
+			return false
+	return true
 
 
 ## Fase 6 (Issue #36): dividere una quantità tra più voci (danni o segnalini «divisi come preferisci»,

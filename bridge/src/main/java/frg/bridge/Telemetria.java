@@ -116,6 +116,8 @@ final class Telemetria {
     static final String ROLLOUT_FALLITO = "Flat Monte Carlo rollout failed";
     /** Forge non ha finito di guardare quali carte puoi giocare e dà per buone le altre (Ponte.preparaForge). */
     static final String GIOCABILI_INCERTE = "AvailableActions: heuristic timed out";
+    /** L'IA ha riprovato la stessa mossa 999 volte in una fase: regole giuste, ma il gioco resta fermo (27/12/2026). */
+    static final String IA_A_VUOTO = "AI looped too much with";
     private static final String TIMEOUT = "java.util.concurrent.TimeoutException";
     private static final int RIGHE_IN_DUBBIO = 6;
     private static final List<String> RUMORE_DI_FORGE = List.of(
@@ -128,10 +130,9 @@ final class Telemetria {
             // Wild Endeavor, 150 righe): Forge ripiega da solo sulla variabile della carta e la partita è giusta
             "not found in ability, fallback to Card",
             "' not defined in Card (",
-            // L'IA prova una magia senza bersagli validi, o la stessa abilità troppe volte: Forge la ferma e si va avanti
-            // (partite automatiche del 23/12/2026: Comet Storm, Jean-Luc Picard)
+            // L'IA prova una magia senza bersagli validi: Forge la ferma e si va avanti (partite automatiche del
+            // 23/12/2026: Comet Storm)
             "Couldn't add to stack, failed to target",
-            "AI looped too much with",
             "No AI assigned for API:",
             GIOCABILI_INCERTE,
             ROLLOUT_FALLITO);
@@ -815,6 +816,12 @@ final class Telemetria {
             riga("NOTA", testo, false);
             return;
         }
+        final int aVuoto = testo.indexOf(IA_A_VUOTO);
+        if (aVuoto >= 0) {
+            final String mossa = testo.substring(aVuoto + IA_A_VUOTO.length()).replaceFirst("^: *", "");
+            avviso("ia-a-vuoto", mossa, "L'IA ha riprovato 999 volte la stessa mossa e il gioco è rimasto fermo: " + mossa);
+            return;
+        }
         // Prova a 4 del 13/12/2026: 68 righe «ERRORE», tutte chiacchiere dell'IA di Forge e nessuna della partita.
         // Diventano note (contate nel riepilogo); di un'eccezione già gestita dall'IA resta solo la prima riga.
         final String rumore = rumoreDiForge(testo);
@@ -1148,6 +1155,7 @@ final class Telemetria {
             terre-oltre-limite = più terre giocate in un turno di quante le regole e gli effetti in campo permettono;
             vista-carta, vista-vita = quello che il ponte manda è diverso dallo stato vero di Forge;
             zona, manca, pila, pila-fantasma, numeri = il tavolo mostra qualcosa di diverso da Forge;
+            ia-a-vuoto = l'IA ha riprovato 999 volte la stessa mossa, e intanto il gioco era fermo;
             messaggi-persi, informazione-nascosta, errore-client, errore-ponte = problemi tecnici.
             """;
 
