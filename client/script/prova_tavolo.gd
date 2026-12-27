@@ -836,6 +836,7 @@ func _concludi_prova() -> void:
 	errori.append_array(tavolo.verifiche._verifica_illustrazioni())
 	errori.append_array(tavolo.verifiche._verifica_prova_a_4())
 	errori.append_array(tavolo.verifiche._verifica_mucchi_in_attacco())
+	errori.append_array(tavolo.verifiche._verifica_cima_del_grimorio())
 	var riepilogo := "messaggi %d, turno %d, vincitore %s, carte scoperte %d, elementi disegnati %d" % [
 		tavolo.stato.messaggi_ricevuti, TestiTavolo._numero(tavolo.stato.partita().get("Turn")), str(tavolo.stato.fine.get("vincitore")),
 		carte_viste, tavolo._livello.get_child_count()]

@@ -165,18 +165,20 @@ func _testo_piano(t: String, taglia: int, colore: Color, forte := false) -> Labe
 ## Grimorio, cimitero ed esilio sul tavolo 3D: una pila di carte marroni con il bordo d'ottone e il numero grande, il nome
 ## sempre sotto. Cimitero ed esilio mostrano scoperta l'ultima carta arrivata (il dorso, se non la puoi vedere), con il
 ## numero su una fascia in basso: passando sopra la si vede in grande, con un clic si sfogliano tutte (zone_tavolo.gd).
-## Gialli se da lì puoi giocare qualcosa. L'esilio era solo una scritta accanto al ritratto, e il responsabile non capiva
+## Gialli se da lì puoi giocare qualcosa. Il grimorio fa lo stesso solo quando una carta ti lascia guardare la prima
+## (Bolas's Citadel, Future Sight): il clic la gioca, non sfoglia niente. L'esilio era solo una scritta accanto al ritratto, e il responsabile non capiva
 ## come aprirlo (26/12/2026).
 func _mucchio_3d(id: int, zona: String, r: Rect2) -> void:
 	var carte := tavolo.stato.zona(id, zona)
-	var ultima := int(carte[-1]) if zona != "Library" and not carte.is_empty() else -1
+	var ultima := tavolo.stato.cima_del_grimorio(id) if zona == "Library" else int(carte[-1]) if not carte.is_empty() else -1
 	var cima := tavolo.stato.stato_carta(ultima) if ultima >= 0 else {}
-	var giocabile := zona != "Library" and not tavolo.zone.giocabili(id, zona).is_empty()
+	var giocabile := tavolo.stato.in_selezione("agibili", ultima) if zona == "Library" \
+			else not tavolo.zone.giocabili(id, zona).is_empty()
 	tavolo._pezzo("mucchio_%s_%d" % [zona, id], [r, carte.size(), ultima, cima.hash(), CartaVista.immagini_di(cima, false),
-			giocabile], _rifai_mucchio_3d.bind(id, zona, r, carte, cima, giocabile))
+			giocabile], _rifai_mucchio_3d.bind(id, zona, r, carte, ultima, cima, giocabile))
 
 
-func _rifai_mucchio_3d(id: int, zona: String, r: Rect2, carte: Array, cima: Dictionary, giocabile: bool) -> void:
+func _rifai_mucchio_3d(id: int, zona: String, r: Rect2, carte: Array, ultima: int, cima: Dictionary, giocabile: bool) -> void:
 	var n := carte.size()
 	for k in [2, 1]:
 		var sotto := ColorRect.new()
@@ -199,7 +201,7 @@ func _rifai_mucchio_3d(id: int, zona: String, r: Rect2, carte: Array, cima: Dict
 	tavolo._livello.add_child(p)
 	var alto_n := Stile.TITOLO_NERO.get_height(Stile.TAVOLO_MUCCHIO)
 	var y := (r.size.y - alto_n) / 2.0
-	if zona != "Library" and n > 0:
+	if ultima >= 0:
 		var carta := CartaVista.dorso(r.size) if cima.is_empty() else CartaVista.sul_tavolo(cima, false, r.size)
 		carta.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		p.add_child(carta)
@@ -229,14 +231,19 @@ func _rifai_mucchio_3d(id: int, zona: String, r: Rect2, carte: Array, cima: Dict
 	tavolo._livello.add_child(nome)
 	if giocabile:
 		_segno_3d(p, "giocabile", r.size)
-	if zona == "Library":
+	if zona == "Library" and ultima < 0:
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		p.tooltip_text = "%s: %d" % [NOMI_MUCCHI[zona], n]
 		return
 	p.mouse_filter = Control.MOUSE_FILTER_STOP
+	if ultima >= 0:
+		tavolo.zoom._zoom_su(p, ultima)
+	if zona == "Library":
+		if giocabile:
+			p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			p.gui_input.connect(tavolo._su_clic.bind(tavolo._clic_carta.bind(ultima)))
+		return
 	p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	if n > 0:
-		tavolo.zoom._zoom_su(p, int(carte[n - 1]))
 	p.gui_input.connect(tavolo._su_clic.bind(tavolo.zone.apri.bind(id, zona)))
 
 
