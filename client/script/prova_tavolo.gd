@@ -440,8 +440,13 @@ func _controlla_segni_scelta() -> void:
 		if velata != deve_velo and not _segni_sbagliati.has("velo"):
 			_segni_sbagliati["velo"] = "carta %d: velo %s, atteso %s (scelta sul tavolo %s)" % [id, velata, deve_velo, scelta]
 		if scelta and valida and not vista.has_node("Valida") and not tavolo.stato.in_selezione("scelte", id) \
-				and not _segni_sbagliati.has("valida"):
+				and not tavolo.mano.tutta_da_scegliere() and not _segni_sbagliati.has("valida"):
 			_segni_sbagliati["valida"] = "carta %d sceglibile ma senza il contorno azzurro che brilla" % id
+		# Nella mano una carta scelta si riconosce dalla spunta, le altre non ce l'hanno
+		var in_mano := not tavolo.mano._voce(id).is_empty() and not tavolo.mano._voce(id).has("comando")
+		if scelta and in_mano and vista.has_node("Spunta") != tavolo.stato.in_selezione("scelte", id) \
+				and not _segni_sbagliati.has("spunta"):
+			_segni_sbagliati["spunta"] = "carta %d della mano: spunta %s, scelta %s" % [id, vista.has_node("Spunta"), tavolo.stato.in_selezione("scelte", id)]
 
 
 ## Prova: le scritte del tavolo (fase, turno, pila, richiesta, avvisi) restano dentro lo schermo
@@ -785,6 +790,7 @@ func _concludi_prova() -> void:
 		errori.append_array(tavolo.verifiche._verifica_mana_usato())
 		errori.append_array(tavolo.verifiche._verifica_fila())
 		errori.append_array(tavolo.verifiche._verifica_posti_carte())
+		errori.append_array(tavolo.verifiche._verifica_mano_piena())
 		errori.append_array(tavolo.verifiche._verifica_peso())
 		errori.append_array(tavolo.verifiche._verifica_entrata())
 		errori.append_array(tavolo.verifiche_finestre._verifica_ventaglio())

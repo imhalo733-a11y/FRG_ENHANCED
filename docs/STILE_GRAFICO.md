@@ -275,7 +275,7 @@ Ogni misura nuova mantiene la proporzione **5:7 (0,716)**, quella delle carte ve
 | --- | --- | --- |
 | Giocabile adesso | bordo giallo dritto dietro la carta | `AZIONE` |
 | Bersaglio valido | contorno rosa dritto attorno alla carta o al ritratto | `BERSAGLIO` |
-| Scelto (in una scelta multipla) | ellisse + segno di spunta | `BERSAGLIO` |
+| Scelto (in una scelta multipla) | ellisse + segno di spunta; nella mano la carta esce dal ventaglio, con contorno e spunta | `BERSAGLIO` |
 | Attaccante | sottolineatura a penna + spostamento di 12 px verso il centro + freccia | `PERICOLO` |
 | Bloccante | freccia verso l'attaccante | `BERSAGLIO` |
 | Tappata | rotazione di 90°, **senza scurire l'illustrazione** | — |
