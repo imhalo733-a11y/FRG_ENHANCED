@@ -601,6 +601,15 @@ func _verifica_testi_e_forza() -> Array:
 		var scritta := TestiTavolo.con_dove_scegliere(caso[0], caso[1], caso[2])
 		if scritta != caso[3]:
 			errori.append("dove si sceglie, scritto male: «%s» diventa «%s»" % [caso[0], scritta])
+	# Parere del beta tester (27/12/2026): lo scarto di fine turno conta quante carte mancano ancora
+	var fine_turno := "Sottofase di cancellazione\nScegli %s da scartare: a fine turno puoi tenere in mano al massimo 7 carte."
+	for caso in [["22 carte", 0, "Scarta 22 carte"], ["22 carte", 5, "Scarta ancora 17 carte"], ["2 carte", 1, "Scarta ancora 1 carta"],
+			["1 carta", 0, "Scarta 1 carta"]]:
+		var scarto := TestiTavolo.scarto_fine_turno(fine_turno % caso[0], caso[1])
+		if scarto != {"titolo": caso[2], "corpo": "A fine turno puoi tenerne al massimo 7."}:
+			errori.append("scarto di fine turno scritto male: %s diventa %s" % [caso, scarto])
+	if not TestiTavolo.scarto_fine_turno("Scegli 1 carta da scartare.", 0).is_empty():
+		errori.append("lo scarto per un effetto è preso per quello di fine turno")
 	# Ordine del Monarca: testo comune sopra una volta, righe senza numeri interni
 	var monarca := "Whenever a creature deals combat damage to you, its controller becomes the monarch."
 	var ordine := TestiTavolo.testi_ordine([monarca + " [Fonte del danno: Mostruosità Ammuffita (154), Danneggiato: Giocatore, Quantità: 5]",
@@ -1620,4 +1629,28 @@ func _verifica_posti_carte() -> Array:
 					if q._cambi > 1:
 						errori.append("posti: %s fra %d e %d creature la misura cambia %d volte" % [dove, creature, creature + 1, q._cambi])
 	Schermo.largo = largo
+	return errori
+
+
+## Prova: con 29 carte in mano il mouse trova la striscia di ognuna, in alto e in fondo allo schermo, anche con una carta
+## vicina alzata o scelta (beta tester, 27/12/2026: scorrendo la mano se ne alzavano 6).
+func _verifica_mano_piena() -> Array:
+	var errori: Array = []
+	var mano := tavolo.mano
+	var vera := mano._mano_3d
+	var finta := Control.new()
+	mano._mano_3d = []
+	for i in 29:
+		var k := i - 14.0
+		var gradi := k * ManoTavolo.MANO_3D_ANGOLO_MAX / 14.0
+		var pos := Vector2(300.0 + 25.0 * i, ManoTavolo.MANO_3D_Y + 0.2 * gradi * gradi) + (ManoTavolo.MANO_3D_SCELTA if i % 5 == 0 else Vector2.ZERO)
+		mano._mano_3d.append({"vista": finta, "id": i, "pos": pos, "rot": deg_to_rad(gradi), "indice": i})
+	for e in mano._mano_3d:
+		for giu in [50.0, 110.0]:
+			var perno := ManoTavolo.MANO_3D_PERNO
+			var punto: Vector2 = Vector2(e["pos"]) + perno + (Vector2(10.0, giu) - perno).rotated(e["rot"])
+			if mano._a_riposo_sotto(punto) != int(e["id"]):
+				errori.append("mano di 29 carte: sulla carta %d il mouse prende la %d" % [e["id"], mano._a_riposo_sotto(punto)])
+	mano._mano_3d = vera
+	finta.free()
 	return errori

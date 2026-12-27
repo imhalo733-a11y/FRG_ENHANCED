@@ -5,6 +5,7 @@ import forge.ai.AiController;
 import forge.ai.ComputerUtilMana;
 import forge.ai.PlayerControllerAi;
 import forge.game.Game;
+import forge.game.ability.ApiType;
 import forge.game.card.Card;
 import forge.game.cost.CostPart;
 import forge.game.cost.CostPartMana;
@@ -23,6 +24,7 @@ import forge.player.PlayerControllerHuman;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -35,11 +37,16 @@ import java.util.Set;
  * fonti non toccare, se si può pagare anche senza:
  * - quelle che si consumano (un Tesoro) o che costano altro (sacrificare una creatura);
  * - quelle che servono per lanciare dopo un'altra carta che hai in mano, in esilio o il comandante. Forge da solo guarda
- *   i colori della mano ma non il comandante, e non controlla che la seconda carta resti davvero pagabile.
+ *   i colori della mano ma non il comandante, e non controlla che la seconda carta resti davvero pagabile;
+ * - la terra o la creatura che la magia sta per migliorare ({@link #bersagliDaTenere}).
  *
  * Resta la richiesta di sempre quando c'è qualcosa da decidere: vedi {@link #siPuo} e {@link #scegli}.
  */
 final class PagamentoDaSolo {
+
+    /** Effetti che lasciano in campo il bersaglio e lo rendono più utile da stappato: aure, equipaggiamenti, bonus. */
+    private static final Set<ApiType> MIGLIORANO = EnumSet.of(ApiType.Attach, ApiType.Animate, ApiType.Pump,
+            ApiType.PutCounter, ApiType.Protection);
 
     private PagamentoDaSolo() {
     }
@@ -55,8 +62,12 @@ final class PagamentoDaSolo {
     static boolean siPuo(final PlayerControllerHuman controllo) {
         final Player io = controllo.getPlayer();
         final SpellAbility pagata = io.getPaidForSA();
-        if (pagata == null || pagata.getManaCostBeingPaid() == null || io.getGame().getStack().isResolving()
-                || !controllo.getYieldController().getBoolPref(FPref.YIELD_AUTO_PASS_NO_ACTIONS)) {
+        return controllo.getYieldController().getBoolPref(FPref.YIELD_AUTO_PASS_NO_ACTIONS) && siSaPagare(io, pagata);
+    }
+
+    /** Come {@link #siPuo}, senza guardare «Automatica»: vale anche quando è il giocatore a premere «Auto». */
+    static boolean siSaPagare(final Player io, final SpellAbility pagata) {
+        if (pagata == null || pagata.getManaCostBeingPaid() == null || io.getGame().getStack().isResolving()) {
             return false;
         }
         if (!pagata.isSpell() && (!pagata.isActivatedAbility() || pagata.isManaAbility()
@@ -91,16 +102,44 @@ final class PagamentoDaSolo {
             }
         }
         siConsumano.addAll(care);
-        Set<Card> base = siConsumano;
-        Collection<Card> usate = piano(io, pagata, costo, base);
-        if (usate == null) {
-            base = care;
-            usate = piano(io, pagata, costo, base);
+        final Set<Card> bersagli = bersagliDaTenere(io, pagata);
+        // Dal più prudente: prima si rinuncia a tenere il bersaglio, poi i Tesori
+        for (final Set<Card> base : List.of(unione(siConsumano, bersagli), siConsumano, unione(care, bersagli), care)) {
+            final Collection<Card> usate = piano(io, pagata, costo, base);
+            if (usate != null) {
+                return usate.stream().anyMatch(care::contains) ? null : tieniPerDopo(io, pagata, costo, base, usate);
+            }
         }
-        if (usate == null || usate.stream().anyMatch(care::contains)) {
-            return null;
+        return null;
+    }
+
+    private static Set<Card> unione(final Set<Card> a, final Set<Card> b) {
+        final Set<Card> r = new HashSet<>(a);
+        r.addAll(b);
+        return r;
+    }
+
+    /**
+     * I tuoi permanenti che questa magia o abilità sta per migliorare. Il bersaglio si sceglie prima di pagare: tappare
+     * per il mana proprio la terra che si sta incantando vuol dire non poterla usare fino al turno dopo (segnalazione
+     * del beta tester, 27/12/2026). Forge ci pensa solo per poche carte e per le IA vere. Se l'effetto stappa il
+     * bersaglio non si tiene niente: usarlo prima non costa nulla.
+     */
+    static Set<Card> bersagliDaTenere(final Player io, final SpellAbility pagata) {
+        final Set<Card> r = new HashSet<>();
+        for (SpellAbility sa = pagata; sa != null; sa = sa.getSubAbility()) {
+            if (sa.getApi() == ApiType.Untap) {
+                return Set.of();
+            }
+            if (sa.usesTargeting() && MIGLIORANO.contains(sa.getApi())) {
+                for (final Card c : sa.getTargets().getTargetCards()) {
+                    if (c.getController() == io && c.isInPlay()) {
+                        r.add(c);
+                    }
+                }
+            }
         }
-        return tieniPerDopo(io, pagata, costo, base, usate);
+        return r;
     }
 
     /** Fra il piano di Forge e quelli che risparmiano le fonti di una carta che si perderebbe, il migliore. */

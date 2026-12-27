@@ -434,6 +434,17 @@ static func descrizione_forge(t: String, in_pila: int) -> Dictionary:
 	return {"titolo": titolo, "corpo": "\n".join(righe)}
 
 
+## Lo scarto di fine turno: quante carte mancano ancora, contate a ogni scelta (Forge ripete sempre il totale). Vuoto se la
+## richiesta è un'altra. All'ultima carta Forge scarta da solo, senza «OK».
+static func scarto_fine_turno(t: String, scelte: int) -> Dictionary:
+	var r := RegEx.create_from_string("Scegli (\\d+) cart[ae] da scartare: a fine turno puoi tenere in mano al massimo (\\d+) cart").search(t)
+	if r == null:
+		return {}
+	var mancano := maxi(int(r.get_string(1)) - scelte, 0)
+	return {"titolo": "Scarta %s%d cart%s" % ["ancora " if scelte > 0 else "", mancano, "a" if mancano == 1 else "e"],
+			"corpo": "A fine turno puoi tenerne al massimo %s." % r.get_string(2)}
+
+
 ## La richiesta di Forge con, in fondo, dove si clicca. Vocale del beta tester (23/12/2026): con una contromagia si
 ## leggeva solo «Le scelte valide hanno il contorno rosa» e si cercavano carte accese sul tavolo, mentre la scelta sta
 ## nella pila. Forge per una contromagia scrive soltanto «Select target card»: quella riga non dice niente e si toglie.

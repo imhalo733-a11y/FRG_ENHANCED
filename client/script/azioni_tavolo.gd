@@ -201,7 +201,12 @@ func _pannello_azioni() -> void:
 		if not attacco.is_empty():
 			titolo = attacco["titolo"]
 			testo = attacco["corpo"]
-		if tavolo.stato.scelta_sul_tavolo():
+		var scarto := TestiTavolo.scarto_fine_turno(TestiTavolo._parola(tavolo.stato.prompt.get("testo")),
+				tavolo.stato.selezione.get("scelte", []).size())
+		if not scarto.is_empty():
+			titolo = scarto["titolo"]
+			testo = scarto["corpo"]
+		elif tavolo.stato.scelta_sul_tavolo() and not tavolo.mano.solo_dalla_mano():
 			testo = TestiTavolo.con_dove_scegliere(testo, tavolo.pila._scelte_nella_pila(), tavolo.pila._scelte_fuori_dalla_pila())
 		if TestiTavolo.senza_pagamento_automatico(tavolo.stato.pulsanti):
 			testo += ("\n" if testo != "" else "") + TestiTavolo.avviso_senza_mana(etichette["ok"], etichette["annulla"])

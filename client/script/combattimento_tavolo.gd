@@ -586,7 +586,8 @@ func _etichette_combattimento_3d(posti: Array) -> void:
 ## Non ridisegna il tavolo: la freccia sta sul livello degli effetti e cambia solo se cambia il bersaglio.
 func _aggiorna_mira() -> void:
 	var m := {}
-	if tavolo.stato.scelta_sul_tavolo():
+	# Verso una carta della tua mano la freccia non dice niente: scegliendo che cosa scartare partiva dal centro vuoto del tavolo
+	if tavolo.stato.scelta_sul_tavolo() and not tavolo.mano.solo_dalla_mano():
 		m = _mira_su(tavolo._livello.get_local_mouse_position())
 	var chiave := "" if m.is_empty() else "%s>%s" % [str(m["da"]), str(m["a"])]
 	if chiave == _mira_chiave:

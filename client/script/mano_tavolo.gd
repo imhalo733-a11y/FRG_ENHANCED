@@ -28,6 +28,11 @@ const MANO_3D_ANGOLO := 4.4  # gradi fra una carta e la seguente
 const MANO_3D_ANGOLO_MAX := 11.0
 const MANO_3D_ALZATA := Vector2(0, -70)  # mockup: translateY(-70px) scale(1.3)
 const MANO_3D_SCALA := 1.3
+## Una carta scelta (da scartare, da rivelare...) esce dal ventaglio e ha la spunta: il solo bordo acceso, uguale o quasi a
+## quello delle carte ancora da scegliere, non si capiva (parere del beta tester, 27/12/2026)
+const MANO_3D_SCELTA := Vector2(0, -30)
+const MANO_3D_STRISCIA := 36.0  # quanto si vede almeno di ogni carta, finché c'è posto fra il cartellino e «Passa»
+const MANO_3D_SOTTO := 60.0  # la presa di una carta alzata arriva fin sotto il bordo dello schermo
 var _mano_3d: Array = []  # le carte della mano disegnate: {"vista", "id", "pos", "rot", "indice"}
 var _mano_alzata := -1  # la carta della mano sotto il mouse, alzata
 var _mano_alzata_vista := 0  # instance id della carta alzata: dopo un ridisegno la carta nuova si alza subito
@@ -68,12 +73,13 @@ func _mano_ventaglio(io: int, sinistra: float) -> void:
 	if n == 0:
 		return
 	var destra := AzioniTavolo.PASSA_3D.position.x - MANO_3D_STACCO
-	var largo := minf(destra - sinistra, MANO_3D_LARGA)
+	var massimo := maxf(MANO_3D_LARGA, MANO_3D.x + MANO_3D_STRISCIA * (n - 1))
+	var largo := minf(destra - sinistra, massimo)
 	var passo := MANO_3D_PASSO if n < 2 else minf(MANO_3D_PASSO, (largo - MANO_3D.x) / (n - 1))
 	var salto := 0.0  # quanto si spostano in più le carte della mano, dopo quelle dall'esilio
 	if not fuori.is_empty():
 		sinistra += MANO_3D_SCRITTA.x + MANO_3D_SCRITTA_STACCO - MANO_3D_STACCO
-		largo = minf(destra - sinistra, MANO_3D_LARGA)
+		largo = minf(destra - sinistra, massimo)
 		passo = MANO_3D_PASSO if n < 2 else minf(MANO_3D_PASSO, (largo - MANO_3D.x) / (n - 1))
 		if fuori.size() < n:
 			passo = MANO_3D_PASSO if n < 3 else minf(MANO_3D_PASSO, (largo - 2.0 * MANO_3D.x - MANO_3D_FRA_GRUPPI) / (n - 2))
@@ -87,6 +93,8 @@ func _mano_ventaglio(io: int, sinistra: float) -> void:
 		var k := i - (n - 1) / 2.0
 		# Le carte ai lati scendono un poco, di più quanto più sono girate (mockup: 3, 11 e 26 punti a 2, 6,5 e 11 gradi)
 		var dove := Vector2(x0 + i * passo + (salto if i >= fuori.size() else 0.0), MANO_3D_Y + 2.0 + 0.2 * k * angolo * k * angolo)
+		if tavolo.stato.in_selezione("scelte", c):
+			dove += MANO_3D_SCELTA
 		if fuori_posto(c):
 			# La carta alzata resta alzata (_ventaglio_al_mouse la rimette su subito): nessun movimento dal posto di prima.
 			# Lo stesso per quella che trascini (_rimetti)
@@ -118,9 +126,9 @@ func _scritta_esilio(testo: String, taglia: int, colore: Color, carte: Vector2) 
 
 
 ## Ogni fotogramma, col tavolo 3D: la carta della mano sotto il mouse si alza, si raddrizza e si ingrandisce (come
-## nel mockup) e il suo ingrandimento grande compare; le altre tornano al loro posto. La carta alzata resta su
-## finché il mouse sta su di lei o sul suo posto in basso: senza, sotto la carta alzata si scoprirebbe la vicina e
-## le due si alzerebbero a turno. Sta sopra le altre anche per i clic.
+## nel mockup) e il suo ingrandimento grande compare; le altre tornano al loro posto. Quale sia lo dice il ventaglio a
+## riposo, non quello che si vede: la carta alzata copre le vicine, e guardando lei scorrendo una mano di 29 carte se ne
+## alzavano 6. Più in alto del ventaglio resta su la carta alzata, finché il mouse le sta sopra.
 func _ventaglio_al_mouse() -> void:
 	if _trascinata:
 		return
@@ -128,17 +136,11 @@ func _ventaglio_al_mouse() -> void:
 		_mano_alzata = -1
 		return
 	var mouse := tavolo.get_viewport().get_mouse_position()
-	var sopra := -1
-	for e in _mano_3d:
-		if int(e["id"]) == _mano_alzata and is_instance_valid(e["vista"]) \
-				and (ZoomTavolo.contiene_punto(e["vista"], mouse) or Rect2(e["pos"], MANO_3D).has_point(mouse)):
-			sopra = _mano_alzata
+	var sopra := _a_riposo_sotto(mouse)
 	if sopra < 0:
-		for i in range(_mano_3d.size() - 1, -1, -1):
-			var e: Dictionary = _mano_3d[i]
-			if not _lasciate.has(int(e["id"])) and is_instance_valid(e["vista"]) and ZoomTavolo.contiene_punto(e["vista"], mouse):
-				sopra = int(e["id"])
-				break
+		for e in _mano_3d:
+			if int(e["id"]) == _mano_alzata and is_instance_valid(e["vista"]) and ZoomTavolo.contiene_punto(e["vista"], mouse):
+				sopra = _mano_alzata
 	if sopra != _mano_alzata:
 		for e in _mano_3d:
 			if int(e["id"]) == _mano_alzata:
@@ -157,9 +159,30 @@ func _ventaglio_al_mouse() -> void:
 		tavolo.zoom._mostra_dettaglio(sopra)
 
 
+## La carta che sta in quel punto quando nessuna è alzata, -1 se non c'è. Le ultime coprono le prime.
+func _a_riposo_sotto(punto: Vector2) -> int:
+	for i in range(_mano_3d.size() - 1, -1, -1):
+		var e: Dictionary = _mano_3d[i]
+		if _lasciate.has(int(e["id"])) or not is_instance_valid(e["vista"]):
+			continue
+		var locale := (punto - Vector2(e["pos"]) - MANO_3D_PERNO).rotated(-float(e["rot"])) + MANO_3D_PERNO
+		if Rect2(Vector2.ZERO, MANO_3D + Vector2(0, MANO_3D_SOTTO)).has_point(locale):
+			return int(e["id"])
+	return -1
+
+
 func _alza_carta(e: Dictionary, piano: bool) -> void:
 	var vista: Control = e["vista"]
 	vista.get_parent().move_child(vista, -1)
+	# Alzandosi lascia scoperto il fondo dello schermo: lì il clic prendeva la carta dietro
+	if not vista.has_node("Presa"):
+		var presa := Control.new()
+		presa.name = "Presa"
+		presa.position = Vector2(0, MANO_3D.y)
+		presa.size = Vector2(MANO_3D.x, MANO_3D_SOTTO)
+		presa.mouse_filter = Control.MOUSE_FILTER_PASS
+		presa.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		vista.add_child(presa)
 	var arrivo := {"position": Vector2(e["pos"]) + MANO_3D_ALZATA, "rotation": 0.0,
 			"scale": Vector2.ONE * MANO_3D_SCALA}
 	if not piano or Movimenti.spente():
@@ -178,6 +201,10 @@ func _abbassa_carta(e: Dictionary) -> void:
 	if not is_instance_valid(vista):
 		return
 	var v := vista as Control
+	if v.has_node("Presa"):
+		var presa := v.get_node("Presa")
+		v.remove_child(presa)
+		presa.queue_free()
 	v.get_parent().move_child(v, int(e["indice"]))
 	var arrivo := {"position": Vector2(e["pos"]), "rotation": float(e["rot"]), "scale": Vector2.ONE}
 	if Movimenti.spente():
@@ -192,6 +219,23 @@ func _abbassa_carta(e: Dictionary) -> void:
 
 
 # ---------------------------------------------------------------- trascinare
+
+## Si sceglie soltanto fra le carte della tua mano, e vanno bene tutte (scartare a fine turno): non c'è niente da
+## distinguere, e trenta contorni rosa nascondevano quelle già scelte.
+func tutta_da_scegliere() -> bool:
+	if not tavolo.stato.scelta_sul_tavolo() or not tavolo.stato.selezione.get("bersagli", []).is_empty():
+		return false
+	var mano := tavolo.stato.zona(tavolo.stato.io(), "Hand")
+	return mano.all(func(c: int) -> bool: return tavolo.stato.in_selezione("carte", c) or tavolo.stato.in_selezione("scelte", c)) \
+			and solo_dalla_mano()
+
+
+## Le carte fra cui scegliere stanno tutte nella tua mano.
+func solo_dalla_mano() -> bool:
+	var carte: Array = tavolo.stato.selezione.get("carte", [])
+	return not carte.is_empty() and tavolo.stato.selezione.get("bersagli", []).is_empty() \
+			and carte.all(func(c: Variant) -> bool: return int(c) in tavolo.stato.zona(tavolo.stato.io(), "Hand"))
+
 
 ## La carta non sta al suo posto nel ventaglio: alzata, trascinata o lasciata sul tavolo. Si rifà a ogni ridisegno.
 func fuori_posto(id: int) -> bool:
@@ -237,7 +281,7 @@ func _mouse(evento: InputEventMouse) -> bool:
 ## Il mouse è su una carta che si può prendere, della mano o il tuo comandante nella sua zona?
 func sotto_il_mouse(punto: Vector2) -> bool:
 	var sotto := tavolo.get_viewport().gui_get_hovered_control()
-	if sotto != null and _mano_3d.any(func(e: Dictionary) -> bool: return is_instance_valid(e["vista"]) and e["vista"] == sotto):
+	if sotto != null and _mano_3d.any(func(e: Dictionary) -> bool: return is_instance_valid(e["vista"]) and e["vista"] in [sotto, sotto.get_parent()]):
 		return true
 	return tavolo.stato.io() >= 0 and tavolo.stato.zona(tavolo.stato.io(), "Command").any(func(id: int) -> bool:
 		return not _voce(id).is_empty() and _posto_comando(id).has_point(punto))
