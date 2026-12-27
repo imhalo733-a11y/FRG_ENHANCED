@@ -50,6 +50,7 @@ Il client si collega al ponte, tiene una copia della partita costruita dai messa
 | `script/menu.gd` | Il menu: le quattro carte (cinque con `ONLINE` acceso), l'ultima partita, Opzioni e Riconoscimenti |
 | `script/pezzi.gd` | Pezzi comuni delle schermate fuori dalla partita nello stile del tavolo 3D: sfondo, scritte, pulsanti, gruppi di scelte, finestre |
 | `script/cronistoria.gd` | Dalla 0.7.0-alpha.20: la cronistoria della partita (magie, abilità e bersagli, terre, pedine, carte che cambiano zona, attacchi, punti vita, attacco saltato e perché: messaggio `attaccoSaltato` del ponte) e i riquadri «IA N ha preso di mira…». Legge solo i messaggi che il client riceve già; il tavolo la disegna nella colonna di destra, grande al clic, e mette il riquadro al centro finché premi OK |
+| `script/ritmo.gd` | Almeno un secondo fra un'azione e l'altra degli avversari (vedi «Pausa e ritmo degli avversari») |
 | `script/nuova_partita.gd` | Schermata «Nuova partita»: formato, avversari, una riga per giocatore, elenco dei mazzi con ricerca e colori, «Inizia la partita» |
 | `script/mazzi_utente.gd` | Schermata «Mazzi»: i tuoi mazzi come pile di carte, il dettaglio di quello scelto, copia di un precostruito |
 | `script/elenco_mazzi.gd` | L'elenco di mazzi che scorre, con miniature e colori, usato da «Nuova partita» e «Copia un precostruito» |
@@ -118,7 +119,8 @@ Prima di darlo a qualcuno manca la prova fra due case.
 | Tenere la mano o fare mulligan | Pulsanti **Tieni** / **Mulligan** in basso a destra |
 | Giocare una terra o lanciare una creatura | Clic sulla carta in mano (o sul comandante), oppure trascinala sul tavolo. Riportarla al suo posto, il tasto destro o Esc annullano. Le carte che puoi giocare adesso hanno il **contorno giallo** |
 | Pagare il mana | Si paga da solo quando giochi la carta. Per scegliere tu le terre: cliccale **prima** di giocarla, oppure metti la priorità su *Completa* e pagale una per una (o con **Paga in automatico**) |
-| Menu di pausa | **Esc**: Torna a giocare, Menu principale (ti arrendi), Esci dal gioco. Se è aperta la cronistoria grande o una carta ingrandita, Esc chiude prima quella. Le IA non si fermano |
+| Menu di pausa | **Esc**: Torna a giocare, Menu principale (ti arrendi), Esci dal gioco. Se è aperta la cronistoria grande o una carta ingrandita, Esc chiude prima quella. Finché è aperto il gioco è in pausa |
+| Pausa e rilettura | Un clic su **Ultime azioni** apre la cronistoria e ferma il gioco; **Riprendi**, Esc o una tua azione lo fanno ripartire. Con altre persone al tavolo non si ferma niente |
 | Andare avanti | Pulsante grande, oppure **barra spaziatrice**: dice dove si va (**Risolvi**, **Vai all'attacco**, **Vai ai danni**, **Fine turno**, **Avanti**…). **Concludi il turno** passa fino alla fine del turno e non si ferma per l'attacco: quando il grande dice «Vai all'attacco» si chiama **Concludi senza attaccare** |
 | Rifiutare un effetto facoltativo | Il pulsante piccolo: **Non scartare**, **Non sacrificare**, **Non esiliare**, **Salta** |
 | Attaccare | Nella dichiarazione degli attaccanti: clic sulle creature, poi **Attacca**. **Attacca con tutte** attacca con tutte. A più giocatori: clic sulla tua creatura, poi sul ritratto dell'avversario da attaccare; un clic su una creatura che attacca la toglie. Creature uguali stanno in un mucchio: clic sul numero = tutto il mucchio, clic sulla carta = una |
@@ -133,7 +135,7 @@ Segni sul tavolo: **ottone** = puoi giocarla; **rosa** = selezionabile, bersagli
 
 ## Frecce e movimenti (Issue #13)
 
-Mockup approvato: tavole «Combattimento con le frecce» e «Animazioni di gioco» del canvas (`docs/MOCKUP_TAVOLO.md`). Ogni movimento mostra qualcosa che il motore ha **già** deciso e non blocca i comandi (solo la fila degli attaccanti trattiene il seguito, e un clic la salta).
+Mockup approvato: tavole «Combattimento con le frecce» e «Animazioni di gioco» del canvas (`docs/MOCKUP_TAVOLO.md`). Ogni movimento mostra qualcosa che il motore ha **già** deciso e non blocca i comandi (trattengono il seguito solo la fila degli attaccanti, che un clic salta, e il ritmo degli avversari).
 
 | Cosa succede | Cosa vedi | Durata |
 | --- | --- | --- |
@@ -187,6 +189,12 @@ Il pulsante **Priorità** in alto a sinistra, sotto Animazioni, passa tra *Autom
 Lo decide Forge, non il client, con la sua ricerca delle azioni possibili (la stessa che accende il bordo oro delle carte giocabili). Contro l'IA non c'è il rischio di far capire all'avversario che non hai risposte.
 
 Nella prova automatica il pilota gioca con *Automatica* e il client controlla, a ogni fermata di Forge, che non si fermi mai su una priorità senza niente da giocare (con *Completa* succede decine di volte a partita).
+
+## Pausa e ritmo degli avversari
+
+Scelta del responsabile del 27/12/2026, da un vocale del beta tester: nelle partite a 4 registrate, in 60 giri su 113 c'erano almeno cinque azioni in cinque secondi.
+
+Forge gioca alla sua velocità; è il tavolo che trattiene i suoi messaggi (`tavolo.gd`, `_in_sospeso`) e li applica nell'ordine quando può. Aspettano in tre casi: il gioco è in pausa (`_in_pausa`: cronistoria grande o menu aperti, contro le IA), gli attaccanti stanno colpendo in fila, oppure l'ultima azione di un avversario è di meno di un secondo fa (`ritmo.gd`; 0,3 secondi se è la stessa carta di fila). L'attesa segue le **Animazioni**: metà con *Veloci*, niente con *Spente*. Le tue azioni non aspettano mai. Finché ci sono messaggi trattenuti il tavolo è indietro rispetto a Forge, quindi `_comando` non manda i clic: varrebbero per una cosa già passata.
 
 ## Suoni base (Issue #13)
 

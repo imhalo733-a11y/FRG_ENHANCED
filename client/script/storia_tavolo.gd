@@ -51,7 +51,7 @@ func _ultime_azioni() -> void:
 	var quante := int((r.size.y - TESTA_ULTIME) / RIGA_ULTIME)
 	var voci: Array = tavolo._cronistoria.voci.slice(maxi(0, tavolo._cronistoria.voci.size() - quante))
 	const X0 := 12.0
-	tavolo._pezzo("ultime_azioni", [voci.is_empty()], _rifai_ultime_azioni.bind(r, X0, voci.is_empty()))
+	tavolo._pezzo("ultime_azioni", [voci.is_empty(), tavolo._si_puo_fermare()], _rifai_ultime_azioni.bind(r, X0, voci.is_empty()))
 	# Ogni riga è un pezzo: quando ne arriva una nuova le altre salgono soltanto
 	for i in voci.size():
 		var voce: Dictionary = voci[i]
@@ -77,7 +77,7 @@ func _rifai_ultime_azioni(r: Rect2, x0: float, vuote: bool) -> void:
 	titolo.add_theme_font_override("font", Stile.TITOLO)
 	titolo.position = r.position + Vector2(x0, 1)
 	tavolo._livello.add_child(titolo)
-	var aiuto := tavolo._testo("clic per ingrandire", Stile.TESTO_S, Stile.TAVOLO_TESTO_TENUE)
+	var aiuto := tavolo._testo("clic: pausa e rileggi" if tavolo._si_puo_fermare() else "clic per ingrandire", Stile.TESTO_S, Stile.TAVOLO_TESTO_TENUE)
 	aiuto.position = r.position + Vector2(r.size.x - 10 - aiuto.get_minimum_size().x, 3)
 	tavolo._livello.add_child(aiuto)
 	if vuote:
@@ -180,12 +180,12 @@ func _apri_cronistoria() -> void:
 	_cronistoria_grande.mouse_filter = Control.MOUSE_FILTER_STOP
 	var fondo := Piano3D.pannello_scuro(Rect2(Vector2.ZERO, r.size), Stile.OTTONE_SCURO, 0.97)
 	_cronistoria_grande.add_child(fondo)
-	var titolo := tavolo._testo("Cronistoria della partita", Stile.TESTO_L, Stile.OTTONE_CHIARO)
+	var titolo := tavolo._testo("Gioco in pausa" if tavolo._si_puo_fermare() else "Cronistoria della partita", Stile.TESTO_L, Stile.OTTONE_CHIARO)
 	titolo.add_theme_font_override("font", Stile.TITOLO)
 	titolo.position = Vector2(26, 6)
 	_cronistoria_grande.add_child(titolo)
 	var chiudi := Button.new()
-	chiudi.text = "Chiudi ×"
+	chiudi.text = "Riprendi ×" if tavolo._si_puo_fermare() else "Chiudi ×"
 	chiudi.flat = true
 	chiudi.focus_mode = Control.FOCUS_NONE
 	chiudi.position = Vector2(r.size.x - 96, 6)

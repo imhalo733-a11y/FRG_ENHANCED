@@ -1192,6 +1192,51 @@ func _verifica_fila() -> Array:
 	return errori
 
 
+## Prova del 27/12/2026: con la cronistoria o il menu aperti i messaggi di Forge aspettano, e fra due azioni degli
+## avversari passa almeno un secondo. Le tue azioni non aspettano mai.
+func _verifica_pausa_e_ritmo() -> Array:
+	var errori: Array = []
+	# Prima si consegna quello che aspetta ancora: senza la fine, il nuovo elenco dei mazzi aprirebbe il menu
+	tavolo._colpi.svuota()
+	tavolo._consegna_sospesi()
+	var fine_vera := tavolo.stato.fine
+	tavolo.stato.fine = {}  # la prova gira a partita finita, quando non c'è più niente da fermare
+	if tavolo._si_puo_fermare():
+		var apri := {"cronistoria": tavolo.storia._apri_cronistoria, "menu": tavolo.schermate._apri_pausa}
+		var chiudi := {"cronistoria": tavolo.storia._chiudi_cronistoria, "menu": tavolo.schermate._chiudi_pausa}
+		for k in apri:
+			apri[k].call()
+			var prima := tavolo.stato.messaggi_ricevuti
+			tavolo._su_messaggio({"tipo": "provaPausa"})
+			if tavolo.stato.messaggi_ricevuti != prima:
+				errori.append("pausa: con %s il gioco va avanti" % k)
+			chiudi[k].call()
+			tavolo._consegna_sospesi()
+			if tavolo.stato.messaggi_ricevuti != prima + 1 or not tavolo._in_sospeso.is_empty():
+				errori.append("pausa: chiuso %s il gioco non riparte" % k)
+	tavolo.stato.fine = fine_vera
+	if tavolo.stato.miei.is_empty() or Movimenti.spente():
+		return errori
+	var io := tavolo.stato.io()
+	var messaggio := func(chi: int, fonte: int) -> Dictionary:
+		return {"tipo": "delta", "dati": {"nuovi": [{"tipo": "pila", "id": 999999, "proprieta": {"ActivatingPlayer": chi, "SourceCard": fonte}}]}}
+	var altro: int = tavolo.stato.giocatori().filter(func(g: int) -> bool: return g != io)[0]
+	if not Ritmo.azioni(messaggio.call(io, 1), tavolo.stato).is_empty():
+		errori.append("ritmo: aspetta anche le tue azioni")
+	var ritmo := Ritmo.new()
+	var prima_azione := Ritmo.azioni(messaggio.call(altro, 1), tavolo.stato)
+	var seconda := Ritmo.azioni(messaggio.call(altro, 2), tavolo.stato)
+	var attesa := int(Movimenti.durata(Ritmo.MOSSA) * 1000.0)
+	if prima_azione.is_empty() or ritmo.presto(prima_azione, 5000):
+		errori.append("ritmo: la prima azione di un avversario non si vede subito")
+	ritmo.segna(prima_azione, 5000)
+	if not ritmo.presto(seconda, 5000 + attesa - 1) or ritmo.presto(seconda, 5000 + attesa):
+		errori.append("ritmo: fra due azioni degli avversari non passa il tempo giusto")
+	if ritmo.presto(prima_azione, 5000 + int(Movimenti.durata(Ritmo.UGUALE) * 1000.0)):
+		errori.append("ritmo: gli inneschi uguali non scorrono in fretta")
+	return errori
+
+
 ## Il mana usato: conta il colore del mana prodotto, va alla carta messa sulla pila, e finisce. Il mana senza una carta
 ## tappata prima non parte da nessuna terra.
 func _verifica_mana_usato() -> Array:
