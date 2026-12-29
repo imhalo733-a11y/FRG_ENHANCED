@@ -2,6 +2,20 @@
 
 Le versioni seguono le regole di `docs/PIPELINE_SVILUPPO.md`, sezione «Versioni».
 
+## 0.7.0-alpha.64 — 29/12/2026
+
+**Le carte che puoi giocare dalla cima del mazzo ora si giocano davvero**, segnalato dal beta tester con Bolas's Citadel in campo.
+
+- Con carte come Bolas's Citadel, Future Sight o Experimental Frenzy, la prima carta del mazzo si vede scoperta sul mucchio «Grimorio». Passandoci sopra si ingrandisce; se la puoi giocare adesso è gialla e basta un clic. Prima Forge lo permetteva, ma sul tavolo il mazzo non mostrava la carta e non si poteva cliccare.
+- Se la carta che dà il permesso lascia il campo, il mazzo torna coperto.
+
+**La richiesta «Paga il costo in mana: 0» non lampeggia più** quando il mana si paga da solo: capitava circa una volta su cento, a pagamento già fatto.
+
+**Le pause dell'IA a tavolo pieno sono molto più corte**, viste nella partita del responsabile del 27/12/2026, dal turno 21.
+
+- Con Nogi, Draco-Zealot in campo (e con altre 130 carte circa che hanno una condizione sull'attacco, sul blocco o sul danno) l'IA ricontrollava quella condizione migliaia di volte per ogni decisione. Ora la controlla una volta sola: sceglie le stesse mosse in un terzo del tempo.
+- Su un PC lento l'IA finiva i suoi 5 secondi a provare mosse in anticipo senza riuscire a confrontarne due, e allo scadere passava: niente magie e niente attacco. Ora, quando non ce la fa, ne prova meno. Su un PC veloce non cambia niente.
+
 ## 0.7.0-alpha.63 — 27/12/2026
 
 **Il mana non si paga più con la terra che stai incantando**, segnalato dal beta tester.
