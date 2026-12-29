@@ -25,6 +25,7 @@ import forge.gui.control.GameEventForwarder;
 import forge.interfaces.IGameController;
 import forge.player.PlayerControllerHuman;
 import forge.trackable.TrackableCollection;
+import forge.util.Localizer;
 import forge.util.ThreadUtil;
 
 import java.util.List;
@@ -276,6 +277,11 @@ public final class GuiPonte extends ProtocolGuiGame {
         return pagata == null || pagata.getManaCostBeingPaid() == null || pagata.getManaCostBeingPaid().isPaid();
     }
 
+    /** Il testo di una richiesta di pagamento a cui non manca più niente («Paga il costo in mana: 0»). */
+    private static boolean pagamentoFinito(final String testo) {
+        return testo != null && testo.endsWith(Localizer.getInstance().getMessage("lblPayManaCost") + " 0");
+    }
+
     /** Le fonti accese per pagare non si mostrano, se il pagamento si sta per fare da solo. */
     @Override
     public void setSelection(final Selection selezione) {
@@ -342,6 +348,9 @@ public final class GuiPonte extends ProtocolGuiGame {
         final InputPayMana chiude = pagamentoInCorso();
         if (chiude != null && chiude == pagamentoPartito && finito((PlayerControllerHuman) controllo())) {
             return;
+        }
+        if (chiude == null && pagamentoFinito(message)) {
+            return; // Forge è già passato oltre mentre scriveva: la richiesta lampeggerebbe con costo 0
         }
         daPagare = null;
         final Runnable pulsanti = pulsantiInSospeso;

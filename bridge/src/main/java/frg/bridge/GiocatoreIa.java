@@ -8,6 +8,7 @@ import forge.ai.LobbyPlayerAi;
 import forge.ai.PlayerControllerAi;
 import forge.game.Game;
 import forge.game.GameObject;
+import forge.game.combat.Combat;
 import forge.game.player.Player;
 import forge.game.player.PlayerController;
 import forge.game.spellability.SpellAbility;
@@ -19,7 +20,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * L'IA di Forge, più un controllo prima di ogni sua mossa: una magia con bersagli impossibili non si prova.
+ * L'IA di Forge, con tre aggiunte: una magia con bersagli impossibili non si prova (qui sotto), le condizioni che contano
+ * carte si controllano una volta per decisione ({@link CondizioniFerme}) e la ricerca delle mosse si adatta al PC
+ * ({@link RicercaSuMisura}).
  *
  * Partita del responsabile del 27/12/2026 (0.7.0-alpha.61): a fine turno dell'IA il gioco restava fermo 30 secondi,
  * cinque volte. In Forge {@code ParadoxOutcome.sureCast}, scritta per Paradoxical Outcome, scatta con ogni magia che fa
@@ -63,14 +66,39 @@ final class GiocatoreIa extends LobbyPlayerAi {
     }
 
     private static final class Prudente extends PlayerControllerAi {
+        private final RicercaSuMisura ricerca = new RicercaSuMisura();
+
         Prudente(final Game game, final Player io, final LobbyPlayer lobby) {
             super(game, io, lobby);
         }
 
         @Override
+        public void declareAttackers(final Player chi, final Combat combattimento) {
+            ricerca.prima(getAi(), getGame());
+            try (CondizioniFerme ferme = new CondizioniFerme(getGame())) {
+                super.declareAttackers(chi, combattimento);
+            }
+            ricerca.dopo(getAi(), getGame());
+        }
+
+        @Override
+        public void declareBlockers(final Player difensore, final Combat combattimento) {
+            try (CondizioniFerme ferme = new CondizioniFerme(getGame())) {
+                super.declareBlockers(difensore, combattimento);
+            }
+        }
+
+        @Override
         public List<SpellAbility> chooseSpellAbilityToPlay() {
+            ricerca.prima(getAi(), getGame());
+            final List<SpellAbility> scelte = scegliMossa();
+            ricerca.dopo(getAi(), getGame());
+            return scelte;
+        }
+
+        private List<SpellAbility> scegliMossa() {
             final List<SpellAbility> saltate = new ArrayList<>();
-            try {
+            try (CondizioniFerme ferme = new CondizioniFerme(getGame())) {
                 while (saltate.size() < MAGIE_DA_SALTARE) {
                     final List<SpellAbility> scelte = super.chooseSpellAbilityToPlay();
                     final SpellAbility impossibile = impossibile(scelte);
